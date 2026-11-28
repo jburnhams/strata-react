@@ -70,7 +70,9 @@ function Board({
       // An order's slot holds one: a number put on another sends that one back to the pile.
       limit={places === order ? () => 1 : undefined}
       check={
-        check ? { label: "Check", onCheck: () => {}, disabled: !Object.values(placement).some(Boolean) } : undefined
+        // An order has a set number of answers, so its Check waits for every number; a basket's count is the
+        // challenge, so its Check is ready from the start.
+        check ? { label: "Check", onCheck: () => {}, untilPlaced: places === order } : undefined
       }
     />
   );

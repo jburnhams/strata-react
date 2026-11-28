@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-28 (PlaceBoard: Check waits for every piece)
+**`PlaceBoard` `check.untilPlaced`: the Check is greyed out until the pile is empty** (branch `claude/project-thread-ykwfvs`). Flashtap's owner: "where a set number of answers are needed (ie match each X to their Y) then grey out the check button until all are done. Only show the check button as green and enabled from the start where the number of matches / clicks is unknown / part of the challenge." The board already knows where every piece is, so the rule is an option on its check rather than a count each app keeps. Off by default: a basket (give a number, pick out the ones that belong) keeps its Check ready from the start. No dependency added.
+
+- `src/components/place-board.tsx`: `check.untilPlaced`; the Check is disabled (the Button's own 50% grey) while any piece is in the pile, as well as when `check.disabled`. The opening comment and the prop's TSDoc say when to use it.
+- `stories/place-board.stories.tsx`: the order stories use `untilPlaced`, the basket keeps its Check ready. Baselines: `data-placeboard--holding--*`, `--holding-placed--*` and `--phone--*` (some numbers still in the pile, so the Check is greyed; nothing else moved).
+- `tests/unit/place-board.test.tsx`: greyed until the last piece is placed, enabled then, greyed again when one goes back.
+- `README.md`: the PlaceBoard row.
+
 ## 2026-11-28 (PlaceBoard: a tap lands at once, and the board stays still)
 **The board stays still in every round: the held word, the Check and a finding to come hold their room** (branch `claude/project-thread-2pu7aw`, after the layout fix below, #418). Flashtap's owner, on #418: "for all rounds / types, the board should stay constant just pieces move". Measured on Flashtap's play screen tap by tap, by the rectangles of every tile, gap, pile and place (iPad and phone viewports): the pile and places were already still; three things moved. The "Picked up" word under a held piece's picture made it 9px taller, pushing every place down while it was held; the Check went when the board locked, so what was under it moved up; and Flashtap's "That’s right." and Next, a `PageHeader` finding, appeared above the board at a round's end and dropped it about 86px.
 
