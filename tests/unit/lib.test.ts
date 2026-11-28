@@ -41,6 +41,16 @@ describe("format", () => {
     expect(format.byteUnit(466e9)).toBe("GB");
     expect(format.bytes(0)).toBe(`0${NBSP}B`);
   });
+
+  it("writes bitrates in the largest decimal unit reached (issue #414)", () => {
+    expect(format.bitrate(850_000)).toBe(`850${NBSP}kb/s`);
+    expect(format.bitrate(4_240_000)).toBe(`4.2${NBSP}Mb/s`);
+    expect(format.bitrate(35e6)).toBe(`35${NBSP}Mb/s`);
+    expect(format.bitrate(1.2e9)).toBe(`1.2${NBSP}Gb/s`);
+    expect(format.bitrate(12)).toBe(`12${NBSP}b/s`);
+    expect(format.bitrate(null)).toBe("–");
+    expect(format.bitrate(Number.NaN)).toBe("–");
+  });
 });
 
 describe("format for a status page (issue #341)", () => {
