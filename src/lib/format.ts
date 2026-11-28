@@ -254,6 +254,23 @@ export function createFormat(locale: string, options: FormatOptions = {}) {
       return withUnit(scaled, chosen, Math.abs(scaled) < 10 && chosen !== "B" ? decimal : integer);
     },
     /**
+     * A rate in bits per second, in the largest decimal unit it reaches, as networks and video
+     * are measured: "850 kb/s", "4.2 Mb/s", "35 Mb/s", "1.2 Gb/s" (one decimal below 10).
+     */
+    bitrate: (bitsPerSecond: number | null | undefined) => {
+      if (bitsPerSecond == null || !Number.isFinite(bitsPerSecond) || bitsPerSecond < 0) return missing;
+      const [scale, unit] =
+        bitsPerSecond >= 1e9
+          ? [1e9, "Gb/s"]
+          : bitsPerSecond >= 1e6
+            ? [1e6, "Mb/s"]
+            : bitsPerSecond >= 1e3
+              ? [1e3, "kb/s"]
+              : [1, "b/s"];
+      const scaled = bitsPerSecond / scale;
+      return withUnit(scaled, unit, scaled < 10 && scale > 1 ? decimal : integer);
+    },
+    /**
      * A length of time in words, the unit chosen by size: "45 s", "16 min", "3.5 h", "2 days". Unknown
      * (null, negative, not finite) prints the placeholder. `style: "parts"` is an uptime, the two
      * largest units written out: "1d 1h 0m", "2h 5m", "5m 3s". Not `runningTime`, which is a media clock.

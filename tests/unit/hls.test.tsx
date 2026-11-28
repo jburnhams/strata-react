@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
@@ -53,7 +53,7 @@ describe("attachHls with the engine", () => {
     act(() => hls.fail("mediaError"));
     expect([hls.startLoads, hls.recoveries]).toEqual([1, 1]);
     expect(screen.queryByText("Could not load this video")).not.toBeInTheDocument();
-    act(() => hls.emit("hlsFragLoaded"));
+    act(() => hls.fragment(1000, 2));
     act(() => hls.fail("networkError"));
     act(() => hls.fail("networkError"));
     act(() => hls.fail("networkError"));
@@ -300,5 +300,61 @@ describe("where an HLS stream starts, and what its failures say (issue #208)", (
     act(() => log.created[0].fail("mediaError"));
     for (let i = 0; i < 3; i++) act(() => log.created[0].fail("mediaError"));
     expect(screen.getByText("The stream could not be decoded.")).toBeInTheDocument();
+  });
+});
+
+describe("what the engine says it plays (issue #414)", () => {
+  it("reports codecs, the declared bitrate, bytes and seconds fetched and the connection, adding to each report", () => {
+    const { Engine, log } = fakeHlsEngine();
+    const attach = createHlsAttacher(Engine);
+    const reports: Record<string, unknown>[] = [];
+    function Plain() {
+      const ref = React.useRef<HTMLVideoElement>(null);
+      useAttachedSource(ref, "/a.m3u8", attach, undefined, false, 0, (s) => reports.push(s));
+      return <video ref={ref} />;
+    }
+    render(<Plain />);
+    const hls = log.created[0];
+    hls.levels = [{ bitrate: 4_000_000, videoCodec: "avc1.640028" }];
+    hls.bandwidthEstimate = 30_000_000;
+    act(() => hls.emit("hlsLevelSwitched", { level: 0 }));
+    act(() => hls.emit("hlsBufferCodecs", { video: { codec: "vp09.00.40.08" }, audio: { codec: "opus" } }));
+    act(() => hls.fragment(1_000_000, 2));
+    act(() => hls.fragment(500_000, 2));
+    act(() =>
+      hls.emit("hlsFragLoaded", {
+        frag: { type: "audio", duration: 2, stats: { loaded: 9 } },
+        payload: new ArrayBuffer(0),
+      }),
+    );
+    expect(reports).toEqual([
+      { bitrate: 4_000_000, videoCodec: "avc1.640028" },
+      { videoCodec: "vp09.00.40.08", audioCodec: "opus" },
+      { loaded: 1_000_000, loadedSeconds: 2, bandwidth: 30_000_000 },
+      { loaded: 1_500_000, loadedSeconds: 4, bandwidth: 30_000_000 },
+    ]);
+  });
+
+  it("puts them in the player's stats panel", () => {
+    const { Engine, log } = fakeHlsEngine();
+    const attach = createHlsAttacher(Engine);
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <MediaPlayer label="Preview" kind="video" src="/a.m3u8" attach={attach} controls="strata" stats />,
+      );
+      const hls = log.created[0];
+      act(() => hls.emit("hlsBufferCodecs", { video: { codec: "avc1.640028" }, audio: { codec: "mp4a.40.2" } }));
+      act(() => hls.fragment(1_000_000, 2));
+      act(() => media.loaded(video(container), 60));
+      act(() => vi.advanceTimersByTime(1000));
+      const panel = container.querySelector("dl[aria-label='Playback stats']")!;
+      expect(panel).toHaveTextContent("Codecsavc1.640028, mp4a.40.2");
+      // 1 MB over 2 s of file, with no decoder counts in jsdom and no declared bitrate: the segments' average.
+      expect(panel).toHaveTextContent("Bitrate4 Mb/s"); // toHaveTextContent reads the non-breaking space as a space
+      expect(panel).toHaveTextContent("Fetched1 MB");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

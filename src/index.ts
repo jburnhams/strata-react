@@ -203,6 +203,13 @@ export {
   type ResumeWords,
 } from "./components/media-player";
 export {
+  useMediaStats,
+  mediaStatRows,
+  type MediaStats,
+  type MediaStat,
+  type StreamStats,
+} from "./components/media-stats";
+export {
   useMediaSpans,
   SpanActions,
   PlayerNotice,

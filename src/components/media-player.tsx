@@ -42,6 +42,7 @@ import { canShapeSound, releaseSound, shapeSound } from "./media-sound";
 import { Link as AriaLink } from "react-aria-components";
 import { useTarget } from "./link";
 import { Thumbnail } from "./thumbnail";
+import { MediaStatsPanel, type MediaStat, type StreamStats } from "./media-stats";
 
 export type { MediaProgress };
 
@@ -643,6 +644,8 @@ export type StreamContext = {
   onProblem: (message: string) => void;
   /** The source is still being made (`MediaPlayer growing`): its start exists and the edge moves, so a first load starts at the beginning, not at the newest part. */
   growing?: boolean;
+  /** Tell the player what is being played (codecs, bitrate, bytes fetched), for its stats panel; each report adds to the last. Optional for an engine. */
+  onStats?: (stats: StreamStats) => void;
 };
 
 /** A stream engine's hold on an element, so the player can end it and restart it. */
@@ -672,6 +675,7 @@ export function useAttachedSource(
   onProblem?: (message: string) => void,
   growing?: boolean,
   start?: number,
+  onStats?: (stats: StreamStats) => void,
 ): { reload: (at: number) => void } {
   const hold = React.useRef<{
     el: HTMLMediaElement;
@@ -683,6 +687,8 @@ export function useAttachedSource(
   problem.current = onProblem;
   const grows = React.useRef(growing);
   grows.current = growing;
+  const stats = React.useRef(onStats);
+  stats.current = onStats;
   // Where the first load begins (issue #271); later sources start at their own beginning.
   // Kept for the first source, not consumed by its first attach: React StrictMode runs the effect, its cleanup and the effect again.
   const first = React.useRef<{ src: string | undefined; start: number | undefined }>({ src: undefined, start });
@@ -706,6 +712,7 @@ export function useAttachedSource(
         startAt: begin ?? 0,
         onProblem: (m) => problem.current?.(m),
         growing: grows.current,
+        onStats: (s) => stats.current?.(s),
       }),
     };
   });
@@ -836,6 +843,12 @@ export type MediaPlayerProps = {
   aspect?: number | `${number}/${number}`;
   /** A video has a Full screen button (and the `f` key) beside the speed and volume. Default true; `false` for a picture that must stay in its place. Only where the browser has the Fullscreen API (the window-filling fallback would mount the video again and lose its place). Not drawn with the browser's own controls (`controls="native"`, or `"auto"` on a touch device), which have their own. */
   fullscreen?: boolean;
+  /**
+   * A video shows its playback stats over the picture while the heading shows (the pointer moved, a key, paused): resolution, the size
+   * it is drawn at, frame rate, dropped frames, codecs and bitrate (from the stream engine, or measured), buffer, bytes fetched and the
+   * `gain`. An array adds the app's own lines after those (where the file came from, how much of it the server has). Default off.
+   */
+  stats?: boolean | readonly MediaStat[];
   className?: string;
 };
 
@@ -911,6 +924,7 @@ export function MediaPlayer({
   skip = {},
   fps,
   float = false,
+  stats = false,
   className,
 }: MediaPlayerProps) {
   const list = React.useMemo<readonly MediaSource[]>(
@@ -943,7 +957,27 @@ export function MediaPlayer({
   });
   // After the hook's own effects, so a report made because the file changed still names the file it is about.
   React.useEffect(() => void (sourceIndex.current = index), [index]);
-  stream.current = useAttachedSource(ref, current?.src, attach, media.reportProblem, growing !== undefined, start);
+  // What the stream engine says it plays, kept without a render: the stats panel reads it when it measures.
+  const engineStats = React.useRef<StreamStats>({});
+  const onStats = React.useCallback(
+    (s: StreamStats) => void (engineStats.current = { ...engineStats.current, ...s }),
+    [],
+  );
+  const statsSrc = React.useRef(current?.src);
+  if (statsSrc.current !== current?.src) {
+    statsSrc.current = current?.src;
+    engineStats.current = {};
+  }
+  const readEngineStats = React.useCallback(() => engineStats.current, []);
+  stream.current = useAttachedSource(
+    ref,
+    current?.src,
+    attach,
+    media.reportProblem,
+    growing !== undefined,
+    start,
+    onStats,
+  );
   const coarse = useCoarsePointer();
   const native = controls === "native" || (controls === "auto" && coarse);
 
@@ -1358,6 +1392,16 @@ export function MediaPlayer({
           className="absolute inset-0 size-full object-contain"
         />
         {heading && !floating && <PictureHeading heading={heading} shown={!idle} />}
+        {stats !== false && !floating && (
+          <MediaStatsPanel
+            media={ref}
+            stream={readEngineStats}
+            gain={gain}
+            extra={stats === true ? undefined : stats}
+            shown={!idle}
+            className={cn("absolute right-3", heading ? "top-16" : "top-3")}
+          />
+        )}
         {(overlay || showActions) && (
           <div className="pointer-events-none absolute inset-0 [&>*]:pointer-events-auto">
             {overlay?.(media)}

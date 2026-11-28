@@ -312,6 +312,28 @@ export const VideoPhone: Story = {
   ),
 };
 
+/** Playback stats over the picture (issue #414), shown with the heading (paused, or the pointer moved): what the browser measures (resolution, the size drawn, frame rate, dropped frames, bitrate, buffer) and the `gain`, then the app's own lines. Not shot: the figures are live measurements of the playing file. */
+export const Stats: Story = {
+  args: { label: "x" },
+  tags: ["no-visual"],
+  render: () => (
+    <div className="max-w-3xl">
+      <MediaPlayer
+        label="Kiln cam"
+        kind="video"
+        src={clipSrc}
+        controls="strata"
+        gain={1.4}
+        heading={{ title: "Glazing a celadon bowl", subtitle: "Kiln room", avatar: null }}
+        stats={[
+          { label: "Source", value: "Kiln camera, saved" },
+          { label: "Saved", value: "1.2 MB of 1.2 MB" },
+        ]}
+      />
+    </div>
+  ),
+};
+
 /** What is playing across the top of a video (issue #329): the title and who made it, each a link, and their picture (here none, so a letter). Shown while paused and for 3 s after the pointer moves, a key is pressed or playing starts; hidden with the controls. */
 export const Heading: Story = {
   args: { label: "x" },
