@@ -18,7 +18,8 @@ import { format, NBSP } from "../lib/format";
 //   them from hls.js's events). Where neither the engine nor the decoder counts say a bitrate, the
 //   average of the segments fetched is used.
 // - **Shown with the heading**: the same auto-hide (the pointer moved, a key, paused), so it never sits on
-//   a picture nobody is pointing at. White on a dark panel (`picture-panel`), like `picture-shade`,
+//   a picture nobody is pointing at, and only on a picture 32rem wide or more (a container query on the
+//   picture's box), as on a phone-sized one it would cover most of the picture. White on a dark panel (`picture-panel`), like `picture-shade`,
 //   because the picture under it is neither light nor dark. It never takes the picture's clicks.
 // - **Screenshots**: a figure measured while playing differs on every run, so its row carries `data-live`
 //   for a visual test to hide; the picture's size, the codecs, the gain and the app's lines stay.

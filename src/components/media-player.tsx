@@ -1378,7 +1378,7 @@ export function MediaPlayer({
         ref={stage}
         tabIndex={-1}
         className={cn(
-          "relative w-full overflow-hidden rounded-surface bg-surface-sunken outline-none",
+          "@container relative w-full overflow-hidden rounded-surface bg-surface-sunken outline-none",
           full && "min-h-0 flex-1",
         )}
         style={full ? undefined : { aspectRatio: aspect ?? natural ?? 16 / 9 }}
@@ -1399,7 +1399,8 @@ export function MediaPlayer({
             gain={gain}
             extra={stats === true ? undefined : stats}
             shown={!idle}
-            className={cn("absolute right-3", heading ? "top-16" : "top-3")}
+            // Only on a picture at least 32rem wide: on a phone-sized one it would cover most of it and be cut off at the bottom.
+            className={cn("absolute right-3 hidden @lg:grid", heading ? "top-16" : "top-3")}
           />
         )}
         {(overlay || showActions) && (
