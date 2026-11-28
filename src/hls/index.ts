@@ -30,6 +30,11 @@ import type { SourceAttacher, StreamAttachment, StreamContext } from "../compone
 // playlist with no end-list as a live one and the element reports the end of what exists as its
 // seekable range.
 //
+// It also says what it plays, for the player's stats panel (`StreamContext.onStats`, issue #414): the
+// codecs from `BUFFER_CODECS` (a media playlist names none; the parsed segments do), the bitrate a
+// multivariant playlist declares for the level playing, and from each main segment fetched its bytes,
+// its seconds and hls.js's estimate of the connection.
+//
 // Checked: hls.js has `isSupported()` (false with no Media Source Extensions), `startPosition` for a
 // restart in place, `startLoad()` and `recoverMediaError()` for the two recoverable kinds of fatal
 // error, and `Events.FRAG_LOADED` to know it is working again.
@@ -100,6 +105,32 @@ export function createHlsAttacher(
         startPosition: at > 0 ? at : (config.startPosition ?? (context.growing ? 0 : -1)),
       });
       engine = hls;
+      const report = context.onStats;
+      if (report) {
+        let loaded = 0;
+        let loadedSeconds = 0;
+        const declared = (level: number) => {
+          const l = hls.levels[level];
+          if (!l) return;
+          report({
+            ...(l.bitrate > 0 ? { bitrate: l.bitrate } : {}),
+            ...(l.videoCodec ? { videoCodec: l.videoCodec } : {}),
+            ...(l.audioCodec ? { audioCodec: l.audioCodec } : {}),
+          });
+        };
+        hls.on(Engine.Events.LEVEL_SWITCHED, (_event, data) => declared(data.level));
+        hls.on(Engine.Events.BUFFER_CODECS, (_event, data) => {
+          const video = data.video?.codec ?? data.audiovideo?.codec;
+          const audio = data.audio?.codec;
+          report({ ...(video ? { videoCodec: video } : {}), ...(audio ? { audioCodec: audio } : {}) });
+        });
+        hls.on(Engine.Events.FRAG_LOADED, (_event, data) => {
+          if (data.frag.type !== "main") return;
+          loaded += data.frag.stats.loaded || data.payload.byteLength;
+          loadedSeconds += data.frag.duration;
+          report({ loaded, loadedSeconds, bandwidth: hls.bandwidthEstimate });
+        });
+      }
       let recoveries = 0;
       hls.on(Engine.Events.FRAG_LOADED, () => {
         recoveries = 0;

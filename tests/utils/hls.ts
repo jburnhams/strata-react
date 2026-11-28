@@ -8,7 +8,12 @@ export type Listener = (event: string, data: Record<string, unknown>) => void;
 export function fakeHlsEngine() {
   const log = { created: [] as FakeHls[], destroyed: 0 };
   class FakeHls {
-    static Events = { ERROR: "hlsError", FRAG_LOADED: "hlsFragLoaded" } as const;
+    static Events = {
+      ERROR: "hlsError",
+      FRAG_LOADED: "hlsFragLoaded",
+      LEVEL_SWITCHED: "hlsLevelSwitched",
+      BUFFER_CODECS: "hlsBufferCodecs",
+    } as const;
     static ErrorTypes = {
       NETWORK_ERROR: "networkError",
       MEDIA_ERROR: "mediaError",
@@ -24,6 +29,9 @@ export function fakeHlsEngine() {
     startLoads = 0;
     recoveries = 0;
     destroyed = false;
+    /** What a multivariant playlist declared, and the engine's estimate of the connection (the stats panel reads both). */
+    levels: { bitrate: number; videoCodec?: string; audioCodec?: string }[] = [];
+    bandwidthEstimate = 0;
     constructor(public config: Record<string, unknown>) {
       log.created.push(this);
     }
@@ -48,6 +56,13 @@ export function fakeHlsEngine() {
     }
     emit(event: string, data: Record<string, unknown> = {}) {
       for (const fn of this.listeners.get(event) ?? []) fn(event, data);
+    }
+    /** A main segment arrived: `bytes` of it holding `seconds` of the file. */
+    fragment(bytes: number, seconds: number) {
+      this.emit("hlsFragLoaded", {
+        frag: { type: "main", duration: seconds, stats: { loaded: bytes } },
+        payload: new ArrayBuffer(0),
+      });
     }
     fail(type: string, fatal = true) {
       this.emit("hlsError", { type, fatal });
