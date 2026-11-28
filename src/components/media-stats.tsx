@@ -83,7 +83,8 @@ const EMPTY: MediaStats = {
 /** Seconds of file the bitrate and frame rate are measured over: a segment's bytes arrive in bursts, so one second is too jumpy. */
 const WINDOW = 4;
 
-type Sample = { at: number; frames: number; bytes: number | null };
+/** One reading: the file's time, frames and bytes decoded so far, and the clock (ms) it was read at. */
+type Sample = { at: number; frames: number; bytes: number | null; wall: number };
 
 /**
  * Measures the element in `ref` once a second while `enabled`: its picture size, the size it is drawn
@@ -120,10 +121,13 @@ function measure(el: HTMLMediaElement, samples: Sample[], stream: StreamStats): 
     typeof counts.webkitVideoDecodedByteCount === "number"
       ? counts.webkitVideoDecodedByteCount + (counts.webkitAudioDecodedByteCount ?? 0)
       : null;
-  const now = { at: el.currentTime, frames: quality?.totalVideoFrames ?? 0, bytes };
+  const now = { at: el.currentTime, frames: quality?.totalVideoFrames ?? 0, bytes, wall: performance.now() };
   // A seek, a new file or a pause breaks the run: rates are from playing in one direction only.
   const last = samples[samples.length - 1];
-  if (!last || el.paused || el.seeking || now.at < last.at || now.at - last.at > 3 || now.frames < last.frames)
+  // A jump forward is a seek when the file moved further than playing at its rate could have taken it since the last reading (with a
+  // second's slack), so a long interval or a fast rate is not mistaken for one (Codex on #415).
+  const reach = last ? ((now.wall - last.wall) / 1000) * Math.max(el.playbackRate, 1) * 1.5 + 1 : 0;
+  if (!last || el.paused || el.seeking || now.at < last.at || now.at - last.at > reach || now.frames < last.frames)
     samples.length = 0;
   if (!el.paused && !el.seeking) samples.push(now);
   while (samples.length > 2 && now.at - samples[1].at >= WINDOW) samples.shift();

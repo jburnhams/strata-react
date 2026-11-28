@@ -71,6 +71,31 @@ describe("useMediaStats", () => {
     }
   });
 
+  it("keeps measuring with a long interval or a fast rate, which move the file more than 3 s between readings (Codex on #415)", () => {
+    vi.useFakeTimers();
+    try {
+      const el = document.createElement("video");
+      document.body.append(el);
+      const now = decoding(el);
+      const ref = { current: el };
+      const { result } = renderHook(() => useMediaStats(ref, { every: 5000 }));
+      media.loaded(el, 120);
+      void el.play();
+      for (let s = 1; s <= 2; s++) {
+        Object.assign(now, { frames: 125 * s, bytes: 2_500_000 * s });
+        media.tick(el, 5 * s);
+        act(() => vi.advanceTimersByTime(5000));
+      }
+      expect(result.current.fps).toBeCloseTo(25);
+      // A jump far past what playing could reach in a reading's time is still a seek.
+      media.tick(el, 60);
+      act(() => vi.advanceTimersByTime(5000));
+      expect(result.current.fps).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does nothing while it is not wanted", () => {
     const el = document.createElement("video");
     decoding(el);
