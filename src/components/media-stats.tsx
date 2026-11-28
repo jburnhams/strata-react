@@ -20,6 +20,8 @@ import { format, NBSP } from "../lib/format";
 // - **Shown with the heading**: the same auto-hide (the pointer moved, a key, paused), so it never sits on
 //   a picture nobody is pointing at. White on a dark panel (`picture-panel`), like `picture-shade`,
 //   because the picture under it is neither light nor dark. It never takes the picture's clicks.
+// - **Screenshots**: a figure measured while playing differs on every run, so its row carries `data-live`
+//   for a visual test to hide; the picture's size, the codecs, the gain and the app's lines stay.
 //
 // Checked: `requestVideoFrameCallback` gives a time per presented frame, but presented is the screen's
 // cadence, not the file's; decoded frames over file seconds is the file's rate, which is the question.
@@ -59,8 +61,9 @@ export type MediaStats = StreamStats & {
   decodedBitrate: number | null;
 };
 
-/** One line of the stats panel: what it is, and its value in words. */
-export type MediaStat = { label: string; value: string };
+/** One line of the stats panel: what it is, and its value in words. `live` marks a figure that moves while it plays (the frame rate, the
+ * bitrate): its row carries `data-live`, which a screenshot test hides, as no two runs measure the same. */
+export type MediaStat = { label: string; value: string; live?: boolean };
 
 type DecodeCounts = { webkitVideoDecodedByteCount?: number; webkitAudioDecodedByteCount?: number };
 
@@ -173,21 +176,23 @@ export function mediaStatRows(stats: MediaStats, { gain }: { gain?: number | nul
   if (stats.width && stats.height) rows.push({ label: "Resolution", value: size(stats.width, stats.height) });
   if (stats.shownWidth && stats.shownHeight)
     rows.push({ label: "Shown at", value: size(stats.shownWidth, stats.shownHeight) });
-  if (stats.fps !== null) rows.push({ label: "Frame rate", value: format.withUnit(stats.fps, "fps", format.decimal) });
+  if (stats.fps !== null)
+    rows.push({ label: "Frame rate", value: format.withUnit(stats.fps, "fps", format.decimal), live: true });
   if (stats.frames !== null && stats.dropped !== null && stats.frames > 0)
     rows.push({
       label: "Dropped frames",
       value: `${format.integer(stats.dropped)} of ${format.integer(stats.frames)}`,
+      live: true,
     });
   const codecs = [stats.videoCodec, stats.audioCodec].filter(Boolean).join(", ");
   if (codecs) rows.push({ label: "Codecs", value: codecs });
   const average =
     stats.loaded && stats.loadedSeconds && stats.loadedSeconds > 0 ? (stats.loaded * 8) / stats.loadedSeconds : null;
   const bitrate = stats.decodedBitrate ?? stats.bitrate ?? average;
-  if (bitrate) rows.push({ label: "Bitrate", value: format.bitrate(bitrate) });
-  if (stats.bandwidth) rows.push({ label: "Connection", value: format.bitrate(stats.bandwidth) });
-  rows.push({ label: "Buffer", value: `${format.duration(stats.ahead)} ahead` });
-  if (stats.loaded) rows.push({ label: "Fetched", value: format.bytes(stats.loaded) });
+  if (bitrate) rows.push({ label: "Bitrate", value: format.bitrate(bitrate), live: true });
+  if (stats.bandwidth) rows.push({ label: "Connection", value: format.bitrate(stats.bandwidth), live: true });
+  rows.push({ label: "Buffer", value: `${format.duration(stats.ahead)} ahead`, live: true });
+  if (stats.loaded) rows.push({ label: "Fetched", value: format.bytes(stats.loaded), live: true });
   if (gain != null && gain > 0 && gain !== 1) rows.push({ label: "Sound gain", value: decibels(gain) });
   return rows;
 }
@@ -215,13 +220,13 @@ export function MediaStatsPanel({
       aria-label="Playback stats"
       data-shown={shown || undefined}
       className={cn(
-        "picture-panel pointer-events-none grid max-w-80 gap-0.5 rounded-control px-3 py-2 type-caption tabular-nums transition-state",
+        "picture-panel pointer-events-none grid max-w-80 gap-0.5 rounded-surface px-3 py-2 type-caption tabular-nums transition-state",
         shown ? "opacity-100" : "opacity-0",
         className,
       )}
     >
       {rows.map((r) => (
-        <div key={r.label} className="flex gap-3">
+        <div key={r.label} data-live={r.live || undefined} className="flex gap-3">
           <dt className="w-24 shrink-0 opacity-75">{r.label}</dt>
           <dd className="min-w-0 break-words">{r.value}</dd>
         </div>

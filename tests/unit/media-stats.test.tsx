@@ -101,13 +101,13 @@ describe("mediaStatRows", () => {
     );
     expect(rows).toEqual([
       { label: "Resolution", value: `1920${NBSP}×${NBSP}1080` },
-      { label: "Frame rate", value: `30${NBSP}fps` },
-      { label: "Dropped frames", value: "3 of 4,512" },
+      { label: "Frame rate", value: `30${NBSP}fps`, live: true },
+      { label: "Dropped frames", value: "3 of 4,512", live: true },
       { label: "Codecs", value: "avc1.640028, mp4a.40.2" },
-      { label: "Bitrate", value: format.bitrate(4.2e6) },
-      { label: "Connection", value: format.bitrate(35e6) },
-      { label: "Buffer", value: `${format.duration(12)} ahead` },
-      { label: "Fetched", value: format.bytes(120e6) },
+      { label: "Bitrate", value: format.bitrate(4.2e6), live: true },
+      { label: "Connection", value: format.bitrate(35e6), live: true },
+      { label: "Buffer", value: `${format.duration(12)} ahead`, live: true },
+      { label: "Fetched", value: format.bytes(120e6), live: true },
       { label: "Sound gain", value: `+3.5${NBSP}dB` },
     ]);
     expect(mediaStatRows({ ...blank, loaded: 1e6, loadedSeconds: 4 }, { gain: 0.5 })).toContainEqual({
@@ -117,6 +117,7 @@ describe("mediaStatRows", () => {
     expect(mediaStatRows({ ...blank, loaded: 1e6, loadedSeconds: 4 })).toContainEqual({
       label: "Bitrate",
       value: format.bitrate(2e6),
+      live: true,
     });
     expect(mediaStatRows(blank, { gain: 1 }).map((r) => r.label)).toEqual(["Buffer"]);
   });
@@ -141,6 +142,10 @@ describe("MediaPlayer stats", () => {
     expect(panel()).toHaveTextContent("Sound gain+6 dB");
     expect(panel()!.lastElementChild).toHaveTextContent("SourceKiln camera");
     expect(screen.getByText("Kiln camera").tagName).toBe("DD");
+    // A screenshot hides what moves while it plays: the buffer is marked, the gain and the app's line are not.
+    expect(screen.getByText("Buffer").parentElement).toHaveAttribute("data-live");
+    expect(screen.getByText("Sound gain").parentElement).not.toHaveAttribute("data-live");
+    expect(screen.getByText("Source").parentElement).not.toHaveAttribute("data-live");
   });
 
   it("shows with the heading: while paused, fading 3 s into playing, back on a pointer move", () => {
