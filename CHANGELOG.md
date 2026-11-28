@@ -11,6 +11,12 @@
 - `src/styles/strata.bare.css`: **new** `picture-panel` utility (white on black at 0.6, either scheme, like `picture-shade`).
 - `src/index.ts`: the exports. `stories/media-player.stories.tsx`: **new** `Stats` (not shot: live figures). `tests/unit/media-stats.test.tsx` **new**; `tests/unit/hls.test.tsx` (the engine's report, and in the panel), `tests/utils/hls.ts` (the fake engine's `levels`, `bandwidthEstimate`, events and `fragment`), `tests/unit/lib.test.ts` (`format.bitrate`). `README.md`: the media player row.
 
+## 2026-11-28 (SayPicture: the big picture says the prompt again)
+**`SayPicture`: a picture that says its sentence when pressed** (branch `claude/project-thread-i4drfo`). Flashtap's owner, on its "hear a sound, tap its letters" round: "the sound needs to be replayable by clicking the big speaker pic". `SayAgain` is a small icon by the title; a child taps the big picture. No dependency added.
+
+- `src/components/say-again.tsx`: **new** `SayPicture` (`SayAgainProps` plus `children`): React Aria's `Button` around the picture, named "Say: …" by its sentence like `SayAgain`, `aria-pressed` while speaking, `press`; where nothing can be heard or it is muted it is the picture in a `div`, so the picture never goes with the speech.
+- `src/index.ts`: the export. `stories/links-and-choices.stories.tsx`: `SayItFromThePicture` (new baseline, light and dark). `tests/unit/say-picture.test.tsx` **new** (3 tests). `README.md`: Speech row.
+
 ## 2026-11-28 (Glimpse: a 3-2-1, a timer, looks again)
 **`Glimpse` and `useCountdown`: something shown for a moment after a 3-2-1, with the time left drawn** (branch `claude/project-thread-i0c2vh`). Flashtap's owner, on its "How many did you see?" rounds: count down 3 2 1 before the pictures show, a timer until they disappear, show them again after every wrong answer, a one-tap "free retry" that disappears once used, and how long they show and how many retries set by difficulty; reusable pieces go in strata-react. Flashtap drew the pictures and hid them with its own timeout, and kept its own `useCountdown` for Next; both now live here. No dependency added.
 
