@@ -11,6 +11,11 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-11-28 (PlaceBoard and PageHeader: the board stays still)
+
+- A locked `PlaceBoard` with `check` keeps the Check in the DOM, invisible, `inert` and `aria-hidden` (so `queryByRole("button", { name: "Check" })` is still null, but a `hidden: true` query finds it). A shot of a locked board grows by the Check's room.
+- The held piece's "Picked up" word is drawn over its foot, so a held piece no longer grows; `data-placeboard--holding*` baselines move.
+
 ## 2026-11-28 (PlaceBoard: gaps, one tap, drag)
 
 - `PlaceBoard`'s pile keeps every piece's slot: a placed piece leaves an `aria-hidden` gap there (`[data-gap]`), and the "Put … back" button is now that gap, in the pile, while the placed piece is held. A test that found it outside the pile group or counted the pile's children sees the change.
