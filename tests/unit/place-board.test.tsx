@@ -427,6 +427,10 @@ describe("PlaceBoard", () => {
     again.unmount();
     renderWithStrata(<Order check={{ label: "Check", onCheck }} locked />);
     expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+    // Gone from readers and the keyboard, but still there, holding its room, so nothing under the board moves up.
+    const kept = screen.getByRole("button", { name: "Check", hidden: true });
+    expect(kept.parentElement).toHaveClass("invisible");
+    expect(kept.parentElement).toHaveAttribute("inert");
   });
 
   it("puts a piece on top of another in a full place, sending that one back to the pile, by tap or by drag", async () => {

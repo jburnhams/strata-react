@@ -41,7 +41,8 @@ import { Status } from "./status";
 // thick info ring and tint and its word, and every place that would take it the same ring, so the eye goes from one
 // to the other; the place under a dragged piece is tinted too. Rings, not wider borders, so nothing moves by a pixel.
 //
-// Nothing moves round while the learner works: the pile keeps a slot for every piece in its order, and a piece that
+// Nothing moves round while the learner works (the owner, 2026-11-28: "the board should stay constant, just pieces
+// move"): the held word sits over the foot of its piece, the Check keeps its room once the board locks, and the pile keeps a slot for every piece in its order: a piece that
 // is out of it leaves an empty dashed gap of its size, so the pile's rows, sizes and order are the same from the first
 // tap to the check; each place keeps room for as many pieces as it can hold (its `limit`, else every piece) from the
 // start, so a place does not grow when it is filled. `beckon` pulses the pile's pieces one at a time while none is held, and
@@ -53,7 +54,8 @@ import { Status } from "./status";
 // the basket"). After a move, focus follows the piece to where it went, so a keyboard user carries
 // on from there. The board never decides anything: `placement` and `onMove` are the app's (it may
 // refuse, swap a full place's piece back to the pile, or count), and so is the check: `check` draws its button,
-// big (`Button size="lg"`, a tick either side of the word) and under the places, while the board is not locked. After
+// big (`Button size="lg"`, a tick either side of the word) and under the places, while the board is not locked (then
+// it holds its room, invisible). After
 // one, `placeState` marks a place `right` or `wrong` with its word (`marks`, required, so a state is
 // never colour alone); wrong is neutral, never red (Flashtap's spec, §17: a mistake is not
 // punished). `locked` ends the round: nothing moves.
@@ -109,7 +111,7 @@ export type PlaceBoardProps<P, S> = {
   beckonMs?: number;
   /** How many pieces a place holds at most (an order's slot: 1). A piece put in a full place sends the one there back to the pile, so a learner can put a piece on top of another instead of moving that one out first. Default: no limit. */
   limit?: (place: S) => number;
-  /** The app's check, drawn as the board's big button under the places while it is not locked ("Check", with a tick either side). */
+  /** The app's check, drawn as the board's big button under the places while it is not locked ("Check", with a tick either side); once locked it holds its room, invisible and inert. */
   check?: { label: string; onCheck: () => void; disabled?: boolean };
   className?: string;
 };
@@ -330,7 +332,9 @@ export function PlaceBoard<P, S>({
         >
           {picture(p, placed)}
           {isHeld && (
-            <Status tone="info" className="max-w-full truncate">
+            // Over the foot of the piece, not under its picture: a word in the flow made the held piece taller and
+            // pushed every place down while it was held.
+            <Status tone="info" className="absolute inset-x-1 bottom-1 justify-center truncate">
               {marks.held}
             </Status>
           )}
@@ -456,18 +460,20 @@ export function PlaceBoard<P, S>({
           );
         })}
       </div>
-      {check && !locked && (
-        <Button
-          variant="default"
-          size="lg"
-          onClick={check.onCheck}
-          disabled={check.disabled}
-          className="justify-self-center"
+      {check && (
+        // Once locked the Check keeps its room, invisible and inert, so nothing under the board moves up when it goes.
+        // The wrapper carries it: React Aria's Button passes no `aria-hidden` or `inert` to its element.
+        <div
+          aria-hidden={locked || undefined}
+          inert={locked || undefined}
+          className={cn("grid justify-items-center", locked && "invisible")}
         >
-          <Check aria-hidden strokeWidth={3} />
-          {check.label}
-          <Check aria-hidden strokeWidth={3} />
-        </Button>
+          <Button variant="default" size="lg" onClick={check.onCheck} disabled={check.disabled}>
+            <Check aria-hidden strokeWidth={3} />
+            {check.label}
+            <Check aria-hidden strokeWidth={3} />
+          </Button>
+        </div>
       )}
       {drag !== null &&
         createPortal(
