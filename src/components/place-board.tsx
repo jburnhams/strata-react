@@ -58,6 +58,14 @@ import { Status } from "./status";
 // never colour alone); wrong is neutral, never red (Flashtap's spec, §17: a mistake is not
 // punished). `locked` ends the round: nothing moves.
 //
+// Every grid a piece sits in, down to its own wrapper, is `items-start`, never the default stretch (the places' row
+// alone stretches, so places side by side keep one height): a piece is a size container (`@container`, for its
+// picture's `cqi` cap) and `aspect-square`, and a stretched one is laid out again at its row's height, re-running its
+// container query, once more for every grid around it. With three pieces in the basket a layout took over a second in
+// Chromium, and every tap and beckon waited behind one (Flashtap's owner, 2026-11-28: "click to put in basket waits a
+// good couple of seconds"); now it is a millisecond (`tests/integration/place-board-layout.test.ts`). A piece's height
+// is its width either way, so nothing on screen moves.
+//
 // Sizes are for small fingers, as `ChoiceGrid`: pieces at least 96px square (a place holds several,
 // so they are a step smaller than a choice tile but twice the 44px minimum; 72px once placed), places
 // at least 160px wide with a 120px target. Pictures use `type-picture`.
@@ -336,7 +344,7 @@ export function PlaceBoard<P, S>({
         data-piece={key}
         onPointerDownCapture={press(key)}
         onDragStart={(e) => e.preventDefault()}
-        className={cn("grid min-w-0", !locked && "touch-none", drag?.key === key && "opacity-30")}
+        className={cn("grid min-w-0 items-start", !locked && "touch-none", drag?.key === key && "opacity-30")}
       >
         {control}
       </div>
@@ -374,13 +382,13 @@ export function PlaceBoard<P, S>({
   const swap = (out: P | undefined) => (out === undefined ? "" : ` in place of ${pieceLabel(out)}`);
 
   return (
-    <section aria-label={label} className={cn("grid min-w-0 gap-6", className)}>
+    <section aria-label={label} className={cn("grid min-w-0 items-start gap-6", className)}>
       <div
         ref={zone(PILE)}
         role="group"
         aria-label={pileLabel}
         className={cn(
-          "grid min-w-0 gap-2 rounded-overlay transition-state",
+          "grid min-w-0 items-start gap-2 rounded-overlay transition-state",
           target(drag?.over === PILE && heldAt !== null),
         )}
         style={columns(pieceSide, fill)}
@@ -401,7 +409,7 @@ export function PlaceBoard<P, S>({
               ref={zone(key)}
               data-place={state}
               className={cn(
-                "grid min-w-0 content-start gap-2 rounded-overlay border-2 border-dashed border-input p-2 transition-state",
+                "grid min-w-0 content-start items-start gap-2 rounded-overlay border-2 border-dashed border-input p-2 transition-state",
                 takes && "border-solid border-info ring-4 ring-info",
                 takes && target(drag?.over === key),
                 state === "right" && "border-solid border-success bg-success-subtle ring-2 ring-success",
@@ -436,7 +444,7 @@ export function PlaceBoard<P, S>({
               <div
                 role={inside.length > 0 ? "group" : undefined}
                 aria-label={inside.length > 0 ? `In ${name}` : undefined}
-                className="grid min-w-0 gap-2"
+                className="grid min-w-0 items-start gap-2"
                 style={columns(placedSide, "auto-fill")}
               >
                 {inside.map((p) => piece(p, true))}
