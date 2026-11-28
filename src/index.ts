@@ -521,7 +521,7 @@ export {
   type Saying,
   type UseSpeechOptions,
 } from "./lib/speech";
-export { SayAgain, type SayAgainProps } from "./components/say-again";
+export { SayAgain, SayPicture, type SayAgainProps, type SayPictureProps } from "./components/say-again";
 export {
   browserMicrophone,
   explainMicrophoneError,

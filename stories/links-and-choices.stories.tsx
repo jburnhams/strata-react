@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Download, FileText } from "lucide-react";
-import { ButtonLink, ChoiceGroup, NativeSelect, SayAgain, TextLink, ToggleGroup } from "../src";
+import { Download, FileText, Volume2 } from "lucide-react";
+import { ButtonLink, ChoiceGroup, NativeSelect, SayAgain, SayPicture, TextLink, ToggleGroup } from "../src";
 
 const meta = { title: "Navigation/Links and URL choices" } satisfies Meta;
 export default meta;
@@ -82,5 +82,14 @@ export const SayItRecorded: Story = {
       verb="Hear"
       lang="en-GB"
     />
+  ),
+};
+
+/** `SayPicture`: the big picture of a listening round is itself the button that says it again (here just the sound, as often as it is pressed); with no speech it is the picture alone. */
+export const SayItFromThePicture: Story = {
+  render: () => (
+    <SayPicture text="oo" parts={[{ text: "oo", clip: "voice/oo.wav" }]} verb="Hear" lang="en-GB" className="p-4">
+      <Volume2 aria-hidden className="size-24 text-primary" />
+    </SayPicture>
   ),
 };
