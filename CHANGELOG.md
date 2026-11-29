@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29 (FractionShape)
+**`FractionShape`: a shape cut into parts with some shaded** (branch `claude/project-thread-buqv4i`, after #438). Flashtap's owner asked for halves and quarters of shapes before quarter past and quarter to; Year 1 names a half and a quarter of a shape. No dependency added.
+
+- `src/components/fraction-shape.tsx` (**new**): `FractionShape` (circle, square, rectangle or triangle; 1 to 8 parts; cut in strips, rows, a grid of four, corner to corner, or unequal parts; the first `shaded` parts or the ones listed), `fractionParts` (the parts as SVG paths, equal in area unless `unequal`) and `fractionWords` ("one half", "three quarters").
+- `src/index.ts`: the new exports. `README.md`: a Fractions row.
+- `stories/fraction-shape.stories.tsx`, `tests/unit/fraction-shape.test.tsx` (**new**): every shape cut every way; the tests check equal parts by their areas.
+- `tests/visual/baselines/`: 10 new baselines for the new stories, each looked at.
+
 ## 2026-11-29 (Clock: every face, digital clocks, SetClock)
 **`Clock`, with analogue and digital faces, `DigitalClock`, `SetClock`, and `ClockFace` built from parts** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for drawing the hands, digital times beside the clocks "and anything else related", then for "a configurable clock component with variety of face options - digital vs analogue, different hands and markings, swiss railway, all the classics". No dependency added.
 
