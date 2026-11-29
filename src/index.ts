@@ -800,3 +800,5 @@ export {
   type MarkPattern,
 } from "./components/markable-text";
 export { rangeBetween, countMarks, stepId } from "./lib/marks";
+/** An analogue clock showing one time; `clockWords` says a time as it is spoken ("quarter to four"). */
+export { ClockFace, clockWords, type ClockFaceProps, type ClockNumbers } from "./components/clock-face";

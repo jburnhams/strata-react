@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-29 (ClockFace)
+**An analogue clock for telling the time: `ClockFace` and `clockWords`** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for rounds on the time and clocks after days and months; England's key stage 1 asks for o'clock, half past, quarter past and to, then five minutes, so the clock is drawn here, for any app to use.
+
+- `src/components/clock-face.tsx` (**new**): `ClockFace`, an SVG clock in a 200-unit box that fills its width.
+  - It is an `img` named with the time in words, or with `label` when the time is the answer.
+  - The hands differ in length, width and colour: the hour hand is in the ink colour, the minute hand in the primary colour.
+  - The hour hand moves part way to the next number as the minutes pass.
+  - `numbers` draws all twelve, the quarters or none; `minuteMarks` draws the sixty small marks.
+  - Theme roles only, so dark mode needs nothing extra.
+- `clockWords(hours, minutes)`, in the same file: a time as UK English says it ("quarter to four", "twenty-five past ten", "seven minutes to four").
+- `src/index.ts`: `ClockFace`, `clockWords`, `ClockFaceProps`, `ClockNumbers`.
+- `stories/clock-face.stories.tsx` (**new**): o'clock, half past, quarter to, five minutes, quarters only, bare, and sizes.
+- `tests/unit/clock-face.test.tsx` (**new**): the words, the name, the hands' angles, the numbers and marks.
+- `tests/visual/baselines/`: the new stories, light and dark.
+- `README.md`: a "Telling the time" row.
+
 ## 2026-11-29 (ChoiceGrid and PlaceBoard: captions, hover speech, reading aloud)
 **Tiles a learner who cannot read can still use: a caption under the picture, a tile said on hover, the tiles read once in turn with each lit as it is said, and `ReadAlong` for a run with a gap** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for month tiles with their number and a picture of the season or a holiday, a day's number with its name, "for answers each could be spoken on mouse over. And once at the start in turn highlighting as spoken". Speaking stays the app's (it has its own recordings), so the grids take callbacks and a key, and the order and the once live in a hook.
 
