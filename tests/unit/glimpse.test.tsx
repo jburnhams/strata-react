@@ -161,6 +161,38 @@ describe("useCountdown", () => {
     expect(done).toHaveBeenCalledTimes(2);
   });
 
+  it("waits at 1 for a hold to end, whichever is later, and gives a hold up after holdAtMost", async () => {
+    const done = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ hold, run }) => useCountdown(true, 3, done, run, { hold, holdAtMost: 4000 }),
+      { initialProps: { hold: true, run: 1 } },
+    );
+    await tick(3000);
+    expect(result.current).toBe(1);
+    expect(done).not.toHaveBeenCalled();
+    rerender({ hold: false, run: 1 });
+    expect(done).toHaveBeenCalledTimes(1);
+    rerender({ hold: true, run: 1 }); // the next prompt, said after the end, comes and goes: no second call
+    rerender({ hold: false, run: 1 });
+    expect(done).toHaveBeenCalledTimes(1);
+    // a hold that ends before the count does not shorten it
+    rerender({ hold: true, run: 2 });
+    await tick(1000);
+    rerender({ hold: false, run: 2 });
+    await tick(1000);
+    expect(done).toHaveBeenCalledTimes(1);
+    await tick(1000);
+    expect(done).toHaveBeenCalledTimes(2);
+    // a hold that never ends
+    rerender({ hold: true, run: 3 });
+    await tick(3000);
+    expect(result.current).toBe(1);
+    await tick(3999);
+    expect(done).toHaveBeenCalledTimes(2);
+    await tick(1);
+    expect(done).toHaveBeenCalledTimes(3);
+  });
+
   it("does not count 0 seconds", () => {
     const done = vi.fn();
     const { result } = renderHook(() => useCountdown(true, 0, done));

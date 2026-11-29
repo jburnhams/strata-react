@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { cleanup, screen, render, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, screen, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useLocation } from "react-router";
@@ -17,9 +17,11 @@ import {
   fetchJson,
   canSay,
   pickVoice,
+  isSpeaking,
   speak,
   stopSpeaking,
   textOf,
+  useSpeaking,
   useSearchParam,
   withBase,
 } from "../../src";
@@ -374,6 +376,30 @@ describe("recorded speech (#310)", () => {
       speak(parts);
       stopSpeaking();
       expect(speech.said.at(-1)!.cancelled).toBe(true);
+    } finally {
+      speech.uninstall();
+    }
+  });
+
+  it("says whether anything is being said, through every part, and a cut-off prompt does not end the next one", () => {
+    const speech = installFakeSpeech();
+    try {
+      const { result } = renderHook(() => useSpeaking());
+      expect(result.current).toBe(false);
+      act(() => void speak(parts));
+      expect(result.current).toBe(true);
+      act(() => speech.finish());
+      expect(isSpeaking()).toBe(true); // between the two clips
+      act(() => speech.finish());
+      expect(result.current).toBe(false);
+      act(() => void speak("Yes!"));
+      act(() => void speak("That's the cat.")); // cancels "Yes!", whose onerror ends its own turn only
+      expect(result.current).toBe(true);
+      act(() => speech.finish());
+      expect(result.current).toBe(false);
+      act(() => void speak(parts));
+      act(() => stopSpeaking());
+      expect(result.current).toBe(false);
     } finally {
       speech.uninstall();
     }
