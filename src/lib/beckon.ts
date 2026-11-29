@@ -80,3 +80,17 @@ export function pictureInTile(content: unknown): { fontSize: string } {
     ? { fontSize: TILE }
     : { fontSize: `min(var(--type-picture-size, 4.5rem), 75cqi, ${Math.round((WORD_SHARE / n) * 10) / 10}cqi)` };
 }
+
+// A caption under a tile's picture (Flashtap's month tiles, 2026-11-29: "12 December" under a Christmas tree, and a
+// day's number under its name, for a learner who cannot read the name yet): the body step (drawn `type-body`), made
+// smaller by its length so "12 September" fits across a 96px tile on one line.
+const CAPTION = "var(--type-body-size, 1rem)";
+const CAPTION_SHARE = 160;
+
+/** A caption's size in its tile: the body step, or smaller for a long caption so it fits across the tile on one line. */
+export function captionInTile(content: unknown): { fontSize: string } {
+  const n = typeof content === "string" ? [...letters.segment(content)].length : 0;
+  return n <= 8
+    ? { fontSize: `min(${CAPTION}, 20cqi)` }
+    : { fontSize: `min(${CAPTION}, ${Math.round((CAPTION_SHARE / n) * 10) / 10}cqi)` };
+}

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { GridList, GridListItem } from "react-aria-components";
-import { pictureInTile, useBeckon } from "../lib/beckon";
+import { captionInTile, pictureInTile, useBeckon } from "../lib/beckon";
 import { cn } from "../lib/utils";
 import { Status } from "./status";
 
@@ -47,6 +47,15 @@ import { Status } from "./status";
 // The tile is a size container and its picture is capped at 75% of it (`pictureInTile`), so an app that grows the
 // picture step with the screen (as Flashtap does once tiles stretch) never pushes a picture out of a small tile; a
 // picture that is a word ("Wednesday") is made smaller by its length, so the whole word fits across.
+//
+// For a learner who cannot read a tile's word yet (Flashtap's owner, 2026-11-29: day and month names, "speaking them
+// means reading not needed"): `renderCaption` puts a line under the picture ("12 December" under a tree), `onHover`
+// lets the app say a tile's word when a mouse comes over it (a touch presses, and the app already says what was
+// pressed), and `reading` lights the tile being read aloud, so a round can read its tiles once in turn
+// (`useReadAloud`) with the eye led to each as it is said. The light is the beckon's border plus a ring, held still
+// (a highlight that waits on speech, not motion), and beckoning waits until the reading is over. Hover is the
+// pointer's own `pointerenter`, not React Aria's `onHoverStart`, which a disabled tile never gets: a tile already
+// tried can still be heard.
 
 /** Where a tile stands in the round: not yet tried, tried and wrong, tried and right, or shown as the answer after the tries ran out. */
 export type ChoiceState = "open" | "wrong" | "right" | "answer" | "picked";
@@ -86,6 +95,12 @@ export type ChoiceGridProps<T> = {
   beckon?: boolean;
   /** Time between pulses while `beckon`; default 1600. */
   beckonMs?: number;
+  /** A line under the picture, for a learner who cannot read the picture's word yet ("12 December" under a Christmas tree, "1" under Monday). Fitted to the tile. Default: none. */
+  renderCaption?: (item: T) => React.ReactNode;
+  /** The pointer came over a tile (a mouse or pen, never a touch, which presses instead): say its word, so a tile can be heard before it is chosen. */
+  onHover?: (item: T) => void;
+  /** The key of the tile being read aloud now (`useReadAloud`): drawn lit, and nothing beckons while it is set. */
+  reading?: string | null;
   className?: string;
 };
 
@@ -107,12 +122,19 @@ export function ChoiceGrid<T>({
   stretch = false,
   beckon = false,
   beckonMs = 1600,
+  renderCaption,
+  onHover,
+  reading = null,
   className,
 }: ChoiceGridProps<T>) {
   const byKey = new Map(items.map((item) => [itemKey(item), item]));
   const over = items.some((item) => closed(state(item)));
   const disabledKeys = items.filter((item) => over || state(item) !== "open").map(itemKey);
-  const lit = useBeckon(beckon && !over, items.filter((item) => state(item) === "open").map(itemKey), beckonMs);
+  const lit = useBeckon(
+    beckon && !over && reading === null,
+    items.filter((item) => state(item) === "open").map(itemKey),
+    beckonMs,
+  );
 
   return (
     <GridList
@@ -139,10 +161,14 @@ export function ChoiceGrid<T>({
             aria-label={mark ? `${itemLabel(item)}, ${mark.toLowerCase()}` : itemLabel(item)}
             data-choice={s}
             data-beckon={key === lit?.key || undefined}
+            data-reading={key === reading || undefined}
+            // Pointer events, not React Aria's hover: a tile already answered is disabled, and its word can still be heard.
+            onPointerEnter={onHover && ((e) => e.pointerType !== "touch" && onHover(item))}
             className={cn(
               "@container flex aspect-square min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-overlay border-2 border-border bg-card p-2 text-card-foreground select-none outline-offset-2 transition-state press",
               "hover:border-primary disabled:cursor-default disabled:hover:border-border",
               key === lit?.key && cn(lit.className, "border-primary"),
+              key === reading && "border-primary ring-4 ring-primary",
               (s === "right" || s === "answer") &&
                 "border-4 border-success bg-success-subtle disabled:hover:border-success",
               s === "picked" && "border-4 border-primary bg-surface-sunken disabled:hover:border-primary",
@@ -160,6 +186,20 @@ export function ChoiceGrid<T>({
                 </span>
               );
             })()}
+            {renderCaption &&
+              (() => {
+                const caption = renderCaption(item);
+                return (
+                  <span
+                    aria-hidden
+                    data-caption
+                    className={cn("type-body max-w-full truncate font-medium", s === "wrong" && "opacity-40")}
+                    style={captionInTile(caption)}
+                  >
+                    {caption}
+                  </span>
+                );
+              })()}
             {mark && (
               <Status tone={s === "wrong" || s === "picked" ? "neutral" : "success"} className="max-w-full truncate">
                 {mark}

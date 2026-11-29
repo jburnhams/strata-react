@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-29 (ChoiceGrid and PlaceBoard: captions, hover speech, reading aloud)
+**Tiles a learner who cannot read can still use: a caption under the picture, a tile said on hover, the tiles read once in turn with each lit as it is said, and `ReadAlong` for a run with a gap** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for month tiles with their number and a picture of the season or a holiday, a day's number with its name, "for answers each could be spoken on mouse over. And once at the start in turn highlighting as spoken". Speaking stays the app's (it has its own recordings), so the grids take callbacks and a key, and the order and the once live in a hook.
+
+- `src/lib/read-aloud.ts` (**new**): `useReadAloud({ keys, say, gapMs })` gives `reading`, `start` and `stop`. It reads the keys in order, moving on when the app's `say` calls its `done` (a short gap between), once per set of keys: after `stop` (or a full read) `start` does nothing until the keys change, because a tap cuts the speech off and the cut-off prompt or tile still calls its `done`, which would otherwise start the reading again over the tap's words. A `done` from an old run is ignored.
+- `src/lib/beckon.ts`: `captionInTile`, the caption's size: the body step, made smaller past eight letters so "12 September" fits a 96px tile on one line.
+- `src/components/choice-grid.tsx`: `renderCaption`, `onHover` (the pointer's `pointerenter`, touch left out; not React Aria's hover, which a disabled tile never gets, so a tried tile can still be heard) and `reading` (the tile drawn with the primary border and a ring, `data-reading`; beckoning waits while it is set). Opening comment says why.
+- `src/components/place-board.tsx`: the same for pieces (`renderCaption`, `onHover`, `reading`), and `onHoverPlace` for a place's name; the dragged copy keeps its caption, stacked under its picture as on the piece (Codex on #429: the copy was a row, so the caption sat beside the picture and was cut).
+- `src/components/read-along.tsx` (**new**): `ReadAlong`, a run such as Missing number's "4 5 ? 7 8" said a part at a time (the owner: "read out as part of question, highlighted in turn with 'missing' said out loud for question mark and then the question mark remains highlighted and pulsing after"). It only draws: `reading` lights the part being said (the primary ring on the accent tint), `target` leaves the gap lit and pulsing once nothing is being said, and `onPress` makes the run a button to hear again. The app reads it with the same `useReadAloud` as its tiles, so one reading runs on from the run to the answers.
+- `src/styles/strata.bare.css`: `beckon-loop`, the beckon's swell repeated (at rest between swells and in a screenshot; collapsed under reduced motion).
+- `src/index.ts`: `useReadAloud`, `ReadAloud`, `ReadAloudOptions`, `ReadAlong`, `ReadAlongPart`, `ReadAlongProps`.
+- `stories/read-along.stories.tsx` (**new**): `Quiet`, `Reading`, `Target`, `Days`. `tests/unit/read-along.test.tsx` (**new**): named as said, the lit part, the target only once nothing is said, the press.
+- `stories/choice-grid.stories.tsx`: `Captions`, `CaptionsPhone` (months as season icons with "12 December" under them), `Reading`. `stories/place-board.stories.tsx`: `Reading` (days with their number, one placed, one lit).
+- `tests/unit/read-aloud.test.tsx` (**new**): reads in turn lighting each, once only after a stop and a late `done`, stops when a tile cannot be said, a new set reads again; captions and hover (mouse yes, touch no) on both grids, places on hover, the lit piece.
+- `README.md`: the ChoiceGrid, PlaceBoard and Speech rows.
+
 ## 2026-11-29 (RangeSlider and Concealed, for the filecat web app)
 **`RangeSlider` and `Concealed` (+ `useRevealed`): a two-thumb range, and a picture covered until chosen** (branch `filecat-components`). Jonathan, on building strata-filecat's browse screens: "make full use of strata react and create and update new components there as needed". Two gaps showed up: a filter by a range of a score (the `Slider` has one thumb) and sensitive pictures that stay covered until a person shows them.
 
