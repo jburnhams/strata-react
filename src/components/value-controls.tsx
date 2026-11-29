@@ -477,8 +477,10 @@ export function Slider({
 export type RangeSliderProps = RangeProps & {
   /** [lowest, highest] chosen, `min <= low <= high <= max`. */
   value: readonly [number, number];
-  /** Receives the new pair, ordered: the thumbs cannot cross. */
+  /** Receives the new pair, ordered: the thumbs cannot cross. Called on every step of a drag. */
   onChange: (value: [number, number]) => void;
+  /** Called once when a drag or key press ends, with the final pair: the place to start a request or write the URL, instead of doing it on every step. */
+  onChangeEnd?: (value: [number, number]) => void;
   /** Both limits are required, as for `Slider`. */
   min: number;
   max: number;
@@ -503,6 +505,7 @@ export type RangeSliderProps = RangeProps & {
 export function RangeSlider({
   value,
   onChange,
+  onChangeEnd,
   min,
   max,
   step = 1,
@@ -526,6 +529,13 @@ export function RangeSlider({
           const [lo, hi] = v as number[];
           onChange([lo, hi]);
         }}
+        onChangeEnd={
+          onChangeEnd &&
+          ((v) => {
+            const [lo, hi] = v as number[];
+            onChangeEnd([lo, hi]);
+          })
+        }
         minValue={min}
         maxValue={max}
         step={step}

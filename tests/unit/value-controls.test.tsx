@@ -493,4 +493,15 @@ describe("RangeSlider", () => {
     expect(lo).toBeLessThanOrEqual(hi);
     expect(screen.getByText("20% – 60%")).toBeInTheDocument();
   });
+
+  it("tells onChangeEnd once when the change ends, not on every step", () => {
+    const end = vi.fn();
+    render(<RangeSlider aria-label="Size" value={[20, 60]} onChange={() => {}} onChangeEnd={end} min={0} max={100} />);
+    const low = screen.getByRole("slider", { name: "Lowest Size" });
+    low.focus();
+    fireEvent.keyDown(low, { key: "ArrowRight" });
+    fireEvent.keyUp(low, { key: "ArrowRight" });
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(end.mock.calls[0][0]).toHaveLength(2);
+  });
 });
