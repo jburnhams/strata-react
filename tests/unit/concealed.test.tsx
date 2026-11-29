@@ -26,7 +26,7 @@ describe("Concealed", () => {
 
   it("asks to reveal, and once revealed offers Hide", () => {
     const spy = vi.fn();
-    const { rerender } = draw({ onRevealedChange: spy });
+    const { rerender, container } = draw({ onRevealedChange: spy });
     fireEvent.click(screen.getByRole("button", { name: "Show IMG_0412.jpg" }));
     expect(spy).toHaveBeenCalledWith(true);
     rerender(
@@ -34,7 +34,8 @@ describe("Concealed", () => {
         <img alt="IMG_0412.jpg" src="/real.jpg" />
       </Concealed>,
     );
-    expect(screen.getByText("Shown. Sensitive: 0.93")).toBeInTheDocument();
+    expect(screen.getByText("Sensitive: 0.93")).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveAttribute("data-concealed", "revealed");
     fireEvent.click(screen.getByRole("button", { name: "Hide IMG_0412.jpg" }));
     expect(spy).toHaveBeenLastCalledWith(false);
   });

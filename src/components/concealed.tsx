@@ -54,7 +54,7 @@ export function Concealed({
     <div className={cn("relative", className)} data-concealed={revealed ? "revealed" : "covered"}>
       {children}
       <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-background/85 px-2 py-1">
-        <span className="min-w-0 truncate type-caption text-foreground">{revealed ? `Shown. ${reason}` : reason}</span>
+        <span className="min-w-0 truncate type-caption text-foreground">{reason}</span>
         <IconButton
           icon={Icon}
           size="sm"
