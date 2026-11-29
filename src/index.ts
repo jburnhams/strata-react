@@ -111,9 +111,11 @@ export {
 export {
   NumberField,
   Slider,
+  RangeSlider,
   ColorField,
   type NumberFieldProps,
   type SliderProps,
+  type RangeSliderProps,
   type ColorFieldProps,
   type RangeProps,
 } from "./components/value-controls";
@@ -155,6 +157,7 @@ export {
 } from "./components/workflow-steps";
 export { JobsTable, type JobsTableProps, type JobRow } from "./components/jobs-table";
 export { ScheduleTable, type ScheduleTableProps, type ScheduleRow } from "./components/schedule-table";
+export { Concealed, useRevealed, type ConcealedProps, type Revealed } from "./components/concealed";
 export { Thumbnail, ThumbnailSkeleton, type ThumbnailProps, type AspectRatio } from "./components/thumbnail";
 export { FilmStrip, pickEvenly, frameAt, type FilmStripProps, type FilmFrame } from "./components/film-strip";
 export {
