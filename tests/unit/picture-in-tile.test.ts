@@ -19,6 +19,11 @@ describe("pictureInTile", () => {
     expect(pictureInTile("police car").fontSize).toContain("14cqi");
   });
 
+  it("fits a time in words, typographic apostrophe and all, as a word", () => {
+    expect(pictureInTile("two o’clock")).toEqual(pictureInTile("two o'clock"));
+    expect(pictureInTile("two o’clock").fontSize).toContain("12.7cqi");
+  });
+
   it("counts letters as they are seen, not as code units", () => {
     expect(pictureInTile("café")).toEqual(pictureInTile("cafe"));
   });

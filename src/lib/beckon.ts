@@ -63,8 +63,9 @@ export function useBeckon(on: boolean, open: readonly string[], ms: number): Bec
 
 const TILE = "min(var(--type-picture-size, 4.5rem), 75cqi)";
 // A word drawn as a picture (Flashtap's day and month names, 2026-11-29: "Wednesday" at the picture step ran out of
-// its tile on both sides): letters only, so a row of emoji or a numeral keeps the picture step.
-const WORD = /^\p{L}[\p{L}\p{M}' -]*$/u;
+// its tile on both sides): letters only, so a row of emoji or a numeral keeps the picture step. A typographic
+// apostrophe counts as a straight one does ("two o’clock" was drawn at the picture step and ran out of its tile).
+const WORD = /^\p{L}[\p{L}\p{M}'’ -]*$/u;
 // About 0.55em a letter in the default faces: a word of n letters at 140/n cqi takes about three quarters of the tile.
 const WORD_SHARE = 140;
 const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
