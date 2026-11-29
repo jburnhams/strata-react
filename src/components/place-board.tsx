@@ -72,7 +72,7 @@ import { Status } from "./status";
 //
 // Sizes are for small fingers, as `ChoiceGrid`: pieces at least 96px square (a place holds several,
 // so they are a step smaller than a choice tile but twice the 44px minimum; 72px once placed), places
-// at least 160px wide with a 120px target. Pictures use `type-picture`.
+// at least 160px wide with a 120px target. Pictures use `type-picture`; a word is made smaller by its length to fit.
 
 /** A place after the app has checked the arrangement: not checked, or right or wrong. */
 export type PlaceState = "open" | "right" | "wrong";
@@ -288,11 +288,18 @@ export function PlaceBoard<P, S>({
       "selected:border-info selected:bg-info-subtle selected:ring-4 selected:ring-info",
       key === lit?.key && cn(lit.className, "border-primary"),
     );
-  const picture = (p: P, placed: boolean) => (
-    <span aria-hidden className="type-picture" style={placed ? { ...placedPicture, ...pictureInTile } : pictureInTile}>
-      {renderPiece(p)}
-    </span>
-  );
+  const picture = (p: P, placed: boolean) => {
+    const drawn = renderPiece(p);
+    return (
+      <span
+        aria-hidden
+        className="type-picture"
+        style={placed ? { ...placedPicture, ...pictureInTile(drawn) } : pictureInTile(drawn)}
+      >
+        {drawn}
+      </span>
+    );
+  };
 
   const piece = (p: P, placed: boolean) => {
     const key = pieceKey(p);

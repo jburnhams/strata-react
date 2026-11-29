@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29 (ChoiceGrid and PlaceBoard: a word fits its tile)
+**A picture that is a word is made smaller by its length, so the whole word fits across its tile** (branch `claude/project-thread-buqv4i`). Flashtap's new day and month rounds draw the names as tile pictures; at the picture step "Wednesday" ran out of its tile on both sides and over its neighbours. An emoji, a numeral, a two-letter sound or a drawn node keeps the picture step as before.
+
+- `src/lib/beckon.ts`: `pictureInTile` is now a function of what is drawn: a string of letters (`\p{L}`, with spaces, apostrophes and hyphens) of three letters or more gets `min(step, 75cqi, 140/n cqi)`, letters counted as graphemes (`Intl.Segmenter`); anything else the same `min(step, 75cqi)` as before.
+- `src/components/choice-grid.tsx`, `src/components/place-board.tsx`: pass the drawn picture to it; their opening comments say so.
+- `stories/choice-grid.stories.tsx`: `Words`, `WordsPhone`. `stories/place-board.stories.tsx`: `Words`, `WordsPhone`. Baselines: the eight new shots; nothing else moved. (`actions-conversation--with-pictures--*` differs here on `main` too, before this change, with the same Chromium as the baselines; not touched.)
+- `tests/unit/picture-in-tile.test.ts` (**new**): the step kept for emoji, numerals, short letters and nodes; smaller the longer the word; letters counted as seen.
+
 ## 2026-11-28 (PlaceBoard: Check waits for every piece)
 **`PlaceBoard` `check.untilPlaced`: the Check is greyed out until the pile is empty** (branch `claude/project-thread-ykwfvs`). Flashtap's owner: "where a set number of answers are needed (ie match each X to their Y) then grey out the check button until all are done. Only show the check button as green and enabled from the start where the number of matches / clicks is unknown / part of the challenge." The board already knows where every piece is, so the rule is an option on its check rather than a count each app keeps. Off by default: a basket (give a number, pick out the ones that belong) keeps its Check ready from the start. No dependency added.
 
