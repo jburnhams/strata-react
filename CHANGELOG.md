@@ -15,6 +15,14 @@
 - `tests/unit/read-aloud.test.tsx` (**new**): reads in turn lighting each, once only after a stop and a late `done`, stops when a tile cannot be said, a new set reads again; captions and hover (mouse yes, touch no) on both grids, places on hover, the lit piece.
 - `README.md`: the ChoiceGrid, PlaceBoard and Speech rows.
 
+## 2026-11-29 (RangeSlider and Concealed, for the filecat web app)
+**`RangeSlider` and `Concealed` (+ `useRevealed`): a two-thumb range, and a picture covered until chosen** (branch `filecat-components`). Jonathan, on building strata-filecat's browse screens: "make full use of strata react and create and update new components there as needed". Two gaps showed up: a filter by a range of a score (the `Slider` has one thumb) and sensitive pictures that stay covered until a person shows them.
+
+- `src/components/value-controls.tsx`: **new** `RangeSlider`, React Aria's slider with two `SliderThumb`s (it already keeps them from crossing), our track with the part between the thumbs filled, the pair printed beside it ("0.50 – 1.00"), and each thumb named (`thumbLabels`, default "Lowest" and "Highest"; React Aria reads a thumb's label followed by the slider's, so "At least Score"). Opening comment says why it is not a stretched `Slider`.
+- `src/components/concealed.tsx`: **new** `Concealed` (`concealed`, required `reason` and `label`, `revealed`, `onRevealedChange`): the reason in words and a Show / Hide button named for the item over the app's picture, which the *server* blurs until asked, so nothing depends on a CSS blur; an item that is not concealed is its children alone. `useRevealed()`: which items are shown and a show-all switch, for this visit only.
+- `src/index.ts`, `README.md`: exports and component-table rows.
+- Tests: `tests/unit/value-controls.test.tsx` (RangeSlider: names, values, the pair, no crossing), `tests/unit/concealed.test.tsx` **new**. Stories: `Form/Value controls` (`RangeSliders`), `stories/concealed.stories.tsx` **new**.
+
 ## 2026-11-29 (ChoiceGrid and PlaceBoard: a word fits its tile)
 **A picture that is a word is made smaller by its length, so the whole word fits across its tile** (branch `claude/project-thread-buqv4i`). Flashtap's new day and month rounds draw the names as tile pictures; at the picture step "Wednesday" ran out of its tile on both sides and over its neighbours. An emoji, a numeral, a two-letter sound or a drawn node keeps the picture step as before.
 
