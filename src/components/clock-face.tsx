@@ -9,6 +9,9 @@ import { cn } from "../lib/utils";
 // - The hands differ in two ways, not one: the hour hand short and thick in the ink colour, the minute hand long and
 //   thinner in the one primary colour. Telling them apart is the first thing a learner gets wrong, and colour alone
 //   fails a learner who cannot see it.
+// - The numbers sit near the rim and both hands stop inside them, so no hand ever covers a number (the first draft's
+//   minute hand ran over the 12 at every o'clock, the time a learner reads first). The minute hand is still half as
+//   long again as the hour hand.
 // - The hour hand moves between the numbers as the minutes pass (at half past three it is half way to 4), as on a
 //   real clock: a hand parked on the 3 at 3:45 teaches the wrong thing and makes "quarter to four" unreadable.
 // - The numbers are a difficulty a step can take away (`numbers`): all twelve, the four quarters, or none, with the
@@ -103,7 +106,7 @@ export function ClockFace({ hours, minutes, label, numbers = "all", minuteMarks 
   const marks = Array.from({ length: minuteMarks ? 60 : 12 }, (_, i) => (minuteMarks ? i : i * 5));
   const hand = (deg: number, length: number) => {
     const tip = at(deg, length);
-    const tail = at(deg + 180, 12);
+    const tail = at(deg + 180, 10);
     return { x1: tail.x, y1: tail.y, x2: tip.x, y2: tip.y };
   };
   return (
@@ -116,8 +119,8 @@ export function ClockFace({ hours, minutes, label, numbers = "all", minuteMarks 
       <circle cx={C} cy={C} r={94} strokeWidth={6} className="fill-card stroke-border" />
       {marks.map((i) => {
         const hourMark = i % 5 === 0;
-        const outer = at(i * 6, 88);
-        const inner = at(i * 6, hourMark ? 78 : 83);
+        const outer = at(i * 6, 89);
+        const inner = at(i * 6, hourMark ? 82 : 86);
         return (
           <line
             key={i}
@@ -135,7 +138,7 @@ export function ClockFace({ hours, minutes, label, numbers = "all", minuteMarks 
       {Array.from({ length: 12 }, (_, i) => i + 1)
         .filter(shown)
         .map((n) => {
-          const p = at(n * 30, 64);
+          const p = at(n * 30, 70);
           return (
             <text
               key={n}
@@ -143,7 +146,7 @@ export function ClockFace({ hours, minutes, label, numbers = "all", minuteMarks 
               y={p.y}
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize={22}
+              fontSize={20}
               className="fill-foreground font-semibold tabular-nums"
             >
               {n}
@@ -153,7 +156,7 @@ export function ClockFace({ hours, minutes, label, numbers = "all", minuteMarks 
       <line
         data-hand="hour"
         data-angle={hourAngle}
-        {...hand(hourAngle, 48)}
+        {...hand(hourAngle, 38)}
         strokeWidth={9}
         strokeLinecap="round"
         className="stroke-foreground"
@@ -161,7 +164,7 @@ export function ClockFace({ hours, minutes, label, numbers = "all", minuteMarks 
       <line
         data-hand="minute"
         data-angle={minuteAngle}
-        {...hand(minuteAngle, 76)}
+        {...hand(minuteAngle, 58)}
         strokeWidth={5}
         strokeLinecap="round"
         className="stroke-primary"

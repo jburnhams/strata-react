@@ -7,10 +7,12 @@
   - It is an `img` named with the time in words, or with `label` when the time is the answer.
   - The hands differ in length, width and colour: the hour hand is in the ink colour, the minute hand in the primary colour.
   - The hour hand moves part way to the next number as the minutes pass.
+  - The numbers sit near the rim and both hands stop inside them, so no hand covers a number.
   - `numbers` draws all twelve, the quarters or none; `minuteMarks` draws the sixty small marks.
   - Theme roles only, so dark mode needs nothing extra.
 - `clockWords(hours, minutes)`, in the same file: a time as UK English says it ("quarter to four", "twenty-five past ten", "seven minutes to four").
 - `src/index.ts`: `ClockFace`, `clockWords`, `ClockFaceProps`, `ClockNumbers`.
+- `src/lib/beckon.ts`: `pictureInTile` treats a typographic apostrophe as part of a word, as it already did a straight one. Before this, "two o’clock" on a tile was drawn at the picture step and ran out of the tile (Flashtap's What time tiles); `tests/unit/picture-in-tile.test.ts` covers it.
 - `stories/clock-face.stories.tsx` (**new**): o'clock, half past, quarter to, five minutes, quarters only, bare, and sizes.
 - `tests/unit/clock-face.test.tsx` (**new**): the words, the name, the hands' angles, the numbers and marks.
 - `tests/visual/baselines/`: the new stories, light and dark.
