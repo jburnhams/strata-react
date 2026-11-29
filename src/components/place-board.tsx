@@ -2,7 +2,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
 import { Button as AriaButton, ToggleButton } from "react-aria-components";
-import { pictureInTile, useBeckon } from "../lib/beckon";
+import { captionInTile, pictureInTile, useBeckon } from "../lib/beckon";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Status } from "./status";
@@ -73,6 +73,10 @@ import { Status } from "./status";
 // Sizes are for small fingers, as `ChoiceGrid`: pieces at least 96px square (a place holds several,
 // so they are a step smaller than a choice tile but twice the 44px minimum; 72px once placed), places
 // at least 160px wide with a 120px target. Pictures use `type-picture`; a word is made smaller by its length to fit.
+//
+// For a learner who cannot read a piece's word yet (the owner, 2026-11-29), as on ChoiceGrid: `renderCaption` puts a
+// line under each piece's picture, `onHover` and `onHoverPlace` let the app say a piece's word or a place's name when
+// a mouse comes over it, and `reading` lights the piece being read aloud (`useReadAloud`), with beckoning paused.
 
 /** A place after the app has checked the arrangement: not checked, or right or wrong. */
 export type PlaceState = "open" | "right" | "wrong";
@@ -118,6 +122,14 @@ export type PlaceBoardProps<P, S> = {
    * `untilPlaced`: greyed out and inert until no piece is left in the pile, for a round with a set number of answers (match each to its pair, put all in order), where checking half an answer only teaches that the button does nothing. Leave it off where how many to place is the challenge (give a number, pick out the ones that belong), so the Check is ready from the start.
    */
   check?: { label: string; onCheck: () => void; disabled?: boolean; untilPlaced?: boolean };
+  /** A line under a piece's picture, for a learner who cannot read its word yet ("1" under Monday). Fitted to the piece. Default: none. */
+  renderCaption?: (piece: P) => React.ReactNode;
+  /** The pointer came over a piece (a mouse or pen, never a touch): say its word, so it can be heard before it is moved. */
+  onHover?: (piece: P) => void;
+  /** The pointer came over a place: say its name ("second"). */
+  onHoverPlace?: (place: S) => void;
+  /** The key of the piece being read aloud now (`useReadAloud`): drawn lit, and nothing beckons while it is set. */
+  reading?: string | null;
   className?: string;
 };
 
@@ -149,6 +161,10 @@ export function PlaceBoard<P, S>({
   beckonMs = 1600,
   check,
   limit,
+  renderCaption,
+  onHover,
+  onHoverPlace,
+  reading = null,
   className,
 }: PlaceBoardProps<P, S>) {
   const fill = stretch ? "auto-fit" : "auto-fill";
@@ -174,7 +190,7 @@ export function PlaceBoard<P, S>({
   const heldAt = held === undefined ? null : where(held);
   // Only the pile beckons, and only while nothing is in hand: once a piece is picked up, the places are what to press.
   const lit = useBeckon(
-    beckon && !locked && held === undefined,
+    beckon && !locked && held === undefined && reading === null,
     pieces.filter((p) => where(p) === null).map(pieceKey),
     beckonMs,
   );
@@ -287,6 +303,7 @@ export function PlaceBoard<P, S>({
       "hover:border-primary disabled:cursor-default disabled:hover:border-border",
       "selected:border-info selected:bg-info-subtle selected:ring-4 selected:ring-info",
       key === lit?.key && cn(lit.className, "border-primary"),
+      key === reading && "border-primary ring-4 ring-primary",
     );
   const picture = (p: P, placed: boolean) => {
     const drawn = renderPiece(p);
@@ -299,6 +316,19 @@ export function PlaceBoard<P, S>({
         {drawn}
       </span>
     );
+  };
+  const caption = (p: P) => {
+    if (!renderCaption) return null;
+    const text = renderCaption(p);
+    return (
+      <span aria-hidden data-caption className="type-body max-w-full truncate font-medium" style={captionInTile(text)}>
+        {text}
+      </span>
+    );
+  };
+  // The pointer's own enter, not React Aria's hover: a place is disabled while nothing is held, and is heard all the same.
+  const hover = (say: () => void) => (e: React.PointerEvent) => {
+    if (e.pointerType !== "touch") say();
   };
 
   const piece = (p: P, placed: boolean) => {
@@ -318,6 +348,7 @@ export function PlaceBoard<P, S>({
           className={cn(pieceClass(key), "group", isHeld && "border-info bg-info-subtle ring-4 ring-info")}
         >
           {picture(p, placed)}
+          {caption(p)}
           {placed && !locked && (
             // The way out, drawn on hover and keyboard focus: the name already says it, so it is hidden from a reader.
             <span
@@ -343,6 +374,7 @@ export function PlaceBoard<P, S>({
           className={pieceClass(key)}
         >
           {picture(p, placed)}
+          {caption(p)}
           {isHeld && (
             // Over the foot of the piece, not under its picture: a word in the flow made the held piece taller and
             // pushed every place down while it was held.
@@ -359,6 +391,8 @@ export function PlaceBoard<P, S>({
         key={key}
         data-piece={key}
         onPointerDownCapture={press(key)}
+        onPointerEnter={onHover && hover(() => onHover(p))}
+        data-reading={key === reading || undefined}
         onDragStart={(e) => e.preventDefault()}
         className={cn("grid min-w-0 items-start", !locked && "touch-none", drag?.key === key && "opacity-30")}
       >
@@ -424,6 +458,7 @@ export function PlaceBoard<P, S>({
               key={key}
               ref={zone(key)}
               data-place={state}
+              onPointerEnter={onHoverPlace && hover(() => onHoverPlace(s))}
               className={cn(
                 "grid min-w-0 content-start items-start gap-2 rounded-overlay border-2 border-dashed border-input p-2 transition-state",
                 takes && "border-solid border-info ring-4 ring-info",
@@ -504,6 +539,7 @@ export function PlaceBoard<P, S>({
                 style={{ left: drag.x - drag.w / 2, top: drag.y - drag.h / 2, width: drag.w, height: drag.h }}
               >
                 {picture(p, where(p) !== null)}
+                {caption(p)}
               </div>
             );
           })(),

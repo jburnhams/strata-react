@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
-import { Bird, Cat, Dog, Fish, type LucideIcon } from "lucide-react";
+import { Bird, Cat, Dog, Fish, Leaf, Snowflake, Sun, TreePine, type LucideIcon } from "lucide-react";
 import { ChoiceGrid, ChoiceGridSkeleton, type ChoiceState } from "../src";
 
 // A grid of large picture tiles for answering one question with a tap (Flashtap's rounds for
@@ -8,7 +8,7 @@ import { ChoiceGrid, ChoiceGridSkeleton, type ChoiceState } from "../src";
 // Flashtap draws emoji in a bundled emoji face; here the pictures are icons, so the screenshots
 // need no emoji font (a system one would differ by machine).
 
-type Choice = { id: string; picture: React.ReactNode; word: string };
+type Choice = { id: string; picture: React.ReactNode; word: string; caption?: string };
 const animal = (id: string, Icon: LucideIcon): Choice => ({
   id,
   picture: <Icon aria-hidden className="size-16" strokeWidth={1.5} />,
@@ -17,6 +17,21 @@ const animal = (id: string, Icon: LucideIcon): Choice => ({
 const animals: Choice[] = [animal("dog", Dog), animal("cat", Cat), animal("fish", Fish), animal("bird", Bird)];
 const numbers: Choice[] = [5, 3, 9, 2, 7, 1].map((n) => ({ id: `n${n}`, picture: String(n), word: String(n) }));
 const days: Choice[] = ["Monday", "Wednesday", "Saturday", "May"].map((d) => ({ id: d, picture: d, word: d }));
+// A month as a picture of its season with its number and name under it, for a learner who cannot read the name yet.
+const months: Choice[] = (
+  [
+    ["January", 1, Snowflake],
+    ["June", 6, Sun],
+    ["September", 9, Leaf],
+    ["December", 12, TreePine],
+  ] as const
+).map(([word, n, Icon]) => ({ ...animal(word, Icon), caption: `${n} ${word}` }));
+const numberedDays: Choice[] = ["Monday", "Tuesday", "Wednesday", "Thursday"].map((d, i) => ({
+  id: d,
+  picture: d,
+  word: d,
+  caption: String(i + 1),
+}));
 const marks = { wrong: "Not this one", right: "Right", answer: "This one" };
 
 function Round({
@@ -25,7 +40,9 @@ function Round({
   size,
   stretch,
   beckon,
+  reading,
 }: {
+  reading?: string;
   items?: Choice[];
   states?: Record<string, ChoiceState>;
   size?: "md" | "lg";
@@ -46,6 +63,8 @@ function Round({
       size={size}
       stretch={stretch}
       beckon={beckon}
+      renderCaption={items.some((c) => c.caption) ? (c) => c.caption : undefined}
+      reading={reading}
     />
   );
 }
@@ -98,6 +117,15 @@ export const Words: Story = { args: { items: days, size: "lg", states: { Monday:
 
 /** Words on a phone, where the tiles are smallest. */
 export const WordsPhone: Story = { tags: ["visual-phone"], args: { items: days, size: "lg" } };
+
+/** Captions for a learner who cannot read yet: each month a picture of its season with its number and name under it. */
+export const Captions: Story = { args: { items: months, size: "lg", states: { June: "wrong" } } };
+
+/** Captions on a phone: "12 December" and "9 September" made smaller to fit across the smallest tiles. */
+export const CaptionsPhone: Story = { tags: ["visual-phone"], args: { items: months, size: "lg" } };
+
+/** Reading the tiles aloud (`useReadAloud`): the one being said is lit with the primary border and ring; here day names with their number. */
+export const Reading: Story = { args: { items: numberedDays, size: "lg", reading: "Tuesday" } };
 
 /** Stretched to fill a wide screen: four tiles share the row instead of keeping to their minimum on its left. */
 export const Stretched: Story = { tags: ["visual-wide"], args: { stretch: true, size: "lg" } };

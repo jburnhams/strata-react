@@ -8,7 +8,7 @@ import { PlaceBoard, type PlaceState } from "../src";
 // owns where each piece is and checks it; these stories keep the placement in state and fix the
 // checked states. Icons and numerals rather than emoji, so the screenshots need no emoji font.
 
-type Piece = { id: string; picture: React.ReactNode; word: string };
+type Piece = { id: string; picture: React.ReactNode; word: string; caption?: string };
 type Place = { id: string; name: string; picture?: React.ReactNode };
 const icon = (Icon: LucideIcon) => <Icon aria-hidden className="size-12" strokeWidth={1.5} />;
 const numbers: Piece[] = [5, 2, 9, 4].map((n) => ({ id: `n${n}`, picture: String(n), word: String(n) }));
@@ -26,6 +26,12 @@ const sounds: Place[] = [
   { id: "f", name: "f", picture: "f" },
 ];
 const days: Piece[] = ["Thursday", "Sunday", "Wednesday", "Monday"].map((d) => ({ id: d, picture: d, word: d }));
+const numberedDays: Piece[] = [
+  ["Wednesday", 3],
+  ["Monday", 1],
+  ["Thursday", 4],
+  ["Tuesday", 2],
+].map(([d, n]) => ({ id: String(d), picture: d, word: String(d), caption: String(n) }));
 const marks = { held: "Picked up", right: "Right", wrong: "Not yet" };
 
 function Board({
@@ -38,7 +44,9 @@ function Board({
   locked,
   beckon,
   check = true,
+  reading,
 }: {
+  reading?: string;
   check?: boolean;
   beckon?: boolean;
   label?: string;
@@ -68,6 +76,8 @@ function Board({
       marks={marks}
       locked={locked}
       beckon={beckon}
+      renderCaption={pieces.some((p) => p.caption) ? (p) => p.caption : undefined}
+      reading={reading}
       // An order's slot holds one: a number put on another sends that one back to the pile.
       limit={places === order ? () => 1 : undefined}
       check={
@@ -97,6 +107,17 @@ export const Words: Story = {
 export const WordsPhone: Story = {
   tags: ["visual-phone"],
   args: { label: "Put the days in order", pileLabel: "Days", pieces: days },
+};
+
+/** Captions and reading aloud: each day with its number under it, Monday placed (its caption shrinks with it), and Tuesday lit while it is being said. */
+export const Reading: Story = {
+  args: {
+    label: "Put the days in order",
+    pileLabel: "Days",
+    pieces: numberedDays,
+    initial: { Monday: "first" },
+    reading: "Tuesday",
+  },
 };
 
 /** Partway: two numbers placed, each leaving a gap in the pile; one picked up (blue ring, tint and its word), and the places that take it ringed in the same blue. */

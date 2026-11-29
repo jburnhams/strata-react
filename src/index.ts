@@ -528,6 +528,8 @@ export {
   type Saying,
   type UseSpeechOptions,
 } from "./lib/speech";
+/** Reads a grid's tiles aloud once, one at a time, saying which is being read so ChoiceGrid or PlaceBoard can light it (`reading`). */
+export { useReadAloud, type ReadAloud, type ReadAloudOptions } from "./lib/read-aloud";
 export { SayAgain, SayPicture, type SayAgainProps, type SayPictureProps } from "./components/say-again";
 export {
   browserMicrophone,

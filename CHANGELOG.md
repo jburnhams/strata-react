@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-29 (ChoiceGrid and PlaceBoard: captions, hover speech, reading aloud)
+**Tiles a learner who cannot read can still use: a caption under the picture, a tile said on hover, and the tiles read once in turn with each lit as it is said** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for month tiles with their number and a picture of the season or a holiday, a day's number with its name, "for answers each could be spoken on mouse over. And once at the start in turn highlighting as spoken". Speaking stays the app's (it has its own recordings), so the grids take callbacks and a key, and the order and the once live in a hook.
+
+- `src/lib/read-aloud.ts` (**new**): `useReadAloud({ keys, say, gapMs })` gives `reading`, `start` and `stop`. It reads the keys in order, moving on when the app's `say` calls its `done` (a short gap between), once per set of keys: after `stop` (or a full read) `start` does nothing until the keys change, because a tap cuts the speech off and the cut-off prompt or tile still calls its `done`, which would otherwise start the reading again over the tap's words. A `done` from an old run is ignored.
+- `src/lib/beckon.ts`: `captionInTile`, the caption's size: the body step, made smaller past eight letters so "12 September" fits a 96px tile on one line.
+- `src/components/choice-grid.tsx`: `renderCaption`, `onHover` (the pointer's `pointerenter`, touch left out; not React Aria's hover, which a disabled tile never gets, so a tried tile can still be heard) and `reading` (the tile drawn with the primary border and a ring, `data-reading`; beckoning waits while it is set). Opening comment says why.
+- `src/components/place-board.tsx`: the same for pieces (`renderCaption`, `onHover`, `reading`), and `onHoverPlace` for a place's name; the dragged copy keeps its caption.
+- `src/index.ts`: `useReadAloud`, `ReadAloud`, `ReadAloudOptions`.
+- `stories/choice-grid.stories.tsx`: `Captions`, `CaptionsPhone` (months as season icons with "12 December" under them), `Reading`. `stories/place-board.stories.tsx`: `Reading` (days with their number, one placed, one lit).
+- `tests/unit/read-aloud.test.tsx` (**new**): reads in turn lighting each, once only after a stop and a late `done`, stops when a tile cannot be said, a new set reads again; captions and hover (mouse yes, touch no) on both grids, places on hover, the lit piece.
+- `README.md`: the ChoiceGrid, PlaceBoard and Speech rows.
+
 ## 2026-11-29 (ChoiceGrid and PlaceBoard: a word fits its tile)
 **A picture that is a word is made smaller by its length, so the whole word fits across its tile** (branch `claude/project-thread-buqv4i`). Flashtap's new day and month rounds draw the names as tile pictures; at the picture step "Wednesday" ran out of its tile on both sides and over its neighbours. An emoji, a numeral, a two-letter sound or a drawn node keeps the picture step as before.
 
