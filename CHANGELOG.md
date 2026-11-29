@@ -7,6 +7,15 @@
 - `src/components/concealed.tsx`: **new** `Concealed` (`concealed`, required `reason` and `label`, `revealed`, `onRevealedChange`): the reason in words and a Show / Hide button named for the item over the app's picture, which the *server* blurs until asked, so nothing depends on a CSS blur; an item that is not concealed is its children alone. `useRevealed()`: which items are shown and a show-all switch, for this visit only.
 - `src/index.ts`, `README.md`: exports and component-table rows.
 - Tests: `tests/unit/value-controls.test.tsx` (RangeSlider: names, values, the pair, no crossing), `tests/unit/concealed.test.tsx` **new**. Stories: `Form/Value controls` (`RangeSliders`), `stories/concealed.stories.tsx` **new**.
+
+## 2026-11-29 (ChoiceGrid and PlaceBoard: a word fits its tile)
+**A picture that is a word is made smaller by its length, so the whole word fits across its tile** (branch `claude/project-thread-buqv4i`). Flashtap's new day and month rounds draw the names as tile pictures; at the picture step "Wednesday" ran out of its tile on both sides and over its neighbours. An emoji, a numeral, a two-letter sound or a drawn node keeps the picture step as before.
+
+- `src/lib/beckon.ts`: `pictureInTile` is now a function of what is drawn: a string of letters (`\p{L}`, with spaces, apostrophes and hyphens) of three letters or more gets `min(step, 75cqi, 140/n cqi)`, letters counted as graphemes (`Intl.Segmenter`); anything else the same `min(step, 75cqi)` as before.
+- `src/components/choice-grid.tsx`, `src/components/place-board.tsx`: pass the drawn picture to it; their opening comments say so.
+- `stories/choice-grid.stories.tsx`: `Words`, `WordsPhone`. `stories/place-board.stories.tsx`: `Words`, `WordsPhone`. Baselines: the eight new shots; nothing else moved. (`actions-conversation--with-pictures--*` differs here on `main` too, before this change, with the same Chromium as the baselines; not touched.)
+- `tests/unit/picture-in-tile.test.ts` (**new**): the step kept for emoji, numerals, short letters and nodes; smaller the longer the word; letters counted as seen.
+
 ## 2026-11-29 (Drawing: vector marks over a picture)
 **Drawing tools as vector data with full history, and `Compare markup=` to draw over a comparison** (branch `claude/project-thread-wt9bqt`). Jonathan, for strata-scan's compare views: let a person give feedback by highlighting the parts with issues, built as general drawing tools in strata-react (pen, pencil, highlighter with colours, thicknesses, hardnesses, nibs, brushes, transparency) that output structured data with full history, so undos can be done and the marks can be captured and applied as vectors, not a bitmap; every drawn element selectable, movable, deletable, resizable and annotatable. strata-scan uses one preset (a thick, half see-through, bright marker) with Undo and a note box per mark. No dependency added.
 

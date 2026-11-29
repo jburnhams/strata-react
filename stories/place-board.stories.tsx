@@ -25,6 +25,7 @@ const sounds: Place[] = [
   { id: "d", name: "d", picture: "d" },
   { id: "f", name: "f", picture: "f" },
 ];
+const days: Piece[] = ["Thursday", "Sunday", "Wednesday", "Monday"].map((d) => ({ id: d, picture: d, word: d }));
 const marks = { held: "Picked up", right: "Right", wrong: "Not yet" };
 
 function Board({
@@ -86,6 +87,17 @@ type Story = StoryObj<typeof meta>;
 
 /** A new round: the pieces in the pile, the places waiting (named by their words), the big Check under them. Tap a number, then a place, or drag it there. */
 export const Order: Story = {};
+
+/** Words as pieces: each made smaller by its length, so a day's name fits its tile, in the pile and placed. */
+export const Words: Story = {
+  args: { label: "Put the days in order", pileLabel: "Days", pieces: days, initial: { Monday: "first" } },
+};
+
+/** Words on a phone. */
+export const WordsPhone: Story = {
+  tags: ["visual-phone"],
+  args: { label: "Put the days in order", pileLabel: "Days", pieces: days },
+};
 
 /** Partway: two numbers placed, each leaving a gap in the pile; one picked up (blue ring, tint and its word), and the places that take it ringed in the same blue. */
 export const Holding: Story = {
