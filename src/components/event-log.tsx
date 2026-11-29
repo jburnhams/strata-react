@@ -76,6 +76,19 @@ function formatPayload(payload: unknown): string {
   return JSON.stringify(payload, null, 2);
 }
 
+function EventBody({ payload, detail }: { payload?: unknown; detail?: React.ReactNode }) {
+  return (
+    <div className="grid min-w-0 gap-2">
+      {payload !== undefined && (
+        <pre className="overflow-x-auto rounded-control bg-muted p-2 font-mono type-body-sm text-foreground">
+          {formatPayload(payload)}
+        </pre>
+      )}
+      {detail}
+    </div>
+  );
+}
+
 function EventImages({ images }: { images: readonly EventLogImage[] }) {
   if (images.length === 0) return null;
   return (
@@ -142,17 +155,6 @@ export function EventLog({
           </div>
         );
 
-        const body = hasBody ? (
-          <div className="grid min-w-0 gap-2">
-            {entry.payload !== undefined && (
-              <pre className="overflow-x-auto rounded-control bg-muted p-2 font-mono type-body-sm text-foreground">
-                {formatPayload(entry.payload)}
-              </pre>
-            )}
-            {entry.detail}
-          </div>
-        ) : null;
-
         return (
           <li key={key} className="grid min-w-0 gap-2 border-b border-border py-3 last:border-b-0">
             {collapsible && hasBody ? (
@@ -162,15 +164,17 @@ export function EventLog({
                   open={expanded.isOpen(key)}
                   onOpenChange={(open) => expanded.setOpen(key, open)}
                 >
-                  {body}
+                  <EventBody payload={entry.payload} detail={entry.detail} />
                 </Disclosure>
               ) : (
-                <Disclosure summary={header}>{body}</Disclosure>
+                <Disclosure summary={header}>
+                  <EventBody payload={entry.payload} detail={entry.detail} />
+                </Disclosure>
               )
             ) : (
               <>
                 {header}
-                {body}
+                {hasBody && <EventBody payload={entry.payload} detail={entry.detail} />}
               </>
             )}
             {entry.images && entry.images.length > 0 && <EventImages images={entry.images} />}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EventLog, createFormat, format, useExpanded, type EventLogEntry } from "../../src";
@@ -47,14 +47,18 @@ describe("EventLog", () => {
     expect(link).toHaveAttribute("href", "/api/artifacts/a1b2c3d4/raw");
   });
 
-  it("mounts payloads only while open when collapsible", async () => {
+  it("mounts payloads only while open when collapsible and defers serialization", async () => {
     const user = userEvent.setup();
-    render(<EventLog label="Trace" entries={ENTRIES} collapsible />);
+    const toJSON = vi.fn(() => ({ turn: 1, tokens_in: 120 }));
+    const entries: EventLogEntry[] = [{ ...ENTRIES[0]!, payload: { toJSON } }, ENTRIES[1]!];
+    render(<EventLog label="Trace" entries={entries} collapsible />);
+    expect(toJSON).not.toHaveBeenCalled();
     expect(screen.queryByText(/"tokens_in": 120/)).not.toBeInTheDocument();
     const buttons = screen.getAllByRole("button");
     expect(buttons[0]).toHaveAttribute("aria-expanded", "false");
     await user.click(buttons[0]!);
     expect(buttons[0]).toHaveAttribute("aria-expanded", "true");
+    expect(toJSON).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/"tokens_in": 120/)).toBeInTheDocument();
   });
 
