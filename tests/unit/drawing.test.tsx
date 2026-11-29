@@ -51,7 +51,7 @@ describe("drawing operations", () => {
   it("applies every op without changing the drawing given, and each inverse undoes it", () => {
     const ops: DrawingOp[] = [
       { op: "add", stroke: b, index: 1 },
-      { op: "change", id: "a", before: { note: undefined }, after: { note: "Lost a line" } },
+      { op: "change", id: "a", before: { note: "" }, after: { note: "Lost a line" } },
       { op: "remove", stroke: { ...a, note: "Lost a line" }, index: 0 },
     ];
     let d = start;
@@ -69,7 +69,7 @@ describe("drawing operations", () => {
 
   it("keeps a cleared note absent, not empty, and ignores an op for a stroke that is not there", () => {
     const noted = applyOp(start, { op: "change", id: "a", before: {}, after: { note: "x" } });
-    const cleared = applyOp(noted, { op: "change", id: "a", before: { note: "x" }, after: { note: undefined } });
+    const cleared = applyOp(noted, { op: "change", id: "a", before: { note: "x" }, after: { note: "" } });
     expect("note" in cleared.strokes[0]).toBe(false);
     expect(applyOp(start, { op: "change", id: "nope", before: {}, after: { note: "x" } })).toBe(start);
     expect(applyOp(start, { op: "remove", stroke: b, index: 0 })).toBe(start);
@@ -83,6 +83,25 @@ describe("drawing operations", () => {
     ]);
     expect(r.strokes[0].brush.width).toBeCloseTo(pen.width / 2);
     expect(rescaleDrawing(start, 1000, 800)).toBe(start);
+  });
+
+  it("keeps a note's clearing through a JSON round trip of the log, so a saved history replays and inverts", () => {
+    const add: DrawingOp = { op: "change", id: "a", before: { note: "" }, after: { note: "Lost" } };
+    const json = (o: DrawingOp): DrawingOp => JSON.parse(JSON.stringify(o));
+    const noted = replay(start, [json(add)]);
+    expect(noted.strokes[0].note).toBe("Lost");
+    expect(replay(noted, [json(invertOp(add))])).toEqual(start);
+  });
+
+  it("hit tests the curve that is drawn, not the straight lines between its points", () => {
+    const corner = line("c", [
+      [0, 0],
+      [100, 0],
+      [100, 100],
+    ]);
+    // The drawn curve passes near (75, 12.5); the polyline's corner (100, 0) is not drawn.
+    expect(hitsStroke(corner, 75, 12.5, 6)).toBe(true);
+    expect(hitsStroke(corner, 98, 2, 0)).toBe(false);
   });
 
   it("finds the topmost stroke under a point, within its half width and the slop", () => {

@@ -671,6 +671,7 @@ export {
   movePoints,
   fitPoints,
   hitsStroke,
+  curvePoints,
   strokeAt,
   simplifyPoints,
   widthsOf,

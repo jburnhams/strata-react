@@ -7,8 +7,9 @@
 - `src/components/drawing.tsx` **new**: `useDrawing` (the drawing, its op log including undos, selection, `add`/`remove`/`change`/`apply`/`clear`/`fit`, steps on a `useHistory` of its own or one shared), `DrawingLayer` (the SVG; tools `draw`, `select`, `erase`, `none`; pointer events, not React Aria's `useMove`, which reports no points or pressure, as `ViewportFrame` decided for pan; every press it takes is stopped so it never pans; the select tool's keyboard; a note box in a React Aria popover anchored to the stroke, saved on close), `DrawingToolbar` (tools, `ColorField`, width, opacity, hardness, nib, Undo, Redo, Note, Delete; a chosen stroke's brush is shown and restyled).
 - `src/components/viewport.tsx`: `markup` on `ViewportFrame`, a layer over the picture and the cover, zoomed and panned with them.
 - `src/components/compare.tsx`: `markup` on `Compare`, called with the picture's size and whether the frame is the first, in every view (two frames side by side and above and below, one otherwise).
+- Review of #424 (Codex): a cleared note is `""` in a `change` op, not `undefined`, which a JSON round trip of the log dropped (the op then left the note in place on replay or undo); `hitsStroke` measures against the curve `smoothPath` draws (`curvePoints`), not the straight lines between the points, which at a corner missed visible ink and hit empty paper.
 - `src/index.ts`: the exports (the lib's `Box` as `DrawingBox`).
-- `tests/unit/drawing.test.tsx` **new** (21): ops and their inverses, replay, rescale, hit tests, simplify, widths, shapes, export; drawing, erasing, moving, resizing, the keyboard, the note box, the toolbar and `Compare markup`.
+- `tests/unit/drawing.test.tsx` **new** (23): ops and their inverses, replay, rescale, hit tests, simplify, widths, shapes, export; drawing, erasing, moving, resizing, the keyboard, the note box, the toolbar and `Compare markup`.
 - `stories/drawing.stories.tsx` **new**: the kit empty, every brush, a chosen stroke, and the feedback form over a `Compare` (empty, marked, fade). Baselines: `data-drawing--*` **new** (12); no other baseline moved.
 - `README.md`: the Drawing row.
 

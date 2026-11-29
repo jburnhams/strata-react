@@ -72,7 +72,7 @@ export type Drawing = {
   strokes: readonly Stroke[];
 };
 
-/** The fields of a stroke a `change` can replace. */
+/** The fields of a stroke a `change` can replace. A note is cleared by `""`, never `undefined`, so an op survives a JSON round trip (an `undefined` field would vanish from it and the change would no longer clear the note). */
 export type StrokeChange = Partial<Pick<Stroke, "points" | "brush" | "note">>;
 
 /** One change to a drawing, carrying what it needs to be undone. */
@@ -146,7 +146,7 @@ export function applyOp(d: Drawing, op: DrawingOp): Drawing {
 
 function withChange(s: Stroke, c: StrokeChange): Stroke {
   const next: Stroke = { ...s, ...c };
-  // A note that is cleared is absent, never "" or undefined-valued, so the JSON stays canonical.
+  // A note that is cleared ("" in the op) is absent from the stroke, never "", so the stroke's JSON stays canonical.
   if ("note" in c && !c.note) delete next.note;
   return next;
 }
@@ -168,7 +168,7 @@ export function currentOf(s: Stroke, change: StrokeChange): StrokeChange {
   const before: StrokeChange = {};
   if ("points" in change) before.points = s.points;
   if ("brush" in change) before.brush = s.brush;
-  if ("note" in change) before.note = s.note;
+  if ("note" in change) before.note = s.note ?? "";
   return before;
 }
 
@@ -249,10 +249,34 @@ function segmentDistance(px: number, py: number, a: StrokePoint, b: StrokePoint)
 /** Whether the point lies on the stroke's ink, or within `slop` units of it. */
 export function hitsStroke(s: Stroke, x: number, y: number, slop = 0): boolean {
   const reach = s.brush.width / 2 + slop;
-  const pts = s.points;
+  // The curve that is drawn (`smoothPath`), not the straight lines between the points: at a corner they part by more than the slop.
+  const pts = curvePoints(s.points);
   if (pts.length === 1) return Math.hypot(x - pts[0][0], y - pts[0][1]) <= reach;
   for (let i = 1; i < pts.length; i++) if (segmentDistance(x, y, pts[i - 1], pts[i]) <= reach) return true;
   return false;
+}
+
+/** The points of the path `smoothPath` draws, its curves cut into eight straight pieces each: what hit tests measure against. */
+export function curvePoints(points: readonly StrokePoint[]): StrokePoint[] {
+  if (points.length < 3) return points.slice();
+  const out: StrokePoint[] = [points[0]];
+  let from: readonly [number, number] = [points[0][0], points[0][1]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const c = points[i];
+    const n = points[i + 1];
+    const to: [number, number] = [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2];
+    for (let k = 1; k <= 8; k++) {
+      const t = k / 8;
+      const u = 1 - t;
+      out.push([
+        u * u * from[0] + 2 * u * t * c[0] + t * t * to[0],
+        u * u * from[1] + 2 * u * t * c[1] + t * t * to[1],
+      ]);
+    }
+    from = to;
+  }
+  out.push(points[points.length - 1]);
+  return out;
 }
 
 /** The topmost stroke under the point, or undefined. */

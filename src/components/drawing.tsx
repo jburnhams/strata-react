@@ -523,7 +523,7 @@ export function DrawingLayer({
           stroke={noteStroke}
           anchor={anchorRef}
           words={noteWords}
-          onSave={(note) => state.change(noteStroke.id, { note: note.trim() || undefined }, "note")}
+          onSave={(note) => state.change(noteStroke.id, { note: note.trim() }, "note")}
           onRemove={() => state.remove(noteStroke.id)}
           onClose={() => onNoteClose?.()}
         />
