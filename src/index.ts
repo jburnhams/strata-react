@@ -804,5 +804,41 @@ export {
   type MarkPattern,
 } from "./components/markable-text";
 export { rangeBetween, countMarks, stepId } from "./lib/marks";
-/** An analogue clock showing one time; `clockWords` says a time as it is spoken ("quarter to four"). */
-export { ClockFace, clockWords, type ClockFaceProps, type ClockNumbers } from "./components/clock-face";
+/** An analogue clock showing one time in a face people know; `clockWords` says a time as it is spoken ("quarter to four"). */
+export {
+  ClockFace,
+  clockWords,
+  clockParts,
+  dayPart,
+  romanHour,
+  CLOCK_FACE_STYLES,
+  type ClockFaceProps,
+  type ClockFaceStyle,
+  type ClockHands,
+  type ClockMarks,
+  type ClockNumbers,
+  type ClockNumerals,
+  type ClockParts,
+  type ClockWordsOptions,
+} from "./components/clock-face";
+/** A digital clock showing one time (seven segments, flip tiles or plain figures); `digitalTime` writes it ("3:45 pm"). */
+export {
+  DigitalClock,
+  digitalTime,
+  DIGITAL_CLOCK_STYLES,
+  type DigitalClockProps,
+  type DigitalClockStyle,
+  type DigitalTimeOptions,
+} from "./components/digital-clock";
+/** One clock, analogue or digital, chosen by its face. */
+export { Clock, CLOCK_STYLES, isDigitalStyle, type ClockProps, type ClockStyle } from "./components/clock";
+/** A clock whose hands are dragged, pressed or keyed to a time, geared as a real clock's are. */
+export {
+  SetClock,
+  hourAt,
+  minutesAt,
+  moveMinuteHand,
+  stepMinuteHand,
+  type ClockTime,
+  type SetClockProps,
+} from "./components/set-clock";
