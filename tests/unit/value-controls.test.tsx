@@ -2,7 +2,7 @@ import * as React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { ColorField, Field, NumberField, Slider } from "../../src";
+import { ColorField, Field, NumberField, RangeSlider, Slider } from "../../src";
 import { contrastRatio, parseHex } from "../../src/lib/number-input";
 
 function Controlled({
@@ -459,5 +459,38 @@ describe("NumberField nudge, suggestion and preview", () => {
       await user.click(screen.getByRole("button", { name: "Apply" }));
       expect(onApply).toHaveBeenCalledWith(5);
     });
+  });
+});
+
+describe("RangeSlider", () => {
+  it("has two named thumbs, each speaking its value, and prints the pair beside the track", () => {
+    render(
+      <Field label="Score">
+        <RangeSlider
+          value={[0.25, 0.75]}
+          onChange={() => {}}
+          min={0}
+          max={1}
+          step={0.05}
+          thumbLabels={["At least", "At most"]}
+        />
+      </Field>,
+    );
+    const low = screen.getByRole("slider", { name: "At least Score" });
+    const high = screen.getByRole("slider", { name: "At most Score" });
+    expect(low).toHaveAttribute("aria-valuetext", "0.25");
+    expect(high).toHaveAttribute("aria-valuetext", "0.75");
+    expect(screen.getByText("0.25 – 0.75")).toBeInTheDocument();
+  });
+
+  it("reports the pair, and the thumbs cannot cross", () => {
+    const spy = vi.fn();
+    render(<RangeSlider aria-label="Size" value={[20, 60]} onChange={spy} min={0} max={100} unit="%" />);
+    fireEvent.change(screen.getByRole("slider", { name: "Lowest Size" }), { target: { value: "30" } });
+    expect(spy).toHaveBeenLastCalledWith([30, 60]);
+    fireEvent.change(screen.getByRole("slider", { name: "Lowest Size" }), { target: { value: "80" } });
+    const [lo, hi] = spy.mock.lastCall![0] as [number, number];
+    expect(lo).toBeLessThanOrEqual(hi);
+    expect(screen.getByText("20% – 60%")).toBeInTheDocument();
   });
 });

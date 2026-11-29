@@ -473,6 +473,99 @@ export function Slider({
   );
 }
 
+/** Props for `RangeSlider`. */
+export type RangeSliderProps = RangeProps & {
+  /** [lowest, highest] chosen, `min <= low <= high <= max`. */
+  value: readonly [number, number];
+  /** Receives the new pair, ordered: the thumbs cannot cross. */
+  onChange: (value: [number, number]) => void;
+  /** Both limits are required, as for `Slider`. */
+  min: number;
+  max: number;
+  /** Decimal places in the printed and spoken values. Default the places in `step`. */
+  places?: number;
+  /** Words for the two thumbs; React Aria joins each with the slider's name, so a screen reader says "Lowest Score". Default "Lowest" and "Highest"; "At least" and "At most" read better for a filter. */
+  thumbLabels?: readonly [string, string];
+  disabled?: boolean;
+  /** Names the slider when it is used without a `Field`. */
+  "aria-label"?: string;
+  className?: string;
+};
+
+// A range is not a stretched `Slider`: React Aria's Slider already holds two thumbs that cannot cross
+// (value is an array, each `SliderThumb` takes an `index`), so this extends it as `Slider` does, with our
+// track, the filled part between the thumbs, and the pair always printed beside it ("0.50 – 0.90"). Each thumb gets
+// its own name, because a screen reader meeting two unnamed "slider"s cannot tell which end it holds (issue
+// from strata-filecat's score filter). No `editable` here: two number fields beside a track is a layout of its
+// own, and a filter that needs exact ends is better served by two `NumberField`s in a `Field`.
+
+/** A two-thumb range on React Aria's slider: choose the lowest and highest of a value, with both ends printed beside the track and each thumb named for a screen reader. */
+export function RangeSlider({
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  unit,
+  locale = format.locale,
+  places,
+  thumbLabels = ["Lowest", "Highest"],
+  disabled,
+  className,
+  "aria-label": ariaLabel,
+}: RangeSliderProps) {
+  const { field } = useFieldControl();
+  const digits = places ?? Math.max(decimalsOf(step), decimalsOf(min));
+  const show = useNumberText(locale, digits);
+  const name = ariaLabel ?? field?.label ?? "Range";
+  return (
+    <I18nProvider locale={locale}>
+      <AriaSlider
+        value={[...value]}
+        onChange={(v) => {
+          const [lo, hi] = v as number[];
+          onChange([lo, hi]);
+        }}
+        minValue={min}
+        maxValue={max}
+        step={step}
+        formatOptions={formatOptionsFor(digits, unit)}
+        isDisabled={disabled}
+        aria-label={name}
+        aria-describedby={field?.describedBy}
+        className={cn("flex min-w-0 items-center gap-3", className)}
+      >
+        <SliderTrack className="relative flex h-(--control-h) min-w-0 flex-1 cursor-pointer items-center disabled:cursor-not-allowed disabled:opacity-50">
+          {({ state }) => (
+            <>
+              <span aria-hidden className="absolute inset-x-0 h-1.5 rounded-pill bg-muted" />
+              <span
+                aria-hidden
+                className="absolute h-1.5 rounded-pill bg-primary"
+                style={{
+                  left: `${state.getThumbPercent(0) * 100}%`,
+                  width: `${(state.getThumbPercent(1) - state.getThumbPercent(0)) * 100}%`,
+                }}
+              />
+              {[0, 1].map((i) => (
+                <SliderThumb
+                  key={i}
+                  index={i}
+                  aria-label={thumbLabels[i]}
+                  className="top-1/2 size-5 rounded-pill border-2 border-primary bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                />
+              ))}
+            </>
+          )}
+        </SliderTrack>
+        <SliderOutput aria-hidden className="w-32 shrink-0 text-right type-body-sm tabular-nums text-foreground">
+          {withUnit(show(value[0]), unit)} – {withUnit(show(value[1]), unit)}
+        </SliderOutput>
+      </AriaSlider>
+    </I18nProvider>
+  );
+}
+
 /** Props for `ColorField`. */
 export type ColorFieldProps = {
   /** `#rrggbb`, or `null` when no colour is set. */

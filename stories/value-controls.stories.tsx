@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ColorField, Field, NumberField, Slider } from "../src";
+import { ColorField, Field, NumberField, RangeSlider, Slider } from "../src";
 
 // Controls for setting a number or a colour precisely. A value that is not known is `null` and
 // shows an en dash; a typed value outside the limits is explained under the control and is never
@@ -117,6 +117,28 @@ export const SliderLimits: Story = {
       </Field>
       <Field label="Zoom at maximum">
         <Range initial={200} min={10} max={200} unit="px" />
+      </Field>
+    </div>
+  ),
+};
+
+function Between({
+  initial = [20, 60],
+  ...props
+}: { initial?: [number, number] } & Partial<React.ComponentProps<typeof RangeSlider>>) {
+  const [v, setV] = React.useState<[number, number]>(initial);
+  return <RangeSlider value={v} onChange={setV} min={0} max={100} {...props} />;
+}
+
+/** Two thumbs that cannot cross, with the pair printed beside the track and each thumb named for a screen reader ("At least Score", "At most Score"). For filtering by a range of a number. */
+export const RangeSliders: Story = {
+  render: () => (
+    <div className="grid max-w-md gap-5">
+      <Field label="Size">
+        <Between initial={[10, 70]} unit="%" />
+      </Field>
+      <Field label="Score" hint="Files scored between these two.">
+        <Between initial={[0.5, 1]} min={0} max={1} step={0.05} thumbLabels={["At least", "At most"]} />
       </Field>
     </div>
   ),
