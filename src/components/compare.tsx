@@ -163,6 +163,13 @@ export type CompareProps = {
   keys?: boolean;
   /** Shortcuts of the surrounding screen (the answer keys of a `PairVote`), bound with Compare's own and drawn in the same legend, so there is one list and the two cannot clash unseen. Listed first. */
   extraShortcuts?: Shortcut[];
+  /**
+   * A layer drawn over the pictures, zoomed and panned with them, in every view: a `DrawingLayer`
+   * for marks on the pair. Called once the picture's natural size is known, with that size and
+   * whether this is the first frame (side by side and above and below draw two frames, so two
+   * layers show one drawing; give a note box to the `primary` one only).
+   */
+  markup?: (frame: { size: readonly [number, number]; primary: boolean }) => React.ReactNode;
   /** Drawn under the picture, above the legend, and kept in full screen: where a vote bar goes so the answer is never out of reach of the pictures. */
   footer?: React.ReactNode;
   className?: string;
@@ -197,6 +204,7 @@ export function Compare({
   pickWords,
   keys = true,
   extraShortcuts = [],
+  markup,
   footer,
   maxHeight,
   reserve,
@@ -253,6 +261,7 @@ export function Compare({
   );
   const learn = (w: number, h: number) => setLearned({ key: pairKey, size: [w, h] });
   const picker = pick && onPick ? makePicker(a, b, onPick, pickWords) : null;
+  const layer = (primary: boolean) => (markup && natural ? markup({ size: natural, primary }) : undefined);
   const frameProps = {
     viewport,
     setViewport: rg.setViewport,
@@ -274,6 +283,7 @@ export function Compare({
               label={blind ? `Picture ${c.label}` : `${c.label}`}
               ref={i === 0 ? frameRef : undefined}
               pick={picker?.one(i === 0 ? "a" : "b")}
+              markup={layer(i === 0)}
             >
               {pane(c, i === 0 ? imgRef : undefined, i === 0 ? learn : undefined)}
             </ViewportFrame>
@@ -289,7 +299,12 @@ export function Compare({
           <span className="type-caption text-muted-foreground">against</span>
           <Caption c={b} blind={blind} />
         </div>
-        <ViewportFrame {...frameProps} ref={frameRef} label={`Difference between ${a.label} and ${b.label}`}>
+        <ViewportFrame
+          {...frameProps}
+          ref={frameRef}
+          markup={layer(true)}
+          label={`Difference between ${a.label} and ${b.label}`}
+        >
           {style === "brightness" ? (
             <div className="absolute inset-0 isolate" style={{ filter: `brightness(${amplify})` }}>
               <div className="absolute inset-0 bg-background">{pane(a, imgRef, learn)}</div>
@@ -320,7 +335,12 @@ export function Compare({
           <span className="type-caption text-muted-foreground">against</span>
           <Caption c={b} blind={blind} />
         </div>
-        <ViewportFrame {...frameProps} ref={frameRef} label={`Ink of ${a.label} matched against ${b.label}`}>
+        <ViewportFrame
+          {...frameProps}
+          ref={frameRef}
+          markup={layer(true)}
+          label={`Ink of ${a.label} matched against ${b.label}`}
+        >
           {/* A's picture is drawn hidden: it gives the frame its size and loads the pair as the other views do */}
           <div className="absolute inset-0 opacity-0">{pane(a, imgRef, learn)}</div>
           <div className="absolute inset-0 bg-background" />
@@ -349,6 +369,7 @@ export function Compare({
         <ViewportFrame
           {...frameProps}
           ref={frameRef}
+          markup={layer(true)}
           cover={mode === "swipe" ? { content: pane(a, imgRef, learn), shown: divider, axis } : undefined}
           pick={
             mode === "swipe" && axis === "x"
