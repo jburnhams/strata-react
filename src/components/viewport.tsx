@@ -68,6 +68,8 @@ export type ViewportFrameProps = ViewportState & {
   children: React.ReactNode;
   /** A second picture layer above `children`, zoomed and panned with them but cut at `shown` percent of the *frame's* width from the left (or, with `axis: "y"`, of its height from the top), so a swipe divider in `overlay` stays where the cut is at any zoom. */
   cover?: { content: React.ReactNode; shown: number; axis?: "x" | "y" };
+  /** Drawn over the picture and `cover`, zoomed and panned with them: a `DrawingLayer` on the picture. The layer passes no pointer events of its own (`pointer-events-none`); what it draws decides whether it takes them, and a press it takes is stopped there so it does not pan. */
+  markup?: React.ReactNode;
   /** Drawn over the frame, not zoomed with it: a divider to drag, a corner label. Its pointer, key and double-click events do not reach the frame, so using it never pans the picture. */
   overlay?: React.ReactNode;
   /** The tallest the frame may be, as a CSS length (`"60svh"`). The width follows, narrower than the space it has and centred, so the picture keeps its shape. Default: no limit, the frame is as tall as its width and aspect make it. */
@@ -83,7 +85,21 @@ export type ViewportFrameProps = ViewportState & {
 
 /** A clipped frame whose children zoom and pan together; the viewport is the caller's, so frames can share one. */
 export const ViewportFrame = React.forwardRef<HTMLDivElement, ViewportFrameProps>(function ViewportFrame(
-  { label, aspect, viewport, setViewport, children, cover, overlay, maxHeight, onBox, outline, pick, className },
+  {
+    label,
+    aspect,
+    viewport,
+    setViewport,
+    children,
+    cover,
+    markup,
+    overlay,
+    maxHeight,
+    onBox,
+    outline,
+    pick,
+    className,
+  },
   forwardedRef,
 ) {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -274,6 +290,14 @@ export const ViewportFrame = React.forwardRef<HTMLDivElement, ViewportFrameProps
           >
             {cover.content}
           </div>
+        </div>
+      )}
+      {markup != null && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ transform: viewportTransform(viewport), transformOrigin: "center" }}
+        >
+          {markup}
         </div>
       )}
       {outline && viewport.scale === 1 && (
