@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29 (EventLog and format.currency)
+**Ordered structured event ledger (`EventLog`) and `format.currency`** (branch `event-log-and-currency`). Extracted while wiring strata-agent's run detail and cost metrics onto strata-react, so run traces, job histories, and API spend figures share one accessible ledger and Intl currency formatter. No dependency added.
+
+- `src/components/event-log.tsx` (**new**): `EventLog` (`EventLogEntry`, `EventLogImage`, `EventLogProps`) — accessible `<ol>` with tabular sequence numbers and timestamps (`format.dateTime`), monospace event kind, optional `Status` badge, inline or `Disclosure`-folded (`collapsible` + `useExpanded`) JSON/detail payloads (deferred until open), and attached images via `Thumbnail`.
+- `src/lib/format.ts`: `format.currency(value, { currency?, decimals? })` (`CurrencyOptions`) using `Intl.NumberFormat` with `narrowSymbol` and the shared `missing` placeholder for null/non-finite values.
+- `src/index.ts`: exports `EventLog`, `EventLogProps`, `EventLogEntry`, `EventLogImage`, `CurrencyOptions`.
+- `tests/unit/event-log.test.tsx` (**new**), `stories/event-log.stories.tsx` (**new**).
+
 ## 2026-11-29 (ClockFace)
 **An analogue clock for telling the time: `ClockFace` and `clockWords`** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for rounds on the time and clocks after days and months; England's key stage 1 asks for o'clock, half past, quarter past and to, then five minutes, so the clock is drawn here, for any app to use.
 
