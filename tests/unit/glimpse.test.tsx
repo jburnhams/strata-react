@@ -172,6 +172,9 @@ describe("useCountdown", () => {
     expect(done).not.toHaveBeenCalled();
     rerender({ hold: false, run: 1 });
     expect(done).toHaveBeenCalledTimes(1);
+    rerender({ hold: true, run: 1 }); // the next prompt, said after the end, comes and goes: no second call
+    rerender({ hold: false, run: 1 });
+    expect(done).toHaveBeenCalledTimes(1);
     // a hold that ends before the count does not shorten it
     rerender({ hold: true, run: 2 });
     await tick(1000);

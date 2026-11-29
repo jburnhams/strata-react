@@ -37,12 +37,16 @@ export function useCountdown(
   const counting = running && seconds > 0;
   const [left, setLeft] = React.useState(seconds);
   const [overdue, setOverdue] = React.useState(false);
+  // Set once `onDone` has been called, until the next run: a hold that comes back and goes again after the end
+  // (the next prompt, said by `onDone` itself) must not call it twice (Codex on #432).
+  const [fired, setFired] = React.useState(false);
   const [was, setWas] = React.useState<{ counting: boolean; run: unknown }>({ counting: false, run });
   if (counting !== was.counting || (counting && run !== was.run)) {
     setWas({ counting, run });
     if (counting) {
       setLeft(seconds);
       setOverdue(false);
+      setFired(false);
     }
   }
   const latest = React.useRef(onDone);
@@ -65,10 +69,11 @@ export function useCountdown(
     const t = setTimeout(() => setOverdue(true), holdAtMost);
     return () => clearTimeout(t);
   }, [ranOut, hold, holdAtMost]);
-  // Called on the change to due, so once per run: a caller that keeps `running` true is not called again.
-  const due = ranOut && (!hold || overdue);
+  const due = ranOut && (!hold || overdue) && !fired;
   React.useEffect(() => {
-    if (due) latest.current();
+    if (!due) return;
+    setFired(true);
+    latest.current();
   }, [due]);
   return counting ? Math.max(left, 1) : null;
 }
