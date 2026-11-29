@@ -45,7 +45,8 @@ import { Status } from "./status";
 // collapsed by the base layer's reduced-motion rule. Its first pulse waits one beat, so the prompt is heard first.
 // Character by frequency: a round is a rare, deliberate act for its player, and the pulse is the app's to turn on.
 // The tile is a size container and its picture is capped at 75% of it (`pictureInTile`), so an app that grows the
-// picture step with the screen (as Flashtap does once tiles stretch) never pushes a picture out of a small tile.
+// picture step with the screen (as Flashtap does once tiles stretch) never pushes a picture out of a small tile; a
+// picture that is a word ("Wednesday") is made smaller by its length, so the whole word fits across.
 
 /** Where a tile stands in the round: not yet tried, tried and wrong, tried and right, or shown as the answer after the tries ran out. */
 export type ChoiceState = "open" | "wrong" | "right" | "answer" | "picked";
@@ -147,13 +148,18 @@ export function ChoiceGrid<T>({
               s === "picked" && "border-4 border-primary bg-surface-sunken disabled:hover:border-primary",
             )}
           >
-            <span
-              aria-hidden
-              className={cn("type-picture transition-state", s === "wrong" && "opacity-40")}
-              style={pictureInTile}
-            >
-              {renderPicture(item)}
-            </span>
+            {(() => {
+              const drawn = renderPicture(item);
+              return (
+                <span
+                  aria-hidden
+                  className={cn("type-picture transition-state", s === "wrong" && "opacity-40")}
+                  style={pictureInTile(drawn)}
+                >
+                  {drawn}
+                </span>
+              );
+            })()}
             {mark && (
               <Status tone={s === "wrong" || s === "picked" ? "neutral" : "success"} className="max-w-full truncate">
                 {mark}

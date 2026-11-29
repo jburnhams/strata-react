@@ -61,6 +61,22 @@ export function useBeckon(on: boolean, open: readonly string[], ms: number): Bec
     : null;
 }
 
+const TILE = "min(var(--type-picture-size, 4.5rem), 75cqi)";
+// A word drawn as a picture (Flashtap's day and month names, 2026-11-29: "Wednesday" at the picture step ran out of
+// its tile on both sides): letters only, so a row of emoji or a numeral keeps the picture step.
+const WORD = /^\p{L}[\p{L}\p{M}' -]*$/u;
+// About 0.55em a letter in the default faces: a word of n letters at 140/n cqi takes about three quarters of the tile.
+const WORD_SHARE = 140;
+const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 /** A tile's picture: the `type-picture` step, but never more than 75% of the tile it sits in (the tile is a size
- * container), so an app that grows the step on a wide screen does not push a picture out of a small tile. */
-export const pictureInTile = { fontSize: "min(var(--type-picture-size, 4.5rem), 75cqi)" } as const;
+ * container), so an app that grows the step on a wide screen does not push a picture out of a small tile. A word of
+ * three letters or more (`content` a string of letters) is made smaller still, so the whole word fits across the tile:
+ * the longer the word, the smaller. */
+export function pictureInTile(content: unknown): { fontSize: string } {
+  if (typeof content !== "string" || !WORD.test(content)) return { fontSize: TILE };
+  const n = [...letters.segment(content)].length;
+  return n <= 2
+    ? { fontSize: TILE }
+    : { fontSize: `min(var(--type-picture-size, 4.5rem), 75cqi, ${Math.round((WORD_SHARE / n) * 10) / 10}cqi)` };
+}

@@ -16,6 +16,7 @@ const animal = (id: string, Icon: LucideIcon): Choice => ({
 });
 const animals: Choice[] = [animal("dog", Dog), animal("cat", Cat), animal("fish", Fish), animal("bird", Bird)];
 const numbers: Choice[] = [5, 3, 9, 2, 7, 1].map((n) => ({ id: `n${n}`, picture: String(n), word: String(n) }));
+const days: Choice[] = ["Monday", "Wednesday", "Saturday", "May"].map((d) => ({ id: d, picture: d, word: d }));
 const marks = { wrong: "Not this one", right: "Right", answer: "This one" };
 
 function Round({
@@ -91,6 +92,12 @@ export const Picked: Story = {
 
 /** Numerals for a counting question, at the larger tile size. */
 export const Numbers: Story = { args: { items: numbers, size: "lg", states: { n5: "wrong" } } };
+
+/** Words as pictures: each made smaller by its length, so "Wednesday" fits across its tile as "May" does. */
+export const Words: Story = { args: { items: days, size: "lg", states: { Monday: "wrong" } } };
+
+/** Words on a phone, where the tiles are smallest. */
+export const WordsPhone: Story = { tags: ["visual-phone"], args: { items: days, size: "lg" } };
 
 /** Stretched to fill a wide screen: four tiles share the row instead of keeping to their minimum on its left. */
 export const Stretched: Story = { tags: ["visual-wide"], args: { stretch: true, size: "lg" } };

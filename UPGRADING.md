@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-11-29 (ChoiceGrid and PlaceBoard: a word fits its tile)
+
+- A `ChoiceGrid` or `PlaceBoard` picture that is a string of letters three or more long is drawn smaller, by its length, so it fits its tile. Baselines of tiles showing words move; emoji, numerals and nodes do not.
+
 ## 2026-11-28 (PlaceBoard and PageHeader: the board stays still)
 
 - A locked `PlaceBoard` with `check` keeps the Check in the DOM, invisible, `inert` and `aria-hidden` (so `queryByRole("button", { name: "Check" })` is still null, but a `hidden: true` query finds it). A shot of a locked board grows by the Check's room.
