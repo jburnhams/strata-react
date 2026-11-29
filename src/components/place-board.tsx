@@ -535,7 +535,7 @@ export function PlaceBoard<P, S>({
               <div
                 aria-hidden
                 data-dragging
-                className="@container pointer-events-none fixed z-50 flex items-center justify-center rounded-overlay border-2 border-info bg-info-subtle p-1 text-card-foreground shadow-overlay ring-4 ring-info"
+                className="@container pointer-events-none fixed z-50 flex flex-col items-center justify-center gap-1 rounded-overlay border-2 border-info bg-info-subtle p-1 text-card-foreground shadow-overlay ring-4 ring-info"
                 style={{ left: drag.x - drag.w / 2, top: drag.y - drag.h / 2, width: drag.w, height: drag.h }}
               >
                 {picture(p, where(p) !== null)}

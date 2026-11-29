@@ -220,6 +220,11 @@
   0%, 100% { scale: 1; }
   45% { scale: 1.06; }
 }
+/* The beckon over and over, for the one thing a question is about (ReadAlong `target`: the gap in "4 5 ? 7 8") until it
+   is answered. Same keyframes, so it is at rest between swells and in a screenshot; reduced motion collapses it. */
+@utility beckon-loop {
+  animation: strata-beckon 1400ms var(--ease-effects) infinite;
+}
 
 /* Time left, drawn as a bar that empties once over `--drain-ms` (Glimpse): linear, as time is. It ends empty, so a
    screenshot with animations finished shows an empty track; reduced motion collapses it to empty at once. */
