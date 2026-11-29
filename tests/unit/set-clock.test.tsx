@@ -113,6 +113,44 @@ describe("SetClock", () => {
     expect(onChange).toHaveBeenCalledTimes(3);
   });
 
+  it("carries the hour as a dragged minute hand passes 12, at half-hour steps too", () => {
+    const onChange = vi.fn();
+    const { container } = renderWithStrata(<Harness start={{ hours: 3, minutes: 30 }} onChange={onChange} step={30} />);
+    const svg = container.querySelector("svg") as SVGSVGElement;
+    vi.spyOn(svg, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 200,
+      height: 200,
+      right: 200,
+      bottom: 200,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const at = (x: number, y: number) => ({ clientX: x, clientY: y, pointerId: 1, pointerType: "mouse" });
+    fireEvent.pointerDown(svg, { ...at(100, 185), button: 0 }); // the minute hand, at the 6
+    fireEvent.pointerMove(svg, at(25, 100)); // the 9: nearest half hour is four o'clock
+    expect(onChange).toHaveBeenLastCalledWith({ hours: 4, minutes: 0 });
+    fireEvent.pointerMove(svg, at(100, 15)); // the 12
+    fireEvent.pointerMove(svg, at(161, 65)); // the 2: still four o'clock, not back to three
+    fireEvent.pointerMove(svg, at(100, 185)); // round to the 6
+    expect(onChange).toHaveBeenLastCalledWith({ hours: 4, minutes: 30 });
+    // and back the other way, through 12 again
+    fireEvent.pointerMove(svg, at(25, 100));
+    fireEvent.pointerMove(svg, at(100, 15));
+    fireEvent.pointerMove(svg, at(161, 65));
+    fireEvent.pointerMove(svg, at(185, 100));
+    expect(onChange).toHaveBeenLastCalledWith({ hours: 5, minutes: 30 });
+    fireEvent.pointerMove(svg, at(161, 65));
+    fireEvent.pointerMove(svg, at(100, 15));
+    fireEvent.pointerMove(svg, at(39, 65));
+    fireEvent.pointerMove(svg, at(25, 100));
+    expect(onChange).toHaveBeenLastCalledWith({ hours: 5, minutes: 0 });
+    fireEvent.pointerMove(svg, at(39, 135));
+    expect(onChange).toHaveBeenLastCalledWith({ hours: 4, minutes: 30 });
+  });
+
   it("stays as it is when disabled", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

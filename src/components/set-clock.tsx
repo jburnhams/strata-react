@@ -194,13 +194,30 @@ export function SetClock({
       onChange(next);
     }
   };
+  // A minute hand being dragged keeps the time it shows unsnapped (minutes from 0:00, with the turns it has made), so
+  // the hour carries as it passes 12 whatever the step: at half-hour steps the snapped minutes jump from 30 to 0, and
+  // never pass through the quarters `moveMinuteHand` reads a carry from (Codex on #438).
+  const drag = useRef<{ angle: number; total: number } | null>(null);
   const moveHand = (which: "hour" | "minute", to: number) => {
     const now = live.current;
-    set(
-      which === "minute"
-        ? moveMinuteHand(now, minutesAt(to, step), geared)
-        : { hours: hourAt(to, now.minutes), minutes: now.minutes },
-    );
+    if (which === "hour") {
+      set({ hours: hourAt(to, now.minutes), minutes: now.minutes });
+      return;
+    }
+    const was = drag.current;
+    if (!was) {
+      // The press: the hand goes to the point, as `moveMinuteHand` places it, and the drag starts from there.
+      const next = moveMinuteHand(now, minutesAt(to, step), geared);
+      const off = ((((to / 6 - next.minutes) % 60) + 90) % 60) - 30; // the point's minutes either side of the snap
+      drag.current = { angle: to, total: next.hours * 60 + next.minutes + off };
+      set(next);
+      return;
+    }
+    const turned = ((((to - was.angle) % 360) + 540) % 360) - 180; // the short way round, in degrees
+    const total = was.total + turned / 6;
+    drag.current = { angle: to, total };
+    const snapped = Math.round(total / step) * step;
+    set({ hours: geared ? wrap12(Math.floor(snapped / 60)) : now.hours, minutes: wrap60(snapped) });
   };
 
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
@@ -212,6 +229,7 @@ export function SetClock({
       apart(p.angle, angle.hour) - (p.radius < 50 ? 25 : 0) < apart(p.angle, angle.minute) ? "hour" : "minute";
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    drag.current = null;
     setHeld(which);
     (which === "hour" ? hourRef : minuteRef).current?.focus({ preventScroll: true });
     moveHand(which, p.angle);
@@ -221,7 +239,10 @@ export function SetClock({
     const p = point(e);
     if (p) moveHand(held, p.angle);
   };
-  const release = () => setHeld(null);
+  const release = () => {
+    drag.current = null;
+    setHeld(null);
+  };
 
   const tip = (which: "hour" | "minute") =>
     at(which === "hour" ? angle.hour : angle.minute, which === "hour" ? 40 : 64);
