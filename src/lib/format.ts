@@ -81,6 +81,14 @@ export type DateFormatter = ((value: DateInput | null | undefined) => string) & 
   formatRange: (start: DateInput, end: DateInput) => string;
 } & Pick<Intl.DateTimeFormat, "resolvedOptions">;
 
+/** Options for `format.currency`. */
+export interface CurrencyOptions {
+  /** ISO 4217 currency code. Default `"USD"`. */
+  currency?: string;
+  /** Fixed fraction digits (e.g. `4` for micro-costs like API spend `"$0.0042"`). Left out, Intl picks the currency's default (usually 2). */
+  decimals?: number;
+}
+
 /** Options shared by every date formatter one `createFormat` call makes. */
 export interface FormatOptions {
   /** An IANA zone ("Europe/London", "UTC") to show times in. Left out, times are the viewer's own. */
@@ -175,6 +183,20 @@ export function createFormat(locale: string, options: FormatOptions = {}) {
     },
     /** A figure in short form for counts that run to thousands: `format.compact(1234)` is "1.2k" in en-GB, "1.2K" in en-US. */
     compact,
+    /**
+     * A monetary amount via `Intl.NumberFormat` with narrow currency symbol (`"$1.25"`, `"£4.50"`,
+     * or `format.currency(0.0042, { decimals: 4 })` → `"$0.0042"`). Unknown (`null`, `undefined`,
+     * `NaN`, non-finite) prints the placeholder.
+     */
+    currency: (value: number | null | undefined, { currency = "USD", decimals }: CurrencyOptions = {}) => {
+      if (value == null || !Number.isFinite(value)) return missing;
+      return new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency,
+        currencyDisplay: "narrowSymbol",
+        ...(decimals !== undefined ? { minimumFractionDigits: decimals, maximumFractionDigits: decimals } : {}),
+      }).format(value);
+    },
     /**
      * How long ago (or how far ahead) a time is, in the largest unit it reaches:
      * "3 weeks ago", "yesterday", "in 2 hours", "now" under a minute. Pass `now` in tests.

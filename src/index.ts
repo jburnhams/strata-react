@@ -17,6 +17,7 @@ export {
   type ByteUnit,
   type BytesOptions,
   type CountOptions,
+  type CurrencyOptions,
   type DateFormatter,
   type DateInput,
   type Format,
@@ -318,6 +319,7 @@ export { useObjectUrl } from "./lib/object-url";
 export { PixelImage, pixelZoom, rgbaToBlob, type PixelImageProps } from "./components/pixel-image";
 export { ByteView, type ByteViewProps, type ByteHighlight, type ByteRange } from "./components/byte-view";
 export { Console, type ConsoleProps, type ConsoleLine, type ConsoleLevel } from "./components/console";
+export { EventLog, type EventLogProps, type EventLogEntry, type EventLogImage } from "./components/event-log";
 export {
   ShortcutEditor,
   useRebindableShortcuts,
