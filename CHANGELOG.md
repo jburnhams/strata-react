@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-29 (useSpeaking, and a countdown that waits for it)
+**`useSpeaking()`/`isSpeaking()`, and `useCountdown`'s `hold`, so an auto Next waits for the answer's words** (branch `claude/project-thread-o5ape5`). Flashtap's owner: "the voice after a question is cut off - i think the countdown is taking priority but the delay should be greatest of countdown and time to say post question speech". Next's 3-2-1 moved on when it ran out, and the next round's prompt cut off a cheer, a letter's name and sound or the miss reveal. Whether anything is being said is now one value for the page, and the countdown can wait for it.
+
+- `src/lib/speech.ts`: every `speak` is a turn; `isSpeaking()` is true from the start of a turn to its own end (every clip played, the browser's voice done, or a stop), and `useSpeaking()` re-renders on the change (`useSyncExternalStore`). A cut-off prompt's late `onerror` ends only its own turn, never the next one. Opening comment says why.
+- `src/lib/countdown.ts`: `useCountdown(running, seconds, onDone, run, { hold, holdAtMost })`: once the count runs out, `onDone` waits while `hold` is true (the count stays on 1), and for at most `holdAtMost` ms (default 10 s), since a browser voice can fail to fire its end. `onDone` is now called from an effect once the count has drawn its 0, not inside the interval; still once per run. `CountdownOptions` (**new** type).
+- `src/index.ts`: `isSpeaking`, `useSpeaking`, `CountdownOptions`.
+- `tests/unit/app-plumbing.test.tsx`: speaking through both clips, a cancelled prompt not ending the next, a stop. `tests/unit/glimpse.test.tsx`: a hold longer than the count, one shorter, and one given up.
+- `README.md`: the Speech and Seeing for a moment rows.
+
 ## 2026-11-29 (ChoiceGrid and PlaceBoard: captions, hover speech, reading aloud)
 **Tiles a learner who cannot read can still use: a caption under the picture, a tile said on hover, the tiles read once in turn with each lit as it is said, and `ReadAlong` for a run with a gap** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for month tiles with their number and a picture of the season or a holiday, a day's number with its name, "for answers each could be spoken on mouse over. And once at the start in turn highlighting as spoken". Speaking stays the app's (it has its own recordings), so the grids take callbacks and a key, and the order and the once live in a hook.
 

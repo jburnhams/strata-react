@@ -24,7 +24,7 @@ export {
   type NumberFormatter,
 } from "./lib/format";
 export { useInView, type InViewOptions } from "./lib/in-view";
-export { useCountdown } from "./lib/countdown";
+export { useCountdown, type CountdownOptions } from "./lib/countdown";
 export { followAim } from "./lib/follow";
 export { useSettledStatus, useViewPointers, useWheelZoom, type ViewPointerOptions } from "./lib/viewer-input";
 export type { IconComponent } from "./lib/icon";
@@ -519,6 +519,8 @@ export { useSearchParam, type SearchParam, type SearchParamOptions } from "./lib
 export {
   speak,
   stopSpeaking,
+  isSpeaking,
+  useSpeaking,
   canSpeak,
   canPlayClips,
   canSay,

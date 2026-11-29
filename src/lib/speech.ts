@@ -19,6 +19,10 @@ import * as React from "react";
 //   the browser's voice. All or nothing per prompt, because two voices taking turns inside one sentence is
 //   harder to follow than either alone. A recording is the only way to say what a browser voice cannot,
 //   such as the sound /m/ on its own.
+// - Whether anything is being said is one value for the page (`isSpeaking`, `useSpeaking`), since speech is one
+//   channel: Flashtap's Next counts down 3-2-1 and then waits for the answer's words to end, so a cheer or the
+//   miss reveal is not cut off by the next round's prompt (the owner, 2026-11-29). Each `speak` is a new turn and
+//   only its own end clears the value, so the late `onerror` a cancelled utterance fires never ends the next one.
 // Not a React Aria part: there is none for speech, and nothing here is a control.
 
 /** How a prompt is said. */
@@ -79,6 +83,47 @@ export function pickVoice(
   return (
     voices.find((v) => v.lang.toLowerCase().replace("_", "-") === wanted) ??
     voices.find((v) => v.lang.toLowerCase().replace("_", "-").split("-")[0] === base)
+  );
+}
+
+/** The turn now speaking (0 when nothing is), and who is told when that changes. */
+let turn = 0;
+let turns = 0;
+const listeners = new Set<() => void>();
+
+function setTurn(next: number): void {
+  if (turn === next) return;
+  turn = next;
+  for (const listener of listeners) listener();
+}
+
+/** A new turn: what `options.onEnd` is called with ends it, unless a later `speak` or a stop has taken over. */
+function begin(options: SpeakOptions): SpeakOptions {
+  const mine = ++turns;
+  setTurn(mine);
+  return {
+    ...options,
+    onEnd: () => {
+      if (turn === mine) setTurn(0);
+      options.onEnd?.();
+    },
+  };
+}
+
+/** Whether anything is being said or played now: a recording, or the browser's voice. */
+export function isSpeaking(): boolean {
+  return turn !== 0;
+}
+
+/** Re-renders when speech starts or ends anywhere on the page: true while something is being said or played. */
+export function useSpeaking(): boolean {
+  return React.useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    isSpeaking,
+    () => false,
   );
 }
 
@@ -145,18 +190,22 @@ export function speak(saying: Saying, options: SpeakOptions = {}): boolean {
   if (!parts.length) return false;
   if (allRecorded(parts) && canPlayClips()) {
     stopSpeaking();
-    playFrom(parts, 0, options);
+    playFrom(parts, 0, begin(options));
     return true;
   }
   if (!canSpeak() || !textOf(parts)) return false;
   stopSpeaking();
-  return speakText(textOf(parts), options);
+  const turned = begin(options);
+  if (speakText(textOf(parts), turned)) return true;
+  setTurn(0);
+  return false;
 }
 
 /** Stops whatever is being said or played. */
 export function stopSpeaking(): void {
   playing?.stop();
   if (canSpeak()) window.speechSynthesis.cancel();
+  setTurn(0);
 }
 
 /** Options for `useSpeech`. */
