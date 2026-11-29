@@ -55,7 +55,9 @@ import { Status } from "./status";
 // on from there. The board never decides anything: `placement` and `onMove` are the app's (it may
 // refuse, swap a full place's piece back to the pile, or count), and so is the check: `check` draws its button,
 // big (`Button size="lg"`, a tick either side of the word) and under the places, while the board is not locked (then
-// it holds its room, invisible). After
+// it holds its room, invisible). Where a round has a set number of answers, `check.untilPlaced` greys it out until the
+// pile is empty (Flashtap's owner, 2026-11-28: "where a set number of answers are needed ... grey out the check button
+// until all are done"); it is the board's, not the app's, because the board already knows where every piece is. After
 // one, `placeState` marks a place `right` or `wrong` with its word (`marks`, required, so a state is
 // never colour alone); wrong is neutral, never red (Flashtap's spec, §17: a mistake is not
 // punished). `locked` ends the round: nothing moves.
@@ -111,8 +113,11 @@ export type PlaceBoardProps<P, S> = {
   beckonMs?: number;
   /** How many pieces a place holds at most (an order's slot: 1). A piece put in a full place sends the one there back to the pile, so a learner can put a piece on top of another instead of moving that one out first. Default: no limit. */
   limit?: (place: S) => number;
-  /** The app's check, drawn as the board's big button under the places while it is not locked ("Check", with a tick either side); once locked it holds its room, invisible and inert. */
-  check?: { label: string; onCheck: () => void; disabled?: boolean };
+  /**
+   * The app's check, drawn as the board's big button under the places while it is not locked ("Check", with a tick either side); once locked it holds its room, invisible and inert.
+   * `untilPlaced`: greyed out and inert until no piece is left in the pile, for a round with a set number of answers (match each to its pair, put all in order), where checking half an answer only teaches that the button does nothing. Leave it off where how many to place is the challenge (give a number, pick out the ones that belong), so the Check is ready from the start.
+   */
+  check?: { label: string; onCheck: () => void; disabled?: boolean; untilPlaced?: boolean };
   className?: string;
 };
 
@@ -468,7 +473,12 @@ export function PlaceBoard<P, S>({
           inert={locked || undefined}
           className={cn("grid justify-items-center", locked && "invisible")}
         >
-          <Button variant="default" size="lg" onClick={check.onCheck} disabled={check.disabled}>
+          <Button
+            variant="default"
+            size="lg"
+            onClick={check.onCheck}
+            disabled={check.disabled || (check.untilPlaced && pieces.some((p) => where(p) === null))}
+          >
             <Check aria-hidden strokeWidth={3} />
             {check.label}
             <Check aria-hidden strokeWidth={3} />

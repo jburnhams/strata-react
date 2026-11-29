@@ -33,7 +33,7 @@ function Order({
   limit,
 }: {
   limit?: number;
-  check?: { label: string; onCheck: () => void; disabled?: boolean };
+  check?: { label: string; onCheck: () => void; disabled?: boolean; untilPlaced?: boolean };
   stretch?: boolean;
   onMove?: (piece: string, place: string | null) => void;
   initial?: Record<string, string>;
@@ -431,6 +431,25 @@ describe("PlaceBoard", () => {
     const kept = screen.getByRole("button", { name: "Check", hidden: true });
     expect(kept.parentElement).toHaveClass("invisible");
     expect(kept.parentElement).toHaveAttribute("inert");
+  });
+
+  it("greys out an untilPlaced check until every piece is out of the pile, and again when one goes back", async () => {
+    const user = userEvent.setup();
+    const onCheck = vi.fn();
+    renderWithStrata(
+      <Order check={{ label: "Check", onCheck, untilPlaced: true }} initial={{ n5: "first", n2: "second" }} />,
+    );
+    const button = () => screen.getByRole("button", { name: "Check" });
+    expect(button()).toBeDisabled();
+    await user.click(piece("9"));
+    await user.click(screen.getByRole("button", { name: /third/ }));
+    expect(button()).toBeEnabled();
+    await user.click(button());
+    expect(onCheck).toHaveBeenCalledTimes(1);
+    // A placed piece taken back to the pile greys it out again.
+    await user.click(piece("9"));
+    await user.click(screen.getByRole("button", { name: /Put 9 back/ }));
+    expect(button()).toBeDisabled();
   });
 
   it("puts a piece on top of another in a full place, sending that one back to the pile, by tap or by drag", async () => {
