@@ -830,6 +830,16 @@ export {
   type DigitalClockStyle,
   type DigitalTimeOptions,
 } from "./components/digital-clock";
+/** A shape cut into parts with some shaded, the picture of a fraction; `fractionWords` says one ("three quarters"). */
+export {
+  FractionShape,
+  FRACTION_OUTLINES,
+  fractionParts,
+  fractionWords,
+  type FractionCut,
+  type FractionOutline,
+  type FractionShapeProps,
+} from "./components/fraction-shape";
 /** One clock, analogue or digital, chosen by its face. */
 export { Clock, CLOCK_STYLES, isDigitalStyle, type ClockProps, type ClockStyle } from "./components/clock";
 /** A clock whose hands are dragged, pressed or keyed to a time, geared as a real clock's are. */
