@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import { chromium, type Browser } from "playwright";
+import { launchChromium } from "../../src/visual/browser";
 
 // How long a real browser takes to lay out a PlaceBoard, which jsdom cannot tell (it has no layout). A board
 // with pieces in its basket once took over a second per layout in Chromium (Flashtap's owner, 2026-11-28: "click
@@ -22,7 +23,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 let browser: Browser;
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = (await launchChromium(chromium)).browser;
 });
 afterAll(() => browser?.close());
 

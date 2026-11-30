@@ -10,6 +10,7 @@
  * @module strata-react/visual
  */
 export { runVisual, defineVisualConfig, formatReport, pinWarnings, type RunOptions } from "./run";
+export { localChromiums, launchChromium } from "./browser";
 export { storybookShots, routeShots, defaultThemes } from "./targets";
 export { capture, resolveShotUrl, toFetchRequest, type CaptureOptions, type Capture } from "./capture";
 export { dropFiles, DROPPED_FILE_MODIFIED, type DroppedFile } from "./drop";

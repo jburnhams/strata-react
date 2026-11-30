@@ -309,8 +309,13 @@ page's requests in Node, so the app needs no test mode and no service worker.
 
 ```bash
 npm install -D -E playwright        # exact version: the baselines belong to its Chromium
-npx playwright install chromium
+npx playwright install chromium     # only where no Chromium is installed (CI)
 ```
+
+When the pinned build is not downloaded, `strata-visual` uses a Chromium the machine already has
+(`STRATA_VISUAL_CHROMIUM`, Playwright's other builds, then a system Chromium or Chrome) and says
+which in a warning. Hinting and LCD text are off and the comparison blurs both images, so another
+build gives the same baselines in practice (555 of 556 identical on 2026-11-30); CI keeps the pin.
 
 ```ts
 // strata-visual.config.ts

@@ -265,7 +265,12 @@ Changed screenshots land in `tests/visual/output/` as `.actual`, `.expected` and
 which CI uploads as the `visual-diffs` artifact. Baselines are written in the same Chromium CI
 uses (Playwright is pinned to an exact version for that reason); `--update` records that
 Chromium and platform in `tests/visual/baselines/.strata-visual.json`, and a later run that
-differs says so beside its failures. **Look at a diff before you
+differs says so beside its failures. **Use the Chromium the machine already has; download one only
+if none is there or none launches** (Jonathan, 2026-11-30): when the pinned build is missing,
+`strata-visual` launches a local one (`STRATA_VISUAL_CHROMIUM`, then Playwright's other builds in
+its cache or `/opt/pw-browsers`, then a system Chromium; `src/visual/browser.ts`) and warns which.
+Another build matched 555 of 556 Data shots exactly, so baselines written that way pass CI; do not
+run `npx playwright install` in a session that has a Chromium. **Look at a diff before you
 update a baseline**, and say in the PR which baselines changed and why.
 
 ## Before finishing any change

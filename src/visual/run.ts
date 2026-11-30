@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import type { Browser } from "playwright";
 import { capture } from "./capture";
 import { compare, decode } from "./compare";
+import { launchChromium } from "./browser";
 import { pinSystemFont, type PinnedFonts } from "./fonts";
 import { serveStatic, type StaticServer } from "./serve";
 import { defaultThemes, routeShots, storybookShots } from "./targets";
@@ -144,10 +145,16 @@ export async function runVisual(config: VisualConfig, options: RunOptions = {}):
         `systemFonts.pin works through fontconfig and applies on Linux only; this run (${process.platform}) draws system text in the machine's own faces, so record baselines where CI does`,
       );
     pinned = pin && process.platform === "linux" ? pinSystemFont(pin, cwd) : undefined;
-    const browser = await chromium.launch({
+    const launchOptions = {
       args: ["--font-render-hinting=none", "--disable-lcd-text", "--force-color-profile=srgb", ...extraArgs],
       ...(pinned ? { env: { ...process.env, ...pinned.env } as Record<string, string> } : {}),
-    });
+    };
+    // Playwright's pinned build if it is here, else a Chromium the machine already has (browser.ts).
+    const { browser, fellBack } = await launchChromium(chromium, launchOptions);
+    if (fellBack)
+      report.warnings.push(
+        `Playwright's pinned Chromium is not installed, so this run used ${fellBack} (${browser.version()}); a shot that differs may be the browser, and CI checks with the pinned one`,
+      );
     const meta: Meta = { chromium: browser.version(), platform: `${process.platform}-${process.arch}` };
     try {
       for (const batch of batches)

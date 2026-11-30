@@ -29,5 +29,6 @@ const answer = {
 
 export const Answer: Story = { args: { value: answer } };
 export const AllClosed: Story = { args: { value: answer, openDepth: 0 } };
-export const AllOpen: Story = { args: { value: answer, openDepth: Infinity } };
+// Tall enough not to scroll, so the shot shows every row.
+export const AllOpen: Story = { args: { value: answer, openDepth: Infinity, height: "48rem" } };
 export const Scalar: Story = { args: { value: "A plain string answer" } };

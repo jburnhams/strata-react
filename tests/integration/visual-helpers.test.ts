@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser } from "playwright";
+import { launchChromium } from "../../src/visual/browser";
 import { capture, dropFiles, serveStatic, DROPPED_FILE_MODIFIED, type StaticServer } from "../../src/visual";
 import type { Shot } from "../../src/visual";
 
@@ -44,7 +45,7 @@ beforeAll(async () => {
     </script>`,
   );
   server = await serveStatic(dir);
-  browser = await chromium.launch();
+  browser = (await launchChromium(chromium)).browser;
 });
 afterAll(async () => {
   await browser?.close();
