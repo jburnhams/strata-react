@@ -786,6 +786,7 @@ export {
 } from "./components/sequence-timeline";
 export { snapToGrid, stepOnGrid, gridPoints, clampToRoom, settleCut, type Grid, type CutLimit } from "./lib/sequence";
 export { Tree, type TreeProps, type TreeNodeState } from "./components/tree";
+export { JsonView, jsonBranchPaths, type JsonViewProps } from "./components/json-view";
 export {
   FolderPicker,
   parentOf,

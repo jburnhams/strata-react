@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-30 (JsonView)
+
+**JsonView: any JSON value as a collapsible tree (`claude/project-thread-l0qkez`, issue #442).** Asked for strata-models' eval pages: a full JSON viewer, a tree that opens and closes with syntax colours, used where the readable view of a model's output cannot lay a value out (it replaces a `JSON.stringify` in a `<pre>`). The rest of #442 (the readable view itself) stays in strata-models until its shape settles.
+
+- `src/components/json-view.tsx` (**new**): `JsonView` on React Aria's `Tree` (treegrid roles, arrows, type-ahead); `openDepth` (default 2), Expand all / Collapse all, an optional `Expanded` keyed by JSON Pointer; strings `success`, numbers `info`, booleans `primary`, null muted italic; a branch row names its size in words; not virtualised, because long strings wrap and `ListLayout` needs fixed rows. `jsonBranchPaths` lists the pointers.
+- `src/index.ts`: exports both.
+- `tests/unit/json-view.test.tsx` (**new**), `stories/json-view.stories.tsx` (**new**), baselines for the four stories, README component table.
+
 ## 2026-11-29 (FractionShape)
 **`FractionShape`: a shape cut into parts with some shaded** (branch `claude/project-thread-buqv4i`, after #438). Flashtap's owner asked for halves and quarters of shapes before quarter past and quarter to; Year 1 names a half and a quarter of a shape. No dependency added.
 
