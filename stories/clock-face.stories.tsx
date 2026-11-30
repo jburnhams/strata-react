@@ -42,3 +42,27 @@ export const Sizes: Story = {
   ),
   args: { hours: 11, minutes: 55 },
 };
+
+/** The minutes written round the rim, for reading five minutes. */
+export const MinuteNumbers: Story = { args: { hours: 4, minutes: 35, minuteNumbers: true } };
+
+/** Roman numerals on the teaching clock: IIII at four, as dials write it. */
+export const RomanNumerals: Story = { args: { hours: 9, minutes: 50, numerals: "roman" } };
+
+/** The Swiss railway clock: bars for marks, tapered bar hands, the red disc on the second hand. */
+export const Railway: Story = { args: { face: "railway", hours: 10, minutes: 9, seconds: 36 } };
+
+/** A classic dial: Roman numerals, a minute track between two rings, Breguet hands. */
+export const Classic: Story = { args: { face: "classic", hours: 10, minutes: 9 } };
+
+/** Bauhaus: fine numerals and ticks, stick hands, a fine second hand in the accent. */
+export const Bauhaus: Story = { args: { face: "bauhaus", hours: 10, minutes: 9, seconds: 30 } };
+
+/** A pilot's watch: a triangle at 12, bold numerals, the minutes round the rim, sword hands. */
+export const Aviator: Story = { args: { face: "aviator", hours: 10, minutes: 9 } };
+
+/** Modern: dots for the hours, rounded baton hands, no rim. */
+export const Modern: Story = { args: { face: "modern", hours: 10, minutes: 9 } };
+
+/** Minimal: the hands alone, on a thin rim. */
+export const Minimal: Story = { args: { face: "minimal", hours: 10, minutes: 9 } };

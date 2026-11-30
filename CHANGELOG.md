@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-29 (Clock: every face, digital clocks, SetClock)
+**`Clock`, with analogue and digital faces, `DigitalClock`, `SetClock`, and `ClockFace` built from parts** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for drawing the hands, digital times beside the clocks "and anything else related", then for "a configurable clock component with variety of face options - digital vs analogue, different hands and markings, swiss railway, all the classics". No dependency added.
+
+- `src/components/set-clock.tsx`, `tests/unit/set-clock.test.tsx`: a dragged minute hand keeps its unsnapped time and the turns it has made, so the hour carries as it passes 12 at half-hour steps too; before, at a step of 30 the snapped minutes jumped from 30 to 0 and never reached the quarters the carry was read from (Codex on #438).
+- `src/components/clock-face.tsx`: a face is now a preset (`face`: teaching, railway, classic, bauhaus, aviator, modern, minimal) of parts that can each be set (`numerals` arabic, roman or none; `numbers`; `marks` minutes, hours, dots, bars, track or none; `hands` teaching, railway, breguet, sword, baton or stick; `minuteNumbers`), and `seconds` draws a second hand. The teaching face, the default, draws as before (its baselines are unchanged). `minuteMarks` still works. `clockWords(h, m, { dayPart })` says "half past three in the afternoon", "twelve o’clock midnight"; `dayPart`, `romanHour` (IIII at four, as dials write it) and `clockParts` are exported. The hands are drawn pointing at 12 and turned, so a shaped hand is one polygon.
+- `src/components/digital-clock.tsx` (**new**): `DigitalClock` (seven segments over their faint unlit shapes, flip tiles, or plain figures; every character placed, so it fills its width) and `digitalTime` ("3:45", "15:45", "09:05", "3:45 pm", "7:02:09").
+- `src/components/clock.tsx` (**new**): `Clock`, which draws the analogue or digital face `face` names; `CLOCK_STYLES`, `isDigitalStyle`.
+- `src/components/set-clock.tsx` (**new**): `SetClock`, the hands set by pointer or keys, geared (the minute hand past 12 carries the hour), snapping to `step` minutes, each hand a `slider` named with the time in words. React Aria's slider hooks place a thumb on a straight track and clamp at the ends (checked in their source), so the keys and focus come from `useMove` and `useFocusRing` and the pointer is read from the SVG; the file says so. `moveMinuteHand`, `stepMinuteHand`, `hourAt`, `minutesAt` are exported for apps that judge a set time.
+- `src/index.ts`: the new exports.
+- `stories/clock.stories.tsx`, `stories/digital-clock.stories.tsx`, `stories/set-clock.stories.tsx` (**new**); `stories/clock-face.stories.tsx`: every face, minute numbers, Roman numerals.
+- `tests/unit/digital-clock.test.tsx`, `tests/unit/set-clock.test.tsx` (**new**); `tests/unit/clock-face.test.tsx`: faces, parts, marks, hands, the day's parts.
+- `tests/visual/baselines/`: 40 new (`data-clock--*`, `data-digitalclock--*`, `data-setclock--*`, the new `data-clockface--*` stories). No existing baseline changed.
+- `README.md`: the "Telling the time" row.
+
 ## 2026-11-29 (EventLog and format.currency)
 **Ordered structured event ledger (`EventLog`) and `format.currency`** (branch `event-log-and-currency`). Extracted while wiring strata-agent's run detail and cost metrics onto strata-react, so run traces, job histories, and API spend figures share one accessible ledger and Intl currency formatter. No dependency added.
 
