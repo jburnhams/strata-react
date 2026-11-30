@@ -853,3 +853,29 @@ export {
   type ClockTime,
   type SetClockProps,
 } from "./components/set-clock";
+
+/** A UK coin or note drawn with its outline, metal and value; `moneyWords(20)` is "20p". */
+export { COINS, coinOutline, Money, moneyWords, NOTES, type MoneyProps, type MoneyValue } from "./components/money";
+
+/** A 3-D shape drawn with its faces shaded and hidden edges dashed; `solidWords("cube")` is "a cube". */
+export { Solid, SOLID_SHAPES, solidWords, type SolidProps, type SolidShape } from "./components/solid";
+
+/** A glass filled to a level, from empty to full; `fillWords(0.5)` is "half full". */
+export { FillLevel, fillWords, type FillLevelProps } from "./components/fill-level";
+
+/** A balance with a picture in each pan, tipped toward the heavier side or level. */
+export { Balance, type BalanceProps, type BalanceSide } from "./components/balance";
+
+/** Something drawn to a length (a ribbon, a pencil or cubes) on a frame shared by every bar compared. */
+export { LengthBar, type LengthBarProps, type LengthLook } from "./components/length-bar";
+
+/** An arrow pointing one of four ways with a turn drawn round it; `turned` and `turnWords` work a turn out and say it. */
+export {
+  FACINGS,
+  TurnArrow,
+  turned,
+  turnWords,
+  type Facing,
+  type Turn,
+  type TurnArrowProps,
+} from "./components/turn-arrow";

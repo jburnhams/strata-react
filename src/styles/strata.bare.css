@@ -64,6 +64,16 @@
   --color-surface-sunken: var(--surface-sunken);
 }
 
+/* Coin metals (Money): a fact of the subject, like the status roles named here and set in the theme. A learner tells
+   a 1p from a 5p by its colour, so a coin cannot be drawn in the primary. `coin-ink` is the value written on a coin,
+   dark on every metal in both schemes. */
+@theme inline {
+  --color-coin-copper: var(--coin-copper);
+  --color-coin-silver: var(--coin-silver);
+  --color-coin-gold: var(--coin-gold);
+  --color-coin-ink: var(--coin-ink);
+}
+
 @theme {
   /* Geist Variable until the product names its own (a later @theme block wins), then the system
      faces only for the instant before it loads. One family on an Operate surface; --font-display

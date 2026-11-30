@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-30 (Money, Solid, FillLevel, Balance, LengthBar, TurnArrow)
+**The pictures of Year 1 measures, money, 3-D shapes and turns** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for everything to the end of Year 1; its fifth strand needs coins and notes, 3-D shapes, full and empty, heavier and lighter, longer and taller, and quarter and half turns drawn, never photographed. No dependency added.
+
+- `src/components/money.tsx` (**new**): `Money` (every UK coin and the £5, £10 and £20 notes; the 20p and 50p a Reuleaux heptagon, the £1 twelve-sided, £1 and £2 in two metals; `toScale` by the Royal Mint's diameters), `moneyWords`, `coinOutline`, `COINS`, `NOTES`.
+- `src/components/solid.tsx` (**new**): `Solid` and `solidWords`, seven shapes with hidden edges dashed.
+- `src/components/fill-level.tsx`, `balance.tsx`, `length-bar.tsx`, `turn-arrow.tsx` (**new**): `FillLevel` and `fillWords`; `Balance`; `LengthBar` (ribbon, pencil or cubes on a shared frame); `TurnArrow`, `turned` and `turnWords`.
+- `src/styles/strata.bare.css`: the coin roles (`coin-copper`, `coin-silver`, `coin-gold`, `coin-ink`) named in the contract like the status roles. `src/styles/theme.css`: their values, light and dark.
+- `src/index.ts`, `README.md`: the exports and four rows. `UPGRADING.md`: a bare app sets the coin roles to draw coins.
+- `stories/measures.stories.tsx`, `tests/unit/measures.test.tsx` (**new**, 13 tests); 12 new baselines, each looked at (the balance story uses words, as an emoji is drawn in a system face).
+
 ## 2026-11-30 (JsonView)
 
 **JsonView: any JSON value as a collapsible tree (`claude/project-thread-l0qkez`, issue #442).** Asked for strata-models' eval pages: a full JSON viewer, a tree that opens and closes with syntax colours, used where the readable view of a model's output cannot lay a value out (it replaces a `JSON.stringify` in a `<pre>`). The rest of #442 (the readable view itself) stays in strata-models until its shape settles.
