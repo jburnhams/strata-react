@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-11-30 (strata-visual: a local Chromium)
+
+- `strata-visual` no longer fails when Playwright's pinned Chromium is not downloaded: it uses one already on the machine and adds a warning naming it. A test that expected the launch error now sees the warning. Set `STRATA_VISUAL_CHROMIUM` to choose the binary.
+
 ## 2026-11-29 (ChoiceGrid and PlaceBoard: a word fits its tile)
 
 - A `ChoiceGrid` or `PlaceBoard` picture that is a string of letters three or more long is drawn smaller, by its length, so it fits its tile. Baselines of tiles showing words move; emoji, numerals and nodes do not.

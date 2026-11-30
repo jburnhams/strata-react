@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-30 (JsonView)
+
+**JsonView: any JSON value as a collapsible tree (`claude/project-thread-l0qkez`, issue #442).** Asked for strata-models' eval pages: a full JSON viewer, a tree that opens and closes with syntax colours, used where the readable view of a model's output cannot lay a value out (it replaces a `JSON.stringify` in a `<pre>`). The rest of #442 (the readable view itself) stays in strata-models until its shape settles.
+
+- `src/components/json-view.tsx` (**new**): `JsonView` on React Aria's `Tree` (treegrid roles, arrows, type-ahead); `openDepth` (default 2), Expand all / Collapse all, an optional `Expanded` keyed by JSON Pointer; strings `success`, numbers `info`, booleans `primary`, null muted italic; a branch row names its size in words; not virtualised, because long strings wrap and `ListLayout` needs fixed rows. `jsonBranchPaths` lists the pointers.
+- `src/index.ts`: exports both.
+- `tests/unit/json-view.test.tsx` (**new**), `stories/json-view.stories.tsx` (**new**; `AllOpen` is tall enough not to scroll), baselines for the four stories light and dark, README component table.
+
+**strata-visual uses a local Chromium when the pinned one is missing (same branch, PR #443).** The baselines above could not be written: the session's network refuses Playwright's CDN, and CI's artifact store too. Jonathan: "always use local chromium and only download if absent or inaccessible". Checked first: Chromium 158 (Playwright's 1243 build) matched CI's 159 on 555 of 556 Data stories exactly and the last within tolerance.
+
+- `src/visual/browser.ts` (**new**): `localChromiums()` (`STRATA_VISUAL_CHROMIUM`, Playwright's builds newest first, system Chromium or Chrome; only paths that exist) and `isMissingBrowser`.
+- `src/visual/run.ts`: when the pinned launch fails for a missing executable, launches the first local one that starts and warns which; any other launch failure is still thrown.
+- `src/visual/index.ts`: exports `localChromiums`. `tests/unit/visual-browser.test.ts` (**new**). README (visual testing) and CLAUDE.md (Commands) say to use the local Chromium and download only where there is none.
+
 ## 2026-11-29 (FractionShape)
 **`FractionShape`: a shape cut into parts with some shaded** (branch `claude/project-thread-buqv4i`, after #438). Flashtap's owner asked for halves and quarters of shapes before quarter past and quarter to; Year 1 names a half and a quarter of a shape. No dependency added.
 
