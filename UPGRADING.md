@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-11-30 (coin roles)
+
+- An app on `strata.bare.css` that draws `Money` sets `--coin-copper`, `--coin-silver`, `--coin-gold` and `--coin-ink` in its theme, as it sets the status roles; `strata.css` sets them.
+
 ## 2026-11-30 (strata-visual: a local Chromium)
 
 - `strata-visual` no longer fails when Playwright's pinned Chromium is not downloaded: it uses one already on the machine and adds a warning naming it. A test that expected the launch error now sees the warning. Set `STRATA_VISUAL_CHROMIUM` to choose the binary.

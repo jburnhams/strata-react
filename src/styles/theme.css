@@ -225,6 +225,12 @@
   --info-subtle: oklch(95.5% 0.023 246);
   --info: oklch(46.5% 0.11 244.6);
 
+  /* Coin metals (Money): copper, silver and gold as they look in the hand, the value in a dark ink on each. */
+  --coin-copper: oklch(70% 0.1 50);
+  --coin-silver: oklch(87% 0.008 250);
+  --coin-gold: oklch(84% 0.12 88);
+  --coin-ink: oklch(25% 0.02 60);
+
   /* Marigold is where the person's attention already is: the active item of a list worked from the
      keyboard (ActiveList) and the line being read or spoken (TranscriptView) take its pale step. Hover
      and "chosen" stay on the neutral ramp, so the warm wash always means "this one, now". */
@@ -250,6 +256,11 @@
   --danger: oklch(71.7% 0.089 27.3);
   --info-subtle: oklch(26% 0.045 244.4);
   --info: oklch(70.8% 0.09 245.3);
+  /* Coins dimmed a step on the dark ground, still light enough for their dark ink. */
+  --coin-copper: oklch(64% 0.09 50);
+  --coin-silver: oklch(78% 0.008 250);
+  --coin-gold: oklch(76% 0.11 88);
+  --coin-ink: oklch(22% 0.02 60);
   --accent: var(--secondary-3);
   --accent-foreground: var(--secondary-12);
 }
