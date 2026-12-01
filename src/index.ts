@@ -879,3 +879,14 @@ export {
   type Turn,
   type TurnArrowProps,
 } from "./components/turn-arrow";
+
+/** Input for an uncertain or partial ISO date (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) with an optional approximate toggle. */
+export {
+  formatPartialDate,
+  parsePartialDate,
+  PartialDateField,
+  type PartialDateFieldProps,
+  type PartialDateParseResult,
+  type PartialDatePrecision,
+  type PartialDateValue,
+} from "./components/partial-date-field";
