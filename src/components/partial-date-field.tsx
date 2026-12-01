@@ -20,39 +20,45 @@ export type PartialDateValue = {
 /** Result of parsing a partial date string. */
 export type PartialDateParseResult = { ok: true; value: PartialDateValue } | { ok: false; error: string };
 
-const PARTIAL_DATE_RE = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
+const PARTIAL_DATE_RE = /^(\d{4})(?:([-/.])(\d{2})(?:\2(\d{2}))?|(\d{2})(\d{2})?)?$/;
 
-/** Parse and validate a partial ISO date (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`), checking calendar month and day limits. */
+/** Parse and validate a partial ISO date (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`, or compact `YYYYMM`/`YYYYMMDD`), checking calendar month and day limits and returning canonical hyphenated ISO format. */
 export function parsePartialDate(raw: string, circa = false): PartialDateParseResult {
   const trimmed = raw.trim();
   if (!trimmed) return { ok: true, value: null };
   const m = PARTIAL_DATE_RE.exec(trimmed);
   if (!m) {
-    return { ok: false, error: "Use YYYY, YYYY-MM or YYYY-MM-DD (for example 1985 or 1985-06-15)." };
+    return { ok: false, error: "Use YYYY, YYYY-MM, YYYY-MM-DD or YYYYMMDD (for example 1985 or 1985-06-15)." };
   }
-  const year = Number(m[1]);
+  const yearStr = m[1];
+  const monthStr = m[3] ?? m[5];
+  const dayStr = m[4] ?? m[6];
+  const year = Number(yearStr);
   if (year < 1 || year > 9999) {
     return { ok: false, error: "Enter a four-digit year between 0001 and 9999." };
   }
+  let canonical = yearStr;
   let inferred: "year" | "month" | "day" = "year";
-  if (m[2] !== undefined) {
-    const month = Number(m[2]);
+  if (monthStr !== undefined) {
+    const month = Number(monthStr);
     if (month < 1 || month > 12) {
       return { ok: false, error: "Month must be between 01 and 12." };
     }
+    canonical = `${yearStr}-${monthStr}`;
     inferred = "month";
-    if (m[3] !== undefined) {
-      const day = Number(m[3]);
+    if (dayStr !== undefined) {
+      const day = Number(dayStr);
       // setUTCFullYear avoids Date.UTC mapping years 0-99 to 1900-1999.
       const check = new Date(0);
       check.setUTCFullYear(year, month - 1, day);
       if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
-        return { ok: false, error: `${trimmed} is not a valid calendar date.` };
+        return { ok: false, error: `${canonical}-${dayStr} is not a valid calendar date.` };
       }
+      canonical = `${canonical}-${dayStr}`;
       inferred = "day";
     }
   }
-  return { ok: true, value: { date: trimmed, precision: circa ? "circa" : inferred } };
+  return { ok: true, value: { date: canonical, precision: circa ? "circa" : inferred } };
 }
 
 /** Format a partial date for display (prefixes `circa` dates with `c. `). */
@@ -90,18 +96,29 @@ export function PartialDateField({
   const { report } = useFieldControl();
   const [draft, setDraft] = React.useState(value?.date ?? "");
   const [circa, setCirca] = React.useState(value?.precision === "circa");
+  const lastCommitted = React.useRef<{ date?: string; precision?: PartialDatePrecision }>({
+    date: value?.date,
+    precision: value?.precision,
+  });
 
-  // Sync external changes (e.g. switching to another person or resetting a form).
+  // Sync external changes (e.g. switching to another person or resetting a form) without clobbering
+  // an in-progress compact draft like "198506" -> "19850615" after our own onChange commit.
   React.useEffect(() => {
+    if (value?.date === lastCommitted.current.date && value?.precision === lastCommitted.current.precision) {
+      return;
+    }
+    lastCommitted.current = { date: value?.date, precision: value?.precision };
     setDraft(value?.date ?? "");
     setCirca(value?.precision === "circa");
     report(undefined);
   }, [value?.date, value?.precision, report]);
 
-  const commit = (nextDraft: string, nextCirca: boolean, showError: boolean) => {
+  const commit = (nextDraft: string, nextCirca: boolean, showError: boolean, normalizeDraft = false) => {
     const parsed = parsePartialDate(nextDraft, allowCirca && nextCirca);
     if (parsed.ok) {
       report(undefined);
+      lastCommitted.current = { date: parsed.value?.date, precision: parsed.value?.precision };
+      if (normalizeDraft) setDraft(parsed.value?.date ?? "");
       onChange(parsed.value);
     } else if (showError) {
       report(parsed.error);
@@ -120,7 +137,7 @@ export function PartialDateField({
           setDraft(next);
           commit(next, circa, false);
         }}
-        onBlur={() => commit(draft, circa, true)}
+        onBlur={() => commit(draft, circa, true, true)}
       />
       {allowCirca && (
         <Checkbox
