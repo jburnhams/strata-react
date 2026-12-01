@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-01 (PartialDateField)
+
+- `PartialDateField` no longer sets `inputMode="numeric"` on its text input, so touch keyboards expose `-` for `YYYY-MM` and `YYYY-MM-DD` entry. `parsePartialDate` now accepts full calendar dates in years `0001`–`0099` (previously rejected due to `Date.UTC` mapping them to `1901`–`1999`).
+
 ## 2026-11-30 (coin roles)
 
 - An app on `strata.bare.css` that draws `Money` sets `--coin-copper`, `--coin-silver`, `--coin-gold` and `--coin-ink` in its theme, as it sets the status roles; `strata.css` sets them.

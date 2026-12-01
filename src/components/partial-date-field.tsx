@@ -43,7 +43,9 @@ export function parsePartialDate(raw: string, circa = false): PartialDateParseRe
     inferred = "month";
     if (m[3] !== undefined) {
       const day = Number(m[3]);
-      const check = new Date(Date.UTC(year, month - 1, day));
+      // setUTCFullYear avoids Date.UTC mapping years 0-99 to 1900-1999.
+      const check = new Date(0);
+      check.setUTCFullYear(year, month - 1, day);
       if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
         return { ok: false, error: `${trimmed} is not a valid calendar date.` };
       }
@@ -112,7 +114,6 @@ export function PartialDateField({
         value={draft}
         disabled={disabled}
         placeholder={placeholder}
-        inputMode="numeric"
         className="min-w-44 flex-1 tabular-nums"
         onChange={(e) => {
           const next = e.target.value;
