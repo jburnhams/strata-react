@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01 (PartialDateField)
+**PartialDateField: uncertain ISO dates (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) with optional approximate toggle (`partial-date-field`).** Built for `strata-models` (person birth dates) and `strata-reels` (tape capture dates), where the exact day is often unknown. No dependency added.
+
+- `src/components/partial-date-field.tsx` (**new**): `PartialDateField` (composes `Input` + `Checkbox`, reports validation errors into `Field`), `parsePartialDate`, `formatPartialDate`, `PartialDatePrecision`, `PartialDateValue`.
+- `src/index.ts`: exports the component, helpers and types.
+- `tests/unit/partial-date-field.test.tsx` (**new**), `stories/partial-date-field.stories.tsx` (**new**).
+
 ## 2026-12-01 (speak fetches the next clip)
 **`speak` fetches each part's clip while the part before plays** (branch `claude/project-thread-buqv4i`). Flashtap now makes a sentence that ends in a noun as two clips ("That's" + "3 ducks.", its owner: "tweak the generation to optimise gap length"), so the join has to be a word's gap. Each clip's element used to be made only when the one before ended, which put its fetch and decode in the middle of the sentence. No dependency added.
 
