@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { act, cleanup, renderHook, screen, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { useLocation } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { server } from "../utils/server";
 import {
   ButtonLink,
@@ -254,6 +254,26 @@ describe("ButtonLink and TextLink (#294)", () => {
     expect(screen.getByTestId("state")).toHaveTextContent('{"from":"watch"}');
     await userEvent.click(screen.getByRole("link", { name: "No state" }));
     expect(screen.getByTestId("state")).toHaveTextContent("null");
+  });
+
+  it("does not prepend router basename to plain href download links", () => {
+    render(
+      <MemoryRouter basename="/reels" initialEntries={["/reels/sources/1"]}>
+        <ButtonLink to="/sources/1">Tape</ButtonLink>
+        <ButtonLink href="/reels/api/sources/1/chapters/0/clip" download>
+          Download chapter 1
+        </ButtonLink>
+        <TextLink href="/reels/api/export.csv" download>
+          Export CSV
+        </TextLink>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Tape" })).toHaveAttribute("href", "/reels/sources/1");
+    expect(screen.getByRole("link", { name: "Download chapter 1" })).toHaveAttribute(
+      "href",
+      "/reels/api/sources/1/chapters/0/clip",
+    );
+    expect(screen.getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", "/reels/api/export.csv");
   });
 });
 

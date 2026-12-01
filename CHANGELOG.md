@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 (ButtonLink/TextLink href under reverse proxy)
+**Fix `ButtonLink` and `TextLink` doubling the router `basename` on plain `href` download links (`fix-href-basename`).**
+When an app ran behind a reverse proxy (e.g. `basename="/reels"`), `useTarget` still wrapped `href` links in React Aria's `RouterProvider` with React Router's `useHref`, which prepended the basename a second time onto `api.url(...)` download links (causing `/reels/reels/api/...` to hit the SPA HTML fallback instead of the download endpoint).
+- `src/components/link.tsx`: only wrap `<AriaLink>` in `<RouterProvider>` when `target.to !== undefined`; plain `href` links render as ordinary anchors untouched by React Router.
+- `tests/unit/app-plumbing.test.tsx`: regression test with `MemoryRouter basename="/reels"`.
+
 ## 2026-12-01 (PartialDateField review fixes)
 **Fix year 0001–0099 validation and touch-keyboard hyphen entry in `PartialDateField` (`fix-partial-date-field`).** Addresses Codex review findings on PR #450.
 
