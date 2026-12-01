@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 (PartialDateField compact input)
+**Accept compact `YYYYMM` / `YYYYMMDD` (and `/` or `.` separators) in `PartialDateField` (`partial-date-compact-input`).**
+- `src/components/partial-date-field.tsx`: `parsePartialDate` accepts compact digits without hyphens (`YYYYMM`, `YYYYMMDD`) as well as `/` or `.` separators, returning canonical hyphenated ISO format (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`). `PartialDateField` preserves in-progress compact drafts while typing and normalizes the displayed text to canonical ISO on blur.
+- `tests/unit/partial-date-field.test.tsx`: tests for compact parsing, mixed-separator rejection, character-by-character `YYYYMMDD` typing, and blur normalization.
+
 ## 2026-12-01 (ButtonLink/TextLink href under reverse proxy)
 **Fix `ButtonLink` and `TextLink` doubling the router `basename` on plain `href` download links (`fix-href-basename`).**
 When an app ran behind a reverse proxy (e.g. `basename="/reels"`), `useTarget` still wrapped `href` links in React Aria's `RouterProvider` with React Router's `useHref`, which prepended the basename a second time onto `api.url(...)` download links (causing `/reels/reels/api/...` to hit the SPA HTML fallback instead of the download endpoint).

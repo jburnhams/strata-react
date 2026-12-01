@@ -10,6 +10,9 @@ describe("parsePartialDate", () => {
     expect(parsePartialDate("1985")).toEqual({ ok: true, value: { date: "1985", precision: "year" } });
     expect(parsePartialDate("1985-06")).toEqual({ ok: true, value: { date: "1985-06", precision: "month" } });
     expect(parsePartialDate("1985-06-15")).toEqual({ ok: true, value: { date: "1985-06-15", precision: "day" } });
+    expect(parsePartialDate("198506")).toEqual({ ok: true, value: { date: "1985-06", precision: "month" } });
+    expect(parsePartialDate("19850615")).toEqual({ ok: true, value: { date: "1985-06-15", precision: "day" } });
+    expect(parsePartialDate("1985/06/15")).toEqual({ ok: true, value: { date: "1985-06-15", precision: "day" } });
     expect(parsePartialDate("2000-02-29")).toEqual({ ok: true, value: { date: "2000-02-29", precision: "day" } });
     expect(parsePartialDate("0001-01-01")).toEqual({ ok: true, value: { date: "0001-01-01", precision: "day" } });
     expect(parsePartialDate("0099-12-31")).toEqual({ ok: true, value: { date: "0099-12-31", precision: "day" } });
@@ -17,7 +20,17 @@ describe("parsePartialDate", () => {
   });
 
   it("rejects malformed and impossible calendar dates", () => {
-    for (const bad of ["85", "0000", "1985-13", "1985-00", "1985-02-29", "1985-04-31", "June 1985"]) {
+    for (const bad of [
+      "85",
+      "0000",
+      "1985-13",
+      "1985-00",
+      "1985-02-29",
+      "19850229",
+      "1985-06/15",
+      "1985-04-31",
+      "June 1985",
+    ]) {
       const res = parsePartialDate(bad);
       expect(res.ok).toBe(false);
     }
@@ -83,6 +96,33 @@ describe("PartialDateField", () => {
     fireEvent.change(input, { target: { value: "1985-02-28" } });
     expect(screen.queryByText(/not a valid calendar date/i)).not.toBeInTheDocument();
     expect(onChange).toHaveBeenLastCalledWith({ date: "1985-02-28", precision: "day" });
+  });
+
+  it("accepts compact YYYYMMDD input while typing and normalises on blur", () => {
+    const onChange = vi.fn();
+    function Harness() {
+      const [val, setVal] = React.useState<PartialDateValue>(null);
+      return (
+        <Field label="Birth date">
+          <PartialDateField
+            value={val}
+            onChange={(next) => {
+              setVal(next);
+              onChange(next);
+            }}
+          />
+        </Field>
+      );
+    }
+    render(<Harness />);
+    const input = screen.getByLabelText("Birth date") as HTMLInputElement;
+    for (const prefix of ["1985", "19850", "198506", "1985061", "19850615"]) {
+      fireEvent.change(input, { target: { value: prefix } });
+    }
+    expect(input.value).toBe("19850615");
+    expect(onChange).toHaveBeenLastCalledWith({ date: "1985-06-15", precision: "day" });
+    fireEvent.blur(input);
+    expect(input.value).toBe("1985-06-15");
   });
 
   it("hides the approximate checkbox when allowCirca is false", () => {

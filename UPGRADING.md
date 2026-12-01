@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-01 (PartialDateField compact input)
+
+- `parsePartialDate` and `PartialDateField` now accept compact dates without hyphens (`YYYYMM`, `YYYYMMDD`) and `/` or `.` separators (`YYYY/MM/DD`), canonicalizing valid values to hyphenated ISO (`YYYY-MM`, `YYYY-MM-DD`) and normalizing the input text on blur. The malformed-input error message now reads `"Use YYYY, YYYY-MM, YYYY-MM-DD or YYYYMMDD (for example 1985 or 1985-06-15)."` (update any tests asserting the previous wording).
+
 ## 2026-12-01 (ButtonLink and TextLink `href` under a router basename)
 
 - `ButtonLink` and `TextLink` with `href` (downloads, files, external URLs) no longer pass through React Router's `RouterProvider`/`useHref`, so their `href` is rendered verbatim instead of having the router `basename` prepended. Pass `api.url(...)` (or an already base-prefixed URL) for server paths behind a reverse proxy; `to` links continue to prepend `basename` through React Router.
