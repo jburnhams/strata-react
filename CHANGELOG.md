@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01 (PartialDateField review fixes)
+**Fix year 0001–0099 validation and touch-keyboard hyphen entry in `PartialDateField` (`fix-partial-date-field`).** Addresses Codex review findings on PR #450.
+
+- `src/components/partial-date-field.tsx`: validate full calendar dates via `setUTCFullYear` instead of `Date.UTC` (which mapped years 0–99 to 1900–1999), and drop `inputMode="numeric"` so touch keyboards expose `-`.
+- `tests/unit/partial-date-field.test.tsx`: tests for `0001-01-01`, `0099-12-31`, and input mode.
+- `UPGRADING.md`: consumer note on the changed keyboard mode and year 0001–0099 acceptance.
+
 ## 2026-12-01 (SpeakerTimeline)
 **Correct who spoke when on a video** (branch `claude/project-thread-8xtijk`). Asked for in strata-reels: a page with the tape's video to judge and correct which voice speaks when, after strata-models compared three diarization models (strata-models#185); Jonathan chose to build the shared parts here and the screen in strata-reels. No dependency added.
 - Review fixes (Codex on #449): lanes and items have ids in namespaces of their own (`v:`, `u`, `r:`, `t:`), so a turn id or voice name the app chose ("ref:Tom") is never taken for another answer's; a digit, `n` or `u` with several turns chosen keeps the focus on the turn the person is on, so the next key still works. `tests/unit/speaker-timeline.test.tsx`: both cases.

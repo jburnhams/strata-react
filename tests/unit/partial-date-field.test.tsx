@@ -11,6 +11,8 @@ describe("parsePartialDate", () => {
     expect(parsePartialDate("1985-06")).toEqual({ ok: true, value: { date: "1985-06", precision: "month" } });
     expect(parsePartialDate("1985-06-15")).toEqual({ ok: true, value: { date: "1985-06-15", precision: "day" } });
     expect(parsePartialDate("2000-02-29")).toEqual({ ok: true, value: { date: "2000-02-29", precision: "day" } });
+    expect(parsePartialDate("0001-01-01")).toEqual({ ok: true, value: { date: "0001-01-01", precision: "day" } });
+    expect(parsePartialDate("0099-12-31")).toEqual({ ok: true, value: { date: "0099-12-31", precision: "day" } });
     expect(parsePartialDate("1985", true)).toEqual({ ok: true, value: { date: "1985", precision: "circa" } });
   });
 
@@ -90,5 +92,6 @@ describe("PartialDateField", () => {
       </Field>,
     );
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Exact date")).not.toHaveAttribute("inputmode", "numeric");
   });
 });
