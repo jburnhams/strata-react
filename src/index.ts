@@ -312,6 +312,25 @@ export {
   type TimelineDrop,
 } from "./components/timeline";
 export { tickStep, ticksBetween, tickLabel } from "./lib/timeline";
+/** Correct who spoke when: a lane per voice, other answers read-only beneath, keys to split, give, join, mark unclear and copy. */
+export { SpeakerTimeline, type SpeakerTimelineProps, type SpeakerReference } from "./components/speaker-timeline";
+/** Edits of speaker turns as pure functions, each returning the new turns and the step's name. */
+export {
+  UNCLEAR,
+  assignTurns,
+  copyTurns,
+  freshId,
+  mergeWithNext,
+  newVoiceName,
+  removeTurns,
+  renameVoice,
+  setEdge,
+  splitTurn,
+  turnsAt,
+  voicesOf,
+  type SpeakerTurn,
+  type TurnEdit,
+} from "./lib/speaker-turns";
 export { SortableList, type SortableListProps, type DropTarget } from "./components/sortable-list";
 export { DragSource, STRATA_DRAG_TYPE, type DragSourceProps, type DragData } from "./components/drag-source";
 export { FileButton, FileDropZone, FileDropOverlay, FileOutcomes, MissingFile } from "./components/file-intake";

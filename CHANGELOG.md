@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01 (SpeakerTimeline)
+**Correct who spoke when on a video** (branch `claude/project-thread-8xtijk`). Asked for in strata-reels: a page with the tape's video to judge and correct which voice speaks when, after strata-models compared three diarization models (strata-models#185); Jonathan chose to build the shared parts here and the screen in strata-reels. No dependency added.
+- Review fixes (Codex on #449): lanes and items have ids in namespaces of their own (`v:`, `u`, `r:`, `t:`), so a turn id or voice name the app chose ("ref:Tom") is never taken for another answer's; a digit, `n` or `u` with several turns chosen keeps the focus on the turn the person is on, so the next key still works. `tests/unit/speaker-timeline.test.tsx`: both cases.
+
+- `src/components/speaker-timeline.tsx` (**new**): `SpeakerTimeline`, built on `Timeline` rather than beside it (checked: a lane per voice makes giving a turn to a voice Timeline's own lane move, and its trims, keyboard model, announcements and windowed rendering carry over). Adds the voices' lanes and the unclear lane, read-only answer lanes (a refusal in words), rename from the lane header (a `Popover` with a `Field`), the speaker keys through `useHotkeys` within the region and `KeysLegend`, and puts the focus back on a turn given to another voice's lane so the next key reaches it. Times read m:ss, with tenths only off the whole second.
+- `src/lib/speaker-turns.ts` (**new**): the edits as pure functions, each returning the new turns and the step's name for `useHistory`; `UNCLEAR` matches strata-python's `speakers.UNCLEAR`.
+- `src/index.ts`, `README.md`: the exports and a row.
+- `tests/unit/speaker-turns.test.ts`, `tests/unit/speaker-timeline.test.tsx`, `stories/speaker-timeline.stories.tsx` (**new**, 15 tests); six new baselines (three stories, light and dark), each looked at.
 ## 2026-12-01 (PartialDateField)
 **PartialDateField: uncertain ISO dates (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) with optional approximate toggle (`partial-date-field`).** Built for `strata-models` (person birth dates) and `strata-reels` (tape capture dates), where the exact day is often unknown. No dependency added.
 
