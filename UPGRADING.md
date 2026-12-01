@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-01 (ButtonLink and TextLink `href` under a router basename)
+
+- `ButtonLink` and `TextLink` with `href` (downloads, files, external URLs) no longer pass through React Router's `RouterProvider`/`useHref`, so their `href` is rendered verbatim instead of having the router `basename` prepended. Pass `api.url(...)` (or an already base-prefixed URL) for server paths behind a reverse proxy; `to` links continue to prepend `basename` through React Router.
+
 ## 2026-12-01 (PartialDateField)
 
 - `PartialDateField` no longer sets `inputMode="numeric"` on its text input, so touch keyboards expose `-` for `YYYY-MM` and `YYYY-MM-DD` entry. `parsePartialDate` now accepts full calendar dates in years `0001`–`0099` (previously rejected due to `Date.UTC` mapping them to `1901`–`1999`).

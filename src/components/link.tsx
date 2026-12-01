@@ -58,15 +58,19 @@ export type TextLinkProps = BaseProps & Target & { icon?: IconComponent };
 // Shared with MediaPlayer's heading, whose links take the picture's ink rather than TextLink's accent; not in the public API.
 export function useTarget(target: Target, newTab: boolean | undefined, state?: unknown) {
   const navigate = useNavigate();
+  const isRoute = target.to !== undefined;
   return {
-    provide: (node: React.ReactNode) => (
-      <RouterProvider
-        navigate={(to) => void navigate(to, state === undefined ? undefined : { state })}
-        useHref={useHref}
-      >
-        {node}
-      </RouterProvider>
-    ),
+    provide: (node: React.ReactNode) =>
+      isRoute ? (
+        <RouterProvider
+          navigate={(to) => void navigate(to, state === undefined ? undefined : { state })}
+          useHref={useHref}
+        >
+          {node}
+        </RouterProvider>
+      ) : (
+        node
+      ),
     props: {
       href: target.to ?? target.href,
       download: target.href === undefined ? undefined : target.download,
