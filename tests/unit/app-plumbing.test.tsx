@@ -312,7 +312,9 @@ describe("recorded speech (#310)", () => {
       expect(canSay(parts)).toBe(true);
       expect(speak(parts, { onEnd: ended })).toBe(true);
       expect(speech.clips()).toEqual(["voice/listen.wav"]);
+      expect(speech.loaded()).toEqual(["voice/listen.wav", "voice/sh.wav"]); // the next fetched while this one plays
       speech.finish();
+      expect(speech.loaded()).toHaveLength(2); // and played from that fetch, not fetched again
       expect(speech.clips()).toEqual(["voice/listen.wav", "voice/sh.wav"]);
       expect(speech.said[1]).toMatchObject({
         text: "sh, as in ship.",

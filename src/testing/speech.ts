@@ -3,7 +3,8 @@
 // stand-in an app would otherwise write: it has `speak`, `cancel`, `getVoices`, `speaking` and the
 // voiceschanged event, it ends an utterance when the test says so (`finish()`), and it never makes a sound.
 // It stands in for `Audio` too (issue #310): a recorded clip that plays is said with its `clip`, `finish()`
-// ends it (the next part starts) and `failClip()` makes it fail, as a missing file or a refused autoplay does.
+// ends it (the next part starts) and `failClip()` makes it fail, as a missing file or a refused autoplay does;
+// `loaded()` lists every clip fetched, so a test sees the next part's fetched while this one plays.
 
 /** One thing said aloud. */
 export type Spoken = {
@@ -24,6 +25,8 @@ export type FakeSpeech = {
   texts(): string[];
   /** The clips played so far, in order (cut-off ones included). */
   clips(): string[];
+  /** The clips fetched so far, in order: each part's is fetched while the part before it plays, so it joins with no gap. */
+  loaded(): string[];
   /** Ends the utterance or clip being said, as the browser does when it has finished. */
   finish(): void;
   /** Makes the clip playing now fail (a missing file, a refused autoplay): the rest of the prompt goes to the browser's voice. */
@@ -59,10 +62,16 @@ export function installFakeSpeech(voices: { name: string; lang: string }[] = [])
     constructor(public text: string) {}
   }
 
-  // Only what `speak` uses of an audio element: src, title (the words), play, pause and the two events.
+  const fetched: FakeAudio[] = [];
+
+  // Only what `speak` uses of an audio element: src, title (the words), preload, play, pause and the two events.
   class FakeAudio {
     src = "";
     title = "";
+    preload = "";
+    constructor() {
+      fetched.push(this);
+    }
     onended: (() => void) | null = null;
     onerror: (() => void) | null = null;
     play() {
@@ -118,6 +127,7 @@ export function installFakeSpeech(voices: { name: string; lang: string }[] = [])
     said,
     texts: () => said.filter((s) => !s.cancelled).map((s) => s.text),
     clips: () => said.flatMap((s) => (s.clip === null ? [] : [s.clip])),
+    loaded: () => fetched.map((a) => a.src),
     finish() {
       if (clip) {
         const done = clip;

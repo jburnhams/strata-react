@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01 (speak fetches the next clip)
+**`speak` fetches each part's clip while the part before plays** (branch `claude/project-thread-buqv4i`). Flashtap now makes a sentence that ends in a noun as two clips ("That's" + "3 ducks.", its owner: "tweak the generation to optimise gap length"), so the join has to be a word's gap. Each clip's element used to be made only when the one before ended, which put its fetch and decode in the middle of the sentence. No dependency added.
+
+- `src/lib/speech.ts`: `loadClip` makes a part's element with `preload = "auto"`; `playFrom` makes the next part's while this one plays and plays it from there. Its handlers are set only on its turn, so a clip that fails early is found by its `play()` refusing, as before.
+- `src/testing/speech.ts`: `FakeSpeech.loaded()`, every clip fetched in order; the fake element has `preload`.
+- `tests/unit/app-plumbing.test.tsx`: the second clip is fetched while the first plays, and played from that fetch.
+
 ## 2026-11-30 (Money, Solid, FillLevel, Balance, LengthBar, TurnArrow)
 **The pictures of Year 1 measures, money, 3-D shapes and turns** (branch `claude/project-thread-buqv4i`). Flashtap's owner asked for everything to the end of Year 1; its fifth strand needs coins and notes, 3-D shapes, full and empty, heavier and lighter, longer and taller, and quarter and half turns drawn, never photographed. No dependency added.
 
