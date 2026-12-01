@@ -146,14 +146,26 @@ function speakText(text: string, { lang, rate = 0.9, onEnd }: SpeakOptions): boo
   return true;
 }
 
-function playFrom(parts: SpeechPart[], i: number, options: SpeakOptions): void {
+// The next part's clip is fetched while this one plays (Flashtap, the owner, 2026-12-01: a sentence made of a head and
+// a noun, "That's" + "3 ducks.", has to join with a word's gap). An element made only when the last one ended spends
+// its fetch and decode in the middle of the sentence, a gap that varies with the network. Its handlers are set only
+// when its turn comes: a clip that fails while the one before is still playing is found by its `play()` refusing.
+function loadClip(part: SpeechPart): HTMLAudioElement {
+  const audio = new Audio();
+  audio.preload = "auto";
+  audio.title = part.text; // what it says: shown nowhere, but a test (and a debugger) can read it
+  audio.src = part.clip ?? "";
+  return audio;
+}
+
+function playFrom(parts: SpeechPart[], i: number, options: SpeakOptions, loaded?: HTMLAudioElement): void {
   const part = parts[i];
   if (!part) {
     options.onEnd?.();
     return;
   }
-  const audio = new Audio();
-  audio.title = part.text; // what it says: shown nowhere, but a test (and a debugger) can read it
+  const audio = loaded ?? loadClip(part);
+  const following = parts[i + 1];
   let settled = false;
   const settle = () => {
     if (settled) return false;
@@ -173,11 +185,11 @@ function playFrom(parts: SpeechPart[], i: number, options: SpeakOptions): void {
     },
   };
   playing = entry;
+  const next = following ? loadClip(following) : undefined;
   audio.onended = () => {
-    if (settle()) playFrom(parts, i + 1, options);
+    if (settle()) playFrom(parts, i + 1, options, next);
   };
   audio.onerror = fallBack;
-  audio.src = part.clip ?? "";
   void audio.play()?.catch(fallBack);
 }
 
