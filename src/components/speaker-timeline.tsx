@@ -82,8 +82,17 @@ export type SpeakerTimelineProps = {
   className?: string;
 };
 
-const REF = "ref:";
-const refItem = (ref: string, turn: string) => `${REF}${ref}:${turn}`;
+// Timeline's ids for lanes and items, in namespaces of their own: a voice's name and a turn's id are the app's (any
+// string, "ref:Tom" too), so a reference is told apart by its namespace, never by what the app's strings start with.
+const voiceLane = (name: string) => `v:${name}`;
+const UNCLEAR_LANE = "u";
+const refLane = (ref: string) => `r:${ref}`;
+const ownItem = (turn: string) => `t:${turn}`;
+const refItem = (ref: string, turn: string) => `r:${ref.length}:${ref}:${turn}`;
+const isOwnItem = (id: string) => id.startsWith("t:");
+const turnOf = (id: string) => id.slice(2);
+const laneOf = (speaker: string) => (speaker === UNCLEAR ? UNCLEAR_LANE : voiceLane(speaker));
+const speakerOf = (lane: string) => (lane === UNCLEAR_LANE ? UNCLEAR : lane.startsWith("v:") ? lane.slice(2) : null);
 // m:ss on the ruler's whole seconds, and tenths where a cut or an edge falls between them ("Split Mum at 0:12.4").
 const defaultFormat = (t: number) => {
   const s = Math.max(0, Math.round(t * 10) / 10);
@@ -113,11 +122,16 @@ export function SpeakerTimeline({
   className,
 }: SpeakerTimelineProps) {
   const region = React.useRef<HTMLDivElement>(null);
+  // The selection the app sees is its own turn ids (and the references' items as Timeline names them, to copy); Timeline
+  // sees its own ids, so the two are translated at this edge.
   const [ownSelection, setOwnSelection] = React.useState<ReadonlySet<string>>(new Set());
-  const selected = selectedIds ?? ownSelection;
+  const outside = selectedIds ?? ownSelection;
+  const turnIds = new Set(turns.map((t) => t.id));
+  const selected = new Set([...outside].map((id) => (turnIds.has(id) ? ownItem(id) : id)));
   const select = (ids: string[]) => {
-    if (!selectedIds) setOwnSelection(new Set(ids));
-    onSelect?.(ids);
+    const out = ids.map((id) => (isOwnItem(id) ? turnOf(id) : id));
+    if (!selectedIds) setOwnSelection(new Set(out));
+    onSelect?.(out);
   };
   const voices = voicesOf(turns);
   // A turn given to another voice is drawn again in that voice's lane, so the focus it had is lost; put it back once the
@@ -126,7 +140,7 @@ export function SpeakerTimeline({
   React.useEffect(() => {
     const id = refocus.current;
     refocus.current = null;
-    if (id) region.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`)?.focus();
+    if (id) region.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(ownItem(id))}"]`)?.focus();
   }, [turns]);
   const apply = (edit: TurnEdit, focus?: string | null) => {
     if (!edit) return;
@@ -142,7 +156,7 @@ export function SpeakerTimeline({
   };
   const lanes: TimelineLane[] = [
     ...voices.map((v, i) => ({
-      id: v,
+      id: voiceLane(v),
       label: v,
       header: (
         <span className="flex items-center gap-1">
@@ -177,13 +191,13 @@ export function SpeakerTimeline({
         </span>
       ),
     })),
-    { id: UNCLEAR, label: unclearLabel },
-    ...references.map((r) => ({ id: `${REF}${r.id}`, label: r.label })),
+    { id: UNCLEAR_LANE, label: unclearLabel },
+    ...references.map((r) => ({ id: refLane(r.id), label: r.label })),
   ];
   const items: TimelineItem[] = [
     ...turns.map((t) => ({
-      id: t.id,
-      lane: t.speaker,
+      id: ownItem(t.id),
+      lane: laneOf(t.speaker),
       start: t.start,
       length: t.end - t.start,
       label: t.speaker === UNCLEAR ? unclearLabel : t.speaker,
@@ -191,7 +205,7 @@ export function SpeakerTimeline({
     ...references.flatMap((r) =>
       r.turns.map((t) => ({
         id: refItem(r.id, t.id),
-        lane: `${REF}${r.id}`,
+        lane: refLane(r.id),
         start: t.start,
         length: t.end - t.start,
         label: `${r.label}: ${t.speaker}`,
@@ -199,27 +213,20 @@ export function SpeakerTimeline({
       })),
     ),
   ];
-  const own = (ids: Iterable<string>) => [...ids].filter((id) => !id.startsWith(REF));
-  const fromRefs = (ids: Iterable<string>) => {
-    const out: SpeakerTurn[] = [];
-    for (const id of ids) {
-      if (!id.startsWith(REF)) continue;
-      for (const r of references) {
-        const t = r.turns.find((x) => refItem(r.id, x.id) === id);
-        if (t) out.push(t);
-      }
-    }
-    return out;
-  };
+  const own = (ids: Iterable<string>) => [...ids].filter(isOwnItem).map(turnOf);
+  const refTurns = new Map(references.flatMap((r) => r.turns.map((t) => [refItem(r.id, t.id), t] as const)));
+  const fromRefs = (ids: Iterable<string>) => [...ids].flatMap((id) => refTurns.get(id) ?? []);
   const readOnly = "Another answer is read-only: choose its turns and press C to copy them into the voices above.";
-  const validate = (id: string, next: TimelineChange) =>
-    id.startsWith(REF) || next.lane.startsWith(REF) ? readOnly : null;
-  const onItemChange = (id: string, next: TimelineChange) => {
+  const validate = (item: string, next: TimelineChange) =>
+    !isOwnItem(item) || speakerOf(next.lane) === null ? readOnly : null;
+  const onItemChange = (item: string, next: TimelineChange) => {
+    const id = turnOf(item);
     const t = turns.find((x) => x.id === id);
-    if (!t) return;
-    if (next.lane !== t.speaker) {
+    const to = speakerOf(next.lane);
+    if (!isOwnItem(item) || !t || to === null) return;
+    if (to !== t.speaker) {
       const moved = turns.map((x) => (x.id === id ? { ...x, start: next.start, end: next.start + next.length } : x));
-      return apply(assignTurns(moved, [id], next.lane));
+      return apply(assignTurns(moved, [id], to), id);
     }
     const end = next.start + next.length;
     const what = t.speaker === UNCLEAR ? unclearLabel : `${t.speaker}'s turn`;
@@ -231,6 +238,12 @@ export function SpeakerTimeline({
 
   const chosen = own(selected);
   const one = chosen.length === 1 ? chosen[0] : null;
+  // The chosen turn that has the focus keeps it when the turns go to another voice (its element is drawn again in the
+  // new lane), so the next key still reaches it: with one chosen, that one; with several, the one the person is on.
+  const focused = () => {
+    const at = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-item]")?.dataset.item;
+    return at && isOwnItem(at) && chosen.includes(turnOf(at)) ? turnOf(at) : one;
+  };
   const atPlayhead = turnsAt(turns, position)[0]?.id ?? null;
   const shortcuts: Shortcut[] = [
     {
@@ -242,19 +255,19 @@ export function SpeakerTimeline({
       keys: [String(i + 1)],
       label: `Give to ${v}`,
       id: `voice-${i + 1}`,
-      run: () => apply(assignTurns(turns, chosen, v), one),
+      run: () => apply(assignTurns(turns, chosen, v), focused()),
       disabled: !chosen.length,
     })),
     {
       keys: ["n"],
       label: "Give to a new voice",
-      run: () => apply(assignTurns(turns, chosen, newVoiceName(turns)), one),
+      run: () => apply(assignTurns(turns, chosen, newVoiceName(turns)), focused()),
       disabled: !chosen.length,
     },
     {
       keys: ["u"],
       label: `Mark ${unclearLabel.toLowerCase()}`,
-      run: () => apply(assignTurns(turns, chosen, UNCLEAR), one),
+      run: () => apply(assignTurns(turns, chosen, UNCLEAR), focused()),
       disabled: !chosen.length,
     },
     {

@@ -11,9 +11,9 @@ const start: SpeakerTurn[] = [
 ];
 const model: SpeakerTurn[] = [{ id: "m1", start: 10, end: 12, speaker: "S3" }];
 
-function Harness(props: Partial<SpeakerTimelineProps> & { steps?: string[]; at?: number }) {
-  const { steps = [], at = 2, ...rest } = props;
-  const [turns, setTurns] = React.useState(start);
+function Harness(props: Partial<SpeakerTimelineProps> & { steps?: string[]; at?: number; initial?: SpeakerTurn[] }) {
+  const { steps = [], at = 2, initial = start, ...rest } = props;
+  const [turns, setTurns] = React.useState(initial);
   const [position, setPosition] = React.useState(at);
   return (
     <>
@@ -116,5 +116,30 @@ describe("SpeakerTimeline", () => {
     await user.keyboard("{Enter}{Delete}");
     expect(shown()).toBe("Mum 5-9");
     expect(steps).toEqual(["Renamed S2 to Mum", "Removed a turn"]);
+  });
+
+  it("keeps the focus on the turn the person is on when several go to another voice", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(<Harness selectedIds={new Set(["a", "b"])} />);
+    screen.getByRole("button", { name: /^S2, / }).focus();
+    await user.keyboard("n");
+    expect(shown()).toBe("Voice 3 1-4; Voice 3 5-9");
+    expect(document.activeElement?.getAttribute("data-item")).toBe("t:b");
+    await user.keyboard("u"); // the next key still reaches the chosen turns
+    expect(shown()).toBe(`${UNCLEAR} 1-4; ${UNCLEAR} 5-9`);
+  });
+
+  it("treats the app's own ids and names as its own, whatever they start with", async () => {
+    const user = userEvent.setup();
+    const steps: string[] = [];
+    const initial = [{ id: "ref:x", start: 1, end: 4, speaker: "ref:Tom" }];
+    renderWithStrata(<Harness steps={steps} initial={initial} />);
+    expect(screen.getByRole("group", { name: "ref:Tom" })).toBeInTheDocument();
+    screen.getByRole("button", { name: /^ref:Tom, / }).focus();
+    await user.keyboard("{Enter}{Control>}{ArrowRight}{/Control}");
+    expect(screen.queryByText(/Another answer is read-only/)).toBeNull();
+    expect(steps).toEqual(["Moved ref:Tom's turn to 1.1s"]);
+    await user.keyboard("{Delete}");
+    expect(shown()).toBe("");
   });
 });
