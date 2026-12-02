@@ -155,7 +155,7 @@ export function SpecimenDeck({
         </div>
       </div>
 
-      <div role="tabpanel" aria-label={current.label} className="p-5">
+      <div key={current.id} role="tabpanel" aria-label={current.label} className="p-5">
         {current.content}
       </div>
     </section>

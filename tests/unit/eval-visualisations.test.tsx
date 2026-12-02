@@ -356,6 +356,25 @@ describe("ScatterFrontier quadrants, SpecimenDeck, and BoxOverlay landmarks", ()
     expect(screen.getByRole("button", { name: "Inner action" })).toBeInTheDocument();
   });
 
+  it("keys SpecimenDeck panels by slide id so uncontrolled state does not leak across slides", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(
+      <SpecimenDeck
+        label="Stateful slides"
+        slides={[
+          { id: "a", label: "A", content: <input aria-label="note" defaultValue="alpha" /> },
+          { id: "b", label: "B", content: <input aria-label="note" defaultValue="beta" /> },
+        ]}
+      />,
+    );
+    const inputA = screen.getByLabelText("note") as HTMLInputElement;
+    await user.type(inputA, "-edited");
+    expect(inputA.value).toBe("alpha-edited");
+
+    await user.click(screen.getByRole("button", { name: "B" }));
+    expect((screen.getByLabelText("note") as HTMLInputElement).value).toBe("beta");
+  });
+
   it("renders optional landmark points inside BoxOverlay", () => {
     function Demo() {
       const state = useBoxes();
