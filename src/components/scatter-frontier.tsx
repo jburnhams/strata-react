@@ -137,8 +137,7 @@ export function ScatterFrontier({
   const activeY = yAxes.find((a) => a.id === yAxisId) ?? yAxes[0]!;
   const selectedId = controlledSelectedId !== undefined ? controlledSelectedId : internalSelected;
 
-  const containerRef = React.useRef<HTMLDivElement | null>(null);
-  const width = useContainerWidth(containerRef, 560);
+  const [containerRef, width] = useContainerWidth(560);
 
   const resolved = React.useMemo(() => {
     return points

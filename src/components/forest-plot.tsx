@@ -1,5 +1,6 @@
 import * as React from "react";
 import { VisuallyHidden } from "react-aria";
+import { Button as AriaButton } from "react-aria-components";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { niceScale, useContainerWidth } from "../lib/eval-charts";
 import { cn } from "../lib/utils";
@@ -91,8 +92,7 @@ export function ForestPlot({
   onSelect,
   className,
 }: ForestPlotProps) {
-  const plotRef = React.useRef<HTMLDivElement | null>(null);
-  const plotWidth = useContainerWidth(plotRef, 360);
+  const [plotRef, plotWidth] = useContainerWidth(360);
 
   const scale = React.useMemo(() => {
     const vals: number[] = [reference];
@@ -143,7 +143,7 @@ export function ForestPlot({
       </figcaption>
 
       <div className="overflow-x-auto">
-        <div className="min-w-[640px]">
+        <div className="min-w-160">
           {/* Header row */}
           <div
             className="grid items-end gap-3 border-b border-border bg-surface-sunken px-4 py-1.5 type-caption text-muted-foreground"
@@ -199,7 +199,7 @@ export function ForestPlot({
                   </div>
 
                   {/* SVG track */}
-                  <div className="h-[44px] w-full">
+                  <div className="h-11 w-full">
                     <svg
                       width={plotWidth}
                       height={ROW_H}
@@ -365,18 +365,17 @@ export function ForestPlot({
               if (interactive) {
                 return (
                   <div key={row.id} role="listitem">
-                    <button
-                      type="button"
-                      onClick={() => onSelect?.(row)}
+                    <AriaButton
+                      onPress={() => onSelect?.(row)}
                       aria-pressed={isSelected}
                       style={{ gridTemplateColumns: gridCols }}
                       className={cn(
-                        "grid w-full items-center gap-3 px-4 py-1 text-left transition-state focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                        "grid w-full cursor-pointer items-center gap-3 px-4 py-1 text-left transition-state focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                         isSelected ? "bg-accent" : "hover:bg-muted/60",
                       )}
                     >
                       {content}
-                    </button>
+                    </AriaButton>
                   </div>
                 );
               }

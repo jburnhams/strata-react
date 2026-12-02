@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Status, type Tone } from "./status";
@@ -113,9 +114,8 @@ function StageCard({
 
   if (onSelect) {
     return (
-      <button
-        type="button"
-        onClick={() => onSelect(stage)}
+      <AriaButton
+        onPress={() => onSelect(stage)}
         aria-pressed={selected}
         className={cn(
           baseClass,
@@ -123,7 +123,7 @@ function StageCard({
         )}
       >
         {inner}
-      </button>
+      </AriaButton>
     );
   }
 
@@ -155,7 +155,7 @@ export function PipelineDiagram({
 
             return (
               <React.Fragment key={step.id}>
-                <li className="min-w-[190px] flex-1">
+                <li className="min-w-48 flex-1">
                   {isParallelStep(step) ? (
                     <div className="rounded-surface border border-dashed border-border bg-surface-sunken/60 p-2.5">
                       {step.groupLabel && (
@@ -184,7 +184,7 @@ export function PipelineDiagram({
                   >
                     <ArrowRight className="hidden size-4 md:block" />
                     <ArrowDown className="block size-4 md:hidden" />
-                    {edgeLabel && <span className="max-w-[96px] text-center font-mono type-caption">{edgeLabel}</span>}
+                    {edgeLabel && <span className="max-w-24 text-center font-mono type-caption">{edgeLabel}</span>}
                   </li>
                 )}
               </React.Fragment>

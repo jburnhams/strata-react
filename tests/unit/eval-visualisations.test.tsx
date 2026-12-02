@@ -134,22 +134,24 @@ describe("ScatterFrontier", () => {
 });
 
 describe("MetricDistribution", () => {
-  it("renders strip summary, missing counts and toggles to ECDF", async () => {
+  it("renders strip summary, missing counts, accessible item selection, and toggles to ECDF", async () => {
     const user = userEvent.setup();
+    const onItemSelect = vi.fn();
     renderWithStrata(
       <MetricDistribution
         label="Per-item DER distribution"
         metricLabel="DER (%)"
         formatValue={(v) => `${v.toFixed(1)}%`}
+        onItemSelect={onItemSelect}
         series={[
           {
             id: "base",
             label: "pyannote",
             baseline: true,
             items: [
-              { id: "1", value: 8.0 },
-              { id: "2", value: 11.0 },
-              { id: "3", value: 14.0 },
+              { id: "1", label: "Clip 1", value: 8.0 },
+              { id: "2", label: "Clip 2", value: 11.0 },
+              { id: "3", label: "Clip 3", value: 14.0 },
             ],
           },
           {
@@ -157,9 +159,9 @@ describe("MetricDistribution", () => {
             label: "nemotron-3",
             missing: 2,
             items: [
-              { id: "1", value: 4.0 },
-              { id: "2", value: 6.0 },
-              { id: "3", value: 8.5 },
+              { id: "1", label: "Clip 1", value: 4.0 },
+              { id: "2", label: "Clip 2", value: 6.0 },
+              { id: "3", label: "Clip 3", value: 8.5 },
             ],
           },
         ]}
@@ -167,6 +169,16 @@ describe("MetricDistribution", () => {
     );
 
     expect(screen.getByText("2 miss")).toBeInTheDocument();
+
+    // Observation dots are accessible React Aria buttons when onItemSelect is provided.
+    const dotBtn = screen.getByRole("button", { name: "nemotron-3, Clip 2: 6.0%" });
+    dotBtn.focus();
+    await user.keyboard("{Enter}");
+    expect(onItemSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "nemo" }),
+      expect.objectContaining({ id: "2", value: 6.0 }),
+    );
+
     await user.click(screen.getByRole("button", { name: "ECDF" }));
     expect(screen.getByRole("img", { name: "Per-item DER distribution ECDF" })).toBeInTheDocument();
   });
@@ -238,6 +250,21 @@ describe("ConfusionMatrix", () => {
       colLabel: "Woodcut",
       count: 2,
     });
+  });
+
+  it("formats rare nonzero shares as <1% via format.share rather than 0%", () => {
+    renderWithStrata(
+      <ConfusionMatrix
+        label="Rare error matrix"
+        rowLabels={["OK", "Error"]}
+        counts={[
+          [999, 1],
+          [0, 10],
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("<1%")).toBeInTheDocument();
   });
 });
 
