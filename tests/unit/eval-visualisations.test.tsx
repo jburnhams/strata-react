@@ -2,17 +2,20 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  BoxOverlay,
   ConfusionMatrix,
   ForestPlot,
   MetricDistribution,
   PipelineDiagram,
   ScatterFrontier,
   SliceMatrix,
+  SpecimenDeck,
   deterministicJitter,
   ecdfPoints,
   niceScale,
   paretoFrontier,
   summarizeDistribution,
+  useBoxes,
 } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
@@ -303,5 +306,76 @@ describe("PipelineDiagram", () => {
     expect(screen.getByText("4.2 s")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Qwen 3\.5 VL/i }));
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "fix" }));
+  });
+});
+
+describe("ScatterFrontier quadrants, SpecimenDeck, and BoxOverlay landmarks", () => {
+  it("renders quadrant labels in ScatterFrontier", () => {
+    renderWithStrata(
+      <ScatterFrontier
+        label="Evidence quadrant"
+        showFrontier={false}
+        xAxis={{ id: "x", label: "Efficiency", direction: "higher", format: (v) => `${v}` }}
+        yAxis={{ id: "y", label: "Gain", direction: "higher", format: (v) => `${v}` }}
+        quadrants={{
+          xSplit: 50,
+          ySplit: 50,
+          highlight: "topRight",
+          labels: { topRight: "LEADERS", topLeft: "CLOUD" },
+        }}
+        points={[{ id: "a", label: "Model A", values: { x: 80, y: 80 } }]}
+      />,
+    );
+    expect(screen.getByText("LEADERS")).toBeInTheDocument();
+    expect(screen.getByText("CLOUD")).toBeInTheDocument();
+  });
+
+  it("navigates SpecimenDeck via tabs and next/previous buttons", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(
+      <SpecimenDeck
+        label="A/B specimens"
+        autoAdvanceMs={5000}
+        slides={[
+          { id: "s1", label: "Slide 1", content: <div>Content One</div> },
+          { id: "s2", label: "Slide 2", content: <div>Content Two</div> },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Content One")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next slide" }));
+    expect(screen.getByText("Content Two")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Slide 1" }));
+    expect(screen.getByText("Content One")).toBeInTheDocument();
+  });
+
+  it("renders optional landmark points inside BoxOverlay", () => {
+    function Demo() {
+      const state = useBoxes();
+      return (
+        <BoxOverlay
+          label="Detected faces"
+          of={{ w: 100, h: 100 }}
+          state={state}
+          boxes={[
+            {
+              id: "f1",
+              label: "Face 1",
+              x: 20,
+              y: 20,
+              w: 40,
+              h: 50,
+              tone: "info",
+              points: [
+                { x: 32, y: 36 },
+                { x: 48, y: 36 },
+              ],
+            },
+          ]}
+        />
+      );
+    }
+    const { container } = renderWithStrata(<Demo />);
+    expect(container.querySelectorAll("circle").length).toBe(2);
   });
 });

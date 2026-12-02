@@ -4,8 +4,17 @@
 import { boxViewport, type ShareBox, type Viewport } from "./viewport";
 import type { Rect } from "./region";
 
+/** A keypoint / landmark inside a box (e.g. 5-point face landmarks or 17-point pose keypoints), in the picture's own pixels. */
+export type BoxPoint = { x: number; y: number; label?: string };
+
 /** A box on a picture, in the picture's own pixels. `label` names it for assistive technology and the list beside it. */
-export type PictureBox = Rect & { id: string; label: string; tone?: BoxTone };
+export type PictureBox = Rect & {
+  id: string;
+  label: string;
+  tone?: BoxTone;
+  /** Optional landmarks / keypoints drawn inside the box when rendered by `BoxOverlay`. */
+  points?: readonly BoxPoint[];
+};
 
 /** The status role a box is drawn in. `neutral` is the foreground. Outline only, so the type underneath stays readable. */
 export type BoxTone = "neutral" | "info" | "success" | "warning" | "danger";

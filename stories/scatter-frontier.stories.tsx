@@ -91,3 +91,58 @@ export const Resting: Story = {};
 
 /** Candidate selected with confidence crosshairs visible. */
 export const SelectedWithIntervals: Story = { args: { selectedId: "hybrid", showIntervals: true } };
+
+/** Gartner-style 2x2 executive quadrant mode with highlighted leader zone. */
+export const QuadrantView: Story = {
+  render: () => (
+    <div className="w-full max-w-4xl">
+      <ScatterFrontier
+        label="Best-in-breed evidence quadrant"
+        showFrontier={false}
+        xAxis={{ id: "eff", label: "Local operational efficiency", direction: "higher", format: (v) => `${v}%` }}
+        yAxis={{ id: "gain", label: "Measured gain vs baseline", direction: "higher", format: (v) => `${v}%` }}
+        quadrants={{
+          xSplit: 50,
+          ySplit: 50,
+          highlight: "topRight",
+          labels: {
+            topLeft: "CLOUD ESCALATION",
+            topRight: "BEST-IN-BREED LEADERS",
+            bottomLeft: "REJECTED",
+            bottomRight: "CLASSICAL BASELINES",
+          },
+        }}
+        points={[
+          {
+            id: "nemo",
+            label: "Nemotron 3",
+            group: "Local",
+            values: { eff: 92, gain: 88 },
+            status: { label: "Adopt", tone: "success" },
+          },
+          {
+            id: "turbo",
+            label: "Whisper turbo",
+            group: "Local",
+            values: { eff: 85, gain: 78 },
+            status: { label: "Adopt", tone: "success" },
+          },
+          {
+            id: "gemini",
+            label: "Gemini Flash Image",
+            group: "Cloud",
+            values: { eff: 34, gain: 91 },
+            status: { label: "Adopt", tone: "info" },
+          },
+          {
+            id: "tess",
+            label: "Tesseract",
+            group: "Classical",
+            values: { eff: 82, gain: 32 },
+            status: { label: "Baseline", tone: "neutral" },
+          },
+        ]}
+      />
+    </div>
+  ),
+};

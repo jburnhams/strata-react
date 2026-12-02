@@ -776,7 +776,15 @@ export {
   type BoxesState,
   type BoxSource,
 } from "./components/box-overlay";
-export { readingOrder, zoomToBox, regionStyle, type PictureBox, type BoxTone, type PictureRegion } from "./lib/boxes";
+export {
+  readingOrder,
+  zoomToBox,
+  regionStyle,
+  type BoxPoint,
+  type PictureBox,
+  type BoxTone,
+  type PictureRegion,
+} from "./lib/boxes";
 export {
   moveRect,
   resizeRect,
@@ -934,7 +942,11 @@ export {
   type ScatterAxisOption,
   type ScatterFrontierProps,
   type ScatterPoint,
+  type ScatterQuadrants,
 } from "./components/scatter-frontier";
+
+/** Interactive specimen / A/B showcase deck with pill tabs, prev/next controls and optional auto-advance. */
+export { SpecimenDeck, type SpecimenDeckProps, type SpecimenSlide } from "./components/specimen-deck";
 
 /** Per-item outcome distribution (Strip + IQR box plot and ECDF toggle) with explicit missing counts. */
 export {
