@@ -154,21 +154,27 @@ export function chartColour(index: number): string {
   return CHART_COLOURS[((index % CHART_COLOURS.length) + CHART_COLOURS.length) % CHART_COLOURS.length]!;
 }
 
-/** Measure an element's pixel width with ResizeObserver, falling back cleanly in jsdom/SSR. */
-export function useContainerWidth(ref: React.RefObject<HTMLElement | null>, fallback = 560): number {
+/**
+ * Measure a container's pixel width with ResizeObserver, falling back cleanly in jsdom/SSR.
+ * Returns a callback ref so conditionally mounted containers (e.g. tab/mode switches) always
+ * reattach observation when mounted and disconnect when unmounted.
+ */
+export function useContainerWidth(fallback = 560): readonly [(node: HTMLElement | null) => void, number] {
+  const [node, setNode] = React.useState<HTMLElement | null>(null);
   const [width, setWidth] = React.useState(fallback);
+
   React.useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    if (!node) return;
     const measure = () => {
-      const w = el.getBoundingClientRect().width;
+      const w = node.getBoundingClientRect().width;
       if (w > 0) setWidth(Math.round(w));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    ro.observe(node);
     return () => ro.disconnect();
-  }, [ref]);
-  return width;
+  }, [node]);
+
+  return [setNode, width] as const;
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-02 (Evaluation and scientific visualisations + PR #460 review fixes)
+**Six scientific/evaluation visualisation components (`ForestPlot`, `ScatterFrontier`, `MetricDistribution`, `SliceMatrix`, `ConfusionMatrix`, `PipelineDiagram`) and shared chart math helpers (`eval-charts`), plus Codex review fixes for PR #460 (`fix/eval-visualisations-codex-review`).** Built for the `strata-models` public evaluation atlas and reusable across any app comparing models, pipelines or empirical metrics. No dependency added.
+
+- `src/components/forest-plot.tsx`, `src/components/scatter-frontier.tsx`, `src/components/metric-distribution.tsx`, `src/components/slice-matrix.tsx`, `src/components/confusion-matrix.tsx`, `src/components/pipeline-diagram.tsx`, `src/lib/eval-charts.ts`: initial components, helpers (`niceScale`, `paretoFrontier`, `summarizeDistribution`, `ecdfPoints`, `deterministicJitter`), Storybook stories (`stories/*.stories.tsx`), unit tests (`tests/unit/eval-visualisations.test.tsx`), and 26 light/dark `strata-visual` baselines.
+- Review fixes (Codex on #460):
+  - `src/components/confusion-matrix.tsx`: format nonzero shares with `format.share` so rare errors (e.g. 1/1000) display `<1%` rather than `0%`.
+  - `src/components/metric-distribution.tsx`: render selectable observation points as keyboard- and screen-reader-accessible React Aria `Button` controls (`onPress`, focus ring, `aria-label`), and use React Aria `Button` across interactive controls in `ForestPlot`, `MetricDistribution`, `SliceMatrix`, `ConfusionMatrix` and `PipelineDiagram`.
+  - `src/lib/eval-charts.ts`: switch `useContainerWidth` to a callback ref so conditionally mounted containers (e.g. switching between Strip and ECDF in `MetricDistribution`) always attach and disconnect `ResizeObserver` cleanly.
+  - Replaced component-local arbitrary pixel utilities (`min-w-[…]`, `h-[44px]`, `max-w-[96px]`) with spacing-scale classes (`min-w-160`, `min-w-145`, `h-11`, `min-w-48`, `max-w-24`).
+  - `README.md`: added the six components and chart helpers to the component table.
+
 ## 2026-12-01 (PartialDateField compact input)
 **Accept compact `YYYYMM` / `YYYYMMDD` (and `/` or `.` separators) in `PartialDateField` (`partial-date-compact-input`).**
 - `src/components/partial-date-field.tsx`: `parsePartialDate` accepts compact digits without hyphens (`YYYYMM`, `YYYYMMDD`) as well as `/` or `.` separators, returning canonical hyphenated ISO format (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`). `PartialDateField` preserves in-progress compact drafts while typing and normalizes the displayed text to canonical ISO on blur.

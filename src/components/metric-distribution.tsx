@@ -1,5 +1,6 @@
 import * as React from "react";
 import { VisuallyHidden } from "react-aria";
+import { Button as AriaButton } from "react-aria-components";
 import {
   chartColour,
   deterministicJitter,
@@ -69,10 +70,8 @@ export function MetricDistribution({
   const [mode, setMode] = React.useState<DistributionMode>(defaultMode);
   const [hoveredItem, setHoveredItem] = React.useState<{ seriesLabel: string; item: DistributionItem } | null>(null);
 
-  const trackRef = React.useRef<HTMLDivElement | null>(null);
-  const trackWidth = useContainerWidth(trackRef, 360);
-  const ecdfRef = React.useRef<HTMLDivElement | null>(null);
-  const ecdfWidth = useContainerWidth(ecdfRef, 560);
+  const [trackRef, trackWidth] = useContainerWidth(360);
+  const [ecdfRef, ecdfWidth] = useContainerWidth(560);
 
   const summaries = React.useMemo(
     () => series.map((s) => ({ series: s, summary: summarizeDistribution(s.items.map((i) => i.value)) })),
@@ -111,37 +110,35 @@ export function MetricDistribution({
             aria-label="Distribution view"
             className="inline-flex rounded-control border border-border bg-surface-sunken p-0.5"
           >
-            <button
-              type="button"
+            <AriaButton
               aria-pressed={mode === "strip"}
-              onClick={() => setMode("strip")}
+              onPress={() => setMode("strip")}
               className={cn(
-                "rounded-control px-2 py-0.5 type-caption transition-state focus-visible:outline-2 focus-visible:outline-ring",
+                "cursor-pointer rounded-control px-2 py-0.5 type-caption transition-state focus-visible:outline-2 focus-visible:outline-ring",
                 mode === "strip"
                   ? "bg-card font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               Strip + IQR
-            </button>
-            <button
-              type="button"
+            </AriaButton>
+            <AriaButton
               aria-pressed={mode === "ecdf"}
-              onClick={() => setMode("ecdf")}
+              onPress={() => setMode("ecdf")}
               className={cn(
-                "rounded-control px-2 py-0.5 type-caption transition-state focus-visible:outline-2 focus-visible:outline-ring",
+                "cursor-pointer rounded-control px-2 py-0.5 type-caption transition-state focus-visible:outline-2 focus-visible:outline-ring",
                 mode === "ecdf" ? "bg-card font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
               ECDF
-            </button>
+            </AriaButton>
           </div>
         )}
       </figcaption>
 
       {mode === "strip" ? (
         <div className="overflow-x-auto">
-          <div className="min-w-[580px]">
+          <div className="min-w-145">
             <div
               className="grid items-center gap-3 border-b border-border bg-surface-sunken px-4 py-1.5 type-caption text-muted-foreground"
               style={{ gridTemplateColumns: "minmax(140px, 1.2fr) minmax(220px, 2.2fr) minmax(130px, 1fr) 72px" }}
@@ -166,7 +163,7 @@ export function MetricDistribution({
                       {s.subtitle && <div className="truncate type-caption text-muted-foreground">{s.subtitle}</div>}
                     </div>
 
-                    <div className="h-[44px] w-full">
+                    <div className="relative h-11 w-full">
                       <svg
                         width={trackWidth}
                         height={ROW_H}
@@ -222,7 +219,7 @@ export function MetricDistribution({
                           </>
                         )}
 
-                        {/* Individual observation dots */}
+                        {/* Individual observation dots (visual layer) */}
                         {s.items.map((item) => {
                           if (!Number.isFinite(item.value)) return null;
                           const cx = xStrip(item.value);
@@ -237,14 +234,38 @@ export function MetricDistribution({
                               fillOpacity={0.78}
                               stroke="var(--card)"
                               strokeWidth={0.75}
-                              className={onItemSelect ? "cursor-pointer" : undefined}
-                              onMouseEnter={() => setHoveredItem({ seriesLabel: s.label, item })}
-                              onMouseLeave={() => setHoveredItem(null)}
-                              onClick={() => onItemSelect?.(s, item)}
+                              onMouseEnter={
+                                !onItemSelect ? () => setHoveredItem({ seriesLabel: s.label, item }) : undefined
+                              }
+                              onMouseLeave={!onItemSelect ? () => setHoveredItem(null) : undefined}
                             />
                           );
                         })}
                       </svg>
+
+                      {/* Accessible React Aria controls for selectable observations */}
+                      {onItemSelect &&
+                        s.items.map((item) => {
+                          if (!Number.isFinite(item.value)) return null;
+                          const cx = xStrip(item.value);
+                          const cy = ROW_H / 2 + deterministicJitter(`${s.id}:${item.id}`) * 11;
+                          const leftPct = (cx / Math.max(1, trackWidth)) * 100;
+                          const topPct = (cy / ROW_H) * 100;
+                          const itemName = item.label ?? item.id;
+                          return (
+                            <AriaButton
+                              key={item.id}
+                              aria-label={`${s.label}, ${itemName}: ${formatValue(item.value)}`}
+                              onPress={() => onItemSelect(s, item)}
+                              onHoverStart={() => setHoveredItem({ seriesLabel: s.label, item })}
+                              onHoverEnd={() => setHoveredItem((prev) => (prev?.item.id === item.id ? null : prev))}
+                              onFocus={() => setHoveredItem({ seriesLabel: s.label, item })}
+                              onBlur={() => setHoveredItem((prev) => (prev?.item.id === item.id ? null : prev))}
+                              style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                              className="absolute size-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-pill bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-ring"
+                            />
+                          );
+                        })}
                     </div>
 
                     <div className="text-right font-mono type-caption tabular-nums">

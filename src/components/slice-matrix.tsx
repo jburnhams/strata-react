@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import type { AxisDirection } from "../lib/eval-charts";
 import { cn } from "../lib/utils";
 
@@ -166,14 +167,13 @@ export function SliceMatrix({
                       )}
                     >
                       {onCellSelect ? (
-                        <button
-                          type="button"
-                          onClick={() => onCellSelect(row, col, cell)}
+                        <AriaButton
+                          onPress={() => onCellSelect(row, col, cell)}
                           aria-pressed={isSelected}
-                          className="block h-full w-full px-3 py-2 text-right transition-state hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                          className="block h-full w-full cursor-pointer px-3 py-2 text-right transition-state hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                         >
                           {inner}
-                        </button>
+                        </AriaButton>
                       ) : (
                         <div className="px-3 py-2">{inner}</div>
                       )}

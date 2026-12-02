@@ -1,4 +1,6 @@
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
+import { format } from "../lib/format";
 import { cn } from "../lib/utils";
 
 // Classification confusion matrix and human-vs-model judge agreement matrix.
@@ -123,7 +125,7 @@ export function ConfusionMatrix({
                         </span>
                         {showPercent && (
                           <span className="type-caption text-muted-foreground">
-                            {count === 0 ? "0%" : `${Math.round(share * 100)}%`}
+                            {count === 0 ? "0%" : format.share(share)}
                           </span>
                         )}
                       </div>
@@ -139,9 +141,8 @@ export function ConfusionMatrix({
                         )}
                       >
                         {onCellSelect ? (
-                          <button
-                            type="button"
-                            onClick={() =>
+                          <AriaButton
+                            onPress={() =>
                               onCellSelect({
                                 row: rIdx,
                                 col: cIdx,
@@ -152,10 +153,10 @@ export function ConfusionMatrix({
                             }
                             aria-pressed={isSelected}
                             aria-label={`${rowAxisLabel} ${rLabel}, ${colAxisLabel} ${cLabel}: ${count}`}
-                            className="block h-full w-full px-3 py-2 text-right transition-state hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                            className="block h-full w-full cursor-pointer px-3 py-2 text-right transition-state hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                           >
                             {inner}
-                          </button>
+                          </AriaButton>
                         ) : (
                           <div className="px-3 py-2">{inner}</div>
                         )}
