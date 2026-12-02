@@ -79,4 +79,22 @@ describe("PreferenceMatrix", () => {
     expect(screen.getByText("(baseline RAW)")).toBeInTheDocument();
     expect(screen.getAllByTitle("ResNet-18 hybrid").length).toBe(2);
   });
+
+  it("ignores pairs outside candidates and formats large counts with shared format.integer", () => {
+    render(
+      <PreferenceMatrix
+        label="Scoped counts"
+        candidates={[
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+        ]}
+        pairs={[
+          { a: "a", b: "b", aWins: 1200, bWins: 300 },
+          { a: "a", b: "unknown", aWins: 500, bWins: 500 },
+        ]}
+      />,
+    );
+    expect(screen.getByText("1,500 votes")).toBeInTheDocument();
+    expect(screen.getByText("1,200–300")).toBeInTheDocument();
+  });
 });

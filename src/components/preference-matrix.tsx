@@ -43,7 +43,7 @@ export type PreferenceMatrixProps = {
   label: string;
   /** Ordered candidates shown along both rows and columns. */
   candidates: readonly PreferenceCandidate[];
-  /** Observed pairwise tallies. Order of `a` and `b` does not matter; duplicate pairs are summed. */
+  /** Observed pairwise tallies. Order of `a` and `b` does not matter; duplicate pairs are summed. Pairs referencing an id outside `candidates` are ignored. */
   pairs: readonly PreferencePair[];
   /** Optional methodological note shown in the header (e.g. adaptive sampling caveat). */
   note?: string;
@@ -80,6 +80,7 @@ export function PreferenceMatrix({
   className,
 }: PreferenceMatrixProps) {
   const { lookup, totalVotes, defaultPair } = React.useMemo(() => {
+    const candidateIds = new Set(candidates.map((c) => c.id));
     const map = new Map<string, OrientedCell>();
     const add = (r: string, c: string, rw: number, cw: number, t: number) => {
       const key = orientKey(r, c);
@@ -92,7 +93,7 @@ export function PreferenceMatrix({
 
     let sumVotes = 0;
     for (const p of pairs) {
-      if (p.a === p.b) continue;
+      if (p.a === p.b || !candidateIds.has(p.a) || !candidateIds.has(p.b)) continue;
       const aw = Math.max(0, Number.isFinite(p.aWins) ? p.aWins : 0);
       const bw = Math.max(0, Number.isFinite(p.bWins) ? p.bWins : 0);
       const ti = Math.max(0, Number.isFinite(p.ties ?? 0) ? (p.ties ?? 0) : 0);
@@ -180,7 +181,7 @@ export function PreferenceMatrix({
           {note && <p className="mt-0.5 type-caption text-muted-foreground">{note}</p>}
         </div>
         <span className="font-mono type-caption tabular-nums text-muted-foreground">
-          {totalVotes === 0 ? "No comparisons" : `${totalVotes.toLocaleString()} votes`}
+          {totalVotes === 0 ? "No comparisons" : `${format.integer(totalVotes)} votes`}
         </span>
       </figcaption>
 
@@ -258,10 +259,11 @@ export function PreferenceMatrix({
                     const isPrimarySelected =
                       activePair !== null && activePair[0] === row.id && activePair[1] === col.id;
                     const headline = cell.decisive > 0 ? format.share(cell.rowWins / cell.decisive) : "Tie";
+                    const rowWinsFmt = format.integer(cell.rowWins);
+                    const colWinsFmt = format.integer(cell.colWins);
+                    const tiesFmt = format.integer(cell.ties);
                     const countText =
-                      cell.ties > 0
-                        ? `${cell.rowWins}–${cell.colWins} · ${cell.ties}t`
-                        : `${cell.rowWins}–${cell.colWins}`;
+                      cell.ties > 0 ? `${rowWinsFmt}–${colWinsFmt} · ${tiesFmt}t` : `${rowWinsFmt}–${colWinsFmt}`;
 
                     return (
                       <td
@@ -277,7 +279,7 @@ export function PreferenceMatrix({
                         <AriaButton
                           onPress={() => handleSelect(row, col, cell)}
                           aria-pressed={isPrimarySelected}
-                          aria-label={`${row.label} vs ${col.label}: ${row.label} ${cell.rowWins}, ${col.label} ${cell.colWins}${cell.ties > 0 ? `, ${cell.ties} ties` : ""}`}
+                          aria-label={`${row.label} vs ${col.label}: ${row.label} ${rowWinsFmt}, ${col.label} ${colWinsFmt}${cell.ties > 0 ? `, ${tiesFmt} ties` : ""}`}
                           className="block h-full w-full cursor-pointer px-2.5 py-1.5 text-right transition-state hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                         >
                           <div className="flex flex-col items-end font-mono tabular-nums">
@@ -306,15 +308,16 @@ export function PreferenceMatrix({
               {activeSelection.colNote && <span className="text-muted-foreground">({activeSelection.colNote})</span>}
             </div>
             <div className="font-mono tabular-nums text-muted-foreground">
-              {activeSelection.rowWins}–{activeSelection.colWins}
-              {activeSelection.ties > 0 ? ` (${activeSelection.ties} ties)` : ""} · n={activeSelection.total}
+              {format.integer(activeSelection.rowWins)}–{format.integer(activeSelection.colWins)}
+              {activeSelection.ties > 0 ? ` (${format.integer(activeSelection.ties)} ties)` : ""} · n=
+              {format.integer(activeSelection.total)}
             </div>
           </div>
 
           <div
             className="mt-2 flex h-3 w-full overflow-hidden rounded-full bg-surface-sunken ring-1 ring-inset ring-border"
             role="img"
-            aria-label={`${activeSelection.rowLabel} ${activeSelection.rowWins}, ties ${activeSelection.ties}, ${activeSelection.colLabel} ${activeSelection.colWins}`}
+            aria-label={`${activeSelection.rowLabel} ${format.integer(activeSelection.rowWins)}, ties ${format.integer(activeSelection.ties)}, ${activeSelection.colLabel} ${format.integer(activeSelection.colWins)}`}
           >
             {activeSelection.rowWins > 0 && (
               <div
@@ -338,14 +341,14 @@ export function PreferenceMatrix({
 
           <div className="mt-1.5 flex flex-wrap justify-between gap-2 font-mono type-caption tabular-nums text-muted-foreground">
             <span>
-              {activeSelection.rowLabel}: {activeSelection.rowWins}
+              {activeSelection.rowLabel}: {format.integer(activeSelection.rowWins)}
               {activeSelection.rowWins + activeSelection.colWins > 0
                 ? ` (${format.share(activeSelection.rowWins / (activeSelection.rowWins + activeSelection.colWins))} decisive)`
                 : ""}
             </span>
-            {activeSelection.ties > 0 && <span>Ties: {activeSelection.ties}</span>}
+            {activeSelection.ties > 0 && <span>Ties: {format.integer(activeSelection.ties)}</span>}
             <span>
-              {activeSelection.colLabel}: {activeSelection.colWins}
+              {activeSelection.colLabel}: {format.integer(activeSelection.colWins)}
               {activeSelection.rowWins + activeSelection.colWins > 0
                 ? ` (${format.share(activeSelection.colWins / (activeSelection.rowWins + activeSelection.colWins))} decisive)`
                 : ""}

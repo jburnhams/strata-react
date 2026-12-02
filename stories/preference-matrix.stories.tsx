@@ -1,3 +1,4 @@
+import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { PreferenceMatrix } from "../src";
 
@@ -21,6 +22,10 @@ const PAIRS = [
 ];
 
 function Stage({ variant = "default" as "default" | "sparse" | "empty" }) {
+  const [selected, setSelected] = React.useState<readonly [string, string]>(
+    variant === "sparse" ? ["auto5", "auto3"] : ["auto5", "lightroom"],
+  );
+
   if (variant === "empty") {
     return (
       <div className="w-full max-w-3xl">
@@ -45,7 +50,8 @@ function Stage({ variant = "default" as "default" | "sparse" | "empty" }) {
             { a: "auto5", b: "auto3", aWins: 21, bWins: 7, ties: 2 },
             { a: "auto5", b: "auto1", aWins: 4, bWins: 4, ties: 3 },
           ]}
-          selectedPair={["auto5", "auto3"]}
+          selectedPair={selected}
+          onSelectPair={(s) => setSelected([s.rowId, s.colId])}
         />
       </div>
     );
@@ -58,7 +64,8 @@ function Stage({ variant = "default" as "default" | "sparse" | "empty" }) {
         note="Adaptive sampling from one photographer; row share of decisive votes with exact counts."
         candidates={CANDIDATES}
         pairs={PAIRS}
-        selectedPair={["auto5", "lightroom"]}
+        selectedPair={selected}
+        onSelectPair={(s) => setSelected([s.rowId, s.colId])}
       />
     </div>
   );
