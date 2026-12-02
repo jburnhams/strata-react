@@ -45,6 +45,7 @@ export function SpecimenDeck({
   className,
 }: SpecimenDeckProps) {
   const [internalId, setInternalId] = React.useState(defaultActiveId ?? slides[0]?.id ?? "");
+  const playBtnRef = React.useRef<HTMLButtonElement | null>(null);
   const [playing, setPlaying] = React.useState(() => {
     if (!defaultPlaying || !autoAdvanceMs) return false;
     if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
@@ -85,6 +86,11 @@ export function SpecimenDeck({
     <section
       aria-roledescription="carousel"
       aria-label={label}
+      onFocusCapture={(e) => {
+        if (playing && e.target !== playBtnRef.current) {
+          setPlaying(false);
+        }
+      }}
       className={cn("overflow-hidden rounded-surface border border-border bg-card text-card-foreground", className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-sunken px-4 py-2.5">
@@ -117,6 +123,7 @@ export function SpecimenDeck({
         <div className="flex items-center gap-1">
           {autoAdvanceMs && slides.length > 1 && (
             <AriaButton
+              ref={playBtnRef}
               aria-label={playing ? "Pause slideshow" : "Play slideshow"}
               aria-pressed={playing}
               onPress={() => setPlaying((p) => !p)}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   BoxOverlay,
@@ -330,23 +330,30 @@ describe("ScatterFrontier quadrants, SpecimenDeck, and BoxOverlay landmarks", ()
     expect(screen.getByText("CLOUD")).toBeInTheDocument();
   });
 
-  it("navigates SpecimenDeck via tabs and next/previous buttons", async () => {
+  it("navigates SpecimenDeck via tabs and next/previous buttons and pauses auto-advance on focus", async () => {
     const user = userEvent.setup();
     renderWithStrata(
       <SpecimenDeck
         label="A/B specimens"
         autoAdvanceMs={5000}
+        defaultPlaying
         slides={[
-          { id: "s1", label: "Slide 1", content: <div>Content One</div> },
+          { id: "s1", label: "Slide 1", content: <button type="button">Inner action</button> },
           { id: "s2", label: "Slide 2", content: <div>Content Two</div> },
         ]}
       />,
     );
-    expect(screen.getByText("Content One")).toBeInTheDocument();
+    const pauseBtn = screen.getByRole("button", { name: "Pause slideshow" });
+    expect(pauseBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Focusing an interactive element inside the slide pauses auto-advance.
+    fireEvent.focus(screen.getByRole("button", { name: "Inner action" }));
+    expect(screen.getByRole("button", { name: "Play slideshow" })).toHaveAttribute("aria-pressed", "false");
+
     await user.click(screen.getByRole("button", { name: "Next slide" }));
     expect(screen.getByText("Content Two")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Slide 1" }));
-    expect(screen.getByText("Content One")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inner action" })).toBeInTheDocument();
   });
 
   it("renders optional landmark points inside BoxOverlay", () => {
