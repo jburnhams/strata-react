@@ -39,6 +39,19 @@ export type ScatterPoint = {
   status?: { label: string; tone: Tone };
 };
 
+export type ScatterQuadrants = {
+  xSplit: number;
+  ySplit: number;
+  labels?: {
+    topLeft?: string;
+    topRight?: string;
+    bottomLeft?: string;
+    bottomRight?: string;
+  };
+  /** Optional quadrant shaded subtly with `--primary` (e.g. `"topRight"` for Leaders). */
+  highlight?: "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
+};
+
 export type ScatterFrontierProps = {
   /** Accessible name and caption. */
   label: string;
@@ -49,6 +62,8 @@ export type ScatterFrontierProps = {
   yAxis: ScatterAxisOption | readonly ScatterAxisOption[];
   /** Draw the Pareto non-dominated frontier line (default `true`). */
   showFrontier?: boolean;
+  /** Optional 2x2 quadrant split lines, shading, and corner labels (Gartner-style executive view). */
+  quadrants?: ScatterQuadrants;
   /** Always render error crosshairs when interval bounds are present (default: on hover/selection). */
   showIntervals?: boolean;
   /** Plot height in pixels (default `300`). */
@@ -118,6 +133,7 @@ export function ScatterFrontier({
   xAxis,
   yAxis,
   showFrontier = true,
+  quadrants,
   showIntervals = false,
   height = 300,
   caveat,
@@ -348,18 +364,111 @@ export function ScatterFrontier({
             {activeY.label} {activeY.direction === "higher" ? "(higher is better)" : "(lower is better)"}
           </text>
 
-          {/* Better corner cue */}
-          <text
-            x={betterCornerX}
-            y={betterCornerY}
-            textAnchor={betterAnchor}
-            fill="var(--primary)"
-            fillOpacity={0.8}
-            fontSize={11}
-            fontWeight={500}
-          >
-            Better corner
-          </text>
+          {/* Optional 2x2 quadrant shading, split lines and labels */}
+          {quadrants &&
+            (() => {
+              const sx = Math.max(PAD.left, Math.min(PAD.left + innerW, px(quadrants.xSplit)));
+              const sy = Math.max(PAD.top, Math.min(PAD.top + innerH, py(quadrants.ySplit)));
+              const hl = quadrants.highlight;
+              const hlRect =
+                hl === "topRight"
+                  ? { x: sx, y: PAD.top, w: PAD.left + innerW - sx, h: sy - PAD.top }
+                  : hl === "topLeft"
+                    ? { x: PAD.left, y: PAD.top, w: sx - PAD.left, h: sy - PAD.top }
+                    : hl === "bottomRight"
+                      ? { x: sx, y: sy, w: PAD.left + innerW - sx, h: PAD.top + innerH - sy }
+                      : hl === "bottomLeft"
+                        ? { x: PAD.left, y: sy, w: sx - PAD.left, h: PAD.top + innerH - sy }
+                        : null;
+              return (
+                <g aria-hidden="true">
+                  {hlRect && hlRect.w > 0 && hlRect.h > 0 && (
+                    <rect
+                      x={hlRect.x}
+                      y={hlRect.y}
+                      width={hlRect.w}
+                      height={hlRect.h}
+                      fill="var(--primary)"
+                      fillOpacity={0.07}
+                    />
+                  )}
+                  <line
+                    x1={sx}
+                    x2={sx}
+                    y1={PAD.top}
+                    y2={PAD.top + innerH}
+                    stroke="var(--muted-foreground)"
+                    strokeOpacity={0.5}
+                    strokeDasharray="4 4"
+                    strokeWidth={1.2}
+                  />
+                  <line
+                    x1={PAD.left}
+                    x2={PAD.left + innerW}
+                    y1={sy}
+                    y2={sy}
+                    stroke="var(--muted-foreground)"
+                    strokeOpacity={0.5}
+                    strokeDasharray="4 4"
+                    strokeWidth={1.2}
+                  />
+                  {quadrants.labels?.topLeft && (
+                    <text
+                      x={PAD.left + 8}
+                      y={PAD.top + 14}
+                      fill="var(--muted-foreground)"
+                      fontSize={10}
+                      fontWeight={600}
+                    >
+                      {quadrants.labels.topLeft}
+                    </text>
+                  )}
+                  {quadrants.labels?.topRight && (
+                    <text
+                      x={PAD.left + innerW - 8}
+                      y={PAD.top + 14}
+                      textAnchor="end"
+                      fill={hl === "topRight" ? "var(--primary)" : "var(--muted-foreground)"}
+                      fontSize={10}
+                      fontWeight={600}
+                    >
+                      {quadrants.labels.topRight}
+                    </text>
+                  )}
+                  {quadrants.labels?.bottomLeft && (
+                    <text x={PAD.left + 8} y={PAD.top + innerH - 8} fill="var(--muted-foreground)" fontSize={10}>
+                      {quadrants.labels.bottomLeft}
+                    </text>
+                  )}
+                  {quadrants.labels?.bottomRight && (
+                    <text
+                      x={PAD.left + innerW - 8}
+                      y={PAD.top + innerH - 8}
+                      textAnchor="end"
+                      fill="var(--muted-foreground)"
+                      fontSize={10}
+                    >
+                      {quadrants.labels.bottomRight}
+                    </text>
+                  )}
+                </g>
+              );
+            })()}
+
+          {/* Better corner cue (omitted when quadrant labels already occupy corners) */}
+          {!quadrants && (
+            <text
+              x={betterCornerX}
+              y={betterCornerY}
+              textAnchor={betterAnchor}
+              fill="var(--primary)"
+              fillOpacity={0.8}
+              fontSize={11}
+              fontWeight={500}
+            >
+              Better corner
+            </text>
+          )}
 
           {/* Frontier line */}
           {frontierPath && (

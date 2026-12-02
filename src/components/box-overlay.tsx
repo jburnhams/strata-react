@@ -147,35 +147,52 @@ export function BoxOverlay({ label, of, boxes, state, onChoose, fillLit = true }
         const filled = lit && fillLit;
         const repeat = n >= order.length; // the raised copy of a lit box
         return (
-          <rect
-            key={repeat ? `${id}:raised` : id}
-            data-box-id={id}
-            role="button"
-            aria-label={b.label}
-            aria-pressed={on}
-            aria-hidden={repeat || undefined}
-            tabIndex={repeat ? undefined : id === stop ? 0 : -1}
-            x={b.x}
-            y={b.y}
-            width={b.w}
-            height={b.h}
-            fill={filled ? FILL[tone] : "none"}
-            fillOpacity={filled ? 0.25 : undefined}
-            stroke={STROKE[tone]}
-            strokeWidth={on ? 3 : 1.5}
-            strokeOpacity={lit || tone !== "neutral" ? 1 : 0.55}
-            vectorEffect="non-scaling-stroke"
-            pointerEvents={repeat ? "none" : "all"}
-            className={cn("cursor-pointer", repeat && "pointer-events-none")}
-            onPointerEnter={() => state.point(id)}
-            onPointerLeave={() => state.point(null)}
-            onFocus={() => state.point(id)}
-            onBlur={() => state.point(null)}
-            // A box is its own target: its press must not reach a frame that turns pages or picks on a click.
-            onPointerUp={(e) => e.stopPropagation()}
-            onClick={() => choose(id)}
-            onKeyDown={(e) => move(id, e)}
-          />
+          <React.Fragment key={repeat ? `${id}:raised` : id}>
+            <rect
+              data-box-id={id}
+              role="button"
+              aria-label={b.label}
+              aria-pressed={on}
+              aria-hidden={repeat || undefined}
+              tabIndex={repeat ? undefined : id === stop ? 0 : -1}
+              x={b.x}
+              y={b.y}
+              width={b.w}
+              height={b.h}
+              fill={filled ? FILL[tone] : "none"}
+              fillOpacity={filled ? 0.25 : undefined}
+              stroke={STROKE[tone]}
+              strokeWidth={on ? 3 : 1.5}
+              strokeOpacity={lit || tone !== "neutral" ? 1 : 0.55}
+              vectorEffect="non-scaling-stroke"
+              pointerEvents={repeat ? "none" : "all"}
+              className={cn("cursor-pointer", repeat && "pointer-events-none")}
+              onPointerEnter={() => state.point(id)}
+              onPointerLeave={() => state.point(null)}
+              onFocus={() => state.point(id)}
+              onBlur={() => state.point(null)}
+              // A box is its own target: its press must not reach a frame that turns pages or picks on a click.
+              onPointerUp={(e) => e.stopPropagation()}
+              onClick={() => choose(id)}
+              onKeyDown={(e) => move(id, e)}
+            />
+            {!repeat &&
+              b.points &&
+              b.points.map((pt, pi) => (
+                <circle
+                  key={`${id}:pt:${pi}`}
+                  aria-hidden="true"
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={Math.max(2, Math.min(of.w, of.h) * 0.01)}
+                  fill={STROKE[tone]}
+                  stroke="var(--card)"
+                  strokeWidth={1}
+                  vectorEffect="non-scaling-stroke"
+                  pointerEvents="none"
+                />
+              ))}
+          </React.Fragment>
         );
       })}
     </svg>
