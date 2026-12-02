@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 (SpecimenDeck, ScatterFrontier quadrants, BoxOverlay landmarks)
+**Added `SpecimenDeck` carousel, 2×2 quadrant mode on `ScatterFrontier`, and optional keypoint landmarks on `BoxOverlay` (`feat/quadrant-deck-landmarks`).** Extracted from the `strata-models` Evaluation Atlas for reuse across apps. No dependency added.
+
+- `src/components/specimen-deck.tsx` (**new**): `SpecimenDeck`, `SpecimenSlide`, `SpecimenDeckProps` — React Aria-powered interactive specimen/A-B slideshow with pill tabs, prev/next buttons, and optional auto-advance respecting `prefers-reduced-motion`.
+- `src/components/scatter-frontier.tsx`: optional `quadrants` prop (`ScatterQuadrants`) for Gartner-style 2×2 split lines, leader shading, and corner labels.
+- `src/lib/boxes.ts`, `src/components/box-overlay.tsx`: optional `points?: readonly BoxPoint[]` on `PictureBox` to render face/pose landmark keypoints directly inside `BoxOverlay`.
+- `src/index.ts`, `README.md`, `stories/specimen-deck.stories.tsx`, `stories/scatter-frontier.stories.tsx`, `tests/unit/eval-visualisations.test.tsx`, plus light/dark `strata-visual` baselines.
+
 ## 2026-12-02 (Evaluation and scientific visualisations + PR #460 review fixes)
 **Six scientific/evaluation visualisation components (`ForestPlot`, `ScatterFrontier`, `MetricDistribution`, `SliceMatrix`, `ConfusionMatrix`, `PipelineDiagram`) and shared chart math helpers (`eval-charts`), plus Codex review fixes for PR #460 (`fix/eval-visualisations-codex-review`).** Built for the `strata-models` public evaluation atlas and reusable across any app comparing models, pipelines or empirical metrics. No dependency added.
 

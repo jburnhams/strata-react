@@ -1,18 +1,21 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  BoxOverlay,
   ConfusionMatrix,
   ForestPlot,
   MetricDistribution,
   PipelineDiagram,
   ScatterFrontier,
   SliceMatrix,
+  SpecimenDeck,
   deterministicJitter,
   ecdfPoints,
   niceScale,
   paretoFrontier,
   summarizeDistribution,
+  useBoxes,
 } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
@@ -303,5 +306,102 @@ describe("PipelineDiagram", () => {
     expect(screen.getByText("4.2 s")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Qwen 3\.5 VL/i }));
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "fix" }));
+  });
+});
+
+describe("ScatterFrontier quadrants, SpecimenDeck, and BoxOverlay landmarks", () => {
+  it("renders quadrant labels in ScatterFrontier", () => {
+    renderWithStrata(
+      <ScatterFrontier
+        label="Evidence quadrant"
+        showFrontier={false}
+        xAxis={{ id: "x", label: "Efficiency", direction: "higher", format: (v) => `${v}` }}
+        yAxis={{ id: "y", label: "Gain", direction: "higher", format: (v) => `${v}` }}
+        quadrants={{
+          xSplit: 50,
+          ySplit: 50,
+          highlight: "topRight",
+          labels: { topRight: "LEADERS", topLeft: "CLOUD" },
+        }}
+        points={[{ id: "a", label: "Model A", values: { x: 80, y: 80 } }]}
+      />,
+    );
+    expect(screen.getByText("LEADERS")).toBeInTheDocument();
+    expect(screen.getByText("CLOUD")).toBeInTheDocument();
+  });
+
+  it("navigates SpecimenDeck via tabs and next/previous buttons and pauses auto-advance on focus", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(
+      <SpecimenDeck
+        label="A/B specimens"
+        autoAdvanceMs={5000}
+        defaultPlaying
+        slides={[
+          { id: "s1", label: "Slide 1", content: <button type="button">Inner action</button> },
+          { id: "s2", label: "Slide 2", content: <div>Content Two</div> },
+        ]}
+      />,
+    );
+    const pauseBtn = screen.getByRole("button", { name: "Pause slideshow" });
+    expect(pauseBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Focusing an interactive element inside the slide pauses auto-advance.
+    fireEvent.focus(screen.getByRole("button", { name: "Inner action" }));
+    expect(screen.getByRole("button", { name: "Play slideshow" })).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(screen.getByRole("button", { name: "Next slide" }));
+    expect(screen.getByText("Content Two")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Slide 1" }));
+    expect(screen.getByRole("button", { name: "Inner action" })).toBeInTheDocument();
+  });
+
+  it("keys SpecimenDeck panels by slide id so uncontrolled state does not leak across slides", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(
+      <SpecimenDeck
+        label="Stateful slides"
+        slides={[
+          { id: "a", label: "A", content: <input aria-label="note" defaultValue="alpha" /> },
+          { id: "b", label: "B", content: <input aria-label="note" defaultValue="beta" /> },
+        ]}
+      />,
+    );
+    const inputA = screen.getByLabelText("note") as HTMLInputElement;
+    await user.type(inputA, "-edited");
+    expect(inputA.value).toBe("alpha-edited");
+
+    await user.click(screen.getByRole("button", { name: "B" }));
+    expect((screen.getByLabelText("note") as HTMLInputElement).value).toBe("beta");
+  });
+
+  it("renders optional landmark points inside BoxOverlay", () => {
+    function Demo() {
+      const state = useBoxes();
+      return (
+        <BoxOverlay
+          label="Detected faces"
+          of={{ w: 100, h: 100 }}
+          state={state}
+          boxes={[
+            {
+              id: "f1",
+              label: "Face 1",
+              x: 20,
+              y: 20,
+              w: 40,
+              h: 50,
+              tone: "info",
+              points: [
+                { x: 32, y: 36 },
+                { x: 48, y: 36 },
+              ],
+            },
+          ]}
+        />
+      );
+    }
+    const { container } = renderWithStrata(<Demo />);
+    expect(container.querySelectorAll("circle").length).toBe(2);
   });
 });
