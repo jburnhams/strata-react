@@ -909,3 +909,60 @@ export {
   type PartialDatePrecision,
   type PartialDateValue,
 } from "./components/partial-date-field";
+
+/** Shared scales, Pareto frontier and quantile helpers for scientific and evaluation charts. */
+export {
+  CHART_COLOURS,
+  chartColour,
+  deterministicJitter,
+  ecdfPoints,
+  niceScale,
+  paretoFrontier,
+  summarizeDistribution,
+  type AxisDirection,
+  type DistributionSummary,
+  type FrontierPoint,
+  type NiceScale,
+} from "./lib/eval-charts";
+
+/** Horizontal paired-effect forest plot with confidence intervals, minimum-effect band, guards and verdicts. */
+export { ForestPlot, type ForestGuard, type ForestPlotProps, type ForestRow } from "./components/forest-plot";
+
+/** 2D trade-off scatter plot with automatic Pareto frontier, switchable axes and category shapes. */
+export {
+  ScatterFrontier,
+  type ScatterAxisOption,
+  type ScatterFrontierProps,
+  type ScatterPoint,
+} from "./components/scatter-frontier";
+
+/** Per-item outcome distribution (Strip + IQR box plot and ECDF toggle) with explicit missing counts. */
+export {
+  MetricDistribution,
+  type DistributionItem,
+  type DistributionMode,
+  type DistributionSeries,
+  type MetricDistributionProps,
+} from "./components/metric-distribution";
+
+/** Candidate-by-slice breakdown table with performance tinting, deltas vs baseline and low-N flagging. */
+export {
+  SliceMatrix,
+  type SliceCell,
+  type SliceColumn,
+  type SliceMatrixProps,
+  type SliceRow,
+} from "./components/slice-matrix";
+
+/** Interactive classification confusion or judge-agreement matrix with row-normalised percentages. */
+export { ConfusionMatrix, type ConfusionMatrixProps, type ConfusionSummaryStat } from "./components/confusion-matrix";
+
+/** Multi-stage pipeline and architecture flow diagram with parallel lane support and timing/cost summary. */
+export {
+  PipelineDiagram,
+  type PipelineDiagramProps,
+  type PipelineMetric,
+  type PipelineStage,
+  type PipelineStep,
+  type PipelineSummaryItem,
+} from "./components/pipeline-diagram";
