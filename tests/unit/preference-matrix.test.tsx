@@ -63,4 +63,20 @@ describe("PreferenceMatrix", () => {
     expect(screen.getByText("No comparisons")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("renders candidate notes in headers and the selected contrast footer", () => {
+    render(
+      <PreferenceMatrix
+        label="Noted matrix"
+        candidates={[
+          { id: "a", label: "auto5", note: "ResNet-18 hybrid" },
+          { id: "b", label: "neutral", note: "baseline RAW" },
+        ]}
+        pairs={[{ a: "a", b: "b", aWins: 10, bWins: 2 }]}
+      />,
+    );
+    expect(screen.getByText("(ResNet-18 hybrid)")).toBeInTheDocument();
+    expect(screen.getByText("(baseline RAW)")).toBeInTheDocument();
+    expect(screen.getAllByTitle("ResNet-18 hybrid").length).toBe(2);
+  });
 });

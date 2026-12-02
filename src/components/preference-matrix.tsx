@@ -30,6 +30,8 @@ export type PreferenceSelection = {
   colId: string;
   rowLabel: string;
   colLabel: string;
+  rowNote?: string;
+  colNote?: string;
   rowWins: number;
   colWins: number;
   ties: number;
@@ -133,6 +135,8 @@ export function PreferenceMatrix({
       colId,
       rowLabel: row.label,
       colLabel: col.label,
+      rowNote: row.note,
+      colNote: col.note,
       rowWins: cell.rowWins,
       colWins: cell.colWins,
       ties: cell.ties,
@@ -159,6 +163,8 @@ export function PreferenceMatrix({
       colId: col.id,
       rowLabel: row.label,
       colLabel: col.label,
+      rowNote: row.note,
+      colNote: col.note,
       rowWins: cell.rowWins,
       colWins: cell.colWins,
       ties: cell.ties,
@@ -193,6 +199,7 @@ export function PreferenceMatrix({
                   <th
                     key={col.id}
                     scope="col"
+                    title={col.note}
                     className={cn(
                       "px-2.5 py-2 text-right font-medium",
                       col.retired ? "text-muted-foreground" : "text-foreground",
@@ -208,6 +215,7 @@ export function PreferenceMatrix({
                 <tr key={row.id}>
                   <th
                     scope="row"
+                    title={row.note}
                     className="whitespace-nowrap px-3 py-2 text-left type-label font-medium text-foreground"
                   >
                     <span>{row.label}</span>
@@ -290,10 +298,12 @@ export function PreferenceMatrix({
       {showContrastBar && activeSelection && (
         <div className="border-t border-border bg-surface-sunken/50 px-4 py-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2 type-caption">
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
               <span className="type-label text-foreground">{activeSelection.rowLabel}</span>
+              {activeSelection.rowNote && <span className="text-muted-foreground">({activeSelection.rowNote})</span>}
               <span className="text-muted-foreground">vs</span>
               <span className="type-label text-foreground">{activeSelection.colLabel}</span>
+              {activeSelection.colNote && <span className="text-muted-foreground">({activeSelection.colNote})</span>}
             </div>
             <div className="font-mono tabular-nums text-muted-foreground">
               {activeSelection.rowWins}–{activeSelection.colWins}

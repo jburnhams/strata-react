@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 (PreferenceMatrix)
+**Head-to-head pairwise preference matrix (`PreferenceMatrix`, branch `feat/preference-matrix`).** Built for pairwise human-preference arenas (`strata-stills`) and LLM-judge pairwise evaluations (`strata-models`). No dependency added.
+
+- `src/components/preference-matrix.tsx` (**new**): `PreferenceMatrix` renders a symmetric head-to-head table with row decisive win share, exact win–loss (and tie) counts, explicit missing-comparison cells (`—`), `retired` candidate markers, candidate `note` tooltips/footer labels, and an interactive opposing horizontal win/tie/loss bar for the selected pair.
+- `src/index.ts`: exports `PreferenceMatrix`, `PreferenceCandidate`, `PreferencePair`, `PreferenceSelection`, and `PreferenceMatrixProps`.
+- `tests/unit/preference-matrix.test.tsx`, `stories/preference-matrix.stories.tsx` (**new**): unit tests, three Storybook stories (Default, Sparse, Empty), and six light/dark `strata-visual` baselines.
+
 ## 2026-12-02 (Evaluation and scientific visualisations + PR #460 review fixes)
 **Six scientific/evaluation visualisation components (`ForestPlot`, `ScatterFrontier`, `MetricDistribution`, `SliceMatrix`, `ConfusionMatrix`, `PipelineDiagram`) and shared chart math helpers (`eval-charts`), plus Codex review fixes for PR #460 (`fix/eval-visualisations-codex-review`).** Built for the `strata-models` public evaluation atlas and reusable across any app comparing models, pipelines or empirical metrics. No dependency added.
 
