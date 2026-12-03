@@ -969,6 +969,15 @@ export {
 /** Interactive classification confusion or judge-agreement matrix with row-normalised percentages. */
 export { ConfusionMatrix, type ConfusionMatrixProps, type ConfusionSummaryStat } from "./components/confusion-matrix";
 
+/** Head-to-head pairwise preference matrix with explicit missing cells and opposing win/tie/loss bar. */
+export {
+  PreferenceMatrix,
+  type PreferenceCandidate,
+  type PreferenceMatrixProps,
+  type PreferencePair,
+  type PreferenceSelection,
+} from "./components/preference-matrix";
+
 /** Multi-stage pipeline and architecture flow diagram with parallel lane support and timing/cost summary. */
 export {
   PipelineDiagram,

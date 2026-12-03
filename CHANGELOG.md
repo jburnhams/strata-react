@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 (PreferenceMatrix)
+**Head-to-head pairwise preference matrix (`PreferenceMatrix`, branch `feat/preference-matrix`).** Built for pairwise human-preference arenas (`strata-stills`) and LLM-judge pairwise evaluations (`strata-models`). No dependency added.
+
+- `src/components/preference-matrix.tsx` (**new**): `PreferenceMatrix` renders a symmetric head-to-head table with row decisive win share, exact win–loss (and tie) counts, explicit missing-comparison cells (`—`), `retired` candidate markers, candidate `note` tooltips/footer labels, and an interactive opposing horizontal win/tie/loss bar for the selected pair.
+- `src/index.ts`: exports `PreferenceMatrix`, `PreferenceCandidate`, `PreferencePair`, `PreferenceSelection`, and `PreferenceMatrixProps`.
+- `tests/unit/preference-matrix.test.tsx`, `stories/preference-matrix.stories.tsx` (**new**): unit tests, three Storybook stories (Default, Sparse, Empty), and six light/dark `strata-visual` baselines.
+
 ## 2026-12-02 (SpecimenDeck, ScatterFrontier quadrants, BoxOverlay landmarks)
 **Added `SpecimenDeck` carousel, 2×2 quadrant mode on `ScatterFrontier`, and optional keypoint landmarks on `BoxOverlay` (`feat/quadrant-deck-landmarks`).** Extracted from the `strata-models` Evaluation Atlas for reuse across apps. No dependency added.
 
