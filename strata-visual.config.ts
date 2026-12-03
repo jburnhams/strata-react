@@ -3,7 +3,7 @@
 // each server state, served from its production build. The app has no stories and is not told
 // it is being tested; MSW handlers (the same ones the unit tests and stories use) answer its
 // requests in Node. Run with `npm run test:visual`.
-import { defineVisualConfig } from "./src/visual";
+import { defineVisualConfig, releaseSpeech } from "./src/visual";
 import { bookingsEmpty, bookingsLoading, bookingsServerError, handlers } from "./stories/mocks/handlers";
 
 export default defineVisualConfig({
@@ -26,6 +26,8 @@ export default defineVisualConfig({
           paused: [],
           idle: {
             setup: async (page) => {
+              // This state is about playback, so the speech hold is lifted before pressing Play.
+              await releaseSpeech(page);
               await page.getByRole("button", { name: "Play", exact: true }).click();
               const exit = await page.getByRole("button", { name: "Leave full screen" }).elementHandle();
               const waitForControls = (visible: boolean) =>

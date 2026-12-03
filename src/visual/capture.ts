@@ -100,6 +100,31 @@ async function answerWithHandlers(
   });
 }
 
+/**
+ * Runs in the page before the app: `HTMLMediaElement.play()` returns a promise that never settles (the element
+ * stays paused, so no `ended`, `timeupdate` or `playing` event fires) and `speechSynthesis.speak` does nothing (no
+ * `start` or `end` event). It leaves `window.__strataVisualReleaseSpeech()` behind, which puts the page's own `play`
+ * and `speak` back, for a state whose point is a later moment (a player that has been playing long enough for its
+ * controls to hide); `releaseSpeech(page)` calls it. Exported so a test can run it against stand-ins for the two.
+ */
+export function holdSpeechStill(): void {
+  const play = HTMLMediaElement.prototype.play;
+  const speak = typeof speechSynthesis === "undefined" ? undefined : speechSynthesis.speak;
+  HTMLMediaElement.prototype.play = () => new Promise<void>(() => {});
+  if (speak) speechSynthesis.speak = () => {};
+  (window as unknown as Record<string, unknown>).__strataVisualReleaseSpeech = () => {
+    HTMLMediaElement.prototype.play = play;
+    if (speak) speechSynthesis.speak = speak;
+  };
+}
+
+/** Lets the page play media and speak again, from a state's `setup`, before the step that needs it (the click on Play). Speech was held still when the page loaded; see `holdSpeechStill`. */
+export async function releaseSpeech(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    (window as unknown as { __strataVisualReleaseSpeech?: () => void }).__strataVisualReleaseSpeech?.(),
+  );
+}
+
 /** Takes one shot and returns its PNG, or throws with what went wrong. Page and console errors are returned as problems. */
 export async function capture(browser: Browser, shot: Shot, options: CaptureOptions): Promise<Capture> {
   const context = await browser.newContext({
@@ -124,6 +149,11 @@ export async function capture(browser: Browser, shot: Shot, options: CaptureOpti
       },
       { key: COLOR_SCHEME_STORAGE_KEY, theme: shot.theme },
     );
+    // Speech is held still, as animations are frozen (issue #431): what a screen shows next can wait on speech
+    // ending (`useReadAloud` lights each tile as it is said), and a clip or a browser voice ends at a different
+    // moment on every run, so a shot caught the first tile lit on some runs and not on others. Nothing said ends,
+    // so every shot shows the screen as it opens; a state that wants a later one gets there through its own `setup`.
+    await context.addInitScript(holdSpeechStill);
     if (shot.darkClass) {
       await context.addInitScript(
         ({ cls, dark }) => {

@@ -184,6 +184,16 @@ export function createFormat(locale: string, options: FormatOptions = {}) {
     /** A figure in short form for counts that run to thousands: `format.compact(1234)` is "1.2k" in en-GB, "1.2K" in en-US. */
     compact,
     /**
+     * A reading to a number of significant figures (3 by default), for values whose size is not known ahead,
+     * so a score of 0.8213 keeps what it says: `format.significant(0.8213)` is "0.821" and
+     * `format.significant(1234.5, 5)` is "1,234.5". It rounds whole figures too (`format.significant(1234)` is "1,230"):
+     * use `integer` for a count. Unknown prints the placeholder.
+     */
+    significant: (value: number | null | undefined, digits = 3) =>
+      value == null || !Number.isFinite(value)
+        ? missing
+        : new Intl.NumberFormat(locale, { maximumSignificantDigits: digits }).format(value),
+    /**
      * A monetary amount via `Intl.NumberFormat` with narrow currency symbol (`"$1.25"`, `"£4.50"`,
      * or `format.currency(0.0042, { decimals: 4 })` → `"$0.0042"`). Unknown (`null`, `undefined`,
      * `NaN`, non-finite) prints the placeholder.

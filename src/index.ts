@@ -813,6 +813,42 @@ export {
 } from "./components/sequence-timeline";
 export { snapToGrid, stepOnGrid, gridPoints, clampToRoom, settleCut, type Grid, type CutLimit } from "./lib/sequence";
 export { Tree, type TreeProps, type TreeNodeState } from "./components/tree";
+export {
+  ValueView,
+  keyLabel,
+  mainText,
+  DEFAULT_MAIN_KEYS,
+  DEFAULT_MADE_KEYS,
+  type ValueViewProps,
+} from "./components/value-view";
+export { CopyButton, describeCopyError, type CopyButtonProps } from "./components/copy-button";
+export { BarList, type BarItem, type BarListProps } from "./components/bar-list";
+export { HeatTable, type HeatTableProps } from "./components/heat-table";
+export { Radar, RADAR_DASHES, type RadarProps, type RadarSeries } from "./components/radar";
+export {
+  SequenceDiagram,
+  describeMessage,
+  type SequenceDiagramProps,
+  type SequenceLane,
+  type SequenceMessage,
+} from "./components/sequence-diagram";
+export {
+  FlowDiagram,
+  layoutFlow,
+  type FlowDiagramProps,
+  type FlowEdge,
+  type FlowNode,
+} from "./components/flow-diagram";
+export { routeEdge, placeLabel, exitPoint, type Box, type LabelBox, type Pt } from "./lib/flow-layout";
+export {
+  Landscape,
+  parseCell,
+  serialiseCell,
+  type LandscapeCell,
+  type LandscapeItem,
+  type LandscapeLevel,
+  type LandscapeProps,
+} from "./components/landscape";
 export { JsonView, jsonBranchPaths, type JsonViewProps } from "./components/json-view";
 export {
   FolderPicker,

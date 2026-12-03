@@ -12,7 +12,7 @@
 export { runVisual, defineVisualConfig, formatReport, pinWarnings, type RunOptions } from "./run";
 export { localChromiums, launchChromium } from "./browser";
 export { storybookShots, routeShots, defaultThemes } from "./targets";
-export { capture, resolveShotUrl, toFetchRequest, type CaptureOptions, type Capture } from "./capture";
+export { capture, releaseSpeech, resolveShotUrl, toFetchRequest, type CaptureOptions, type Capture } from "./capture";
 export { dropFiles, DROPPED_FILE_MODIFIED, type DroppedFile } from "./drop";
 export { serveStatic, type StaticServer } from "./serve";
 export {
