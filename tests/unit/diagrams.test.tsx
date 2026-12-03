@@ -51,6 +51,21 @@ describe("SequenceDiagram", () => {
     expect(line(3).getAttribute("stroke-dasharray")).toBe("6 4");
   });
 
+  it("makes room for a self-message label on the last lane", () => {
+    const { container } = renderWithStrata(
+      <SequenceDiagram
+        label="x"
+        lanes={lanes.slice(0, 2)}
+        messages={[{ from: "g", to: "g", label: "check the cache twice" }]}
+      />,
+    );
+    const svg = container.querySelector("svg")!;
+    const text = container.querySelector("[data-message] text")!;
+    expect(Number(svg.getAttribute("width"))).toBeGreaterThan(
+      Number(text.getAttribute("x")) + "check the cache twice".length * 7,
+    );
+  });
+
   it("shows the steps when asked, and refuses an unknown lane or a single lane", () => {
     renderWithStrata(<SequenceDiagram label="x" lanes={lanes} messages={messages.slice(0, 1)} describe="visible" />);
     expect(screen.getByText("Browser sends GET /report to Gateway.")).toBeVisible();
@@ -123,6 +138,27 @@ describe("flow layout", () => {
     ] as const; // another edge crossing the middle
     const label = placeLabel(path, "error", nodes, [], crossing);
     expect(Math.abs(label.cy - 170)).toBeGreaterThan(label.h / 2);
+  });
+
+  it("loops an edge from a step back to itself", () => {
+    const n = box("a", 100, 100);
+    const path = routeEdge(n, n, []);
+    expect(path.length).toBe(4);
+    const { routed } = layoutFlow([{ id: "a", label: "A", col: 0, row: 0 }], [{ from: "a", to: "a", label: "retry" }]);
+    expect(routed[0]!.path.length).toBe(4);
+  });
+
+  it("keeps a long label inside the drawing", () => {
+    const { routed, width } = layoutFlow(
+      [
+        { id: "a", label: "A", col: 0, row: 0 },
+        { id: "b", label: "B", col: 0, row: 2 },
+      ],
+      [{ from: "a", to: "b", label: "Continue after checking permissions" }],
+    );
+    const l = routed[0]!.labelBox!;
+    expect(l.cx - l.w / 2).toBeGreaterThanOrEqual(0);
+    expect(l.cx + l.w / 2).toBeLessThanOrEqual(width);
   });
 
   it("lays a diagram out with every edge routed", () => {

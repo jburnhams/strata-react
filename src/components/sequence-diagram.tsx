@@ -87,7 +87,12 @@ export function SequenceDiagram({ label, lanes, messages, describe = "hidden", c
     return Math.max(MIN_GAP, widest);
   });
   const xs = lanes.map((_, i) => 80 + gaps.slice(0, i).reduce((a, b) => a + b, 0));
-  const width = xs[xs.length - 1]! + 80;
+  // A self-message's label sits to the right of its lane, so the drawing reaches as far as the longest one.
+  const loopEnd = Math.max(
+    0,
+    ...messages.filter((m) => m.from === m.to).map((m) => xs[index.get(m.from)!]! + 56 + m.label.length * 7 + 12),
+  );
+  const width = Math.max(xs[xs.length - 1]! + 80, loopEnd);
   const height = HEAD + messages.length * ROW + 24;
   const steps = messages.map((m) => describeMessage(m, lanes));
   const stepsId = React.useId();

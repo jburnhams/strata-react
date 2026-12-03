@@ -38,6 +38,14 @@ describe("Radar", () => {
     expect(within(row).getByText("50%")).toBeInTheDocument();
   });
 
+  it("keeps a hidden table read-only: no grid, nothing to focus or sort", () => {
+    renderWithStrata(<Radar label="Profiles" axes={axes} series={series} table="hidden" />);
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Profiles: shares by axis" });
+    expect(within(table).getByRole("row", { name: /Speed/ })).toHaveTextContent("90%");
+    expect(within(table).queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("reads an axis out on focus and names it for a screen reader", () => {
     renderWithStrata(<Radar label="Profiles" axes={axes} series={series} />);
     const axis = screen.getByRole("img", { name: "Cost: Model A 40%, Model B 80%" });

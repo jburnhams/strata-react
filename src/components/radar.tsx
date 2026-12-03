@@ -215,7 +215,30 @@ export function Radar({ label, axes, series, table = "beside", size = 360, class
         </p>
       </div>
       {table === "hidden" ? (
-        <div className="sr-only">{tableNode}</div>
+        // Not the interactive `DataTable`: a grid nobody can see must not take focus or sort on a key.
+        <table className="sr-only">
+          <caption>{label}: shares by axis</caption>
+          <thead>
+            <tr>
+              <th scope="col">Axis</th>
+              {series.map((s) => (
+                <th key={s.id} scope="col">
+                  {s.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {axes.map((a) => (
+              <tr key={a.id}>
+                <th scope="row">{a.label}</th>
+                {series.map((s) => (
+                  <td key={s.id}>{format.percent(s.values[a.id])}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       ) : (
         <div className="min-w-0 flex-1">{tableNode}</div>
       )}

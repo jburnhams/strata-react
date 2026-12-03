@@ -64,6 +64,28 @@ describe("ValueView", () => {
     expect(screen.queryByText(/secret-model/)).not.toBeInTheDocument();
   });
 
+  it("leaves how it was made out at every depth when blind", () => {
+    renderWithStrata(
+      <ValueView
+        blind
+        value={[{ text: "Pass", model: "secret-model" }, { inner: { model: "secret-two", note: "ok" } }]}
+      />,
+    );
+    expect(screen.queryByText(/secret-/)).not.toBeInTheDocument();
+    expect(screen.getByText("Pass")).toBeInTheDocument();
+  });
+
+  it("keeps both values when the answer under json repeats an outer key", () => {
+    renderWithStrata(<ValueView value={{ cost: 0.0042, json: { cost: 100 } }} madeKeys={[]} />);
+    expect(screen.getByText("0.0042")).toBeInTheDocument();
+    expect(screen.getByText("100")).toBeInTheDocument();
+  });
+
+  it("folds a short scalar list past collapseItems", () => {
+    renderWithStrata(<ValueView value={{ tags: ["a", "b", "c", "d", "e"] }} collapseItems={2} />);
+    expect(screen.getByRole("button", { name: /Show 3 more items/ })).toBeInTheDocument();
+  });
+
   it("takes its own main and made keys", () => {
     renderWithStrata(
       <ValueView value={{ verdict: "ok", sku: "K-9" }} mainKeys={["verdict"]} madeKeys={["sku"]} madeLabel="Origin" />,

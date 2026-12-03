@@ -125,9 +125,20 @@ export function layoutFlow(nodes: readonly FlowNode[], edges: readonly FlowEdge[
     if (labelBox) placed.push(labelBox);
     return { edge, path, labelBox };
   });
-  const width = Math.max(0, ...all.map((b) => b.cx + b.hw), ...routed.flatMap((r) => r.path.map((p) => p[0]))) + MARGIN;
+  const width =
+    Math.max(
+      0,
+      ...all.map((b) => b.cx + b.hw),
+      ...routed.flatMap((r) => r.path.map((p) => p[0])),
+      ...routed.map((r) => (r.labelBox ? r.labelBox.cx + r.labelBox.w / 2 : 0)),
+    ) + MARGIN;
   const height =
-    Math.max(0, ...all.map((b) => b.cy + b.hh), ...routed.flatMap((r) => r.path.map((p) => p[1]))) + MARGIN;
+    Math.max(
+      0,
+      ...all.map((b) => b.cy + b.hh),
+      ...routed.flatMap((r) => r.path.map((p) => p[1])),
+      ...routed.map((r) => (r.labelBox ? r.labelBox.cy + r.labelBox.h / 2 : 0)),
+    ) + MARGIN;
   return { boxes, routed, width: Math.ceil(width), height: Math.ceil(height) };
 }
 

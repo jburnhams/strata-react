@@ -116,8 +116,21 @@ export function mainText(
 function openJson(value: Record<string, unknown>): Record<string, unknown> {
   const inner = value.json;
   if (!isObject(inner)) return value;
+  // Both stay when a key is in both (an outer `cost` and the answer's own `cost`): the answer is left under `json`.
+  if (Object.keys(inner).some((k) => k in value && k !== "json")) return value;
   const { json: _opened, ...rest } = value;
   return { ...rest, ...inner };
+}
+
+/** A value with every "how it was made" key removed at every depth, for a blind view. */
+function withoutMade(value: unknown, madeKeys: readonly string[]): unknown {
+  if (Array.isArray(value)) return value.map((v) => withoutMade(v, madeKeys));
+  if (!isObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([k]) => !madeKeys.includes(k))
+      .map(([k, v]) => [k, withoutMade(v, madeKeys)]),
+  );
 }
 
 const isScalar = (v: unknown) => v === null || ["string", "number", "boolean"].includes(typeof v);
@@ -184,7 +197,7 @@ function List({ items, depth, opts }: { items: unknown[]; depth: number; opts: O
   const [more, setMore] = React.useState(false);
   if (items.length === 0) return <span className="text-muted-foreground">None</span>;
   if (
-    items.length <= 12 &&
+    items.length <= Math.min(12, opts.collapseItems) &&
     items.every((i) => isScalar(i) && (typeof i !== "string" || (i.length <= 40 && !i.includes("\n"))))
   )
     return <span>{items.map(scalarText).join(", ")}</span>;
@@ -236,7 +249,8 @@ export function ValueView({
   className,
 }: ValueViewProps) {
   const opts: Opts = { mainKeys, madeKeys, maxDepth, collapseLines, collapseItems, blind };
-  const body = isObject(value) ? openJson(value) : value;
+  const shown = blind ? withoutMade(value, madeKeys) : value;
+  const body = isObject(shown) ? openJson(shown) : shown;
   const main = mainText(body, mainKeys);
   const rest = isObject(body) ? Object.fromEntries(Object.entries(body).filter(([k]) => k !== main?.key)) : undefined;
   const made = rest ? Object.fromEntries(Object.entries(rest).filter(([k]) => madeKeys.includes(k))) : undefined;

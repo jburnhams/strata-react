@@ -63,6 +63,16 @@ export function routeEdge(
   via?: readonly Pt[],
   taken: readonly Seg[] = [],
 ): Pt[] {
+  // An edge from a step to itself is a short loop out of its right side, never a route between two points.
+  if (from.id === to.id) {
+    const x = from.cx + from.hw;
+    return [
+      [x, from.cy - 10],
+      [x + 30, from.cy - 10],
+      [x + 30, from.cy + 10],
+      [x, from.cy + 10],
+    ];
+  }
   const a: Pt = [from.cx, from.cy];
   const b: Pt = [to.cx, to.cy];
   const free = (pts: readonly Pt[]) => pts.every((p, i) => i === 0 || !others.some((o) => hits(pts[i - 1]!, p, o)));
@@ -147,6 +157,8 @@ export function placeLabel(
   const onLine = (l: LabelBox) =>
     lines.some(([p, q]) => hits(p, q, { id: "", cx: l.cx, cy: l.cy, hw: l.w / 2, hh: l.h / 2 }, 1));
   const clear = (l: LabelBox) =>
+    l.cx - l.w / 2 >= 0 &&
+    l.cy - l.h / 2 >= 0 &&
     !onLine(l) &&
     !nodes.some((n) => overlaps(l, n)) &&
     !placed.some((p) => overlaps(l, { cx: p.cx, cy: p.cy, hw: p.w / 2, hh: p.h / 2 }, 2));

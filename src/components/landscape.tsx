@@ -127,9 +127,19 @@ function LandscapeView({
     if (!move || !here) return;
     const xi = xAxis.levels.findIndex((l) => l.id === here.dataset.x);
     const yi = yAxis.levels.findIndex((l) => l.id === here.dataset.y);
-    const next = gridRef.current?.querySelector<HTMLElement>(
-      `[data-x="${xAxis.levels[xi + move[0]]?.id}"][data-y="${yAxis.levels[yi + move[1]]?.id}"]`,
-    );
+    // Walk on in the direction of the key past cells the phone layout hides, to the next one that can take focus.
+    let [x, y] = [xi + move[0], yi + move[1]];
+    let next: HTMLElement | null | undefined;
+    while (xAxis.levels[x] && yAxis.levels[y]) {
+      const found = gridRef.current?.querySelector<HTMLElement>(
+        `[data-x="${xAxis.levels[x]!.id}"][data-y="${yAxis.levels[y]!.id}"]`,
+      );
+      if (found && getComputedStyle(found).display !== "none") {
+        next = found;
+        break;
+      }
+      [x, y] = [x + move[0], y + move[1]];
+    }
     if (next) {
       e.preventDefault();
       next.focus();
