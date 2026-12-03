@@ -120,7 +120,9 @@ export function PreferenceMatrix({
 
   const [internalPair, setInternalPair] = React.useState<readonly [string, string] | null>(null);
   const isControlled = selectedPair !== undefined;
-  const activePair = isControlled ? selectedPair : (internalPair ?? defaultPair);
+  const validInternalPair =
+    internalPair && lookup.has(orientKey(internalPair[0], internalPair[1])) ? internalPair : null;
+  const activePair = isControlled ? selectedPair : (validInternalPair ?? defaultPair);
 
   const byId = React.useMemo(() => new Map(candidates.map((c) => [c.id, c])), [candidates]);
 

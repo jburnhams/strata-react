@@ -97,4 +97,24 @@ describe("PreferenceMatrix", () => {
     expect(screen.getByText("1,500 votes")).toBeInTheDocument();
     expect(screen.getByText("1,200–300")).toBeInTheDocument();
   });
+
+  it("falls back to defaultPair in uncontrolled mode when the selected pair is filtered out", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<PreferenceMatrix label="Filterable matrix" candidates={CANDIDATES} pairs={PAIRS} />);
+
+    await user.click(screen.getByRole("button", { name: "Lightroom vs Neutral: Lightroom 19, Neutral 4" }));
+    expect(screen.getByRole("img", { name: "Lightroom 19, ties 0, Neutral 4" })).toBeInTheDocument();
+
+    // Filter out Neutral; selection should fall back cleanly to the remaining pair
+    rerender(
+      <PreferenceMatrix
+        label="Filterable matrix"
+        candidates={CANDIDATES.filter((c) => c.id !== "neutral")}
+        pairs={PAIRS}
+      />,
+    );
+    expect(
+      screen.getByRole("img", { name: /Lightroom 18, ties 1, auto5 12|auto5 12, ties 1, Lightroom 18/ }),
+    ).toBeInTheDocument();
+  });
 });
