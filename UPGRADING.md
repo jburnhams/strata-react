@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-03 (strata-visual holds speech still)
+
+- `strata-visual` now makes `HTMLMediaElement.play()` never settle and `speechSynthesis.speak` do nothing in every page it shoots, as it already froze animations, so a screen that waits on speech ending (`useReadAloud`) is shot as it opens. Baselines of read-aloud rounds that caught a tile mid-reading will move once: look at the diff, then `--update`. A state that needs real playback or speech (a player waiting for its controls to hide) calls `await releaseSpeech(page)` from `strata-react/visual` in its `setup` before the click; remove any stand-in you carried for this (such as a `navigator.webdriver` branch in `.storybook/preview.tsx`).
+
 ## 2026-12-01 (PartialDateField compact input)
 
 - `parsePartialDate` and `PartialDateField` now accept compact dates without hyphens (`YYYYMM`, `YYYYMMDD`) and `/` or `.` separators (`YYYY/MM/DD`), canonicalizing valid values to hyphenated ISO (`YYYY-MM`, `YYYY-MM-DD`) and normalizing the input text on blur. The malformed-input error message now reads `"Use YYYY, YYYY-MM, YYYY-MM-DD or YYYYMMDD (for example 1985 or 1985-06-15)."` (update any tests asserting the previous wording).
