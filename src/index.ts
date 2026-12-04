@@ -918,6 +918,8 @@ export { Rekenrek, rekenrekWords, type RekenrekProps } from "./components/rekenr
 export { NumberLine, type NumberLineMark, type NumberLineProps } from "./components/number-line";
 export { NumberBond, numberBondWords, type NumberBondProps } from "./components/number-bond";
 export { TallyMarks, tallyWords, type TallyMarksProps } from "./components/tally-marks";
+export { Picture, type PictureProps } from "./components/picture";
+export { ALIASES as PICTURE_ALIASES, pictureRef, type PictureRef, type PictureSet } from "./lib/pictures";
 export { BaseTenBlocks, baseTenWords, type BaseTenBlocksProps } from "./components/base-ten-blocks";
 export { EqualGroups, equalGroupsWords, type EqualGroupsProps } from "./components/equal-groups";
 export { Pictogram, pictogramWords, type PictogramProps, type PictogramRow } from "./components/pictogram";

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-04 (Picture: named icons from Noto and Lucide)
+
+**`Picture`: a named emoji or line icon, served as its own file.** Asked for by Jonathan: a picture library that uses emoji and Lucide icons first, with our own vectors only where neither has the picture, and aliases for words a screen uses. The icon packages are standard dependencies, so apps get them through strata-react with no per-app whitelist. Each icon is a separate SVG, copied at build time and fetched by the browser on demand: bundling the 25 MB Noto JSON would put every icon in every app's JavaScript.
+
+- `src/components/picture.tsx` (**new**): `Picture` (`name` as `set:icon`, `label`, `size`); a `label` of `""` hides it from a screen reader; an unknown name throws at render.
+- `src/lib/pictures.ts` (**new**): `pictureRef`, `ALIASES` (exported as `PICTURE_ALIASES`); aliases are added only where a word and its icon differ.
+- `scripts/copy-icons.mjs` (**new**): writes all 4,123 Noto and 2,522 Lucide icons to `dist/pictures/<set>/<icon>.svg`; wired into `npm run build`.
+- `package.json`, `package-lock.json`: `@iconify-json/noto` 1.2.10 and `@iconify-json/lucide` 1.2.164 as exact-pinned dependencies (their licences: Apache-2.0 and ISC, to be credited in the README).
+- `tests/unit/picture.test.tsx` (**new**): name parsing, aliases pointing at icons the packages have, decorative and labelled rendering, and the refusal of an unknown name.
+- `src/index.ts`: exports `Picture`, `PICTURE_ALIASES`, `pictureRef` and their types.
+
+Not yet: a contact-sheet story (there are no custom vectors yet; Jonathan asked that it cover only ours), and a check that the app build emits `dist/pictures` as served files. The package's `dist/pictures` is about 44 MB uncompressed, which is the cost of shipping every icon.
+
 ## 2026-12-04 (InputRequestNotice for strata-agent)
 
 **`InputRequestNotice`: what became of a tool call that asked a person for input.** Asked for by Jonathan: create the strata-react components strata-agent needs for its MCP changes, then use them in strata-agent. This one is the cancelled-request notice, which strata-agent's run detail needs now; the others (a waiting-for-human answer form, task-handle status, tool-snapshot diffs) wait for their features in strata-agent.

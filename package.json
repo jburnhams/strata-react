@@ -80,7 +80,7 @@
   ],
   "scripts": {
     "clean": "node scripts/clean.mjs",
-    "build": "npm run clean && vp pack && node scripts/copy-css.mjs",
+    "build": "npm run clean && vp pack && node scripts/copy-css.mjs && node scripts/copy-icons.mjs",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "test": "npm run typecheck && npm run check && npm run test:unit",
     "test:unit": "vp test run --project unit",
