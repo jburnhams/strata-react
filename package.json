@@ -165,6 +165,8 @@
   },
   "devDependencies": {
     "@fontsource-variable/public-sans": "^5.3.0",
+    "@iconify-json/lucide": "1.2.164",
+    "@iconify-json/noto": "1.2.10",
     "@storybook/addon-a11y": "^10.6.6",
     "@storybook/addon-docs": "^10.6.6",
     "@storybook/react-vite": "^10.6.6",
@@ -198,8 +200,8 @@
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript7": "npm:typescript@~7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vitest": "5.1.1",
-    "vite-plus": "1.8.0"
+    "vite-plus": "1.8.0",
+    "vitest": "5.1.1"
   },
   "engines": {
     "node": ">=26.0.0"
