@@ -30,7 +30,8 @@ describe("Pictogram", () => {
     const { container } = renderWithStrata(<Pictogram rows={[{ label: "Hedgehogs and their friends", value: 3 }]} />);
     const name = container.querySelector("text");
     const picture = container.querySelector("circle");
-    expect(Number(name?.getAttribute("y"))).toBeLessThan(Number(picture?.getAttribute("cy")));
+    const top = Number(picture?.getAttribute("cy")) - Number(picture?.getAttribute("r"));
+    expect(Number(name?.getAttribute("y"))).toBeLessThan(top);
   });
 
   it("names the rows in words, and a label replaces them", () => {

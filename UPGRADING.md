@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-04 (ReadAlong boxes each part)
+
+- `ReadAlong`: each part is now a bordered box, so its screenshots move. Apps with read-along baselines run `strata-visual --update` once. No API change.
+
 ## 2026-12-03 (strata-visual holds speech still)
 
 - `strata-visual` now makes `HTMLMediaElement.play()` never settle and `speechSynthesis.speak` do nothing in every page it shoots, as it already froze animations, so a screen that waits on speech ending (`useReadAloud`) is shot as it opens. Baselines of read-aloud rounds that caught a tile mid-reading will move once: look at the diff, then `--update`. A state that needs real playback or speech (a player waiting for its controls to hide) calls `await releaseSpeech(page)` from `strata-react/visual` in its `setup` before the click; remove any stand-in you carried for this (such as a `navigator.webdriver` branch in `.storybook/preview.tsx`).

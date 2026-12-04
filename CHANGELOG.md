@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-04 (ReadAlong boxes each part)
+**Each part of a read-along run gets its own box (Flashtap's find-the-missing-number rounds).** The owner saw "4 5 ? 7 8" run together with no dividers, so the numbers and the gap read as one string of digits. Each part is now a bordered card-coloured box; the lit and target states keep the accent and the ring.
+
+- `src/components/read-along.tsx`: each part is drawn with `min-w-6 border border-border bg-card`; the comment at the top says why.
+- `tests/unit/pictogram.test.tsx`: the label-above-picture check compares the label's baseline with the circle's top edge (`cy - r`), as cubic asked in round five.
+- `tests/visual/baselines/data-readalong--*.png`: regenerated for the new boxes (quiet, reading, target, days; light and dark).
+
 ## 2026-12-04 (NumberBond, TallyMarks, BaseTenBlocks, EqualGroups, Pictogram)
 **Five more common pictures for the simple exercises in learning-research's catalogue (branch `claude/project-thread-9bqduy`).** Jonathan asked for the common components the simple new exercises need. These are the static pictures the catalogue's number, place-value and data rounds use and Flashtap does not draw yet: a number bond (`number_bonds_recall`), tally marks and a pictogram (`pictogram_and_tally_builder`), base-ten blocks (`place_value_magnitude_line`) and equal groups (`equal_groups_arrays_builder`). Each uses theme roles only, has a descriptive name with number words through twenty and numerals above, and refuses a picture it cannot draw. No dependency added.
 
