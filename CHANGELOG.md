@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-04 (review fixes on #475)
+**Review fixes for TenFrame and DotArrangement (branch `claude/project-thread-9bqduy`).** Cubic found two faults. Frame outlines in a two-frame ten frame overlapped by four units, because the pitch ignored the quarter-cell the outline extends past the cells. `DotArrangement` named its count as a numeral ("7 dots") against its own contract of words. Both are fixed, and the count words are now shared.
+
+- `src/components/ten-frame.tsx`: outline width and pitch from one set of constants; `tests/visual/baselines/data-tenframe--two-frames--{light,dark}.png` regenerated (the second frame moved).
+- `src/components/dot-arrangement.tsx`: the default name is words up to twenty ("seven dots"), the numeral above.
+- `src/lib/number-words.ts` (**new**): `numberWord`, the 0 to 20 words used by both pictures.
+- `tests/unit/dot-arrangement.test.tsx`: asserts "seven dots" and the numeral for 21 dots.
+
 ## 2026-12-04 (TenFrame, DotArrangement)
 **Counting pictures: a ten frame and dots drawn from server-made layouts (branch `claude/project-thread-9bqduy`).** Learning-research's exercise catalogue names the ten frame in five proposed exercises and the arrangement of dots as a difficulty in the early-number plan; Flashtap draws neither, so the gap list pointed here. Both are static pictures in the `FractionShape` mould: named in words, `label` when the count is the answer, theme roles only. The dot layout is computed in strata-python (`arrange`) from a seed, so `DotArrangement` only draws the points it is given and never lays them out itself. No dependency added.
 
