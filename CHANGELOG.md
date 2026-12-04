@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-04 (InputRequestNotice for strata-agent)
+
+**`InputRequestNotice`: what became of a tool call that asked a person for input.** Asked for by Jonathan: create the strata-react components strata-agent needs for its MCP changes, then use them in strata-agent. This one is the cancelled-request notice, which strata-agent's run detail needs now; the others (a waiting-for-human answer form, task-handle status, tool-snapshot diffs) wait for their features in strata-agent.
+
+- `src/components/input-request-notice.tsx` (**new**): `InputRequestNotice`, `InputRequestOutcome` (`waiting` | `answered` | `cancelled`), `InputRequestNoticeProps`. Built on `Alert` (tone, icon, region), so the words and icon carry the outcome, not colour alone. A cancelled request is a warning, and its sentence says the call may have done part of its work and to check the result before running it again. `outcome` is required, so a notice cannot be drawn without what happened to the request. `inputs` (the names asked for) is optional: strata-python's cancelled result does not yet carry the names, so the notice says "asked for input" when none are given.
+- `src/index.ts`: exports the component and its types.
+- `stories/input-request-notice.stories.tsx` (**new**): `Feedback/InputRequestNotice`, with `Waiting`, `Answered` and `Cancelled` stories.
+- `tests/unit/input-request-notice.test.tsx` (**new**): the cancelled sentence and what to check, a three-input list with a final "and", and the waiting sentence.
+- `README.md`: the Feedback row lists `InputRequestNotice`.
+
+Visual baselines for the three stories were recorded with `node bin/strata-visual.js --filter inputrequestnotice --update` (six PNGs, light and dark, in the available Chromium); the full visual suite was not run.
+
 ## 2026-12-04 (ReadAlong boxes each part)
 **Each part of a read-along run gets its own box (Flashtap's find-the-missing-number rounds).** The owner saw "4 5 ? 7 8" run together with no dividers, so the numbers and the gap read as one string of digits. Each part is now a bordered card-coloured box; the lit and target states keep the accent and the ring.
 
