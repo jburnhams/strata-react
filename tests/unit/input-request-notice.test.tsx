@@ -17,6 +17,13 @@ describe("InputRequestNotice", () => {
     );
   });
 
+  it("says it asked for input when the server does not name the inputs", () => {
+    render(<InputRequestNotice tool="send_invoice" outcome="cancelled" />);
+    expect(screen.getByRole("region", { name: "Cancelled" })).toHaveTextContent(
+      "send_invoice asked for input, which no one answered, so the call was cancelled.",
+    );
+  });
+
   it("a waiting request says the call waits for someone", () => {
     render(<InputRequestNotice tool="send_invoice" inputs={["confirm"]} outcome="waiting" />);
     expect(screen.getByRole("region", { name: "Waiting for an answer" })).toHaveTextContent(

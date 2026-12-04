@@ -4,7 +4,8 @@ import { Alert, type AlertProps } from "./alert";
 // person (agent-design DEC-KEEL-ELICITATION): an unanswered request is cancelled, and the call may already have done
 // part of its work, so the words say that instead of reporting a plain failure. Built on `Alert` (the tone, icon and
 // region), extended with the three outcomes a request can have. `outcome` is required, so a notice cannot be drawn
-// without saying what happened to the request.
+// without saying what happened to the request. `inputs` is optional: a server that does not say which inputs it
+// asked for still gets a true sentence ("asked for input").
 
 /** What became of an input request: still open, answered, or cancelled because no one answered. */
 export type InputRequestOutcome = "waiting" | "answered" | "cancelled";
@@ -12,8 +13,8 @@ export type InputRequestOutcome = "waiting" | "answered" | "cancelled";
 export type InputRequestNoticeProps = {
   /** The tool the request came from, as the person knows it by name. */
   tool: string;
-  /** The inputs the server asked for, by name ("confirm", "email"). At least one. */
-  inputs: readonly [string, ...string[]];
+  /** The inputs the server asked for, by name ("confirm", "email"), when it says which. Omit when it does not. */
+  inputs?: readonly string[];
   /** What became of the request. */
   outcome: InputRequestOutcome;
   className?: string;
@@ -40,13 +41,14 @@ function listOf(inputs: readonly string[]): string {
 
 /** A tool's input request and its outcome: waiting, answered, or cancelled with the reason and what to check. */
 export function InputRequestNotice({ tool, inputs, outcome, className }: InputRequestNoticeProps) {
-  const asked = listOf(inputs);
+  const named = inputs !== undefined && inputs.length > 0;
+  const asked = named ? `asked for ${listOf(inputs)}` : "asked for input";
   const sentence =
     outcome === "waiting"
-      ? `${tool} asked for ${asked}. The call waits until someone answers.`
+      ? `${tool} ${asked}. The call waits until someone answers.`
       : outcome === "answered"
-        ? `${tool} got ${asked} and ran again.`
-        : `${tool} asked for ${asked}, which no one answered, so the call was cancelled. It may have done part of its work, so check the result before running it again.`;
+        ? `${tool} got ${named ? listOf(inputs) : "its answers"} and ran again.`
+        : `${tool} ${asked}, which no one answered, so the call was cancelled. It may have done part of its work, so check the result before running it again.`;
   return (
     <Alert tone={TONE[outcome]} title={TITLE[outcome]} className={className}>
       {sentence}
