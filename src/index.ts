@@ -122,6 +122,12 @@ export {
 } from "./components/value-controls";
 export { SecretField, type SecretFieldProps, type SecretTestResult } from "./components/secret-field";
 export { Alert, type AlertProps } from "./components/alert";
+/** What became of a tool call that asked a person for input: waiting, answered, or cancelled with what to check. */
+export {
+  InputRequestNotice,
+  type InputRequestNoticeProps,
+  type InputRequestOutcome,
+} from "./components/input-request-notice";
 export { usePlayerWarnings, type PlayerWarning, type PlayerWarningEvent } from "./components/player-warning";
 export {
   toast,

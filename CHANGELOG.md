@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-04 (InputRequestNotice for strata-agent)
+
+**`InputRequestNotice`: what became of a tool call that asked a person for input.** Asked for by Jonathan: create the strata-react components strata-agent needs for its MCP changes, then use them in strata-agent. This one is the cancelled-request notice, which strata-agent's run detail needs now; the others (a waiting-for-human answer form, task-handle status, tool-snapshot diffs) wait for their features in strata-agent.
+
+- `src/components/input-request-notice.tsx` (**new**): `InputRequestNotice`, `InputRequestOutcome` (`waiting` | `answered` | `cancelled`), `InputRequestNoticeProps`. Built on `Alert` (tone, icon, region), so the words and icon carry the outcome, not colour alone. A cancelled request is a warning, and its sentence says the call may have done part of its work and to check the result before running it again. `outcome` and `inputs` are required, so a notice cannot be drawn without the outcome or the names asked for.
+- `src/index.ts`: exports the component and its types.
+- `stories/input-request-notice.stories.tsx` (**new**): `Feedback/InputRequestNotice`, with `Waiting`, `Answered` and `Cancelled` stories.
+- `tests/unit/input-request-notice.test.tsx` (**new**): the cancelled sentence and what to check, a three-input list with a final "and", and the waiting sentence.
+- `README.md`: the Feedback row lists `InputRequestNotice`.
+
+Not yet run here: visual baselines for the three stories (`npm run test:visual:update`), so this entry is not final until they are recorded.
+
 ## 2026-12-03 (issues #431, #442, #464, #465, #466, #467, #468, #469)
 **Eight open issues in one change: `strata-visual` holds speech still, `CopyButton`, `ValueView`, `BarList`, `HeatTable`, `Radar`, `SequenceDiagram`, `FlowDiagram` and `Landscape` (branch `claude/project-thread-2eoqdr`, PR #473).** Each issue was solved as a piece that composes with what is there (`AsyncButton`, `Disclosure`, `DataTable`, `useSearchParam`, `format`, the `--chart-*` roles, React Aria's `ToggleButton`) and keeps the number in text beside every drawing. No dependency added.
 
