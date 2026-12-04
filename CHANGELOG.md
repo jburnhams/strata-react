@@ -16,6 +16,8 @@
 
 Review fixes (cubic, round three): `NumberBond` refuses two known parts that do not add up to the whole; `BaseTenBlocks` draws ones alone without a rod's height; `Pictogram` puts each row's name above its pictures (a long name ran into them), and its accessible name includes the key; the README's exports column names all of them.
 
+Review round four: `EqualGroups` keeps a picture of no groups at least as wide as it is tall, so it cannot become a tall gap; its test now checks the upper bound of `perGroup` too.
+
 ## 2026-12-04 (Rekenrek, NumberLine)
 **Two more counting pictures: a rekenrek and a number line (branch `claude/project-thread-9bqduy`).** Learning-research's rekenrek and number-line exercises need the picture on its own, and Flashtap draws neither. Both are static, theme roles only, and are named in words like the ten frame. No dependency added.
 

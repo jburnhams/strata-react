@@ -22,8 +22,15 @@ describe("EqualGroups", () => {
     expect(screen.getByRole("img", { name: "How many altogether?" })).toBeInTheDocument();
   });
 
+  it("keeps a picture of no groups as wide as it is tall", () => {
+    const { container } = renderWithStrata(<EqualGroups groups={0} perGroup={4} />);
+    const [, , w, h] = (container.querySelector("svg")?.getAttribute("viewBox") ?? "").split(" ").map(Number);
+    expect(w).toBeGreaterThanOrEqual(h);
+  });
+
   it("refuses a count above ten in either direction", () => {
     expect(() => renderWithStrata(<EqualGroups groups={11} perGroup={2} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<EqualGroups groups={2} perGroup={11} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<EqualGroups groups={2} perGroup={-1} />)).toThrow(RangeError);
   });
 });

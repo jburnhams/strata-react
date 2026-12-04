@@ -55,8 +55,9 @@ export function EqualGroups({ groups, perGroup, label, className }: EqualGroupsP
   const boxH = PAD * 2 + DOT_R * 2;
   const perRow = Math.min(groups, GROUPS_PER_ROW);
   const rows = Math.max(1, Math.ceil(groups / GROUPS_PER_ROW));
-  const width = MARGIN * 2 + perRow * boxW + Math.max(perRow - 1, 0) * GROUP_GAP;
   const height = MARGIN * 2 + rows * boxH + Math.max(rows - 1, 0) * (ROW_H - boxH);
+  // Zero groups would leave a sliver of a picture; keep it at least as wide as it is tall so `w-full` cannot make it a tall gap.
+  const width = Math.max(height, MARGIN * 2 + perRow * boxW + Math.max(perRow - 1, 0) * GROUP_GAP);
   const boxes: React.ReactElement[] = [];
   for (let g = 0; g < groups; g++) {
     const x0 = MARGIN + (g % GROUPS_PER_ROW) * (boxW + GROUP_GAP);
