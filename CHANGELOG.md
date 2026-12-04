@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-04 (Rekenrek, NumberLine)
+**Two more counting pictures: a rekenrek and a number line (branch `claude/project-thread-9bqduy`).** Learning-research's rekenrek and number-line exercises need the picture on its own, and Flashtap draws neither. Both are static, theme roles only, and are named in words like the ten frame. No dependency added.
+
+- `src/components/rekenrek.tsx` (**new**): `Rekenrek`, `rekenrekWords`; two rods of ten beads, top rod first, a gap after each five; counts 0 to 20.
+- `src/components/number-line.tsx` (**new**): `NumberLine`, `NumberLineMark`; whole numbers from `min` to `max` (at most 100 intervals), numbered every tick up to ten intervals and every tenth above, with marks and optional words above them.
+- `src/index.ts`: exports both components and their types.
+- `src/lib/number-words.ts`: unchanged; both pictures use its words up to twenty.
+- `tests/unit/rekenrek.test.tsx`, `tests/unit/number-line.test.tsx` (**new**): bead order, the gap after five, tick spacing, numbering, marks, names and refusals.
+- `stories/rekenrek.stories.tsx`, `stories/number-line.stories.tsx` (**new**): the counts, a plain line, marks, a line to a hundred.
+- `README.md`: the counting-pictures row names both.
+- `tests/visual/baselines/`: new baselines for the stories, light and dark.
+
 ## 2026-12-04 (review fixes on #475)
 **Review fixes for TenFrame and DotArrangement (branch `claude/project-thread-9bqduy`).** Cubic found two faults. Frame outlines in a two-frame ten frame overlapped by four units, because the pitch ignored the quarter-cell the outline extends past the cells. `DotArrangement` named its count as a numeral ("7 dots") against its own contract of words. Both are fixed, and the count words are now shared.
 

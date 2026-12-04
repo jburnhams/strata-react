@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vite-plus/test";
+import { screen } from "@testing-library/react";
+import { NumberLine } from "../../src";
+import { renderWithStrata } from "../../src/testing";
+
+// A number line (the magnitude picture): a tick for each whole number, numbered under every tick up to ten intervals and
+// every tenth above that, and marks where a child is to see a number.
+
+/** The x of each tick: the short upright lines, which are the only lines drawn at stroke width 2. */
+function ticks(container: HTMLElement): number[] {
+  return [...container.querySelectorAll('line[stroke-width="2"]')].map((l) => Number(l.getAttribute("x1")));
+}
+
+describe("NumberLine", () => {
+  it("draws a tick for each whole number and numbers every one up to ten intervals", () => {
+    const { container } = renderWithStrata(<NumberLine min={0} max={10} />);
+    const numbers = [...container.querySelectorAll("text")].map((t) => t.textContent);
+    expect(numbers).toEqual(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+    expect(ticks(container)).toHaveLength(11);
+  });
+
+  it("numbers every tenth tick above ten intervals, so a line to a hundred stays readable", () => {
+    const { container } = renderWithStrata(<NumberLine min={0} max={100} />);
+    const numbers = [...container.querySelectorAll("text")].map((t) => t.textContent);
+    expect(numbers).toEqual(["0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"]);
+  });
+
+  it("spaces the ticks evenly from min to max, so the distance is the magnitude", () => {
+    const { container } = renderWithStrata(<NumberLine min={5} max={10} />);
+    const xs = ticks(container);
+    const gaps = xs.slice(1).map((x, i) => Number((x - xs[i]).toFixed(6)));
+    expect(new Set(gaps).size).toBe(1);
+  });
+
+  it("puts a mark on its number and gives it its own word", () => {
+    const { container } = renderWithStrata(<NumberLine min={0} max={10} marks={[{ value: 7, label: "Seven" }]} />);
+    const dot = container.querySelector("circle");
+    expect(dot).not.toBeNull();
+    expect(screen.getByText("Seven")).toBeInTheDocument();
+  });
+
+  it("names its range in words by default, and a label replaces it", () => {
+    renderWithStrata(<NumberLine min={0} max={10} />);
+    expect(screen.getByRole("img", { name: "A number line from zero to ten" })).toBeInTheDocument();
+    renderWithStrata(<NumberLine min={0} max={10} label="Where is the frog?" />);
+    expect(screen.getByRole("img", { name: "Where is the frog?" })).toBeInTheDocument();
+  });
+
+  it("refuses a range it cannot draw, and a mark off the line", () => {
+    expect(() => renderWithStrata(<NumberLine min={5} max={5} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberLine min={0} max={101} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} marks={[{ value: 11 }]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberLine min={0.5} max={10} />)).toThrow(RangeError);
+  });
+});
