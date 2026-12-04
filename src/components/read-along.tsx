@@ -13,6 +13,9 @@ import { cn } from "../lib/utils";
 // has been said). The speech is the app's (its recordings, "missing" for "?"). A press on the run asks for it again
 // (`onPress`), as a press on a SayPicture does; with no `onPress` it is plain text.
 //
+// Each part is drawn in its own box with a border, so two neighbours never run together: "4 5 ? 7 8" with no
+// dividers read as one run of digits (the owner, 2026-12-04). The box is the card colour; a lit part takes the accent.
+//
 // The lit part gets the primary ring on the accent tint, held still while it is said; the target gets the same ring and the
 // beckon swell repeated (`beckon-loop`, collapsed under reduced motion, at rest in a screenshot). Not a React Aria
 // part beyond the Button: nothing here is a control but the press.
@@ -44,7 +47,7 @@ export function ReadAlong({ parts, reading = null, target = null, onPress, label
       data-reading={p.key === reading || undefined}
       data-target={(p.key === target && reading === null) || undefined}
       className={cn(
-        "inline-block rounded-control px-2 ring-primary transition-state",
+        "inline-block min-w-6 rounded-control border border-border bg-card text-card-foreground px-2 ring-primary transition-state",
         p.key === reading && "bg-accent text-accent-foreground ring-4",
         p.key === target && reading === null && "beckon-loop bg-accent text-accent-foreground ring-4",
       )}
