@@ -25,7 +25,7 @@
 - `stories/rekenrek.stories.tsx`, `stories/number-line.stories.tsx` (**new**): the counts, a plain line, marks, a line to a hundred.
 - `README.md`: the counting-pictures row names both.
 
-Review fixes on the same PR (cubic): `NumberLine` refuses a `labelEvery` that is not a positive whole number (0, negatives and `NaN` used to hide every numeral or number every tick); the rekenrek test asserts ten beads on the top rod and two on the bottom; the number-line test asserts a mark's centre sits on its tick; the README says which ticks are numbered by default.
+Review fixes on the same PR (cubic): `NumberLine` refuses a `labelEvery` that is not a positive whole number (zero and `NaN` used to hide every numeral; a negative step gave missing or incorrectly spaced labels); the rekenrek test asserts ten beads on the top rod and two on the bottom; the number-line test asserts a mark's centre sits on its tick; the README says which ticks are numbered by default.
 - `tests/visual/baselines/`: new baselines for the stories, light and dark.
 
 ## 2026-12-04 (review fixes on #475)
