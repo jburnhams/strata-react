@@ -1,7 +1,8 @@
 // The picture names a screen can use. A name is `set:icon` for any icon in the two sets strata-react ships
 // ("noto:cat", "lucide:clock"), or an alias: a plain word a screen and its tests can use, pointing at one icon.
 // Aliases are kept only where a word and its icon differ, so "kitty" can stand for "cat" without a whitelist of
-// every icon an app may draw. A name that is neither is refused, never drawn as a blank.
+// every icon an app may draw. A malformed name is refused; a well-formed name whose icon is missing is caught by the
+// tests, because the sets are too big to check against at runtime.
 
 export type PictureSet = "noto" | "lucide";
 
