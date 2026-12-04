@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-04 (TenFrame, DotArrangement)
+**Counting pictures: a ten frame and dots drawn from server-made layouts (branch `claude/project-thread-9bqduy`).** Learning-research's exercise catalogue names the ten frame in five proposed exercises and the arrangement of dots as a difficulty in the early-number plan; Flashtap draws neither, so the gap list pointed here. Both are static pictures in the `FractionShape` mould: named in words, `label` when the count is the answer, theme roles only. The dot layout is computed in strata-python (`arrange`) from a seed, so `DotArrangement` only draws the points it is given and never lays them out itself. No dependency added.
+
+- `src/components/ten-frame.tsx` (**new**): `TenFrame` (one frame up to 10, two up to 20, filled top row first) and `tenFrameWords`.
+- `src/components/dot-arrangement.tsx` (**new**): `DotArrangement` and the `DotPoint` type; points are fractions of the picture, a point outside it throws `RangeError`.
+- `src/index.ts`: exports the two components, `tenFrameWords` and their types.
+- `tests/unit/ten-frame.test.tsx`, `tests/unit/dot-arrangement.test.tsx` (**new**): fill order, count in words and label, two frames, refusals.
+- `stories/ten-frame.stories.tsx`, `stories/dot-arrangement.stories.tsx`, `stories/fixtures/dot-layouts.ts` (**new**): every count, both frames, the four arrangements; the fixture is seven dots from `arrange(kind, 7, seed=3)`, copied.
+- `README.md`: a row in the component table.
+- `tests/visual/baselines/`: new baselines for the stories (light and dark).
+
 ## 2026-12-03 (issues #431, #442, #464, #465, #466, #467, #468, #469)
 **Eight open issues in one change: `strata-visual` holds speech still, `CopyButton`, `ValueView`, `BarList`, `HeatTable`, `Radar`, `SequenceDiagram`, `FlowDiagram` and `Landscape` (branch `claude/project-thread-2eoqdr`, PR #473).** Each issue was solved as a piece that composes with what is there (`AsyncButton`, `Disclosure`, `DataTable`, `useSearchParam`, `format`, the `--chart-*` roles, React Aria's `ToggleButton`) and keeps the number in text beside every drawing. No dependency added.
 
