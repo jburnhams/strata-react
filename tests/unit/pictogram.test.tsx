@@ -22,6 +22,17 @@ describe("Pictogram", () => {
     expect(screen.getByText("Each picture stands for three.")).toBeInTheDocument();
   });
 
+  it("names the key in its accessible name when a picture is more than one", () => {
+    expect(pictogramWords(ROWS, 3)).toBe("Cats, two pictures; Dogs, one picture. Each picture stands for three.");
+  });
+
+  it("sets each row's name above its pictures, so a long name never runs into them", () => {
+    const { container } = renderWithStrata(<Pictogram rows={[{ label: "Hedgehogs and their friends", value: 3 }]} />);
+    const name = container.querySelector("text");
+    const picture = container.querySelector("circle");
+    expect(Number(name?.getAttribute("y"))).toBeLessThan(Number(picture?.getAttribute("cy")));
+  });
+
   it("names the rows in words, and a label replaces them", () => {
     expect(pictogramWords(ROWS, 1)).toBe("Cats, six pictures; Dogs, three pictures");
     renderWithStrata(<Pictogram rows={ROWS} />);

@@ -36,6 +36,13 @@ describe("BaseTenBlocks", () => {
     expect(screen.getByRole("img", { name: "Which number?" })).toBeInTheDocument();
   });
 
+  it("draws ones alone without the height of a rod", () => {
+    const { container } = renderWithStrata(<BaseTenBlocks tens={0} ones={9} />);
+    const viewBox = container.querySelector("svg")?.getAttribute("viewBox") ?? "";
+    const height = Number(viewBox.split(" ")[3]);
+    expect(height).toBeLessThan(80);
+  });
+
   it("refuses a digit above nine, the range place value is taught in", () => {
     expect(() => renderWithStrata(<BaseTenBlocks tens={10} ones={0} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<BaseTenBlocks tens={1} ones={-1} />)).toThrow(RangeError);

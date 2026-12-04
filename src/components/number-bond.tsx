@@ -49,6 +49,9 @@ export function NumberBond({ whole, parts, label, className }: NumberBondProps) 
   for (const part of parts)
     if (part !== null && (!Number.isInteger(part) || part < 0 || part > whole))
       throw new RangeError(`a part must be a whole number from 0 to ${whole}, not ${part}`);
+  const [a, b] = parts;
+  if (a !== null && b !== null && a + b !== whole)
+    throw new RangeError(`the parts must add up to ${whole}, not ${a + b}`);
   return (
     <svg
       viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}

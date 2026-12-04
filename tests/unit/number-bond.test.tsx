@@ -32,5 +32,6 @@ describe("NumberBond", () => {
     expect(() => renderWithStrata(<NumberBond whole={101} parts={[1, 2]} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<NumberBond whole={7} parts={[8, null]} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<NumberBond whole={7} parts={[-1, null]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberBond whole={7} parts={[3, 5]} />)).toThrow(RangeError);
   });
 });

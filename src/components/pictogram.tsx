@@ -15,10 +15,10 @@ import { numberWord } from "../lib/number-words";
 const MAX_ROWS = 8;
 const MAX_PICTURES = 12;
 const VIEW_W = 480;
-const LABEL_W = 110;
 const PICTURE_R = 9;
 const PITCH = 26;
-const ROW_H = 36;
+const ROW_H = 56; // a row's name sits above its pictures, so a long name never runs into them
+const KEY_H = 26;
 const MARGIN = 12;
 
 /** One row of a pictogram: what it counts and how many things it has. */
@@ -41,13 +41,19 @@ export type PictogramProps = {
   className?: string;
 };
 
-/** The graph in words: "Cats, 3 pictures; dogs, 5 pictures". */
+/** What one picture stands for, when it is more than one: "Each picture stands for two."; empty for one. */
+function keyWords(each: number): string {
+  return each > 1 ? `Each picture stands for ${numberWord(each) ?? each}.` : "";
+}
+
+/** The graph in words: "Cats, 3 pictures; dogs, 5 pictures", with the key after it when a picture is more than one. */
 export function pictogramWords(rows: readonly PictogramRow[], each: number): string {
   const parts = rows.map((r) => {
     const count = r.value / each;
     return `${r.label}, ${numberWord(count) ?? count} ${count === 1 ? "picture" : "pictures"}`;
   });
-  return parts.join("; ");
+  const key = keyWords(each);
+  return key ? `${parts.join("; ")}. ${key}` : parts.join("; ");
 }
 
 /** A pictogram: a row of pictures per label, one picture for each `each`, and a key when `each` is more than one. */
@@ -60,8 +66,8 @@ export function Pictogram({ rows, each = 1, label, className }: PictogramProps) 
     if (r.value / each > MAX_PICTURES)
       throw new RangeError(`a row holds at most ${MAX_PICTURES} pictures, not ${r.value / each}`);
   }
-  const key = each > 1;
-  const height = MARGIN * 2 + rows.length * ROW_H + (key ? ROW_H : 0);
+  const key = keyWords(each);
+  const height = MARGIN * 2 + rows.length * ROW_H + (key ? KEY_H : 0);
   return (
     <svg
       viewBox={`0 0 ${VIEW_W} ${Math.max(height, ROW_H + MARGIN * 2)}`}
@@ -70,18 +76,18 @@ export function Pictogram({ rows, each = 1, label, className }: PictogramProps) 
       className={cn("block w-full", className)}
     >
       {rows.map((row, r) => {
-        const y = MARGIN + r * ROW_H + ROW_H / 2;
+        const top = MARGIN + r * ROW_H;
         const pictures = row.value / each;
         return (
           <g key={`row-${r}`}>
-            <text x={MARGIN} y={y + 6} fontSize={16} className="fill-foreground">
+            <text x={MARGIN} y={top + 16} fontSize={16} className="fill-foreground">
               {row.label}
             </text>
             {Array.from({ length: pictures }, (_, i) => (
               <circle
                 key={`pic-${r}-${i}`}
-                cx={MARGIN + LABEL_W + PICTURE_R + i * PITCH}
-                cy={y}
+                cx={MARGIN + PICTURE_R + i * PITCH}
+                cy={top + 38}
                 r={PICTURE_R}
                 className="fill-primary"
               />
@@ -90,13 +96,8 @@ export function Pictogram({ rows, each = 1, label, className }: PictogramProps) 
         );
       })}
       {key && (
-        <text
-          x={MARGIN}
-          y={MARGIN + rows.length * ROW_H + ROW_H / 2 + 6}
-          fontSize={14}
-          className="fill-muted-foreground"
-        >
-          {`Each picture stands for ${numberWord(each) ?? each}.`}
+        <text x={MARGIN} y={MARGIN + rows.length * ROW_H + 16} fontSize={14} className="fill-muted-foreground">
+          {key}
         </text>
       )}
     </svg>

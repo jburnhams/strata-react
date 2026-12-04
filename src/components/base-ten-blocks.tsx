@@ -52,7 +52,7 @@ export function BaseTenBlocks({ tens, ones, label, className }: BaseTenBlocksPro
   const rodsWidth = tens * (ROD_W + GAP);
   const onesWidth = Math.min(ones, ONES_PER_ROW) * (UNIT + 4);
   const width = MARGIN * 2 + Math.max(rodsWidth + onesWidth, UNIT * 2);
-  const height = MARGIN * 2 + Math.max(ROD_H, onesRows * (UNIT + 4));
+  const height = MARGIN * 2 + Math.max(tens > 0 ? ROD_H : 0, onesRows * (UNIT + 4));
   const rods = Array.from({ length: tens }, (_, i) => (
     <g key={`rod-${i}`}>
       <rect
