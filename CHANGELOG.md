@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-04 (NumberBond, TallyMarks, BaseTenBlocks, EqualGroups, Pictogram)
+**Five more common pictures for the simple exercises in learning-research's catalogue (branch `claude/project-thread-9bqduy`).** Jonathan asked for the common components the simple new exercises need. These are the static pictures the catalogue's number, place-value and data rounds use and Flashtap does not draw yet: a number bond (`number_bonds_recall`), tally marks and a pictogram (`pictogram_and_tally_builder`), base-ten blocks (`place_value_magnitude_line`) and equal groups (`equal_groups_arrays_builder`). Each is theme roles only, named in words, and refuses a picture it cannot draw. No dependency added.
+
+- `src/components/number-bond.tsx` (**new**): `NumberBond`, `numberBondWords`; `null` leaves a part as a dashed empty box.
+- `src/components/tally-marks.tsx` (**new**): `TallyMarks`, `tallyWords`; gates of five, rows of five gates, up to 50.
+- `src/components/base-ten-blocks.tsx` (**new**): `BaseTenBlocks`, `baseTenWords`; rods then squares, digits 0 to 9.
+- `src/components/equal-groups.tsx` (**new**): `EqualGroups`, `equalGroupsWords`; groups of up to ten dots, up to ten groups.
+- `src/components/pictogram.tsx` (**new**): `Pictogram`, `pictogramWords`, `PictogramRow`; up to eight rows and twelve pictures, a key when one picture stands for more than one.
+- `src/index.ts`: exports them.
+- `tests/unit/{number-bond,tally-marks,base-ten-blocks,equal-groups,pictogram}.test.tsx` (**new**).
+- `stories/{number-bond,tally-marks,base-ten-blocks,equal-groups,pictogram}.stories.tsx` (**new**).
+- `tests/visual/baselines/`: 28 new PNGs (light and dark).
+- `README.md`: the counting-pictures row names them.
+
 ## 2026-12-04 (Rekenrek, NumberLine)
 **Two more counting pictures: a rekenrek and a number line (branch `claude/project-thread-9bqduy`).** Learning-research's rekenrek and number-line exercises need the picture on its own, and Flashtap draws neither. Both are static, theme roles only, and are named in words like the ten frame. No dependency added.
 
