@@ -80,7 +80,7 @@
   ],
   "scripts": {
     "clean": "node scripts/clean.mjs",
-    "build": "npm run clean && vp pack && node scripts/copy-css.mjs",
+    "build": "npm run clean && vp pack && node scripts/copy-css.mjs && node scripts/copy-icons.mjs",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "test": "npm run typecheck && npm run check && npm run test:unit",
     "test:unit": "vp test run --project unit",
@@ -151,6 +151,8 @@
     "@fontsource-variable/instrument-sans": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.1",
+    "@iconify-json/lucide": "1.2.164",
+    "@iconify-json/noto": "1.2.10",
     "@tanstack/react-table": "^9.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -198,8 +200,8 @@
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript7": "npm:typescript@~7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vitest": "5.1.1",
-    "vite-plus": "1.8.0"
+    "vite-plus": "1.8.0",
+    "vitest": "5.1.1"
   },
   "engines": {
     "node": ">=26.0.0"
