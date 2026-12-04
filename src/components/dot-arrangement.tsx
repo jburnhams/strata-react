@@ -1,4 +1,5 @@
 import { cn } from "../lib/utils";
+import { numberWord } from "../lib/number-words";
 
 // Dots drawn where they are given: a line, an array, a circle or a scatter, the same count laid out in a way a child
 // counts by its shape. Learning-research's early-number plan asks for the arrangement to be a difficulty (P2): counting
@@ -28,10 +29,11 @@ const VIEW = 100;
 const RADIUS = 4.5;
 const MAX_DOTS = 100;
 
-/** The number of dots in words: "one dot", "seven dots", "no dots". */
+/** The number of dots in words: "one dot", "seven dots", "no dots"; above twenty, where no one counts by ear, the numeral. */
 function dotWords(count: number): string {
   if (count === 0) return "No dots";
-  return `${count} dot${count === 1 ? "" : "s"}`;
+  const word = numberWord(count) ?? String(count);
+  return `${word} dot${count === 1 ? "" : "s"}`;
 }
 
 /** A set of dots, drawn where they are given: the picture a counting round asks a child to count. */

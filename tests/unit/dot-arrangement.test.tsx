@@ -18,9 +18,15 @@ describe("DotArrangement", () => {
 
   it("names its count in words, and a label replaces it so a question does not give the answer away", () => {
     renderWithStrata(<DotArrangement dots={DOT_LAYOUTS.line} />);
-    expect(screen.getByRole("img", { name: "7 dots" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "seven dots" })).toBeInTheDocument();
     renderWithStrata(<DotArrangement dots={DOT_LAYOUTS.line} label="A row of dots" />);
     expect(screen.getByRole("img", { name: "A row of dots" })).toBeInTheDocument();
+  });
+
+  it("gives the numeral above twenty, where no one counts by ear", () => {
+    const many = Array.from({ length: 21 }, (_, i) => [i / 21, 0.5] as const);
+    renderWithStrata(<DotArrangement dots={many} />);
+    expect(screen.getByRole("img", { name: "21 dots" })).toBeInTheDocument();
   });
 
   it("draws no dots as an empty picture", () => {

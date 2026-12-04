@@ -1,4 +1,5 @@
 import { cn } from "../lib/utils";
+import { numberWord } from "../lib/number-words";
 
 // A ten frame: two rows of five cells, dots put in the top row left to right and then the bottom row. Learning-research
 // (curricula, early number) names it with the rekenrek and the number line as the ways a child sees a number of dots
@@ -26,46 +27,23 @@ export type TenFrameProps = {
 
 const CELL = 40; // one cell in the view's units; the frame is 5 cells wide and 2 high, with a margin all round
 const MARGIN = 10;
-const GAP = 16; // between two frames
+const GAP = 16; // between two frames' outlines
 const DOT = 13;
 const COLS = 5;
 const ROWS = 2;
-
-// Up to twenty, as a learner hears it: two frames hold twenty dots, so the words go that far.
-const NUMBER_WORDS = [
-  "zero",
-  "one",
-  "two",
-  "three",
-  "four",
-  "five",
-  "six",
-  "seven",
-  "eight",
-  "nine",
-  "ten",
-  "eleven",
-  "twelve",
-  "thirteen",
-  "fourteen",
-  "fifteen",
-  "sixteen",
-  "seventeen",
-  "eighteen",
-  "nineteen",
-  "twenty",
-];
+const FRAME = COLS * CELL + CELL / 2; // an outline's width: a quarter cell beyond the cells on each side
+const PITCH = FRAME + GAP; // from one outline's left edge to the next
 
 /** How a ten frame with `count` dots is said: "seven dots on a ten frame", "one dot", "no dots". */
 export function tenFrameWords(count: number, frames: 1 | 2 = count > 10 ? 2 : 1): string {
   if (count === 0) return "No dots";
-  const word = NUMBER_WORDS[count];
+  const word = numberWord(count) ?? String(count);
   return `${word[0].toUpperCase()}${word.slice(1)} dot${count === 1 ? "" : "s"} on ${frames === 1 ? "a ten frame" : "two ten frames"}`;
 }
 
 /** The cells of a frame, as the centre of each dot-sized cell in order: top row left to right, then the bottom row. */
 function cellCentres(frame: number): [number, number][] {
-  const originX = MARGIN + frame * (COLS * CELL + GAP);
+  const originX = frame * PITCH + CELL / 4;
   const out: [number, number][] = [];
   for (let row = 0; row < ROWS; row++)
     for (let col = 0; col < COLS; col++) out.push([originX + col * CELL + CELL / 2, MARGIN + row * CELL + CELL / 2]);
@@ -77,20 +55,20 @@ export function TenFrame({ count, frames, label, className }: TenFrameProps) {
   const n = frames ?? (count > 10 ? 2 : 1);
   if (!Number.isInteger(count) || count < 0 || count > n * 10)
     throw new RangeError(`count must be 0 to ${n * 10} on ${n} frame${n === 1 ? "" : "s"}, not ${count}`);
-  const width = MARGIN * 2 + n * COLS * CELL + (n - 1) * GAP;
+  const width = n * FRAME + (n - 1) * GAP;
   const height = MARGIN * 2 + ROWS * CELL;
   const said = label ?? tenFrameWords(count, n);
   const cells = Array.from({ length: n }, (_, frame) => cellCentres(frame)).flat();
   return (
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={said} className={cn("block w-full", className)}>
       {Array.from({ length: n }, (_, frame) => {
-        const x = MARGIN + frame * (COLS * CELL + GAP) - CELL / 4;
+        const x = frame * PITCH;
         return (
           <rect
             key={frame}
             x={x}
             y={MARGIN - CELL / 4}
-            width={COLS * CELL + CELL / 2}
+            width={FRAME}
             height={ROWS * CELL + CELL / 2}
             rx={6}
             strokeWidth={3}
