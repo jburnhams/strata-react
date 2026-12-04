@@ -56,6 +56,7 @@ export function NumberLine({ min, max, marks = [], labelEvery, label, className 
     if (!Number.isInteger(mark.value) || mark.value < min || mark.value > max)
       throw new RangeError(`a mark must be a whole number from ${min} to ${max}, not ${mark.value}`);
   const step = labelEvery ?? (max - min <= 10 ? 1 : 10);
+  if (!Number.isInteger(step) || step < 1) throw new RangeError("labelEvery must be a positive whole number");
   const x = (value: number) => MARGIN + ((value - min) / (max - min)) * (VIEW - MARGIN * 2);
   const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i);
   return (

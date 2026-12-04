@@ -26,9 +26,10 @@ describe("Rekenrek", () => {
   it("moves to the bottom rod after ten, so twelve is a full top rod and two below", () => {
     const { container } = renderWithStrata(<Rekenrek count={12} />);
     const beads = slid(container);
-    expect(beads).toHaveLength(12);
-    const rows = [...new Set(beads.map(([, y]) => y))];
-    expect(rows).toHaveLength(2);
+    const top = beads.filter(([, y]) => y === Math.min(...beads.map(([, yy]) => yy)));
+    const bottom = beads.filter(([, y]) => y !== Math.min(...beads.map(([, yy]) => yy)));
+    expect(top).toHaveLength(10);
+    expect(bottom).toHaveLength(2);
   });
 
   it("leaves a gap after the fifth bead of each rod, so a group of five reads at a glance", () => {

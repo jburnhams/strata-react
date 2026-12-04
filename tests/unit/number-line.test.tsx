@@ -32,11 +32,18 @@ describe("NumberLine", () => {
     expect(new Set(gaps).size).toBe(1);
   });
 
-  it("puts a mark on its number and gives it its own word", () => {
+  it("puts a mark on its number: its centre is the tick for that number", () => {
     const { container } = renderWithStrata(<NumberLine min={0} max={10} marks={[{ value: 7, label: "Seven" }]} />);
     const dot = container.querySelector("circle");
     expect(dot).not.toBeNull();
+    expect(Number(dot?.getAttribute("cx"))).toBeCloseTo(ticks(container)[7], 5);
     expect(screen.getByText("Seven")).toBeInTheDocument();
+  });
+
+  it("refuses a label step that is not a positive whole number", () => {
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} labelEvery={0} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} labelEvery={-2} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} labelEvery={1.5} />)).toThrow(RangeError);
   });
 
   it("names its range in words by default, and a label replaces it", () => {
