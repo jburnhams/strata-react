@@ -3,7 +3,7 @@
 ## 2026-12-04 (ReadAlong boxes each part)
 **Each part of a read-along run gets its own box (Flashtap's find-the-missing-number rounds).** The owner saw "4 5 ? 7 8" run together with no dividers, so the numbers and the gap read as one string of digits. Each part is now a bordered card-coloured box; the lit and target states keep the accent and the ring.
 
-- `src/components/read-along.tsx`: each part is drawn with `min-w-6 border border-border bg-card`; the comment at the top says why.
+- `src/components/read-along.tsx`: each part is drawn with `min-w-6 border border-border bg-card text-card-foreground`; the comment at the top says why.
 - `tests/unit/pictogram.test.tsx`: the label-above-picture check compares the label's baseline with the circle's top edge (`cy - r`), as cubic asked in round five.
 - `tests/visual/baselines/data-readalong--*.png`: regenerated for the new boxes (quiet, reading, target, days; light and dark).
 

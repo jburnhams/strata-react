@@ -13,7 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-04 (ReadAlong boxes each part)
 
-- `ReadAlong`: each part is now a bordered box, so its screenshots move. Apps with read-along baselines run `strata-visual --update` once. No API change.
+- `ReadAlong`: each part is now a bordered box, so its screenshots move. Apps with read-along baselines compare first, inspect the diffs, then run `strata-visual --update` once. No API change.
 
 ## 2026-12-03 (strata-visual holds speech still)
 

@@ -47,7 +47,7 @@ export function ReadAlong({ parts, reading = null, target = null, onPress, label
       data-reading={p.key === reading || undefined}
       data-target={(p.key === target && reading === null) || undefined}
       className={cn(
-        "inline-block min-w-6 rounded-control border border-border bg-card px-2 ring-primary transition-state",
+        "inline-block min-w-6 rounded-control border border-border bg-card text-card-foreground px-2 ring-primary transition-state",
         p.key === reading && "bg-accent text-accent-foreground ring-4",
         p.key === target && reading === null && "beckon-loop bg-accent text-accent-foreground ring-4",
       )}
