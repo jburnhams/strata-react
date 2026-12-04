@@ -910,6 +910,17 @@ export {
   type FractionOutline,
   type FractionShapeProps,
 } from "./components/fraction-shape";
+/** Dots drawn where a counting round puts them: a line, an array, a circle or a scatter, each given as points. */
+export { DotArrangement, type DotArrangementProps, type DotPoint } from "./components/dot-arrangement";
+/** A ten frame, or two, with dots filled top row first: a number to ten (or twenty) as five and some more. */
+export { TenFrame, tenFrameWords, type TenFrameProps } from "./components/ten-frame";
+export { Rekenrek, rekenrekWords, type RekenrekProps } from "./components/rekenrek";
+export { NumberLine, type NumberLineMark, type NumberLineProps } from "./components/number-line";
+export { NumberBond, numberBondWords, type NumberBondProps } from "./components/number-bond";
+export { TallyMarks, tallyWords, type TallyMarksProps } from "./components/tally-marks";
+export { BaseTenBlocks, baseTenWords, type BaseTenBlocksProps } from "./components/base-ten-blocks";
+export { EqualGroups, equalGroupsWords, type EqualGroupsProps } from "./components/equal-groups";
+export { Pictogram, pictogramWords, type PictogramProps, type PictogramRow } from "./components/pictogram";
 /** One clock, analogue or digital, chosen by its face. */
 export { Clock, CLOCK_STYLES, isDigitalStyle, type ClockProps, type ClockStyle } from "./components/clock";
 /** A clock whose hands are dragged, pressed or keyed to a time, geared as a real clock's are. */

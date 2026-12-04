@@ -10,7 +10,65 @@
 - `tests/unit/input-request-notice.test.tsx` (**new**): the cancelled sentence and what to check, a three-input list with a final "and", and the waiting sentence.
 - `README.md`: the Feedback row lists `InputRequestNotice`.
 
-Not yet run here: visual baselines for the three stories (`npm run test:visual:update`), so this entry is not final until they are recorded.
+Visual baselines for the three stories were recorded with `node bin/strata-visual.js --filter inputrequestnotice --update` (six PNGs, light and dark, in the available Chromium); the full visual suite was not run.
+
+## 2026-12-04 (ReadAlong boxes each part)
+**Each part of a read-along run gets its own box (Flashtap's find-the-missing-number rounds).** The owner saw "4 5 ? 7 8" run together with no dividers, so the numbers and the gap read as one string of digits. Each part is now a bordered card-coloured box; the lit and target states keep the accent and the ring.
+
+- `src/components/read-along.tsx`: each part is drawn with `min-w-6 border border-border bg-card text-card-foreground`; the comment at the top says why.
+- `tests/unit/pictogram.test.tsx`: the label-above-picture check compares the label's baseline with the circle's top edge (`cy - r`), as cubic asked in round five.
+- `tests/visual/baselines/data-readalong--*.png`: regenerated for the new boxes (quiet, reading, target, days; light and dark).
+
+## 2026-12-04 (NumberBond, TallyMarks, BaseTenBlocks, EqualGroups, Pictogram)
+**Five more common pictures for the simple exercises in learning-research's catalogue (branch `claude/project-thread-9bqduy`).** Jonathan asked for the common components the simple new exercises need. These are the static pictures the catalogue's number, place-value and data rounds use and Flashtap does not draw yet: a number bond (`number_bonds_recall`), tally marks and a pictogram (`pictogram_and_tally_builder`), base-ten blocks (`place_value_magnitude_line`) and equal groups (`equal_groups_arrays_builder`). Each uses theme roles only, has a descriptive name with number words through twenty and numerals above, and refuses a picture it cannot draw. No dependency added.
+
+- `src/components/number-bond.tsx` (**new**): `NumberBond`, `numberBondWords`; `null` leaves a part as a dashed empty box.
+- `src/components/tally-marks.tsx` (**new**): `TallyMarks`, `tallyWords`; gates of five, rows of five gates, up to 50.
+- `src/components/base-ten-blocks.tsx` (**new**): `BaseTenBlocks`, `baseTenWords`; rods then squares, digits 0 to 9.
+- `src/components/equal-groups.tsx` (**new**): `EqualGroups`, `equalGroupsWords`; groups of up to ten dots, up to ten groups.
+- `src/components/pictogram.tsx` (**new**): `Pictogram`, `pictogramWords`, `PictogramRow`; up to eight rows and twelve pictures, a key when one picture stands for more than one.
+- `src/index.ts`: exports them.
+- `tests/unit/{number-bond,tally-marks,base-ten-blocks,equal-groups,pictogram}.test.tsx` (**new**).
+- `stories/{number-bond,tally-marks,base-ten-blocks,equal-groups,pictogram}.stories.tsx` (**new**).
+- `tests/visual/baselines/`: 28 new PNGs (light and dark).
+- `README.md`: the counting-pictures row names them.
+
+Review fixes (cubic, round three): `NumberBond` refuses two known parts that do not add up to the whole; `BaseTenBlocks` draws ones alone without a rod's height; `Pictogram` puts each row's name above its pictures (a long name ran into them), and its accessible name includes the key; the README's exports column names all of them.
+
+Review round four: `EqualGroups` keeps a picture of no groups at least as wide as it is tall, so it cannot become a tall gap; its test now checks the upper bound of `perGroup` too.
+
+## 2026-12-04 (Rekenrek, NumberLine)
+**Two more counting pictures: a rekenrek and a number line (branch `claude/project-thread-9bqduy`).** Learning-research's rekenrek and number-line exercises need the picture on its own, and Flashtap draws neither. Both are static, theme roles only, and are named in words like the ten frame. No dependency added.
+
+- `src/components/rekenrek.tsx` (**new**): `Rekenrek`, `rekenrekWords`; two rods of ten beads, top rod first, a gap after each five; counts 0 to 20.
+- `src/components/number-line.tsx` (**new**): `NumberLine`, `NumberLineMark`; whole numbers from `min` to `max` (at most 100 intervals), numbered every tick up to ten intervals and every tenth above, with marks and optional words above them.
+- `src/index.ts`: exports both components and their types.
+- `src/lib/number-words.ts`: unchanged; both pictures use its words up to twenty.
+- `tests/unit/rekenrek.test.tsx`, `tests/unit/number-line.test.tsx` (**new**): bead order, the gap after five, tick spacing, numbering, marks, names and refusals.
+- `stories/rekenrek.stories.tsx`, `stories/number-line.stories.tsx` (**new**): the counts, a plain line, marks, a line to a hundred.
+- `README.md`: the counting-pictures row names both.
+
+Review fixes on the same PR (cubic): `NumberLine` refuses a `labelEvery` that is not a positive whole number (zero and `NaN` used to hide every numeral; a negative step gave missing or incorrectly spaced labels); the rekenrek test asserts ten beads on the top rod and two on the bottom; the number-line test asserts a mark's centre sits on its tick; the README says which ticks are numbered by default.
+- `tests/visual/baselines/`: new baselines for the stories, light and dark.
+
+## 2026-12-04 (review fixes on #475)
+**Review fixes for TenFrame and DotArrangement (branch `claude/project-thread-9bqduy`).** Cubic found two faults. Frame outlines in a two-frame ten frame overlapped by four units, because the pitch ignored the quarter-cell the outline extends past the cells. `DotArrangement` named its count as a numeral ("7 dots") against its own contract of words. Both are fixed, and the count words are now shared.
+
+- `src/components/ten-frame.tsx`: outline width and pitch from one set of constants; `tests/visual/baselines/data-tenframe--two-frames--{light,dark}.png` regenerated (the second frame moved).
+- `src/components/dot-arrangement.tsx`: the default name is words up to twenty ("seven dots"), the numeral above.
+- `src/lib/number-words.ts` (**new**): `numberWord`, the 0 to 20 words used by both pictures.
+- `tests/unit/dot-arrangement.test.tsx`: asserts "seven dots" and the numeral for 21 dots.
+
+## 2026-12-04 (TenFrame, DotArrangement)
+**Counting pictures: a ten frame and dots drawn from server-made layouts (branch `claude/project-thread-9bqduy`).** Learning-research's exercise catalogue names the ten frame in five proposed exercises and the arrangement of dots as a difficulty in the early-number plan; Flashtap draws neither, so the gap list pointed here. Both are static pictures in the `FractionShape` mould: named in words, `label` when the count is the answer, theme roles only. The dot layout is computed in strata-python (`arrange`) from a seed, so `DotArrangement` only draws the points it is given and never lays them out itself. No dependency added.
+
+- `src/components/ten-frame.tsx` (**new**): `TenFrame` (one frame up to 10, two up to 20, filled top row first) and `tenFrameWords`.
+- `src/components/dot-arrangement.tsx` (**new**): `DotArrangement` and the `DotPoint` type; points are fractions of the picture, a point outside it throws `RangeError`.
+- `src/index.ts`: exports the two components, `tenFrameWords` and their types.
+- `tests/unit/ten-frame.test.tsx`, `tests/unit/dot-arrangement.test.tsx` (**new**): fill order, count in words and label, two frames, refusals.
+- `stories/ten-frame.stories.tsx`, `stories/dot-arrangement.stories.tsx`, `stories/fixtures/dot-layouts.ts` (**new**): every count, both frames, the four arrangements; the fixture is seven dots from `arrange(kind, 7, seed=3)`, copied.
+- `README.md`: a row in the component table.
+- `tests/visual/baselines/`: new baselines for the stories (light and dark).
 
 ## 2026-12-03 (issues #431, #442, #464, #465, #466, #467, #468, #469)
 **Eight open issues in one change: `strata-visual` holds speech still, `CopyButton`, `ValueView`, `BarList`, `HeatTable`, `Radar`, `SequenceDiagram`, `FlowDiagram` and `Landscape` (branch `claude/project-thread-2eoqdr`, PR #473).** Each issue was solved as a piece that composes with what is there (`AsyncButton`, `Disclosure`, `DataTable`, `useSearchParam`, `format`, the `--chart-*` roles, React Aria's `ToggleButton`) and keeps the number in text beside every drawing. No dependency added.
