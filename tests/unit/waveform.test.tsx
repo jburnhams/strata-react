@@ -115,6 +115,12 @@ describe("Waveform with peaks", () => {
     expect(screen.queryByRole("slider", { name: "Position in Waveform of the track" })).not.toBeInTheDocument();
   });
 
+  it("holds the zoom controls still while the waveform is disabled", () => {
+    renderWithStrata(<Host disabled />);
+    expect(screen.getByRole("button", { name: "Zoom in Waveform of the track" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Zoom out Waveform of the track" })).toBeDisabled();
+  });
+
   it("can leave the zoom controls off for a view that is never zoomed", () => {
     renderWithStrata(<Host zoomControls={false} />);
     expect(screen.queryByRole("button", { name: "Zoom in Waveform of the track" })).not.toBeInTheDocument();

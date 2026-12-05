@@ -356,6 +356,7 @@ export function Waveform({
     const at = (x: number) => timeAt(x - rect.left, rect.width, was.v0, was.v1);
     const anchor = at(x0);
     let moved = false;
+    let latest = from0;
     el.setPointerCapture?.(e.pointerId);
     const move = (m: PointerEvent) => {
       if (!moved && Math.abs(m.clientX - x0) < 6) return;
@@ -363,7 +364,9 @@ export function Waveform({
       if (was.zoomed) {
         lastPan.current = Date.now();
         const dt = ((m.clientX - x0) / (rect.width || 1)) * was.span;
-        setView(clampView(from0 - dt, was.span, duration));
+        const [a] = clampView(from0 - dt, was.span, duration);
+        latest = a;
+        setView([a, a + was.span]);
       } else {
         const here = at(m.clientX);
         setDrag([Math.min(anchor, here), Math.max(anchor, here)]);
@@ -373,12 +376,17 @@ export function Waveform({
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
+      // A cancelled gesture (the pen left the hover range, say) commits nothing: it is not the person's choice.
+      if (u.type === "pointercancel") {
+        setDrag(null);
+        return;
+      }
       if (!moved) {
         seekTo(at(u.clientX));
         return;
       }
       if (was.zoomed) {
-        setSaid(`Showing ${clock(from0)} to ${clock(from0 + was.span)}`);
+        setSaid(`Showing ${clock(latest)} to ${clock(latest + was.span)}`);
         return;
       }
       const here = at(u.clientX);
@@ -386,6 +394,7 @@ export function Waveform({
       const b = Math.max(anchor, here);
       setDrag(null);
       if (b - a >= 0.5) {
+        lastPan.current = Date.now();
         setView(clampView(a, b - a, duration));
         setSaid(`Zoomed to ${clock(a)} to ${clock(b)}`);
       }
@@ -649,16 +658,21 @@ export function Waveform({
           duration={duration}
           span={span}
           start={v0}
+          disabled={off}
           onSpan={(next) => {
+            lastPan.current = Date.now();
             const keep = (v0 + v1) / 2;
             const s = clamp(next, Math.min(0.5, duration), duration);
-            setView(s >= duration - 1e-6 ? null : clampView(keep - s / 2, s, duration));
-            setSaid(
-              `Showing ${clock(clampView(keep - s / 2, s, duration)[0])} to ${clock(clampView(keep - s / 2, s, duration)[1])}`,
-            );
+            const [a, b] = clampView(keep - s / 2, s, duration);
+            setView(s >= duration - 1e-6 ? null : [a, b]);
+            setSaid(`Showing ${clock(a)} to ${clock(b)}`);
           }}
-          onStart={(from) => setView(clampView(from, span, duration))}
+          onStart={(from) => {
+            lastPan.current = Date.now();
+            setView(clampView(from, span, duration));
+          }}
           onFit={() => {
+            lastPan.current = Date.now();
             setView(null);
             setSaid("Showing the whole file");
           }}

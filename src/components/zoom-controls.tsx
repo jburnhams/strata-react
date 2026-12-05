@@ -33,6 +33,8 @@ export type ZoomControlsProps = {
   onStart: (start: number) => void;
   /** Show the whole thing. */
   onFit: () => void;
+  /** Turns every control off (the view it shows is not the person's to change then). */
+  disabled?: boolean;
   className?: string;
 };
 
@@ -48,6 +50,7 @@ export function ZoomControls({
   onSpan,
   onStart,
   onFit,
+  disabled = false,
   className,
 }: ZoomControlsProps) {
   const least = Math.min(minSpan, duration);
@@ -61,17 +64,23 @@ export function ZoomControls({
           icon={ZoomOut}
           label={`Zoom out ${label}`}
           hint="-"
-          disabled={whole}
+          disabled={whole || disabled}
           onPress={() => onSpan(Math.min(span * ZOOM_STEP, duration))}
         />
         <IconButton
           icon={ZoomIn}
           label={`Zoom in ${label}`}
           hint="+"
-          disabled={span <= least + 1e-6}
+          disabled={span <= least + 1e-6 || disabled}
           onPress={() => onSpan(Math.max(span / ZOOM_STEP, least))}
         />
-        <IconButton icon={Maximize2} label={`Show all of ${label}`} hint="0" disabled={whole} onPress={onFit} />
+        <IconButton
+          icon={Maximize2}
+          label={`Show all of ${label}`}
+          hint="0"
+          disabled={whole || disabled}
+          onPress={onFit}
+        />
       </div>
       <AriaSlider
         aria-label={`Zoom ${label}`}
@@ -79,7 +88,7 @@ export function ZoomControls({
         minValue={0}
         maxValue={100}
         step={1}
-        isDisabled={duration <= least}
+        isDisabled={duration <= least || disabled}
         onChange={(v) => onSpan(spanForZoom(v as number, duration, least))}
         className="flex min-w-40 flex-1 items-center"
       >
@@ -92,6 +101,7 @@ export function ZoomControls({
           minValue={0}
           maxValue={Math.max(pan, 0.01)}
           step={0.01}
+          isDisabled={disabled}
           onChange={(v) => onStart(v as number)}
           className="flex min-w-40 flex-1 items-center"
         >
