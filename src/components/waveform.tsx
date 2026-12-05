@@ -1,5 +1,6 @@
 import * as React from "react";
 import { VisuallyHidden, mergeProps, useFocusRing, useSlider, useSliderThumb } from "react-aria";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import { useSliderState } from "react-stately";
 import { format } from "../lib/format";
 import { useClientWork } from "../lib/client-work";
@@ -15,8 +16,9 @@ import {
   type WaveformPeaks,
 } from "../lib/waveform";
 import { cn } from "../lib/utils";
-import { Button } from "./button";
+import { Button, IconButton } from "./button";
 import { JobStatus } from "./job-status";
+import { Slider } from "./value-controls";
 
 // An audio waveform to see where things are and to seek by (strata-react issue #185, from
 // strata-360's music panel: the track's waveform from server peaks, a spectrogram beneath, bar lines,
@@ -35,7 +37,13 @@ import { JobStatus } from "./job-status";
 //   keys are ours (the hooks have one `step`), as in `SeekBar`: arrows `step` seconds, Shift or Page
 //   keys `bigStep`, Home and End the ends of the file.
 // - **Zoom** with `+`, `-` and `0` on the slider, Ctrl or Cmd and the wheel (a trackpad pinch is
-//   that), and a sideways swipe to pan. The view follows the playhead when it leaves it.
+//   that), and a sideways swipe to pan. The view follows the playhead when it leaves it. Under the plot: zoom in and
+//   out buttons, a zoom slider (logarithmic, so each step is a doubling: a slider over a linear range cannot reach a
+//   half-second view and a whole hour in one reach), and Whole file. Pointer on the plot: a drag on a zoomed view pans
+//   (a press that does not move still seeks), and Alt and drag selects an area to zoom to. Checked in the hooks: React
+//   Aria's slider takes its press as a seek, so the zoomed press is taken on the plot first (`trackDrag`); React Aria
+//   has no zoom control, and its `Slider` has no value text other than the number, so the zoom slider names its
+//   zoom in its label (`zoom` prop, default on).
 // - **A range** (loops, windows, a stretch to keep): Shift and drag, or `[` and `]` to set its ends at
 //   the playhead, Escape to clear it. It is `range`/`onRangeChange`, held by the app when it wants
 //   (otherwise by the component). The range is what `MediaPlayer`'s `window` takes.
@@ -115,6 +123,8 @@ type Common = {
   buckets?: number;
   /** Scale the drawing so the loud parts fill the height (a quiet recording, such as a camcorder tape), and say by how much. `true` uses the defaults of `peakGain`; an object sets them. Only the drawing changes. */
   normalise?: boolean | { percentile?: number; maxGain?: number };
+  /** Zoom controls under the plot: zoom in and out, a zoom slider (logarithmic: each step is a doubling), and Whole file. Default true. The keys `+`, `-`, `0`, Ctrl and the wheel work without them. */
+  zoom?: boolean;
   /** Turns a decoded file into samples. Default: the browser's `AudioContext.decodeAudioData`. */
   decode?: (data: ArrayBuffer) => Promise<DecodedAudio>;
   /** The words of the reading state; defaults say "Reading the waveform". */
@@ -164,6 +174,7 @@ export function Waveform({
   defaultView,
   buckets = 2000,
   normalise = false,
+  zoom = true,
   decode = defaultDecode,
   words = WORDS,
   disabled,
@@ -208,12 +219,16 @@ export function Waveform({
   const [v0, v1] = view ? clampView(view[0], view[1] - view[0], duration || 1) : [0, duration];
   const zoomed = ready && v1 - v0 < duration - 1e-6;
   const span = Math.max(v1 - v0, 1e-6);
-  const zoomBy = (factor: number, about?: number) => {
+  // The narrowest view is half a second (or the whole file, if shorter): past that a waveform is one sample wide.
+  const minSpan = Math.min(duration, 0.5);
+  // The view `next` seconds wide, keeping `about` (default: the playhead when it is in view, else the middle) where it is.
+  const zoomSpan = (next: number, about?: number) => {
     const centre = about ?? (time >= v0 && time <= v1 ? time : (v0 + v1) / 2);
-    const next = clamp(span * factor, Math.min(duration, 0.5), duration);
-    const from = centre - ((centre - v0) / span) * next;
-    setView(next >= duration - 1e-6 ? null : clampView(from, next, duration));
+    const width = clamp(next, minSpan, duration);
+    const from = centre - ((centre - v0) / span) * width;
+    setView(width >= duration - 1e-6 ? null : clampView(from, width, duration));
   };
+  const zoomBy = (factor: number, about?: number) => zoomSpan(span * factor, about);
   const lastPan = React.useRef(0);
   React.useEffect(() => {
     // Follow the playhead out of the view (not for a few seconds after the person moved the view).
@@ -337,6 +352,70 @@ export function Waveform({
     e.stopPropagation();
   };
 
+  // A press on the plot is taken here, ahead of the slider's own press (which seeks): Alt and drag selects an area to
+  // zoom to; Shift and drag selects a range; on a zoomed view a drag pans and a press that does not move seeks.
+  const trackDrag = (
+    e: React.PointerEvent<HTMLDivElement>,
+    move: (m: PointerEvent, pressedAt: number) => void,
+    up: (u: PointerEvent, pressedAt: number) => void,
+  ) => {
+    const el = e.currentTarget;
+    e.stopPropagation();
+    e.preventDefault();
+    el.setPointerCapture?.(e.pointerId);
+    const pressedAt = e.clientX;
+    const onMove = (m: PointerEvent) => move(m, pressedAt);
+    const onUp = (u: PointerEvent) => {
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+      up(u, pressedAt);
+    };
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+  };
+  const [zoomBox, setZoomBox] = React.useState<[number, number] | null>(null);
+  const startZoomArea = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const at = (x: number) => timeAt(x - rect.left, rect.width, v0, v1);
+    const from = at(e.clientX);
+    trackDrag(
+      e,
+      (m) => {
+        const to = at(m.clientX);
+        setZoomBox([Math.min(from, to), Math.max(from, to)]);
+      },
+      (u) => {
+        setZoomBox(null);
+        const a = Math.min(from, at(u.clientX));
+        const b = Math.max(from, at(u.clientX));
+        if (b - a > span * 0.02) setView(clampView(a, b - a, duration));
+      },
+    );
+  };
+  const startPan = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const width = span;
+    const from = v0;
+    let moved = false;
+    trackDrag(
+      e,
+      (m, pressedAt) => {
+        // A few pixels of movement is a press, not a pan.
+        if (!moved && Math.abs(m.clientX - pressedAt) < 4) return;
+        moved = true;
+        lastPan.current = Date.now();
+        setView(clampView(from - ((m.clientX - pressedAt) / (rect.width || 1)) * width, width, duration));
+      },
+      (_u, pressedAt) => {
+        if (moved) return;
+        input.current?.focus();
+        seekTo(timeAt(pressedAt - rect.left, rect.width, v0, v1));
+      },
+    );
+  };
+
   // Shift and drag selects a range, ahead of the slider's own press.
   const startRange = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!e.shiftKey || off) return;
@@ -407,6 +486,10 @@ export function Waveform({
       }${spans.length ? `, ${spans.length} span${spans.length === 1 ? "" : "s"}` : ""}${zoomed ? `, showing ${clock(v0)} to ${clock(v1)}` : ""}${range ? `, range ${clock(range[0])} to ${clock(range[1])}` : ""}${louder ? `, ${louder.toLowerCase()}` : ""}`
     : "";
   const summaryId = React.useId();
+  // The zoom as a number of times ("2×", "10×"), and the slider's top: the narrowest view, on a log scale.
+  const zoomLevel = ready ? duration / span : 1;
+  const zoomText = `${zoomLevel < 10 ? Math.round(zoomLevel * 10) / 10 : Math.round(zoomLevel)}×`;
+  const zoomTop = Math.max(Math.log2(duration / minSpan), 0.01);
 
   return (
     <div role="group" aria-label={label} className={cn("grid min-w-0 gap-2", className)}>
@@ -445,7 +528,12 @@ export function Waveform({
           off && "opacity-60",
         )}
         style={{ height: "calc(var(--control-h) * 2.5)" }}
-        onPointerDownCapture={startRange}
+        onPointerDownCapture={(e) => {
+          if (off) return;
+          if (e.altKey) startZoomArea(e);
+          else if (e.shiftKey) startRange(e);
+          else if (zoomed) startPan(e);
+        }}
         onMouseDownCapture={(e) => e.shiftKey && e.stopPropagation()}
       >
         {underlay && ready && (
@@ -480,6 +568,16 @@ export function Waveform({
                 </g>
               ) : null;
             })}
+            {zoomBox && (
+              <rect
+                x={clamp(px(zoomBox[0]), 0, width)}
+                y={0}
+                width={Math.max(clamp(px(zoomBox[1]), 0, width) - clamp(px(zoomBox[0]), 0, width), 1)}
+                height={100}
+                fill="var(--primary)"
+                opacity={0.18}
+              />
+            )}
             {shown && (
               <rect
                 x={clamp(px(shown[0]), 0, width)}
@@ -586,6 +684,35 @@ export function Waveform({
           </div>
         </div>
       </div>
+      {zoom && ready && (
+        <div role="group" aria-label="Zoom" className="flex flex-wrap items-center gap-2">
+          <IconButton icon={ZoomOut} label="Zoom out" onPress={() => zoomBy(2)} disabled={off || !zoomed} />
+          <IconButton
+            icon={ZoomIn}
+            label="Zoom in"
+            onPress={() => zoomBy(0.5)}
+            disabled={off || span <= minSpan + 1e-6}
+          />
+          <Slider
+            aria-label={`Zoom, ${zoomText}`}
+            value={clamp(Math.log2(duration / span), 0, zoomTop)}
+            min={0}
+            max={zoomTop}
+            step={0.01}
+            hideValue
+            disabled={off}
+            onChange={(log) => zoomSpan(duration / 2 ** log)}
+            className="min-w-40 flex-1"
+          />
+          <span className="type-caption tabular-nums text-muted-foreground">{zoomText}</span>
+          <Button size="sm" variant="ghost" onPress={() => setView(null)} disabled={off || !zoomed}>
+            Whole file
+          </Button>
+          <span className="type-caption text-muted-foreground">
+            Drag to pan when zoomed · Alt-drag to zoom to an area
+          </span>
+        </div>
+      )}
       {ready && louder && (
         <p aria-hidden className="justify-self-end type-caption text-muted-foreground">
           {louder}

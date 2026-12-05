@@ -237,3 +237,71 @@ describe("Waveform normalise", () => {
     expect(screen.queryByText(/louder/)).toBeNull();
   });
 });
+
+// Zoom controls: the buttons and the slider beneath the plot, and the pointer on the plot (Alt-drag to zoom to an area,
+// a drag on a zoomed view pans, a press seeks). jsdom has no layout, so the plot is given a 1000 px width.
+describe("Waveform zoom controls", () => {
+  const plotOf = (container: HTMLElement) => container.querySelector("svg")!.parentElement!;
+  const plotWidth = () =>
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      () =>
+        ({
+          left: 0,
+          top: 0,
+          width: 1000,
+          height: 100,
+          right: 1000,
+          bottom: 100,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    );
+
+  it("zooms in and out with buttons, and Whole file goes back", () => {
+    renderWithStrata(<Host start={50} />);
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Whole file" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(slider()).toHaveAccessibleDescription(/showing/);
+    expect(screen.getByText("2×")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Whole file" }));
+    expect(slider()).not.toHaveAccessibleDescription(/showing/);
+  });
+
+  it("is left out with zoom={false}; the keys still zoom", () => {
+    renderWithStrata(<Host zoom={false} />);
+    expect(screen.queryByRole("group", { name: "Zoom" })).toBeNull();
+    fireEvent.keyDown(slider(), { key: "+" });
+    expect(slider()).toHaveAccessibleDescription(/showing/);
+  });
+
+  it("Alt and drag selects an area to zoom to", () => {
+    plotWidth();
+    const { container } = renderWithStrata(<Host />);
+    const plot = plotOf(container);
+    fireEvent.pointerDown(plot, { clientX: 100, altKey: true, pointerId: 1 });
+    fireEvent.pointerMove(plot, { clientX: 300, pointerId: 1 });
+    fireEvent.pointerUp(plot, { clientX: 300, pointerId: 1 });
+    expect(slider()).toHaveAccessibleDescription(/showing 0:10 to 0:30/);
+  });
+
+  it("a drag on a zoomed view pans it, and a press without a drag seeks", () => {
+    plotWidth();
+    const onSeek = vi.fn();
+    const { container } = renderWithStrata(<Host start={50} onSeek={onSeek} />);
+    fireEvent.keyDown(slider(), { key: "+" });
+    const plot = plotOf(container);
+    // Dragging left by 100 px moves a 50-second view on by 5 seconds.
+    fireEvent.pointerDown(plot, { clientX: 500, pointerId: 1 });
+    fireEvent.pointerMove(plot, { clientX: 400, pointerId: 1 });
+    fireEvent.pointerUp(plot, { clientX: 400, pointerId: 1 });
+    expect(slider()).toHaveAccessibleDescription(/showing 0:30 to 1:20/);
+    expect(onSeek).not.toHaveBeenCalled();
+    // A press that does not move seeks to where it was pressed in the view.
+    fireEvent.pointerDown(plot, { clientX: 500, pointerId: 2 });
+    fireEvent.pointerUp(plot, { clientX: 500, pointerId: 2 });
+    expect(onSeek).toHaveBeenLastCalledWith(55);
+  });
+});

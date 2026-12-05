@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-05 (Waveform zoom controls)
+**`Waveform` gets zoom controls under the plot, and pointer zoom and pan (`feat/waveform-zoom`).** Jonathan asked for zoom in, zoom out, a slider, drag to pan, and click and drag to select an area to zoom to, as common components. The keys, Ctrl and the wheel already zoomed; the controls and the pointer did not. No dependency added.
+
+- `src/components/waveform.tsx`: `zoom` prop (default on): zoom in and out (`IconButton`, `ZoomIn`/`ZoomOut`), a zoom slider (`Slider`, on a log scale so each step is a doubling, labelled with the zoom as "2×"), and Whole file. On the plot: a drag on a zoomed view pans (a press that does not move still seeks, as the slider would have), Alt and drag draws an area and zooms to it (a box is drawn while dragging), Shift and drag is still the range. `zoomSpan` is the one place a zoom is set; `zoomBy` and the keys use it.
+- `tests/unit/waveform.test.tsx`: the buttons and Whole file, `zoom={false}`, Alt-drag to an area, pan by drag and seek by press (plot width given by a stubbed `getBoundingClientRect`, as jsdom has no layout).
+- `README.md`: the Waveform row names the controls.
+- Visual baselines of the waveform stories change (the controls row is new): regenerated with `npm run test:visual:update` (see the commit).
+
 ## 2026-12-04 (Picture: named icons from Noto and Lucide)
 
 **`Picture`: a named emoji or line icon, served as its own file.** Asked for by Jonathan: a picture library that uses emoji and Lucide icons first, with our own vectors only where neither has the picture, and aliases for words a screen uses. The icon packages are standard dependencies, so apps get them through strata-react with no per-app whitelist. Each icon is a separate SVG, copied at build time and fetched by the browser on demand: bundling the 25 MB Noto JSON would put every icon in every app's JavaScript.
