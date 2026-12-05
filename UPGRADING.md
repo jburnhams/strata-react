@@ -11,6 +11,12 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-05 (Waveform zoom controls and drag to zoom)
+
+- `Waveform`: draws zoom buttons, a zoom slider and (while zoomed) a position slider under the plot, so its screenshots move. Turn them off with `zoomControls={false}`.
+- `Waveform`: a plain press on the plot no longer seeks on press. A click seeks where it is released; a drag selects an area to zoom to while the file is whole, and pans the view once it is zoomed. Shift and drag still selects a range.
+- New: `ZoomControls` (`label`, `duration`, `span`, `start`, `onSpan`, `onStart`, `onFit`) and `spanForZoom` / `zoomForSpan` (log-scale zoom position).
+
 ## 2026-12-04 (ReadAlong boxes each part)
 
 - `ReadAlong`: each part is now a bordered box, so its screenshots move. Apps with read-along baselines compare first, inspect the diffs, then run `strata-visual --update` once. No API change.

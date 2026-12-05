@@ -17,6 +17,7 @@ import {
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { JobStatus } from "./job-status";
+import { ZoomControls } from "./zoom-controls";
 
 // An audio waveform to see where things are and to seek by (strata-react issue #185, from
 // strata-360's music panel: the track's waveform from server peaks, a spectrogram beneath, bar lines,
@@ -120,6 +121,8 @@ type Common = {
   /** The words of the reading state; defaults say "Reading the waveform". */
   words?: { running: string; finished: string; failed: string };
   disabled?: boolean;
+  /** Zoom buttons, a zoom slider and a position slider under the plot. Default true; a view that is never zoomed can turn them off. */
+  zoomControls?: boolean;
   className?: string;
 };
 
@@ -167,6 +170,7 @@ export function Waveform({
   decode = defaultDecode,
   words = WORDS,
   disabled,
+  zoomControls = true,
   className,
 }: WaveformProps) {
   // Peaks: given, or read from the file.
@@ -337,9 +341,71 @@ export function Waveform({
     e.stopPropagation();
   };
 
-  // Shift and drag selects a range, ahead of the slider's own press.
+  // A plain press on the plot is ours, ahead of the slider's own press: a click seeks where it is released; a drag
+  // selects an area to zoom to when the file is whole, and pans the view once it is zoomed (the grab, not the slider).
+  // Shift and drag selects a range, as before.
+  const startView = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (off || e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const x0 = e.clientX;
+    const from0 = v0;
+    const was = { zoomed, span, v0, v1 };
+    const at = (x: number) => timeAt(x - rect.left, rect.width, was.v0, was.v1);
+    const anchor = at(x0);
+    let moved = false;
+    let latest = from0;
+    el.setPointerCapture?.(e.pointerId);
+    const move = (m: PointerEvent) => {
+      if (!moved && Math.abs(m.clientX - x0) < 6) return;
+      moved = true;
+      if (was.zoomed) {
+        lastPan.current = Date.now();
+        const dt = ((m.clientX - x0) / (rect.width || 1)) * was.span;
+        const [a] = clampView(from0 - dt, was.span, duration);
+        latest = a;
+        setView([a, a + was.span]);
+      } else {
+        const here = at(m.clientX);
+        setDrag([Math.min(anchor, here), Math.max(anchor, here)]);
+      }
+    };
+    const up = (u: PointerEvent) => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      // A cancelled gesture (the pen left the hover range, say) commits nothing: it is not the person's choice.
+      if (u.type === "pointercancel") {
+        setDrag(null);
+        return;
+      }
+      if (!moved) {
+        seekTo(at(u.clientX));
+        return;
+      }
+      if (was.zoomed) {
+        setSaid(`Showing ${clock(latest)} to ${clock(latest + was.span)}`);
+        return;
+      }
+      const here = at(u.clientX);
+      const a = Math.min(anchor, here);
+      const b = Math.max(anchor, here);
+      setDrag(null);
+      if (b - a >= 0.5) {
+        lastPan.current = Date.now();
+        setView(clampView(a, b - a, duration));
+        setSaid(`Zoomed to ${clock(a)} to ${clock(b)}`);
+      }
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
   const startRange = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!e.shiftKey || off) return;
+    if (!e.shiftKey) return startView(e);
+    if (off) return;
     e.stopPropagation();
     e.preventDefault();
     const el = e.currentTarget;
@@ -586,6 +652,32 @@ export function Waveform({
           </div>
         </div>
       </div>
+      {ready && zoomControls && (
+        <ZoomControls
+          label={label}
+          duration={duration}
+          span={span}
+          start={v0}
+          disabled={off}
+          onSpan={(next) => {
+            lastPan.current = Date.now();
+            const keep = (v0 + v1) / 2;
+            const s = clamp(next, Math.min(0.5, duration), duration);
+            const [a, b] = clampView(keep - s / 2, s, duration);
+            setView(s >= duration - 1e-6 ? null : [a, b]);
+            setSaid(`Showing ${clock(a)} to ${clock(b)}`);
+          }}
+          onStart={(from) => {
+            lastPan.current = Date.now();
+            setView(clampView(from, span, duration));
+          }}
+          onFit={() => {
+            lastPan.current = Date.now();
+            setView(null);
+            setSaid("Showing the whole file");
+          }}
+        />
+      )}
       {ready && louder && (
         <p aria-hidden className="justify-self-end type-caption text-muted-foreground">
           {louder}
