@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { clampView, peaksBetween, peaksFromAudio, resamplePeaks, timeAt, toPeakPair } from "../../src/lib/waveform";
+import {
+  clampView,
+  peaksBetween,
+  peaksFromAudio,
+  resamplePeaks,
+  spanForZoom,
+  timeAt,
+  toPeakPair,
+  zoomForSpan,
+} from "../../src/lib/waveform";
 
 // Issue #185: the numbers behind Waveform, with no DOM.
 
@@ -85,5 +94,26 @@ describe("view maths", () => {
     expect(clampView(95, 10, 100)).toEqual([90, 100]);
     expect(clampView(-3, 10, 100)).toEqual([0, 10]);
     expect(clampView(0, 500, 100)).toEqual([0, 100]);
+  });
+});
+
+describe("spanForZoom and zoomForSpan", () => {
+  it("runs from the whole file at 0 to the least part at 100, and back", () => {
+    expect(spanForZoom(0, 3600, 0.5)).toBeCloseTo(3600);
+    expect(spanForZoom(100, 3600, 0.5)).toBeCloseTo(0.5);
+    for (const z of [0, 12.5, 50, 87, 100]) {
+      expect(zoomForSpan(spanForZoom(z, 3600, 0.5), 3600, 0.5)).toBeCloseTo(z);
+    }
+  });
+
+  it("is logarithmic, so each step is the same factor of zoom", () => {
+    const a = spanForZoom(40, 3600, 0.5) / spanForZoom(50, 3600, 0.5);
+    const b = spanForZoom(70, 3600, 0.5) / spanForZoom(80, 3600, 0.5);
+    expect(a).toBeCloseTo(b);
+  });
+
+  it("is the whole file when the file is shorter than the least part", () => {
+    expect(spanForZoom(50, 0.2, 0.5)).toBe(0.2);
+    expect(zoomForSpan(0.2, 0.2, 0.5)).toBe(0);
   });
 });

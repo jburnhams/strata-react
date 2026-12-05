@@ -102,6 +102,24 @@ describe("Waveform with peaks", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Showing the whole file");
   });
 
+  it("has zoom buttons, a zoom slider and a position slider, so a person can zoom without keys", () => {
+    renderWithStrata(<Host start={50} />);
+    expect(screen.queryByRole("slider", { name: "Position in Waveform of the track" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in Waveform of the track" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/Showing|showing/);
+    expect(slider()).toHaveAccessibleDescription(/showing/);
+    expect(screen.getByRole("slider", { name: "Zoom Waveform of the track" })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Position in Waveform of the track" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show all of Waveform of the track" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Showing the whole file");
+    expect(screen.queryByRole("slider", { name: "Position in Waveform of the track" })).not.toBeInTheDocument();
+  });
+
+  it("can leave the zoom controls off for a view that is never zoomed", () => {
+    renderWithStrata(<Host zoomControls={false} />);
+    expect(screen.queryByRole("button", { name: "Zoom in Waveform of the track" })).not.toBeInTheDocument();
+  });
+
   it("zooms with ctrl and the wheel", () => {
     const { container } = renderWithStrata(<Host start={50} />);
     const plot = container.querySelector("svg")!.parentElement!;

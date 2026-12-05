@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-05 (Waveform: visible zoom controls, drag to zoom and pan)
+
+**`Waveform` and `ZoomControls`: zoom without keys (branch `claude/project-thread-9fkoss`).** Asked for by Jonathan from reels' Tracks tab: a waveform needs zoom in, zoom out, a zoom slider, a pan by dragging, and a drag to select the area to zoom to. The keys, Ctrl and the wheel already zoomed, but a person does not find them. The controls are a common component, not reels code.
+
+- `src/components/zoom-controls.tsx` **new**: `ZoomControls` (zoom out, zoom in, show all as `IconButton`s; a logarithmic zoom `Slider` so the whole file down to half a second is even; a position `Slider` that pans while zoomed). The app holds the view and is told in seconds.
+- `src/lib/waveform.ts`: `spanForZoom` and `zoomForSpan`, the log scale between the two.
+- `src/components/waveform.tsx`: draws `ZoomControls` under the plot (`zoomControls`, default on). A plain press on the plot is the view's: a click seeks on release, a drag zooms to the area dragged when the file is whole, and pans the view once zoomed. Shift and drag still selects a range. The slider no longer seeks on press.
+- `src/index.ts`: exports `ZoomControls`, `spanForZoom`, `zoomForSpan`.
+- `tests/unit/waveform.test.tsx`, `tests/unit/waveform-lib.test.ts`: the buttons and sliders, `zoomControls={false}`, and the mapping's ends, its inverse and its log steps. The drag itself is not in jsdom; it is checked in a browser.
+- `UPGRADING.md`: the screenshots move, the press changes, and the new props.
+
 ## 2026-12-04 (Picture: named icons from Noto and Lucide)
 
 **`Picture`: a named emoji or line icon, served as its own file.** Asked for by Jonathan: a picture library that uses emoji and Lucide icons first, with our own vectors only where neither has the picture, and aliases for words a screen uses. The icon packages are standard dependencies, so apps get them through strata-react with no per-app whitelist. Each icon is a separate SVG, copied at build time and fetched by the browser on demand: bundling the 25 MB Noto JSON would put every icon in every app's JavaScript.

@@ -257,6 +257,8 @@ export {
   toPeakPair,
   peaksFromAudio,
   peakGain,
+  spanForZoom,
+  zoomForSpan,
   type WaveformPeaks,
   type PeakPair,
   type DecodedAudio,
@@ -270,6 +272,8 @@ export {
 } from "./components/media-group";
 export { useTimeline, type TimelineClock, type TimelineClockOptions } from "./components/use-timeline";
 export { TimelinePlayer, type TimelinePlayerProps } from "./components/timeline-player";
+/** The zoom buttons and sliders of a view over a long file (Waveform draws them; a timeline or an app can use them too). */
+export { ZoomControls, type ZoomControlsProps } from "./components/zoom-controls";
 /** Plays an edit list (stretches of files) as one timeline with no gap at the cuts; `useEditList` is its engine for a layout of the app's own. */
 export {
   EditListPlayer,

@@ -140,3 +140,18 @@ export function clampView(from: number, span: number, duration: number): [number
   const a = Math.min(Math.max(from, 0), Math.max(duration - s, 0));
   return [a, a + s];
 }
+
+/** The part shown for a zoom position of 0 (the whole file) to 100 (`minSpan`), on a log scale: each step of the slider
+ *  is the same factor of zoom, so a second and a minute are as far apart as a minute and an hour. */
+export function spanForZoom(zoom: number, duration: number, minSpan: number): number {
+  const z = Math.min(Math.max(zoom, 0), 100) / 100;
+  if (duration <= minSpan) return duration;
+  return duration * Math.pow(minSpan / duration, z);
+}
+
+/** The zoom position (0 to 100) of a part shown: the inverse of `spanForZoom`. */
+export function zoomForSpan(span: number, duration: number, minSpan: number): number {
+  if (duration <= minSpan) return 0;
+  const s = Math.min(Math.max(span, minSpan), duration);
+  return (100 * Math.log(duration / s)) / Math.log(duration / minSpan);
+}
