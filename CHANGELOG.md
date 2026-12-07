@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 (GroupTable: counted groups by one or two attributes)
+
+**`GroupTable`: the breakdown table with "Group by" and "then by" (strata-models Cloud APIs page).** Asked for by Jonathan: on the cloud-spend page, see what the requests were over a chosen period grouped by source app, request size, model and so on. The page would hand-write the same two selects and the same table for each grouping, so the shared part goes here and the counting stays in the app (strata-python's `groups.aggregate`).
+
+- `src/components/group-table.tsx` **new**: `GroupTable` takes the chosen attributes (`by`, one or two, `onByChange` for the URL), the groups already counted, and the figures after the group columns. Figures with no value print an en dash; the table is a `DataTable`, sorted by the first figure at first.
+- `src/index.ts`: exports `GroupTable` and its types.
+- `tests/unit/group-table.test.tsx` **new**: the columns and figures, the en dash, the choices reporting through `onByChange`, and "then by" leaving out the first choice.
+- `README.md`: a row in the component table.
+- Not yet: a story and visual baselines (the visual job runs every story against a committed baseline, so they come with the next baseline update).
+
 ## 2026-12-05 (Waveform: visible zoom controls, drag to zoom and pan)
 
 **`Waveform` and `ZoomControls`: zoom without keys (branch `claude/project-thread-9fkoss`).** Asked for by Jonathan from reels' Tracks tab: a waveform needs zoom in, zoom out, a zoom slider, a pan by dragging, and a drag to select the area to zoom to. The keys, Ctrl and the wheel already zoomed, but a person does not find them. The controls are a common component, not reels code.

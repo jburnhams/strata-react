@@ -833,6 +833,13 @@ export {
 } from "./components/value-view";
 export { CopyButton, describeCopyError, type CopyButtonProps } from "./components/copy-button";
 export { BarList, type BarItem, type BarListProps } from "./components/bar-list";
+export {
+  GroupTable,
+  type GroupTableProps,
+  type GroupDimension,
+  type GroupMeasure,
+  type GroupRow,
+} from "./components/group-table";
 export { HeatTable, type HeatTableProps } from "./components/heat-table";
 export { Radar, RADAR_DASHES, type RadarProps, type RadarSeries } from "./components/radar";
 export {
