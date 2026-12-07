@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07
+
+**MediaPlayer: the limiter for `gain` and `boost` starts at -3 dBFS instead of -1 (`claude/limiter-headroom`, #488).** Tubes now raises a quiet film all the way to its target loudness (16 dB or more), leaving the peaks to the limiter. Chromium's compressor is not a brick wall: rendered offline on such a film, a -1 dBFS threshold let a few samples a minute past full scale (to +0.8 dBFS), -3 let none on that film at raises up to 20 dB. That is a measurement, not a guarantee: other sound or larger gains may still pass full scale.
+
+- `src/components/media-sound.ts`: `LIMIT_DB` -3 (the make-up gain taken back off follows from it).
+- `README.md`, `UPGRADING.md`: the figure.
+- `tests/unit/media-sound.test.tsx`: the make-up gain is checked at the new threshold, and the figure measured in Chromium at -1.
+
 ## 2026-12-07 (GroupTable: counted groups by one or two attributes)
 
 **`GroupTable`: the breakdown table with "Group by" and "then by" (strata-models Cloud APIs page).** Asked for by Jonathan: on the cloud-spend page, see what the requests were over a chosen period grouped by source app, request size, model and so on. The page would hand-write the same two selects and the same table for each grouping, so the shared part goes here and the counting stays in the app (strata-python's `groups.aggregate`).

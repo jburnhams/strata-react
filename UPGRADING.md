@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-07 (MediaPlayer limiter at -3 dBFS)
+
+- `MediaPlayer` with `gain` or `boost`: the limiter now starts at -3 dBFS (`LIMIT_DB`), not -1, so peaks between the two are held and loud passages may sound slightly different. Nothing to change; a test asserting the old figure needs it.
+
 ## 2026-12-05 (Waveform zoom controls and drag to zoom)
 
 - `Waveform`: draws zoom buttons, a zoom slider and (while zoomed) a position slider under the plot, so its screenshots move. Turn them off with `zoomControls={false}`.
