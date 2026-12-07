@@ -28,7 +28,7 @@
 
 /**
  * The limiter's threshold, dB under full scale. The compressor is not a brick wall: measured in Chromium (2026-12-07)
- * on a film raised 16 dB, at -1 it let samples past full scale (to +0.8 dBFS); at -3 none did, up to a 20 dB raise.
+ * on a film raised 16 dB, at -1 it let samples past full scale (to +0.8 dBFS); at -3 none did on that film, up to a 20 dB raise.
  */
 export const LIMIT_DB = -3;
 const RATIO = 20;

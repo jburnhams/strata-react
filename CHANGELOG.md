@@ -1,11 +1,12 @@
 # Changelog
 
-## 2026-12-07 (MediaPlayer: the limiter at -3 dBFS, so a large gain cannot clip)
+## 2026-12-07
 
-**`gain` and `boost` hold peaks at -3 dBFS instead of -1.** Tubes now raises a quiet film all the way to its target loudness (16 dB or more), leaving the peaks to the limiter. Chromium's compressor is not a brick wall: rendered offline on such a film, a -1 dBFS threshold let a few samples a minute past full scale (to +0.8 dBFS), -3 let none up to a 20 dB raise.
+**MediaPlayer: the limiter for `gain` and `boost` starts at -3 dBFS instead of -1 (`claude/limiter-headroom`, #488).** Tubes now raises a quiet film all the way to its target loudness (16 dB or more), leaving the peaks to the limiter. Chromium's compressor is not a brick wall: rendered offline on such a film, a -1 dBFS threshold let a few samples a minute past full scale (to +0.8 dBFS), -3 let none on that film at raises up to 20 dB. That is a measurement, not a guarantee: other sound or larger gains may still pass full scale.
 
 - `src/components/media-sound.ts`: `LIMIT_DB` -3 (the make-up gain taken back off follows from it).
-- `README.md`: the figure.
+- `README.md`, `UPGRADING.md`: the figure.
+- `tests/unit/media-sound.test.tsx`: the make-up gain is checked at the new threshold, and the figure measured in Chromium at -1.
 
 ## 2026-12-07 (GroupTable: counted groups by one or two attributes)
 
