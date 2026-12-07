@@ -836,6 +836,7 @@ export { BarList, type BarItem, type BarListProps } from "./components/bar-list"
 export {
   GroupTable,
   type GroupTableProps,
+  type GroupBy,
   type GroupDimension,
   type GroupMeasure,
   type GroupRow,

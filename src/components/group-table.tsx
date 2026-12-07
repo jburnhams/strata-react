@@ -18,16 +18,21 @@ export type GroupMeasure = { key: string; header: string; format: (value: number
 /** One group: its dimension values (text) and its measures (numbers). */
 export type GroupRow = Record<string, string | number | null>;
 
+/** The chosen attributes: one, or two where the second splits the first ("Model, then day"). Never none, never three. */
+export type GroupBy = readonly [string] | readonly [string, string];
+
 /** Props of `GroupTable`. */
 export type GroupTableProps = {
   /** Names the table for screen readers (what is being counted). */
   caption: string;
   /** Every attribute the groups can be made by. */
   dimensions: readonly GroupDimension[];
-  /** The chosen attributes: one, or two where the second splits the first ("Model, then day"). */
-  by: readonly string[];
+  /** The chosen attributes. */
+  by: GroupBy;
   /** Called with the new choice; the screen keeps it in the URL. */
-  onByChange: (by: string[]) => void;
+  onByChange: (by: GroupBy) => void;
+  /** Keep the table's sort in this URL search parameter (as `DataTable`'s `sortParam`). Without it the sort is kept in the table only. */
+  sortParam?: string;
   /** The groups, one row each, already counted. */
   groups: readonly GroupRow[];
   /** The figures after the group columns, in order. */
@@ -35,12 +40,13 @@ export type GroupTableProps = {
 };
 
 /** A breakdown table with "Group by" and "then by" choices above it. */
-export function GroupTable({ caption, dimensions, by, onByChange, groups, measures }: GroupTableProps) {
-  const first = by[0] ?? dimensions[0]?.key ?? "";
-  const second = by[1] ?? "";
+export function GroupTable({ caption, dimensions, by, onByChange, groups, measures, sortParam }: GroupTableProps) {
+  const keys: readonly string[] = by;
+  const first = keys[0] ?? dimensions[0]?.key ?? "";
+  const second = keys[1] ?? "";
   const label = (key: string) => dimensions.find((d) => d.key === key)?.label ?? key;
   const columns: Column<GroupRow>[] = [
-    ...by.map<Column<GroupRow>>((key) => ({
+    ...keys.map<Column<GroupRow>>((key) => ({
       key,
       header: label(key),
       cell: (row) => (row[key] === null || row[key] === undefined ? "–" : String(row[key])),
@@ -54,12 +60,15 @@ export function GroupTable({ caption, dimensions, by, onByChange, groups, measur
       value: (row) => row[m.key],
     })),
   ];
-  const rowKey = (row: GroupRow) => by.map((k) => String(row[k] ?? "")).join("\u0000");
+  // A missing value and an empty text are two different keys ("-" against "="), so two groups never share a row. No quotes: the key is
+  // also an id that React Aria looks up with a selector.
+  const rowKey = (row: GroupRow) =>
+    keys.map((k) => (row[k] === null || row[k] === undefined ? "-" : `=${row[k]}`)).join("\u001f");
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-4">
         <Field label="Group by">
-          <NativeSelect value={first} onChange={(e) => onByChange([e.target.value])}>
+          <NativeSelect value={first} onChange={(e) => onByChange([e.target.value] as const)}>
             {dimensions.map((d) => (
               <option key={d.key} value={d.key}>
                 {d.label}
@@ -68,7 +77,10 @@ export function GroupTable({ caption, dimensions, by, onByChange, groups, measur
           </NativeSelect>
         </Field>
         <Field label="Then by">
-          <NativeSelect value={second} onChange={(e) => onByChange(e.target.value ? [first, e.target.value] : [first])}>
+          <NativeSelect
+            value={second}
+            onChange={(e) => onByChange(e.target.value ? ([first, e.target.value] as const) : ([first] as const))}
+          >
             <option value="">Nothing</option>
             {dimensions
               .filter((d) => d.key !== first)
@@ -86,6 +98,7 @@ export function GroupTable({ caption, dimensions, by, onByChange, groups, measur
         rows={[...groups]}
         rowKey={rowKey}
         initialSort={{ key: measures[0]?.key ?? first, dir: "descending" }}
+        sortParam={sortParam}
       />
     </div>
   );

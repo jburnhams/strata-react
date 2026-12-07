@@ -4,11 +4,12 @@
 
 **`GroupTable`: the breakdown table with "Group by" and "then by" (strata-models Cloud APIs page).** Asked for by Jonathan: on the cloud-spend page, see what the requests were over a chosen period grouped by source app, request size, model and so on. The page would hand-write the same two selects and the same table for each grouping, so the shared part goes here and the counting stays in the app (strata-python's `groups.aggregate`).
 
-- `src/components/group-table.tsx` **new**: `GroupTable` takes the chosen attributes (`by`, one or two, `onByChange` for the URL), the groups already counted, and the figures after the group columns. Figures with no value print an en dash; the table is a `DataTable`, sorted by the first figure at first.
-- `src/index.ts`: exports `GroupTable` and its types.
+- `src/components/group-table.tsx` **new**: `GroupTable` takes the chosen attributes (`by`, `GroupBy` = one or two, `onByChange` for the URL, `sortParam` to keep the sort in the URL), the groups already counted, and the figures after the group columns. Figures with no value print an en dash; the table is a `DataTable`, sorted by the first figure at first. A missing value and an empty text are different rows (their row keys differ).
+- `src/index.ts`: exports `GroupTable` and its types (`GroupBy` included).
+- `stories/group-table.stories.tsx` **new**: two attributes and one attribute, with a missing app and a figure not known.
+- `tests/visual/baselines/data-grouptable--*.png` **new**: four baselines (two stories, light and dark). Written with the Chromium the machine had (`chromium_headless_shell` 158), not the pinned one; CI checks them with the pinned build.
 - `tests/unit/group-table.test.tsx` **new**: the columns and figures, the en dash, the choices reporting through `onByChange`, and "then by" leaving out the first choice.
 - `README.md`: a row in the component table.
-- Not yet: a story and visual baselines (the visual job runs every story against a committed baseline, so they come with the next baseline update).
 
 ## 2026-12-05 (Waveform: visible zoom controls, drag to zoom and pan)
 
