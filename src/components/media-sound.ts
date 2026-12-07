@@ -14,7 +14,7 @@
 //   routed only once its context is `running`; until then (and where there is no Web Audio at all) it plays as it
 //   always did, at the plain level: the gain is lost, never the sound.
 // - Gain past 1 can push peaks past full scale, which clip. A `DynamicsCompressorNode` set as a limiter (ratio 20,
-//   no knee, threshold 1 dB under full scale) holds them; Chromium's has a 6 ms look-ahead, so it catches a peak
+//   no knee, threshold 3 dB under full scale) holds them; Chromium's has a 6 ms look-ahead, so it catches a peak
 //   before it, not after. The spec gives the compressor an automatic make-up gain, `(1 / curve(1))^0.6`, which
 //   would lift everything about 0.6 dB; a gain after it takes that back off, so below the threshold the limiter
 //   changes nothing (checked with an OfflineAudioContext: 0.25 in, 0.25 out).
@@ -26,8 +26,11 @@
 // loaded with `crossOrigin`, `MediaPlayer crossOrigin`) is ever routed; another site's plays as it is, with no gain or
 // boost (`canShapeSound(el)`), and is never silenced. A player that unmounts suspends its context (`releaseSound`).
 
-/** The limiter's threshold, dB under full scale. */
-export const LIMIT_DB = -1;
+/**
+ * The limiter's threshold, dB under full scale. The compressor is not a brick wall: measured in Chromium (2026-12-07)
+ * on a film raised 16 dB, at -1 it let samples past full scale (to +0.8 dBFS); at -3 none did, up to a 20 dB raise.
+ */
+export const LIMIT_DB = -3;
 const RATIO = 20;
 /** Seconds: how fast an app's level glides to a new value (a time constant; about three of them to arrive). */
 export const GLIDE = 0.5;

@@ -29,9 +29,10 @@ const level = (el: HTMLMediaElement) => {
 };
 
 describe("makeupGain", () => {
-  it("is the spec's (1 / curve(1))^0.6: about 0.57 dB at a -1 dB threshold and ratio 20", () => {
-    // Measured in Chromium with an OfflineAudioContext (2026-11-28): 0.25 in, 0.26695 out.
-    expect(makeupGain()).toBeCloseTo(0.26695 / 0.25, 3);
+  it("is the spec's (1 / curve(1))^0.6: about 1.7 dB at the limiter's -3 dB threshold and ratio 20", () => {
+    expect(20 * Math.log10(makeupGain())).toBeCloseTo(0.6 * 2.85, 3);
+    // Measured in Chromium with an OfflineAudioContext (2026-11-28, a -1 dB threshold): 0.25 in, 0.26695 out.
+    expect(makeupGain(-1)).toBeCloseTo(0.26695 / 0.25, 3);
   });
 });
 
