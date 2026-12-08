@@ -2,6 +2,13 @@
 
 ## 2026-12-08
 
+**Timeline: groups of items that select, move and delete together (#493, `claude/timeline-groups`).** strata-reels' project timeline adds a chapter, a scene or a lone shot as shots, grouped by how they were added, and a person ungroups and regroups them. `Timeline` knew items and lanes only.
+
+- `src/components/timeline.tsx`: `TimelineItem.group`, `groups`, `onGroupMove`, `validateGroupMove`, and `noGroupOverlap`. Pressing a member selects the whole group (Alt, just the one); dragging a member or Ctrl+Left/Right moves the whole group by one shift, the others following live, snapped by the group's own ends, kept on the axis and refused with the app's reason; Alt-drag and trims stay per item; Delete already receives every selected member. Each lane draws one bar under a group's members, the group's name is in each member's accessible name, and `renderItem` is given the group. Additive: with no `groups` nothing changes. Not here (the same issue, later): lane track headers with mute/lock/volume, sub-lanes that fold, which the app can do with `lanes[].header` and its own lanes today.
+- `src/index.ts`: `noGroupOverlap`, `TimelineGroup`.
+- `tests/unit/timeline-groups.test.tsx` (**new**), `stories/timeline.stories.tsx`: `Grouped`, `LiveGroups`; `tests/visual/baselines/layout-timeline--grouped--{light,dark}.png` (**new**).
+- `README.md`: the Timeline row names groups.
+
 **BaseTenBlocks: `room`, so options drawn side by side share one scale (`claude/project-thread-saeh0h`).** Flashtap's "which blocks show 28?" lays blocks out as tiles; each picture was fitted to its own blocks, so twenty (two rods) was blown up to the width of a tile while fifty-six was small, and the size gave the count away.
 
 - `src/components/base-ten-blocks.tsx`: optional `room={{ tens, ones }}`, the most any picture in the set will show (held to nine each); the picture takes the space of that many, the blocks at the left, and is never smaller than its own blocks. The opening comment says why. Additive: with no `room` the picture is as before.
