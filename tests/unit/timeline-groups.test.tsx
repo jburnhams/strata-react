@@ -195,3 +195,33 @@ describe("noGroupOverlap", () => {
     expect(rule("g2", 15)).toBe("Dinner would overlap Lone shot.");
   });
 });
+
+describe("Timeline groups, edge cases", () => {
+  it("treats an empty-string group id as a group", () => {
+    renderWithStrata(
+      <Timeline
+        label="Edit"
+        lanes={lanes}
+        items={[
+          { id: "a", lane: "v", start: 0, length: 5, label: "One", group: "" },
+          { id: "b", lane: "v", start: 5, length: 5, label: "Two", group: "" },
+        ]}
+        groups={[{ id: "", label: "Scene" }]}
+        to={60}
+        zoom={10}
+      />,
+    );
+    expect(shot(/One/)).toHaveAccessibleName(/group Scene/);
+  });
+
+  it("ends a pointer drag when a key is pressed, applying nothing", async () => {
+    const moves: unknown[] = [];
+    renderWithStrata(<Harness onMove={(...a) => moves.push(a)} />);
+    const a = shot(/Beach 1/);
+    fireEvent.pointerDown(a, { button: 0, clientX: 50, clientY: 10 });
+    fireEvent.pointerMove(a, { clientX: 100, clientY: 10 });
+    fireEvent.keyDown(a, { key: "Shift" });
+    fireEvent.pointerUp(a, { button: 0, clientX: 100, clientY: 10 });
+    expect(moves).toEqual([]);
+  });
+});

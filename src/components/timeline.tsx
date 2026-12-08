@@ -345,6 +345,22 @@ export function Timeline({
     return byLane;
   }, [lanes, items]);
 
+  // Each group's extent in each lane, built when the items change (not per render, and not per group per lane).
+  const extents = React.useMemo(() => {
+    const byLane = new Map<string, Map<string, { a: number; b: number; ids: string[] }>>();
+    for (const i of items) {
+      if (i.group === undefined) continue;
+      const lane = byLane.get(i.lane) ?? new Map();
+      const e = lane.get(i.group) ?? { a: i.start, b: i.start + i.length, ids: [] };
+      e.a = Math.min(e.a, i.start);
+      e.b = Math.max(e.b, i.start + i.length);
+      e.ids.push(i.id);
+      lane.set(i.group, e);
+      byLane.set(i.lane, lane);
+    }
+    return byLane;
+  }, [items]);
+
   const snapTimes = React.useMemo(() => {
     const pts = [...snapPoints, ...markers.map((m) => m.time)];
     if (position !== undefined) pts.push(position);
@@ -372,7 +388,7 @@ export function Timeline({
     return null;
   };
 
-  const groupOf = (i: TimelineItem) => (i.group ? groups?.find((g) => g.id === i.group) : undefined);
+  const groupOf = (i: TimelineItem) => (i.group !== undefined ? groups?.find((g) => g.id === i.group) : undefined);
   const membersOf = (groupId: string) => items.filter((i) => i.group === groupId).map((i) => i.id);
   /** Select an item, or its whole group (unless `single`: Alt). `add` toggles instead of replacing. */
   const select = (id: string, add: boolean, single = false) => {
@@ -420,6 +436,11 @@ export function Timeline({
 
   const onItemKeyDown = (e: React.KeyboardEvent, item: TimelineItem) => {
     const k = e.key;
+    // A key during a pointer drag ends the drag without applying it: the keys change the coordinates the preview is measured from.
+    if (dragRef.current) {
+      dragRef.current = null;
+      setDrag(null);
+    }
     const big = e.shiftKey ? 10 : 1;
     const lane = sorted.get(item.lane) ?? [];
     const idx = lane.findIndex((i) => i.id === item.id);
@@ -757,8 +778,17 @@ export function Timeline({
   // Only items near the view are drawn, and always the focused one so focus is never lost.
   const lo = view.left - view.width;
   const hi = view.left + 2 * view.width;
-  const visible = (i: TimelineItem) =>
-    i.id === focusId || i.id === rovingId || (x(i.start + i.length) >= lo && x(i.start) <= hi);
+  // A group being dragged shows its members where they would land, so visibility is judged there too.
+  const shiftOf = (i: TimelineItem) => (drag?.moved && drag.group && i.group === drag.group.id ? drag.group.by : 0);
+  const visible = (i: TimelineItem) => {
+    const at = i.start + shiftOf(i);
+    return (
+      i.id === focusId ||
+      i.id === rovingId ||
+      (x(at + i.length) >= lo && x(at) <= hi) ||
+      (x(i.start + i.length) >= lo && x(i.start) <= hi)
+    );
+  };
 
   const itemLabel = (i: TimelineItem) =>
     `${i.label}, ${formatTime(i.start)} to ${formatTime(i.start + i.length)}, ${laneLabel(i.lane)}${groupOf(i) ? `, group ${groupOf(i)?.label}` : ""}`;
@@ -866,13 +896,14 @@ export function Timeline({
                   />
                 )}
                 {(groups ?? []).map((g) => {
-                  // One bar under a group's members in this lane (the strip below the items), as long as they are, so a group reads as one thing.
-                  const mem = (sorted.get(l.id) ?? []).filter((i) => i.group === g.id);
-                  if (!mem.length) return null;
+                  // One bar under a group's members in this lane (the strip below the items), as long as they are, so a group reads as one thing. Only bars near the view are drawn.
+                  const e = extents.get(l.id)?.get(g.id);
+                  if (!e) return null;
                   const by = drag?.moved && drag.group?.id === g.id ? drag.group.by : 0;
-                  const a = Math.min(...mem.map((i) => i.start)) + by;
-                  const b = Math.max(...mem.map((i) => i.start + i.length)) + by;
-                  const on = mem.every((i) => selected.has(i.id));
+                  const a = e.a + by;
+                  const b = e.b + by;
+                  if (x(b) < lo || x(a) > hi) return null;
+                  const on = e.ids.every((id) => selected.has(id));
                   return (
                     <span
                       key={g.id}
