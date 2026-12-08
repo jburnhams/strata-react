@@ -122,6 +122,8 @@ export type PlaceBoardProps<P, S> = {
    * `untilPlaced`: greyed out and inert until no piece is left in the pile, for a round with a set number of answers (match each to its pair, put all in order), where checking half an answer only teaches that the button does nothing. Leave it off where how many to place is the challenge (give a number, pick out the ones that belong), so the Check is ready from the start.
    */
   check?: { label: string; onCheck: () => void; disabled?: boolean; untilPlaced?: boolean };
+  /** The pieces are drawings (a `LengthBar`, a `FillLevel`, a shape), not a picture or a word: each is given the whole tile to fill instead of being sized as text, so a learner can put three bars in order of length or sort things by an attribute. Default off. */
+  drawings?: boolean;
   /** A line under a piece's picture, for a learner who cannot read its word yet ("1" under Monday). Fitted to the piece. Default: none. */
   renderCaption?: (piece: P) => React.ReactNode;
   /** The pointer came over a piece (a mouse or pen, never a touch): say its word, so it can be heard before it is moved. */
@@ -146,6 +148,7 @@ export function PlaceBoard<P, S>({
   pieceKey,
   pieceLabel,
   renderPiece,
+  drawings = false,
   places,
   placeKey,
   placeLabel,
@@ -307,6 +310,12 @@ export function PlaceBoard<P, S>({
     );
   const picture = (p: P, placed: boolean) => {
     const drawn = renderPiece(p);
+    if (drawings)
+      return (
+        <span aria-hidden data-drawing className="flex min-h-0 w-full min-w-0 flex-1 items-center justify-center overflow-hidden [&>svg]:max-h-full [&>svg]:max-w-full">
+          {drawn}
+        </span>
+      );
     return (
       <span
         aria-hidden

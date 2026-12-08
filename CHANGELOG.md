@@ -6,6 +6,7 @@
 
 - **NumberBond: a hidden whole (#507).** `whole` may be `null`, drawn as the empty box above the parts, for a "find the whole" round; both parts must then be known (a bond with one of three numbers shown has no single answer) and must add up to at most 100. `numberBondWords(null, ...)` says "A missing whole, made of ...". Files: `src/components/number-bond.tsx`, `tests/unit/number-bond.test.tsx`, `stories/number-bond.stories.tsx` (`HiddenWhole`).
 - **ChoiceGrid: `fitLine` (#505).** A tile's picture stays on one line and scales with its length to fit the tile, down to a minimum (`{ min }` px, default 16), for number sentences. Files: `src/lib/beckon.ts` (`pictureOnOneLine`), `src/components/choice-grid.tsx`, `tests/unit/picture-in-tile.test.ts`, `tests/unit/choice-grid.test.tsx`, `stories/choice-grid.stories.tsx` (`OneLine`).
+- **PlaceBoard: `drawings` (#506).** Pieces that are drawings (a `LengthBar`, a `FillLevel`, a shape) fill the tile instead of being sized as text, so a learner can order bars by size, length or mass or sort by an attribute. Files: `src/components/place-board.tsx`, `tests/unit/place-board.test.tsx`, `stories/place-board.stories.tsx` (`Drawings`).
 
 ## 2026-12-08
 

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
 import { Apple, Bird, Cat, Dog, Fish, ShoppingBasket, type LucideIcon } from "lucide-react";
-import { PlaceBoard, type PlaceState } from "../src";
+import { LengthBar, PlaceBoard, type PlaceState } from "../src";
 
 // Pictures put into places with two taps, one tap where there is one place, or a drag (Flashtap's give-N, order,
 // match and sort rounds). The app
@@ -34,6 +34,9 @@ const numberedDays: Piece[] = [
 ].map(([d, n]) => ({ id: String(d), picture: d, word: String(d), caption: String(n) }));
 const marks = { held: "Picked up", right: "Right", wrong: "Not yet" };
 
+const ribbons: Piece[] = [6, 2, 9].map((n) => ({ id: `r${n}`, picture: <LengthBar length={n} max={10} />, word: `ribbon of ${n}` }));
+const shortest: Place[] = ["shortest", "middle", "longest"].map((name) => ({ id: name, name }));
+
 function Board({
   label = "Put the numbers in order",
   pieces = numbers,
@@ -45,7 +48,9 @@ function Board({
   beckon,
   check = true,
   reading,
+  drawings,
 }: {
+  drawings?: boolean;
   reading?: string;
   check?: boolean;
   beckon?: boolean;
@@ -78,12 +83,13 @@ function Board({
       beckon={beckon}
       renderCaption={pieces.some((p) => p.caption) ? (p) => p.caption : undefined}
       reading={reading}
+      drawings={drawings}
       // An order's slot holds one: a number put on another sends that one back to the pile.
-      limit={places === order ? () => 1 : undefined}
+      limit={places === order || places === shortest ? () => 1 : undefined}
       check={
         // An order has a set number of answers, so its Check waits for every number; a basket's count is the
         // challenge, so its Check is ready from the start.
-        check ? { label: "Check", onCheck: () => {}, untilPlaced: places === order } : undefined
+        check ? { label: "Check", onCheck: () => {}, untilPlaced: places === order || places === shortest } : undefined
       }
     />
   );
@@ -175,3 +181,8 @@ export const Beckoning: Story = { tags: ["no-visual"], args: { beckon: true } };
 
 /** On a phone: places stack, pieces three to a row. */
 export const Phone: Story = { tags: ["visual-phone"], args: { initial: { n2: "first" } } };
+
+/** Drawings as pieces (`drawings`): three ribbons to put shortest first, so a learner orders by length, size or mass. */
+export const Drawings: Story = {
+  args: { drawings: true, pieces: ribbons, places: shortest, pileLabel: "Ribbons", label: "Put the ribbons shortest first" },
+};
