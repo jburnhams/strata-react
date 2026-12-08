@@ -973,6 +973,19 @@ export {
 export { Hotspots, type HotspotRegion, type HotspotShape, type HotspotsProps } from "./components/hotspots";
 /** Cards placed round a ring in a cyclic order (seasons, life cycles, the year), with the way round drawn; two taps put a card in a slot. */
 export { CycleWheel, slotCentre, type CycleWheelProps } from "./components/cycle-wheel";
+export {
+  playTone,
+  StepSequencer,
+  BeatTap,
+  PitchLadder,
+  scoreTaps,
+  type SequencerRow,
+  type StepSequencerProps,
+  type TapScore,
+  type BeatTapProps,
+  type LadderTone,
+  type PitchLadderProps,
+} from "./components/music";
 /** A character on a grid with a goal, walls and pits: the board a program runs on, or a simple map with a key and a compass. */
 export { GridWorld, gridWorldWords, type GridCell, type GridWorldProps, type Heading } from "./components/grid-world";
 /** A program built from picture tiles: forward, turn, and a repeat block that holds steps. */
