@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09
+
+**Creative exercises and Flashtap's maths gaps: components requested 2026-12-08 (`claude/project-thread-2sckjz`).** One branch and PR, a commit per component (issues #496 to #511); the reasons are in the Flashtap project's `creative-exercises-proposal-2026-12-08.md`. Server-side answer checks for each are in strata-python's `exercises` module.
+
+- **NumberBond: a hidden whole (#507).** `whole` may be `null`, drawn as the empty box above the parts, for a "find the whole" round; both parts must then be known (a bond with one of three numbers shown has no single answer) and must add up to at most 100. `numberBondWords(null, ...)` says "A missing whole, made of ...". Files: `src/components/number-bond.tsx`, `tests/unit/number-bond.test.tsx`, `stories/number-bond.stories.tsx` (`HiddenWhole`).
+- **ChoiceGrid: `fitLine` (#505).** A tile's picture stays on one line and scales with its length to fit the tile, down to a minimum (`{ min }` px, default 16), for number sentences. Files: `src/lib/beckon.ts` (`pictureOnOneLine`), `src/components/choice-grid.tsx`, `tests/unit/picture-in-tile.test.ts`, `tests/unit/choice-grid.test.tsx`, `stories/choice-grid.stories.tsx` (`OneLine`).
+
 ## 2026-12-08
 
 **Timeline: groups of items that select, move and delete together (#493, `claude/timeline-groups`).** strata-reels' project timeline adds a chapter, a scene or a lone shot as shots, grouped by how they were added, and a person ungroups and regroups them. `Timeline` knew items and lanes only.

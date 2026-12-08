@@ -1,6 +1,6 @@
 import * as React from "react";
 import { GridList, GridListItem } from "react-aria-components";
-import { captionInTile, pictureInTile, useBeckon } from "../lib/beckon";
+import { captionInTile, pictureInTile, pictureOnOneLine, useBeckon } from "../lib/beckon";
 import { cn } from "../lib/utils";
 import { Status } from "./status";
 
@@ -47,6 +47,11 @@ import { Status } from "./status";
 // The tile is a size container and its picture is capped at 75% of it (`pictureInTile`), so an app that grows the
 // picture step with the screen (as Flashtap does once tiles stretch) never pushes a picture out of a small tile; a
 // picture that is a word ("Wednesday") is made smaller by its length, so the whole word fits across.
+//
+// `fitLine` (issue #505, Flashtap's number sentences): a picture that is a line of text ("3 + 4 = 7") stays on one line
+// and shrinks with its length to fit the tile, down to a minimum size, instead of wrapping into two lines of a tile
+// that is only as tall as it is wide. It is a prop here, not an app's CSS utility, so the fit knows the tile's width
+// (the tile is a size container) and the tile's own `type-picture` step.
 //
 // For a learner who cannot read a tile's word yet (Flashtap's owner, 2026-11-29: day and month names, "speaking them
 // means reading not needed"): `renderCaption` puts a line under the picture ("12 December" under a tree), `onHover`
@@ -99,6 +104,8 @@ export type ChoiceGridProps<T> = {
   renderCaption?: (item: T) => React.ReactNode;
   /** The pointer came over a tile (a mouse or pen, never a touch, which presses instead): say its word, so a tile can be heard before it is chosen. */
   onHover?: (item: T) => void;
+  /** Keep each tile's picture on one line and scale it to the tile, for text that is more than a word or a numeral ("3 + 4 = 7"); `{ min }` sets the smallest size in px (default 16). Default off: a word or a picture, as before. */
+  fitLine?: boolean | { min?: number };
   /** The key of the tile being read aloud now (`useReadAloud`): drawn lit, and nothing beckons while it is set. */
   reading?: string | null;
   className?: string;
@@ -125,6 +132,7 @@ export function ChoiceGrid<T>({
   renderCaption,
   onHover,
   reading = null,
+  fitLine = false,
   className,
 }: ChoiceGridProps<T>) {
   const byKey = new Map(items.map((item) => [itemKey(item), item]));
@@ -180,7 +188,7 @@ export function ChoiceGrid<T>({
                 <span
                   aria-hidden
                   className={cn("type-picture transition-state", s === "wrong" && "opacity-40")}
-                  style={pictureInTile(drawn)}
+                  style={fitLine ? pictureOnOneLine(drawn, fitLine === true ? undefined : fitLine.min) : pictureInTile(drawn)}
                 >
                   {drawn}
                 </span>

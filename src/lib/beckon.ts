@@ -82,6 +82,22 @@ export function pictureInTile(content: unknown): { fontSize: string } {
     : { fontSize: `min(var(--type-picture-size, 4.5rem), 75cqi, ${Math.round((WORD_SHARE / n) * 10) / 10}cqi)` };
 }
 
+// A line that must stay one line (Flashtap's number sentences, "3 + 4 = 7": issue #505): about 0.6em a character with the
+// spaces, so n characters at 150/n cqi take about 90% of the tile, never below `min` px (a long sentence stays readable
+// and may then run past the tile's edge, which clips, rather than shrink to nothing).
+const LINE_SHARE = 150;
+
+/** A tile's picture kept on one line: the `type-picture` step, made smaller by its length (any text, spaces and signs
+ * counted) so the whole line fits across the tile, never below `min` px. Anything that is not text keeps the step. */
+export function pictureOnOneLine(content: unknown, min = 16): { fontSize: string; whiteSpace: "nowrap" } {
+  const n = typeof content === "string" ? [...letters.segment(content)].length : 0;
+  if (n <= 3) return { fontSize: TILE, whiteSpace: "nowrap" };
+  return {
+    fontSize: `max(${min}px, min(var(--type-picture-size, 4.5rem), 75cqi, ${Math.round((LINE_SHARE / n) * 10) / 10}cqi))`,
+    whiteSpace: "nowrap",
+  };
+}
+
 // A caption under a tile's picture (Flashtap's month tiles, 2026-11-29: "12 December" under a Christmas tree, and a
 // day's number under its name, for a learner who cannot read the name yet): the body step (drawn `type-body`), made
 // smaller by its length so "12 September" fits across a 96px tile on one line.

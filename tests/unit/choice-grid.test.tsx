@@ -240,3 +240,35 @@ describe("ChoiceGrid", () => {
     expect(tile("cow")).toHaveClass("@container");
   });
 });
+
+describe("ChoiceGrid fitLine", () => {
+  const sums = ["3 + 4 = 7", "3 + 4 = 8"];
+  const grid = (fitLine?: boolean | { min?: number }) => (
+    <ChoiceGrid
+      label="Which is right?"
+      items={sums}
+      itemKey={(s) => s}
+      itemLabel={(s) => s}
+      renderPicture={(s) => s}
+      state={() => "open"}
+      marks={marks}
+      onChoose={() => {}}
+      fitLine={fitLine}
+    />
+  );
+
+  it("keeps a number sentence on one line, scaled to its length, when asked", () => {
+    const { container } = renderWithStrata(grid(true));
+    const picture = container.querySelector<HTMLElement>("[data-choice] .type-picture");
+    expect(picture?.style.whiteSpace).toBe("nowrap");
+    expect(picture?.style.fontSize).toContain("16.7cqi");
+  });
+
+  it("takes the smallest size from `min`, and does nothing unless asked", () => {
+    const small = renderWithStrata(grid({ min: 20 }));
+    expect(small.container.querySelector<HTMLElement>("[data-choice] .type-picture")?.style.fontSize).toContain("max(20px,");
+    small.unmount();
+    const off = renderWithStrata(grid());
+    expect(off.container.querySelector<HTMLElement>("[data-choice] .type-picture")?.style.whiteSpace).toBe("");
+  });
+});
