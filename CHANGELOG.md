@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-08
+
+**BaseTenBlocks: `room`, so options drawn side by side share one scale (`claude/project-thread-saeh0h`).** Flashtap's "which blocks show 28?" lays blocks out as tiles; each picture was fitted to its own blocks, so twenty (two rods) was blown up to the width of a tile while fifty-six was small, and the size gave the count away.
+
+- `src/components/base-ten-blocks.tsx`: optional `room={{ tens, ones }}`, the most any picture in the set will show (held to nine each); the picture takes the space of that many, the blocks at the left, and is never smaller than its own blocks. The opening comment says why. Additive: with no `room` the picture is as before.
+- `tests/unit/base-ten-blocks.test.tsx`: pictures with the same room have the same viewBox, unlike fitted ones; a room smaller than the blocks never clips them; a room is held to 0..9.
+- `stories/base-ten-blocks.stories.tsx`: `OneScale`, twenty and fifty-six with the room of ninety-nine; `tests/visual/baselines/data-basetenblocks--one-scale--{light,dark}.png` (**new**).
+- `README.md`: the counting pictures row names `room`.
+
 ## 2026-12-07
 
 **MediaPlayer: the limiter for `gain` and `boost` starts at -3 dBFS instead of -1 (`claude/limiter-headroom`, #488).** Tubes now raises a quiet film all the way to its target loudness (16 dB or more), leaving the peaks to the limiter. Chromium's compressor is not a brick wall: rendered offline on such a film, a -1 dBFS threshold let a few samples a minute past full scale (to +0.8 dBFS), -3 let none on that film at raises up to 20 dB. That is a measurement, not a guarantee: other sound or larger gains may still pass full scale.
