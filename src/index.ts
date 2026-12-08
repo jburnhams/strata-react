@@ -933,6 +933,10 @@ export { NumberLine, type NumberLineMark, type NumberLineProps } from "./compone
 export { NumberBond, numberBondWords, type NumberBondProps } from "./components/number-bond";
 /** An array of dots, rows by columns, with a control that turns it on its side: multiplication as a rectangle. */
 export { ArrayGrid, arrayWords, type ArrayGridProps } from "./components/array-grid";
+/** A written addition or subtraction in place-value columns, with carries, borrows and an answer row to fill in. */
+export { ColumnSum, columnSumWords, type ColumnSumProps } from "./components/column-sum";
+/** A whole as one bar over its parts, widths in proportion, with one number hidden and the relational equals under it. */
+export { BarModel, barModelWords, type BarModelProps } from "./components/bar-model";
 /** Groups of pictures, bunched or spread, and rows of pictures with gaps and a "?" slot. */
 export {
   PictureGroup,
