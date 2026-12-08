@@ -61,5 +61,8 @@ describe("BaseTenBlocks", () => {
     expect(view(5, 6, { tens: 1, ones: 1 })).toBe(view(5, 6));
     // a room beyond nine, or below none, is held to what the blocks can show
     expect(view(0, 3, { tens: -4, ones: 50 })).toBe(view(0, 9));
+    // a room that is not a number counts as no room, never as a NaN viewBox
+    expect(view(2, 8, { tens: Number.NaN, ones: 9 })).toBe(view(2, 9));
+    expect(view(2, 8, { tens: Number.NaN, ones: 9 })).not.toContain("NaN");
   });
 });

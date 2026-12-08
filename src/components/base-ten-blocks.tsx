@@ -57,8 +57,11 @@ export function BaseTenBlocks({ tens, ones, room, label, className }: BaseTenBlo
     if (!Number.isInteger(n) || n < 0 || n > MAX_DIGIT)
       throw new RangeError(`${name} must be a whole number from 0 to ${MAX_DIGIT}, not ${n}`);
   // The space is the room's when there is one (and never less than the blocks need), so a set shares one scale.
-  const roomTens = Math.max(tens, Math.min(MAX_DIGIT, Math.max(0, Math.trunc(room?.tens ?? 0))));
-  const roomOnes = Math.max(ones, Math.min(MAX_DIGIT, Math.max(0, Math.trunc(room?.ones ?? 0))));
+  // A room value that is not a finite number (NaN) counts as no room, so it never reaches the viewBox.
+  const roomOf = (n: number | undefined) =>
+    Number.isFinite(n) ? Math.min(MAX_DIGIT, Math.max(0, Math.trunc(n as number))) : 0;
+  const roomTens = Math.max(tens, roomOf(room?.tens));
+  const roomOnes = Math.max(ones, roomOf(room?.ones));
   const rodsWidth = tens * (ROD_W + GAP);
   const width =
     MARGIN * 2 +
