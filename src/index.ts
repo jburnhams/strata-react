@@ -937,6 +937,18 @@ export { ArrayGrid, arrayWords, type ArrayGridProps } from "./components/array-g
 export { ColumnSum, columnSumWords, type ColumnSumProps } from "./components/column-sum";
 /** A whole as one bar over its parts, widths in proportion, with one number hidden and the relational equals under it. */
 export { BarModel, barModelWords, type BarModelProps } from "./components/bar-model";
+/** A thermometer, a measuring jug and a scale's dial: marked scales read between their marks, or set by the learner. */
+export {
+  MeasuringJug,
+  ScaleDial,
+  Thermometer,
+  capacityWords,
+  massWords,
+  temperatureWords,
+  type MeasuringJugProps,
+  type ScaleDialProps,
+  type ThermometerProps,
+} from "./components/measure-dials";
 /** Groups of pictures, bunched or spread, and rows of pictures with gaps and a "?" slot. */
 export {
   PictureGroup,
