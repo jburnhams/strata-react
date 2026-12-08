@@ -12,9 +12,29 @@ const pets = [
   { id: "dog", label: "Dog" },
 ];
 
-function Building({ kind, start = {}, max, locked }: { kind?: ChartKind; start?: Record<string, number>; max?: number; locked?: boolean }) {
+function Building({
+  kind,
+  start = {},
+  max,
+  locked,
+}: {
+  kind?: ChartKind;
+  start?: Record<string, number>;
+  max?: number;
+  locked?: boolean;
+}) {
   const [counts, setCounts] = React.useState(start);
-  return <ChartBuilder label="Our pets" categories={pets} counts={counts} onChange={setCounts} kind={kind} max={max} locked={locked} />;
+  return (
+    <ChartBuilder
+      label="Our pets"
+      categories={pets}
+      counts={counts}
+      onChange={setCounts}
+      kind={kind}
+      max={max}
+      locked={locked}
+    />
+  );
 }
 
 describe("bump", () => {
@@ -62,7 +82,14 @@ describe("ChartBuilder", () => {
 
   it("draws the app's own picture", () => {
     const { container } = renderWithStrata(
-      <ChartBuilder label="Pets" categories={pets} counts={{ cat: 2 }} onChange={() => {}} kind="pictogram" renderPicture={(c) => <i>{c.id}</i>} />,
+      <ChartBuilder
+        label="Pets"
+        categories={pets}
+        counts={{ cat: 2 }}
+        onChange={() => {}}
+        kind="pictogram"
+        renderPicture={(c) => <i>{c.id}</i>}
+      />,
     );
     expect(container.querySelectorAll("i")).toHaveLength(2);
   });
@@ -77,6 +104,8 @@ describe("ChartBuilder", () => {
     expect(() => renderWithStrata(<Building max={0} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<Building start={{ cat: 30 }} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<Building start={{ cat: 1.5 }} />)).toThrow(RangeError);
-    expect(() => renderWithStrata(<ChartBuilder label="x" categories={[]} counts={{}} onChange={() => {}} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<ChartBuilder label="x" categories={[]} counts={{}} onChange={() => {}} />)).toThrow(
+      RangeError,
+    );
   });
 });

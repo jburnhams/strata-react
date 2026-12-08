@@ -10,11 +10,22 @@ const stamps = [
   { id: "moon", label: "moon", render: <Moon aria-hidden className="text-info" /> },
   { id: "block", label: "block", render: <Square aria-hidden className="fill-foreground" /> },
 ];
-const make = (rows: number, columns: number, fill: (y: number, x: number) => string | null): StampCells => Array.from({ length: rows }, (_, y) => Array.from({ length: columns }, (_, x) => fill(y, x)));
+const make = (rows: number, columns: number, fill: (y: number, x: number) => string | null): StampCells =>
+  Array.from({ length: rows }, (_, y) => Array.from({ length: columns }, (_, x) => fill(y, x)));
 
-function Playground({ start, mirror, target }: { start: StampCells; mirror?: "vertical" | "horizontal"; target?: StampCells }) {
+function Playground({
+  start,
+  mirror,
+  target,
+}: {
+  start: StampCells;
+  mirror?: "vertical" | "horizontal";
+  target?: StampCells;
+}) {
   const [cells, setCells] = React.useState(start);
-  return <StampGrid label="Your picture" cells={cells} onChange={setCells} stamps={stamps} mirror={mirror} target={target} />;
+  return (
+    <StampGrid label="Your picture" cells={cells} onChange={setCells} stamps={stamps} mirror={mirror} target={target} />
+  );
 }
 
 const meta = { title: "Data/StampGrid", parameters: { layout: "padded" } } satisfies Meta;
@@ -22,10 +33,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** A repeating pattern begun: star, moon, star, moon. */
-export const Pattern: Story = { render: () => <Playground start={make(4, 6, (y, x) => (y === 0 ? (x % 2 ? "moon" : "star") : null))} /> };
+export const Pattern: Story = {
+  render: () => <Playground start={make(4, 6, (y, x) => (y === 0 ? (x % 2 ? "moon" : "star") : null))} />,
+};
 
 /** A mirror down the middle: half is stamped and the other half follows. */
-export const Mirror: Story = { render: () => <Playground mirror="vertical" start={make(5, 6, (y, x) => (x < 3 && (y + x) % 3 === 0 ? "block" : null))} /> };
+export const Mirror: Story = {
+  render: () => (
+    <Playground mirror="vertical" start={make(5, 6, (y, x) => (x < 3 && (y + x) % 3 === 0 ? "block" : null))} />
+  ),
+};
 
 /** Copy the shape: the target beside the empty grid. */
 export const Copy: Story = {
@@ -37,7 +54,11 @@ export const Fold: Story = {
   tags: ["no-visual"],
   render: () => {
     const [folded, setFolded] = React.useState(true);
-    const shape: StampCells = [["star", "moon", "moon", "star"], [null, "block", "block", null], ["moon", "star", "block", "moon"]];
+    const shape: StampCells = [
+      ["star", "moon", "moon", "star"],
+      [null, "block", "block", null],
+      ["moon", "star", "block", "moon"],
+    ];
     return <FoldMirror cells={shape} stamps={stamps} axis="vertical" folded={folded} onFold={setFolded} />;
   },
 };

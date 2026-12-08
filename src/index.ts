@@ -962,11 +962,29 @@ export {
   type ShapeFigureProps,
 } from "./components/shape-figures";
 /** A chart the learner builds a count at a time, as tally marks, a pictogram, a block diagram or a table. */
-export { ChartBuilder, bump, type ChartBuilderProps, type ChartCategory, type ChartKind } from "./components/chart-builder";
+export {
+  ChartBuilder,
+  bump,
+  type ChartBuilderProps,
+  type ChartCategory,
+  type ChartKind,
+} from "./components/chart-builder";
 /** A picture with named regions, each a real button clipped to its shape: tap the one asked for (a map, a body, a flower). */
 export { Hotspots, type HotspotRegion, type HotspotShape, type HotspotsProps } from "./components/hotspots";
 /** Cards placed round a ring in a cyclic order (seasons, life cycles, the year), with the way round drawn; two taps put a card in a slot. */
 export { CycleWheel, slotCentre, type CycleWheelProps } from "./components/cycle-wheel";
+/** A character on a grid with a goal, walls and pits: the board a program runs on, or a simple map with a key and a compass. */
+export { GridWorld, gridWorldWords, type GridCell, type GridWorldProps, type Heading } from "./components/grid-world";
+/** A program built from picture tiles: forward, turn, and a repeat block that holds steps. */
+export {
+  ProgramTray,
+  addStep,
+  programOf,
+  tileCount,
+  type ProgramTrayProps,
+  type SimpleStep,
+  type TrayStep,
+} from "./components/program-tray";
 /** Groups of pictures, bunched or spread, and rows of pictures with gaps and a "?" slot. */
 export {
   PictureGroup,

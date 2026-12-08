@@ -46,7 +46,9 @@ describe("ArrayGrid", () => {
   });
 
   it("takes its own name for the control and the picture, so the total is not given away", () => {
-    renderWithStrata(<ArrayGrid rows={3} columns={4} onRotate={() => {}} rotateLabel="Turn it" label="How many dots?" />);
+    renderWithStrata(
+      <ArrayGrid rows={3} columns={4} onRotate={() => {}} rotateLabel="Turn it" label="How many dots?" />,
+    );
     expect(screen.getByRole("button", { name: "Turn it" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "How many dots?" })).toBeInTheDocument();
   });

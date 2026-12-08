@@ -52,10 +52,17 @@ export type StampGridProps = {
 const ERASER = "\u0000eraser";
 
 /** Stamp `id` at (row, column) of `cells`, and at its reflection in `mirror`; stamping a cell that already holds `id` clears it. Pure, so a test and a server can use it too. */
-export function stampCell(cells: StampCells, row: number, column: number, id: string | null, mirror?: "vertical" | "horizontal"): StampCells {
+export function stampCell(
+  cells: StampCells,
+  row: number,
+  column: number,
+  id: string | null,
+  mirror?: "vertical" | "horizontal",
+): StampCells {
   const rows = cells.length;
   const columns = cells[0]?.length ?? 0;
-  if (row < 0 || row >= rows || column < 0 || column >= columns) throw new RangeError(`cell (${row}, ${column}) is outside the grid`);
+  if (row < 0 || row >= rows || column < 0 || column >= columns)
+    throw new RangeError(`cell (${row}, ${column}) is outside the grid`);
   const next = cells.map((r) => [...r]);
   const value = id !== null && next[row]![column] === id ? null : id;
   next[row]![column] = value;
@@ -66,7 +73,8 @@ export function stampCell(cells: StampCells, row: number, column: number, id: st
 
 function size(cells: StampCells): { rows: number; columns: number } {
   const columns = cells[0]?.length ?? 0;
-  if (cells.length === 0 || columns === 0 || cells.some((r) => r.length !== columns)) throw new RangeError("a stamp grid needs at least one row and equal rows");
+  if (cells.length === 0 || columns === 0 || cells.some((r) => r.length !== columns))
+    throw new RangeError("a stamp grid needs at least one row and equal rows");
   return { rows: cells.length, columns };
 }
 
@@ -76,7 +84,18 @@ function describe(cells: StampCells, stamps: readonly Stamp[]): string {
 }
 
 /** A grid you stamp: pick a stamp, press a cell; an optional mirror line reflects each stamp and an optional target is shown to copy. */
-export function StampGrid({ label, cells, onChange, stamps, mirror, target, targetLabel = "To copy", locked = false, eraserLabel = "Rub out", className }: StampGridProps) {
+export function StampGrid({
+  label,
+  cells,
+  onChange,
+  stamps,
+  mirror,
+  target,
+  targetLabel = "To copy",
+  locked = false,
+  eraserLabel = "Rub out",
+  className,
+}: StampGridProps) {
   const { rows, columns } = size(cells);
   if (target) {
     const t = size(target);
@@ -85,7 +104,8 @@ export function StampGrid({ label, cells, onChange, stamps, mirror, target, targ
   const [chosen, setChosen] = React.useState<string>(stamps[0]?.id ?? ERASER);
   const stampOf = (id: string | null) => stamps.find((s) => s.id === id);
   const cols = { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` };
-  const cellName = (r: number, c: number) => `Row ${r + 1}, column ${c + 1}, ${stampOf(cells[r]![c]!)?.label ?? "empty"}`;
+  const cellName = (r: number, c: number) =>
+    `Row ${r + 1}, column ${c + 1}, ${stampOf(cells[r]![c]!)?.label ?? "empty"}`;
   return (
     <div className={cn("flex flex-wrap items-start gap-6", className)}>
       <div className="flex min-w-0 flex-col gap-3">
@@ -102,11 +122,20 @@ export function StampGrid({ label, cells, onChange, stamps, mirror, target, targ
           className="flex flex-wrap gap-2"
         >
           {stamps.map((s) => (
-            <ToggleButton key={s.id} id={s.id} aria-label={s.label} className="flex size-12 cursor-pointer items-center justify-center rounded-control border-2 border-border bg-card press selected:border-foreground selected:bg-muted [&>svg]:size-7">
+            <ToggleButton
+              key={s.id}
+              id={s.id}
+              aria-label={s.label}
+              className="flex size-12 cursor-pointer items-center justify-center rounded-control border-2 border-border bg-card press selected:border-foreground selected:bg-muted [&>svg]:size-7"
+            >
               {s.render}
             </ToggleButton>
           ))}
-          <ToggleButton id={ERASER} aria-label={eraserLabel} className="flex size-12 cursor-pointer items-center justify-center rounded-control border-2 border-border bg-card press selected:border-foreground selected:bg-muted">
+          <ToggleButton
+            id={ERASER}
+            aria-label={eraserLabel}
+            className="flex size-12 cursor-pointer items-center justify-center rounded-control border-2 border-border bg-card press selected:border-foreground selected:bg-muted"
+          >
             <Eraser aria-hidden className="size-6" />
           </ToggleButton>
         </ToggleButtonGroup>
@@ -143,18 +172,31 @@ export function StampGrid({ label, cells, onChange, stamps, mirror, target, targ
             <span
               aria-hidden
               data-mirror={mirror}
-              className={cn("pointer-events-none absolute border-dashed border-info", mirror === "vertical" ? "inset-y-0 left-1/2 border-l-2" : "inset-x-0 top-1/2 border-t-2")}
+              className={cn(
+                "pointer-events-none absolute border-dashed border-info",
+                mirror === "vertical" ? "inset-y-0 left-1/2 border-l-2" : "inset-x-0 top-1/2 border-t-2",
+              )}
             />
           )}
         </div>
       </div>
       {target && (
         <div role="img" aria-label={`${targetLabel}. ${describe(target, stamps)}`} className="flex flex-col gap-1">
-          <span aria-hidden className="type-caption text-muted-foreground">{targetLabel}</span>
-          <div aria-hidden data-target className="grid w-36 gap-0.5 rounded-control border border-border p-1" style={cols}>
+          <span aria-hidden className="type-caption text-muted-foreground">
+            {targetLabel}
+          </span>
+          <div
+            aria-hidden
+            data-target
+            className="grid w-36 gap-0.5 rounded-control border border-border p-1"
+            style={cols}
+          >
             {target.flatMap((r, y) =>
               r.map((id, x) => (
-                <span key={`${y},${x}`} className="flex aspect-square items-center justify-center rounded-sm bg-muted/40 [&>svg]:size-3/4">
+                <span
+                  key={`${y},${x}`}
+                  className="flex aspect-square items-center justify-center rounded-sm bg-muted/40 [&>svg]:size-3/4"
+                >
                   {stampOf(id)?.render}
                 </span>
               )),

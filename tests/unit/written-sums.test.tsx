@@ -82,14 +82,19 @@ describe("BarModel", () => {
   });
 
   it("can leave out the equation and take its own label", () => {
-    const { container } = renderWithStrata(<BarModel whole={9} parts={[2, 3, null]} equation={false} label="Find the missing part" />);
+    const { container } = renderWithStrata(
+      <BarModel whole={9} parts={[2, 3, null]} equation={false} label="Find the missing part" />,
+    );
     expect(container.querySelector("[data-equation]")).toBeNull();
     expect(screen.getByRole("img", { name: "Find the missing part" })).toBeInTheDocument();
   });
 
   it("shares a bar of zero equally", () => {
     const { container } = renderWithStrata(<BarModel whole={0} parts={[0, 0]} />);
-    expect([...container.querySelector("[data-whole]")!.children].map((c) => (c as HTMLElement).style.width)).toEqual(["50%", "50%"]);
+    expect([...container.querySelector("[data-whole]")!.children].map((c) => (c as HTMLElement).style.width)).toEqual([
+      "50%",
+      "50%",
+    ]);
   });
 
   it("refuses a bar with two unknowns, parts that do not fit, or too few parts", () => {

@@ -8,7 +8,15 @@ const seasons = ["spring", "summer", "autumn", "winter"];
 const marks = { held: "Picked up", right: "Right", wrong: "Not yet" };
 const face = (s: string) => s[0]!.toUpperCase() + s.slice(1, 3);
 
-function Wheel({ initial = {}, anchor, state }: { initial?: Record<string, number>; anchor?: boolean; state?: (s: number) => "open" | "right" | "wrong" }) {
+function Wheel({
+  initial = {},
+  anchor,
+  state,
+}: {
+  initial?: Record<string, number>;
+  anchor?: boolean;
+  state?: (s: number) => "open" | "right" | "wrong";
+}) {
   const [placement, setPlacement] = React.useState<Record<string, number | undefined>>(initial);
   return (
     <CycleWheel
@@ -40,5 +48,7 @@ export const Anchored: Story = { render: () => <Wheel anchor initial={{ summer: 
 
 /** Checked: right and wrong slots marked with a word as well as a tint. */
 export const Checked: Story = {
-  render: () => <Wheel initial={{ spring: 0, summer: 1, autumn: 3, winter: 2 }} state={(s) => (s < 2 ? "right" : "wrong")} />,
+  render: () => (
+    <Wheel initial={{ spring: 0, summer: 1, autumn: 3, winter: 2 }} state={(s) => (s < 2 ? "right" : "wrong")} />
+  ),
 };

@@ -11,11 +11,32 @@ const stamps = [
   { id: "star", label: "star", render: <b>S</b> },
   { id: "moon", label: "moon", render: <b>M</b> },
 ];
-const empty = (rows: number, columns: number): StampCells => Array.from({ length: rows }, () => Array<string | null>(columns).fill(null));
+const empty = (rows: number, columns: number): StampCells =>
+  Array.from({ length: rows }, () => Array<string | null>(columns).fill(null));
 
-function Stamping({ start = empty(2, 3), mirror, target, locked }: { start?: StampCells; mirror?: "vertical" | "horizontal"; target?: StampCells; locked?: boolean }) {
+function Stamping({
+  start = empty(2, 3),
+  mirror,
+  target,
+  locked,
+}: {
+  start?: StampCells;
+  mirror?: "vertical" | "horizontal";
+  target?: StampCells;
+  locked?: boolean;
+}) {
   const [cells, setCells] = React.useState(start);
-  return <StampGrid label="Your pattern" cells={cells} onChange={setCells} stamps={stamps} mirror={mirror} target={target} locked={locked} />;
+  return (
+    <StampGrid
+      label="Your pattern"
+      cells={cells}
+      onChange={setCells}
+      stamps={stamps}
+      mirror={mirror}
+      target={target}
+      locked={locked}
+    />
+  );
 }
 
 describe("stampCell", () => {
@@ -62,9 +83,14 @@ describe("StampGrid", () => {
   });
 
   it("shows a target beside the grid, named row by row, that cannot be stamped", () => {
-    const target: StampCells = [["star", null, "moon"], [null, null, null]];
+    const target: StampCells = [
+      ["star", null, "moon"],
+      [null, null, null],
+    ];
     const { container } = renderWithStrata(<Stamping target={target} />);
-    expect(screen.getByRole("img", { name: "To copy. Row 1: star, empty, moon. Row 2: empty, empty, empty" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "To copy. Row 1: star, empty, moon. Row 2: empty, empty, empty" }),
+    ).toBeInTheDocument();
     expect(container.querySelectorAll("[data-target] > span")).toHaveLength(6);
   });
 

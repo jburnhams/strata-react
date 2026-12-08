@@ -87,7 +87,9 @@ describe("PictureRow", () => {
   it("leaves a dashed question box for a pattern's missing picture, and says so without saying what goes there", () => {
     const { container } = renderWithStrata(<PictureRow count={5} slot={4} renderThing={(i) => (i % 2 ? "b" : "a")} />);
     expect(container.querySelector("[data-slot]")?.textContent).toBe("?");
-    expect(screen.getByRole("img", { name: "Row of five pictures, one of them a missing picture" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Row of five pictures, one of them a missing picture" }),
+    ).toBeInTheDocument();
   });
 
   it("refuses a slot outside the row or a row too long", () => {

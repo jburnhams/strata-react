@@ -10,7 +10,19 @@ import { renderWithStrata } from "../../src/testing";
 const seasons = ["spring", "summer", "autumn", "winter"];
 const marks = { held: "Picked up", right: "Right", wrong: "Not yet" };
 
-function Wheel({ onMove = () => {}, anchor, initial = {}, locked, state }: { onMove?: (k: string, s: number | null) => void; anchor?: boolean; initial?: Record<string, number>; locked?: boolean; state?: (s: number) => "open" | "right" | "wrong" }) {
+function Wheel({
+  onMove = () => {},
+  anchor,
+  initial = {},
+  locked,
+  state,
+}: {
+  onMove?: (k: string, s: number | null) => void;
+  anchor?: boolean;
+  initial?: Record<string, number>;
+  locked?: boolean;
+  state?: (s: number) => "open" | "right" | "wrong";
+}) {
   const [placement, setPlacement] = React.useState<Record<string, number | undefined>>(initial);
   const pieces = anchor ? seasons.slice(1) : seasons;
   return (
@@ -82,16 +94,53 @@ describe("CycleWheel", () => {
   });
 
   it("marks right and wrong slots with a word, and does nothing when locked", async () => {
-    renderWithStrata(<Wheel initial={{ spring: 0, summer: 1 }} state={(s) => (s === 0 ? "right" : s === 1 ? "wrong" : "open")} locked />);
+    renderWithStrata(
+      <Wheel
+        initial={{ spring: 0, summer: 1 }}
+        state={(s) => (s === 0 ? "right" : s === 1 ? "wrong" : "open")}
+        locked
+      />,
+    );
     expect(screen.getByRole("button", { name: "spring, right. Take it back" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "summer, not yet. Take it back" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "autumn" })).toBeDisabled();
   });
 
   it("refuses a wheel it cannot draw", () => {
-    const wheel = (slots: number, initial?: Record<string, number>, anchor?: boolean) => renderWithStrata(<Wheel initial={initial} anchor={anchor} />) && slots;
-    expect(() => renderWithStrata(<CycleWheel label="x" pieces={["a"]} pieceKey={(s) => s} pieceLabel={(s) => s} renderPiece={(s) => s} slots={2} placement={{}} onMove={() => {}} marks={marks} pileLabel="p" />)).toThrow(RangeError);
-    expect(() => renderWithStrata(<CycleWheel label="x" pieces={["a", "b", "c", "d", "e"]} pieceKey={(s) => s} pieceLabel={(s) => s} renderPiece={(s) => s} slots={4} placement={{}} onMove={() => {}} marks={marks} pileLabel="p" />)).toThrow(RangeError);
+    const wheel = (slots: number, initial?: Record<string, number>, anchor?: boolean) =>
+      renderWithStrata(<Wheel initial={initial} anchor={anchor} />) && slots;
+    expect(() =>
+      renderWithStrata(
+        <CycleWheel
+          label="x"
+          pieces={["a"]}
+          pieceKey={(s) => s}
+          pieceLabel={(s) => s}
+          renderPiece={(s) => s}
+          slots={2}
+          placement={{}}
+          onMove={() => {}}
+          marks={marks}
+          pileLabel="p"
+        />,
+      ),
+    ).toThrow(RangeError);
+    expect(() =>
+      renderWithStrata(
+        <CycleWheel
+          label="x"
+          pieces={["a", "b", "c", "d", "e"]}
+          pieceKey={(s) => s}
+          pieceLabel={(s) => s}
+          renderPiece={(s) => s}
+          slots={4}
+          placement={{}}
+          onMove={() => {}}
+          marks={marks}
+          pileLabel="p"
+        />,
+      ),
+    ).toThrow(RangeError);
     expect(() => renderWithStrata(<Wheel initial={{ spring: 9 }} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<Wheel initial={{ spring: 0 }} anchor />)).not.toThrow();
     expect(() => renderWithStrata(<Wheel initial={{ summer: 0 }} anchor />)).toThrow(RangeError);

@@ -32,7 +32,11 @@ const numberedDays: Choice[] = ["Monday", "Tuesday", "Wednesday", "Thursday"].ma
   word: d,
   caption: String(i + 1),
 }));
-const sums: Choice[] = ["3 + 4 = 7", "3 + 4 = 8", "10 - 6 = 4", "12 + 13 = 25"].map((d) => ({ id: d, picture: d, word: d }));
+const sums: Choice[] = ["3 + 4 = 7", "3 + 4 = 8", "10 - 6 = 4", "12 + 13 = 25"].map((d) => ({
+  id: d,
+  picture: d,
+  word: d,
+}));
 const marks = { wrong: "Not this one", right: "Right", answer: "This one" };
 
 function Round({

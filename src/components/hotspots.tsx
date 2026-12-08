@@ -58,10 +58,16 @@ export type HotspotsProps = {
 
 function box(shape: HotspotShape): { x: number; y: number; w: number; h: number } {
   if (shape.kind === "rect") return { x: shape.x0, y: shape.y0, w: shape.x1 - shape.x0, h: shape.y1 - shape.y0 };
-  if (shape.kind === "ellipse") return { x: shape.x - shape.rx, y: shape.y - shape.ry, w: shape.rx * 2, h: shape.ry * 2 };
+  if (shape.kind === "ellipse")
+    return { x: shape.x - shape.rx, y: shape.y - shape.ry, w: shape.rx * 2, h: shape.ry * 2 };
   const xs = shape.points.map((p) => p[0]);
   const ys = shape.points.map((p) => p[1]);
-  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  return {
+    x: Math.min(...xs),
+    y: Math.min(...ys),
+    w: Math.max(...xs) - Math.min(...xs),
+    h: Math.max(...ys) - Math.min(...ys),
+  };
 }
 
 function clip(shape: HotspotShape, b: { x: number; y: number; w: number; h: number }): string {
@@ -73,13 +79,31 @@ function clip(shape: HotspotShape, b: { x: number; y: number; w: number; h: numb
 
 function validate(r: HotspotRegion): void {
   const b = box(r.shape);
-  const fine = [b.x, b.y, b.w, b.h].every((n) => Number.isFinite(n)) && b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= 1.0001 && b.y + b.h <= 1.0001;
+  const fine =
+    [b.x, b.y, b.w, b.h].every((n) => Number.isFinite(n)) &&
+    b.w > 0 &&
+    b.h > 0 &&
+    b.x >= 0 &&
+    b.y >= 0 &&
+    b.x + b.w <= 1.0001 &&
+    b.y + b.h <= 1.0001;
   if (!fine) throw new RangeError(`region ${r.id} must sit inside the picture and have some size`);
-  if (r.shape.kind === "polygon" && r.shape.points.length < 3) throw new RangeError(`region ${r.id}: a polygon needs at least three points`);
+  if (r.shape.kind === "polygon" && r.shape.points.length < 3)
+    throw new RangeError(`region ${r.id}: a polygon needs at least three points`);
 }
 
 /** A picture with named regions, each a real button clipped to its shape: tap the one asked for. */
-export function Hotspots({ label, regions, children, onChoose, state = () => "open", marks = {}, showNames = false, aspect = 1, className }: HotspotsProps) {
+export function Hotspots({
+  label,
+  regions,
+  children,
+  onChoose,
+  state = () => "open",
+  marks = {},
+  showNames = false,
+  aspect = 1,
+  className,
+}: HotspotsProps) {
   const ids = new Set<string>();
   for (const r of regions) {
     if (ids.has(r.id)) throw new RangeError(`two regions are called ${r.id}`);
@@ -89,7 +113,15 @@ export function Hotspots({ label, regions, children, onChoose, state = () => "op
   if (!(aspect > 0)) throw new RangeError("aspect must be above 0");
   const over = regions.some((r) => state(r.id) === "right" || state(r.id) === "answer");
   return (
-    <div role="group" aria-label={label} className={cn("relative w-full select-none overflow-hidden rounded-overlay border-2 border-border bg-card", className)} style={{ aspectRatio: String(aspect) }}>
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        "relative w-full select-none overflow-hidden rounded-overlay border-2 border-border bg-card",
+        className,
+      )}
+      style={{ aspectRatio: String(aspect) }}
+    >
       <div aria-hidden className="absolute inset-0 [&>img]:size-full [&>img]:object-contain [&>svg]:size-full">
         {children}
       </div>
@@ -105,7 +137,13 @@ export function Hotspots({ label, regions, children, onChoose, state = () => "op
             aria-label={mark ? `${r.label}, ${mark.toLowerCase()}` : r.label}
             data-region={r.id}
             data-choice={s}
-            style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, clipPath: clip(r.shape, b) }}
+            style={{
+              left: `${b.x * 100}%`,
+              top: `${b.y * 100}%`,
+              width: `${b.w * 100}%`,
+              height: `${b.h * 100}%`,
+              clipPath: clip(r.shape, b),
+            }}
             className={cn(
               "absolute flex cursor-pointer flex-col items-center justify-center bg-transparent outline-offset-[-3px] transition-state hover:bg-primary/15 focus-visible:bg-primary/15 disabled:cursor-default disabled:hover:bg-transparent",
               s === "wrong" && "bg-muted/60",
@@ -113,8 +151,16 @@ export function Hotspots({ label, regions, children, onChoose, state = () => "op
               s === "picked" && "bg-primary/25",
             )}
           >
-            {showNames && <span aria-hidden className="type-label rounded-control bg-background/80 px-1">{r.label}</span>}
-            {r.caption && <span aria-hidden data-caption className="type-label rounded-control bg-background/90 px-1 font-medium">{r.caption}</span>}
+            {showNames && (
+              <span aria-hidden className="type-label rounded-control bg-background/80 px-1">
+                {r.label}
+              </span>
+            )}
+            {r.caption && (
+              <span aria-hidden data-caption className="type-label rounded-control bg-background/90 px-1 font-medium">
+                {r.caption}
+              </span>
+            )}
             {mark && (
               <span aria-hidden className="type-caption flex items-center gap-1 rounded-control bg-background/90 px-1">
                 {(s === "right" || s === "answer") && <Check className="size-3" />}

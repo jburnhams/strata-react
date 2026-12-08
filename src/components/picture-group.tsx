@@ -57,7 +57,8 @@ export function groupCells(count: number, spread: GroupSpread = "bunched", box?:
   const stride = spread === "spread" ? 2 : 1;
   const fit = (per - 1) * stride + 1 + (spread === "spread" ? 1 : 0);
   const room = box ?? Math.max(fit, (rows - 1) * stride + 1);
-  if (room < fit || room < (rows - 1) * stride + 1) throw new RangeError(`a box of ${room} cells is too small for ${count} things`);
+  if (room < fit || room < (rows - 1) * stride + 1)
+    throw new RangeError(`a box of ${room} cells is too small for ${count} things`);
   const cells: GroupCell[] = [];
   for (let r = 0; r < rows; r++) {
     const inRow = Math.min(per, count - r * per);
@@ -100,13 +101,23 @@ export function PictureGroup({ count, renderThing, spread = "bunched", box, labe
   const room = box ?? Math.max(1, groupBox([count], spread));
   const size = 100 / room;
   return (
-    <div role="img" aria-label={label ?? thingsWords(count)} className={cn("@container relative aspect-square w-full", className)}>
+    <div
+      role="img"
+      aria-label={label ?? thingsWords(count)}
+      className={cn("@container relative aspect-square w-full", className)}
+    >
       {cells.map((c, i) => (
         <span
           key={i}
           aria-hidden
           className="absolute flex items-center justify-center leading-none [&>img]:size-full [&>img]:object-contain [&>svg]:size-full"
-          style={{ left: `${c.x * size}%`, top: `${c.y * size}%`, width: `${size}%`, height: `${size}%`, fontSize: `${size * 0.8}cqmin` }}
+          style={{
+            left: `${c.x * size}%`,
+            top: `${c.y * size}%`,
+            width: `${size}%`,
+            height: `${size}%`,
+            fontSize: `${size * 0.8}cqmin`,
+          }}
         >
           {renderThing(i)}
         </span>
@@ -134,7 +145,8 @@ function rowWords(count: number, slot?: number): string {
   return slot === undefined ? base : `${base}, one of them a missing picture`;
 }
 
-const THING = "flex size-12 shrink-0 items-center justify-center text-4xl leading-none [&>img]:size-full [&>img]:object-contain [&>svg]:size-full";
+const THING =
+  "flex size-12 shrink-0 items-center justify-center text-4xl leading-none [&>img]:size-full [&>img]:object-contain [&>svg]:size-full";
 
 /** Pictures in a row with optional gaps, and optionally a "?" box where one is missing (a repeating pattern). */
 export function PictureRow({ count, renderThing, gaps = [], slot, label, className }: PictureRowProps) {
@@ -143,7 +155,11 @@ export function PictureRow({ count, renderThing, gaps = [], slot, label, classNa
   if (slot !== undefined && (!Number.isInteger(slot) || slot < 0 || slot >= count))
     throw new RangeError(`the slot must be one of the ${count} places, not ${slot}`);
   return (
-    <div role="img" aria-label={label ?? rowWords(count, slot)} className={cn("flex flex-nowrap items-center gap-2", className)}>
+    <div
+      role="img"
+      aria-label={label ?? rowWords(count, slot)}
+      className={cn("flex flex-nowrap items-center gap-2", className)}
+    >
       {Array.from({ length: count }, (_, i) => (
         <React.Fragment key={i}>
           {i === slot ? (
@@ -178,7 +194,11 @@ export type PictureRowsProps = {
 /** Rows of pictures one above the other, lined up at the left, so a child matches them one to one: more, fewer or the same. */
 export function PictureRows({ rows, label, className }: PictureRowsProps) {
   return (
-    <div role="group" aria-label={label ?? "Rows of pictures"} className={cn("grid justify-items-start gap-2", className)}>
+    <div
+      role="group"
+      aria-label={label ?? "Rows of pictures"}
+      className={cn("grid justify-items-start gap-2", className)}
+    >
       {rows.map((row, i) => (
         <PictureRow key={i} count={row.count} renderThing={row.renderThing} label={row.label} />
       ))}

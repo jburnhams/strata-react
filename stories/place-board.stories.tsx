@@ -34,7 +34,11 @@ const numberedDays: Piece[] = [
 ].map(([d, n]) => ({ id: String(d), picture: d, word: String(d), caption: String(n) }));
 const marks = { held: "Picked up", right: "Right", wrong: "Not yet" };
 
-const ribbons: Piece[] = [6, 2, 9].map((n) => ({ id: `r${n}`, picture: <LengthBar length={n} max={10} />, word: `ribbon of ${n}` }));
+const ribbons: Piece[] = [6, 2, 9].map((n) => ({
+  id: `r${n}`,
+  picture: <LengthBar length={n} max={10} />,
+  word: `ribbon of ${n}`,
+}));
 const shortest: Place[] = ["shortest", "middle", "longest"].map((name) => ({ id: name, name }));
 
 function Board({
@@ -184,5 +188,11 @@ export const Phone: Story = { tags: ["visual-phone"], args: { initial: { n2: "fi
 
 /** Drawings as pieces (`drawings`): three ribbons to put shortest first, so a learner orders by length, size or mass. */
 export const Drawings: Story = {
-  args: { drawings: true, pieces: ribbons, places: shortest, pileLabel: "Ribbons", label: "Put the ribbons shortest first" },
+  args: {
+    drawings: true,
+    pieces: ribbons,
+    places: shortest,
+    pileLabel: "Ribbons",
+    label: "Put the ribbons shortest first",
+  },
 };

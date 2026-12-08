@@ -11,18 +11,57 @@ const stamps = [
   { id: "a", label: "a", render: <b>A</b> },
   { id: "b", label: "b", render: <b>B</b> },
 ];
-const symmetric: StampCells = [["a", "b", "b", "a"], [null, "a", "a", null]];
-const lopsided: StampCells = [["a", "b", "a", "a"], [null, "a", "a", null]];
+const symmetric: StampCells = [
+  ["a", "b", "b", "a"],
+  [null, "a", "a", null],
+];
+const lopsided: StampCells = [
+  ["a", "b", "a", "a"],
+  [null, "a", "a", null],
+];
 
 describe("foldMatches", () => {
   it("is true when each side is the other's reflection, and says which cells miss when not", () => {
     expect(foldMatches(symmetric, "vertical")).toBe(true);
     expect(foldMatches(lopsided, "vertical")).toBe(false);
     expect(foldMisses(lopsided, "vertical")).toEqual([[0, 1]]);
-    expect(foldMatches([["a", "b"], ["a", "b"]], "horizontal")).toBe(true);
-    expect(foldMatches([["a", "b"], ["a", "b"]], "vertical")).toBe(false);
-    expect(foldMatches([["a", "a"], ["b", "b"]], "horizontal")).toBe(false);
-    expect(foldMatches([["a", "a"], ["b", "b"], ["a", "a"]], "horizontal")).toBe(true);
+    expect(
+      foldMatches(
+        [
+          ["a", "b"],
+          ["a", "b"],
+        ],
+        "horizontal",
+      ),
+    ).toBe(true);
+    expect(
+      foldMatches(
+        [
+          ["a", "b"],
+          ["a", "b"],
+        ],
+        "vertical",
+      ),
+    ).toBe(false);
+    expect(
+      foldMatches(
+        [
+          ["a", "a"],
+          ["b", "b"],
+        ],
+        "horizontal",
+      ),
+    ).toBe(false);
+    expect(
+      foldMatches(
+        [
+          ["a", "a"],
+          ["b", "b"],
+          ["a", "a"],
+        ],
+        "horizontal",
+      ),
+    ).toBe(true);
   });
 
   it("refuses a shape with no cells or ragged rows", () => {
@@ -49,7 +88,17 @@ describe("FoldMirror", () => {
   });
 
   it("folds a horizontal line to the top half", () => {
-    const { container } = renderWithStrata(<FoldMirror cells={[["a", "a"], ["b", "b"]]} stamps={stamps} axis="horizontal" folded />);
+    const { container } = renderWithStrata(
+      <FoldMirror
+        cells={[
+          ["a", "a"],
+          ["b", "b"],
+        ]}
+        stamps={stamps}
+        axis="horizontal"
+        folded
+      />,
+    );
     expect(container.querySelectorAll("[data-landed]")).toHaveLength(2);
     expect(container.querySelectorAll("[data-miss]")).toHaveLength(2);
     expect(screen.getByRole("img", { name: "A shape with a line across" })).toBeInTheDocument();
@@ -93,7 +142,11 @@ describe("ShapeFigure", () => {
     renderWithStrata(<ShapeFigure pieces={[{ shape: "rect", x: 0, y: 0, w: 1, h: 1 }]} />);
     expect(screen.getByRole("img", { name: "A figure made of 1 piece" })).toBeInTheDocument();
     expect(() => renderWithStrata(<ShapeFigure pieces={[]} />)).toThrow(RangeError);
-    expect(() => renderWithStrata(<ShapeFigure pieces={[{ shape: "rect", x: -1, y: 0, w: 1, h: 1 }]} />)).toThrow(RangeError);
-    expect(() => renderWithStrata(<ShapeFigure pieces={[{ shape: "rect", x: 0, y: 0, w: 0, h: 1 }]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<ShapeFigure pieces={[{ shape: "rect", x: -1, y: 0, w: 1, h: 1 }]} />)).toThrow(
+      RangeError,
+    );
+    expect(() => renderWithStrata(<ShapeFigure pieces={[{ shape: "rect", x: 0, y: 0, w: 0, h: 1 }]} />)).toThrow(
+      RangeError,
+    );
   });
 });

@@ -47,7 +47,12 @@ function words(n: number): string {
 }
 
 /** The sum in words: "47 plus 25". With an answer, "... equals" and its digits, a blank as "a missing digit". */
-export function columnSumWords(top: number, bottom: number, op: "+" | "-" = "+", answer?: readonly (number | null)[]): string {
+export function columnSumWords(
+  top: number,
+  bottom: number,
+  op: "+" | "-" = "+",
+  answer?: readonly (number | null)[],
+): string {
   const sum = `${words(top)} ${op === "+" ? "plus" : "minus"} ${words(bottom)}`;
   const first = `${sum[0]!.toUpperCase()}${sum.slice(1)}`;
   if (!answer) return first;
@@ -57,16 +62,35 @@ export function columnSumWords(top: number, bottom: number, op: "+" | "-" = "+",
 const HEADS = ["H", "T", "O"] as const;
 
 /** A written addition or subtraction in place-value columns, with carries, borrows and an answer row to fill in. */
-export function ColumnSum({ top, bottom, op = "+", answer, active, carries, borrows, headings = true, label, className }: ColumnSumProps) {
+export function ColumnSum({
+  top,
+  bottom,
+  op = "+",
+  answer,
+  active,
+  carries,
+  borrows,
+  headings = true,
+  label,
+  className,
+}: ColumnSumProps) {
   for (const [name, n] of [
     ["top", top],
     ["bottom", bottom],
   ] as const)
-    if (!Number.isInteger(n) || n < 0 || n > MAX) throw new RangeError(`${name} must be a whole number from 0 to ${MAX}, not ${n}`);
+    if (!Number.isInteger(n) || n < 0 || n > MAX)
+      throw new RangeError(`${name} must be a whole number from 0 to ${MAX}, not ${n}`);
   if (op === "-" && bottom > top) throw new RangeError(`a take-away cannot take ${bottom} from ${top}`);
-  const cols = Math.max(String(top).length, String(bottom).length, op === "+" && String(top + bottom).length > Math.max(String(top).length, String(bottom).length) ? String(top + bottom).length : 0);
+  const cols = Math.max(
+    String(top).length,
+    String(bottom).length,
+    op === "+" && String(top + bottom).length > Math.max(String(top).length, String(bottom).length)
+      ? String(top + bottom).length
+      : 0,
+  );
   if (answer && answer.length !== cols) throw new RangeError(`the answer needs ${cols} columns, not ${answer.length}`);
-  if (active !== undefined && (!Number.isInteger(active) || active < 0 || active >= cols)) throw new RangeError(`active must be one of the ${cols} columns, not ${active}`);
+  if (active !== undefined && (!Number.isInteger(active) || active < 0 || active >= cols))
+    throw new RangeError(`active must be one of the ${cols} columns, not ${active}`);
   if (carries && carries.length !== cols) throw new RangeError(`carries needs ${cols} entries, not ${carries.length}`);
   if (borrows && borrows.length !== cols) throw new RangeError(`borrows needs ${cols} entries, not ${borrows.length}`);
   const digits = (n: number) => String(n).padStart(cols, " ").split("");
@@ -75,7 +99,12 @@ export function ColumnSum({ top, bottom, op = "+", answer, active, carries, borr
   const heads = HEADS.slice(3 - cols);
   const cell = "flex h-12 w-12 items-center justify-center tabular-nums type-title";
   return (
-    <div role="img" aria-label={label ?? columnSumWords(top, bottom, op, answer)} className={cn("inline-grid w-fit gap-x-1", className)} style={{ gridTemplateColumns: `2rem repeat(${cols}, 3rem)` }}>
+    <div
+      role="img"
+      aria-label={label ?? columnSumWords(top, bottom, op, answer)}
+      className={cn("inline-grid w-fit gap-x-1", className)}
+      style={{ gridTemplateColumns: `2rem repeat(${cols}, 3rem)` }}
+    >
       {headings && (
         <>
           <span aria-hidden />
@@ -133,7 +162,12 @@ export function ColumnSum({ top, bottom, op = "+", answer, active, carries, borr
               key={i}
               aria-hidden
               data-answer={i}
-              className={cn(cell, "rounded-control", d === null && "border-2 border-dashed border-foreground", i === active && "ring-4 ring-primary")}
+              className={cn(
+                cell,
+                "rounded-control",
+                d === null && "border-2 border-dashed border-foreground",
+                i === active && "ring-4 ring-primary",
+              )}
             >
               {d === null ? "" : d}
             </span>

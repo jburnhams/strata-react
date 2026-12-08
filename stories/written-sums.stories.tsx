@@ -8,16 +8,35 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** 47 + 25 worked, the ten carried. */
-export const AdditionWorked: Story = { render: () => <ColumnSum top={47} bottom={25} carries={[1, null]} answer={[7, 2]} /> };
+export const AdditionWorked: Story = {
+  render: () => <ColumnSum top={47} bottom={25} carries={[1, null]} answer={[7, 2]} />,
+};
 
 /** The ones are asked first, as the method goes. */
-export const AdditionToFill: Story = { render: () => <ColumnSum top={47} bottom={25} answer={[null, null]} active={1} /> };
+export const AdditionToFill: Story = {
+  render: () => <ColumnSum top={47} bottom={25} answer={[null, null]} active={1} />,
+};
 
 /** Three columns, a carry into the thousands-free hundreds. */
-export const Hundreds: Story = { render: () => <ColumnSum top={478} bottom={145} carries={[1, 1, null]} answer={[6, 2, 3]} /> };
+export const Hundreds: Story = {
+  render: () => <ColumnSum top={478} bottom={145} carries={[1, 1, null]} answer={[6, 2, 3]} />,
+};
 
 /** A take-away with a borrowed ten. */
-export const TakeAway: Story = { render: () => <ColumnSum top={52} bottom={27} op="-" borrows={[{ crossed: 5, now: 4 }, { crossed: 2, now: 12 }]} answer={[2, 5]} /> };
+export const TakeAway: Story = {
+  render: () => (
+    <ColumnSum
+      top={52}
+      bottom={27}
+      op="-"
+      borrows={[
+        { crossed: 5, now: 4 },
+        { crossed: 2, now: 12 },
+      ]}
+      answer={[2, 5]}
+    />
+  ),
+};
 
 /** Seven and what makes ten. */
 export const MissingPart: Story = { render: () => <BarModel whole={10} parts={[7, null]} className="max-w-md" /> };

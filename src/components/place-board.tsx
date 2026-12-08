@@ -312,7 +312,11 @@ export function PlaceBoard<P, S>({
     const drawn = renderPiece(p);
     if (drawings)
       return (
-        <span aria-hidden data-drawing className="flex min-h-0 w-full min-w-0 flex-1 items-center justify-center overflow-hidden [&>svg]:max-h-full [&>svg]:max-w-full">
+        <span
+          aria-hidden
+          data-drawing
+          className="flex min-h-0 w-full min-w-0 flex-1 items-center justify-center overflow-hidden [&>svg]:max-h-full [&>svg]:max-w-full"
+        >
           {drawn}
         </span>
       );

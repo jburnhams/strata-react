@@ -36,15 +36,21 @@ type Common = {
 };
 
 function check(c: Common): void {
-  if (!(c.max > c.min) || !(c.step > 0) || !(c.step <= c.max - c.min)) throw new RangeError("a scale needs min below max and a step that fits in it");
-  if (!(c.value >= c.min && c.value <= c.max)) throw new RangeError(`the reading must be from ${c.min} to ${c.max}, not ${c.value}`);
-  if (c.labelEvery !== undefined && (!Number.isInteger(c.labelEvery) || c.labelEvery < 1)) throw new RangeError("labelEvery must be a whole number of 1 or more");
+  if (!(c.max > c.min) || !(c.step > 0) || !(c.step <= c.max - c.min))
+    throw new RangeError("a scale needs min below max and a step that fits in it");
+  if (!(c.value >= c.min && c.value <= c.max))
+    throw new RangeError(`the reading must be from ${c.min} to ${c.max}, not ${c.value}`);
+  if (c.labelEvery !== undefined && (!Number.isInteger(c.labelEvery) || c.labelEvery < 1))
+    throw new RangeError("labelEvery must be a whole number of 1 or more");
 }
 
 function marks(c: Common): { value: number; labelled: boolean }[] {
   const count = Math.floor((c.max - c.min) / c.step + 1e-9);
   const every = c.labelEvery ?? (count > 20 ? 5 : count > 10 ? 2 : 1);
-  return Array.from({ length: count + 1 }, (_, i) => ({ value: Math.round((c.min + i * c.step) * 1e6) / 1e6, labelled: i % every === 0 }));
+  return Array.from({ length: count + 1 }, (_, i) => ({
+    value: Math.round((c.min + i * c.step) * 1e6) / 1e6,
+    labelled: i % every === 0,
+  }));
 }
 
 const share = (c: Common, v: number) => (v - c.min) / (c.max - c.min);
@@ -56,7 +62,9 @@ export function temperatureWords(value: number): string {
 }
 /** A reading in words: "400 millilitres", "1 litre" (a thousand or more in litres). */
 export function capacityWords(ml: number): string {
-  return ml >= 1000 ? `${say(ml / 1000)} ${ml === 1000 ? "litre" : "litres"}` : `${say(ml)} ${ml === 1 ? "millilitre" : "millilitres"}`;
+  return ml >= 1000
+    ? `${say(ml / 1000)} ${ml === 1000 ? "litre" : "litres"}`
+    : `${say(ml)} ${ml === 1 ? "millilitre" : "millilitres"}`;
 }
 /** A reading in words: "2.5 kilograms", "500 grams" (under a kilogram, in grams). */
 export function massWords(kg: number): string {
@@ -98,12 +106,39 @@ export function Thermometer(props: ThermometerProps) {
   const name = props.label ?? temperatureWords(props.value);
   return (
     <div className={cn("relative w-24", props.className)}>
-      <svg viewBox={`0 0 100 ${VIEW_H}`} role={props.onChange ? undefined : "img"} aria-label={props.onChange ? undefined : name} aria-hidden={props.onChange ? true : undefined} className="block h-auto w-full">
-        <rect x={44} y={TOP - 6} width={16} height={BOT - TOP + 12} rx={8} className="fill-card stroke-foreground" strokeWidth={2} />
-        <rect x={49} y={yOf(props, props.value)} width={6} height={BOT - yOf(props, props.value) + 6} className="fill-danger" />
+      <svg
+        viewBox={`0 0 100 ${VIEW_H}`}
+        role={props.onChange ? undefined : "img"}
+        aria-label={props.onChange ? undefined : name}
+        aria-hidden={props.onChange ? true : undefined}
+        className="block h-auto w-full"
+      >
+        <rect
+          x={44}
+          y={TOP - 6}
+          width={16}
+          height={BOT - TOP + 12}
+          rx={8}
+          className="fill-card stroke-foreground"
+          strokeWidth={2}
+        />
+        <rect
+          x={49}
+          y={yOf(props, props.value)}
+          width={6}
+          height={BOT - yOf(props, props.value) + 6}
+          className="fill-danger"
+        />
         {marks(props).map((m) => (
           <g key={m.value}>
-            <line x1={m.labelled ? 30 : 36} x2={42} y1={yOf(props, m.value)} y2={yOf(props, m.value)} className="stroke-foreground" strokeWidth={m.labelled ? 1.5 : 1} />
+            <line
+              x1={m.labelled ? 30 : 36}
+              x2={42}
+              y1={yOf(props, m.value)}
+              y2={yOf(props, m.value)}
+              className="stroke-foreground"
+              strokeWidth={m.labelled ? 1.5 : 1}
+            />
             {m.labelled && (
               <text x={28} y={yOf(props, m.value) + 4} textAnchor="end" fontSize={11} className="fill-foreground">
                 {m.value}
@@ -127,12 +162,25 @@ export function MeasuringJug(props: MeasuringJugProps) {
   const top = yOf(props, props.value);
   return (
     <div className={cn("relative w-32", props.className)}>
-      <svg viewBox={`0 0 120 ${VIEW_H}`} role={props.onChange ? undefined : "img"} aria-label={props.onChange ? undefined : name} aria-hidden={props.onChange ? true : undefined} className="block h-auto w-full">
+      <svg
+        viewBox={`0 0 120 ${VIEW_H}`}
+        role={props.onChange ? undefined : "img"}
+        aria-label={props.onChange ? undefined : name}
+        aria-hidden={props.onChange ? true : undefined}
+        className="block h-auto w-full"
+      >
         <rect x={50} y={top} width={56} height={BOT - top} className="fill-info-subtle" data-liquid />
         <path d={`M50 ${TOP} V${BOT} H106 V${TOP}`} fill="none" strokeWidth={3} className="stroke-foreground" />
         {marks(props).map((m) => (
           <g key={m.value}>
-            <line x1={50} x2={m.labelled ? 66 : 60} y1={yOf(props, m.value)} y2={yOf(props, m.value)} className="stroke-foreground" strokeWidth={m.labelled ? 1.5 : 1} />
+            <line
+              x1={50}
+              x2={m.labelled ? 66 : 60}
+              y1={yOf(props, m.value)}
+              y2={yOf(props, m.value)}
+              className="stroke-foreground"
+              strokeWidth={m.labelled ? 1.5 : 1}
+            />
             {m.labelled && (
               <text x={46} y={yOf(props, m.value) + 4} textAnchor="end" fontSize={11} className="fill-foreground">
                 {m.value}
@@ -153,7 +201,8 @@ const SWEEP = 270;
 const CX = 100;
 const CY = 100;
 const angleOf = (c: Common, v: number) => -135 + SWEEP * share(c, v);
-const at = (deg: number, r: number) => [CX + r * Math.sin((deg * Math.PI) / 180), CY - r * Math.cos((deg * Math.PI) / 180)] as const;
+const at = (deg: number, r: number) =>
+  [CX + r * Math.sin((deg * Math.PI) / 180), CY - r * Math.cos((deg * Math.PI) / 180)] as const;
 
 /** A kitchen scale's dial: a round face with marks and a pointer to the reading in kilograms; `onChange` adds a slider that turns it. */
 export function ScaleDial(props: ScaleDialProps) {
@@ -162,7 +211,13 @@ export function ScaleDial(props: ScaleDialProps) {
   const [px, py] = at(angleOf(props, props.value), 62);
   return (
     <div className={cn("flex w-56 flex-col items-center gap-2", props.className)}>
-      <svg viewBox="0 0 200 200" role={props.onChange ? undefined : "img"} aria-label={props.onChange ? undefined : name} aria-hidden={props.onChange ? true : undefined} className="block h-auto w-full">
+      <svg
+        viewBox="0 0 200 200"
+        role={props.onChange ? undefined : "img"}
+        aria-label={props.onChange ? undefined : name}
+        aria-hidden={props.onChange ? true : undefined}
+        className="block h-auto w-full"
+      >
         <circle cx={CX} cy={CY} r={92} className="fill-card stroke-foreground" strokeWidth={3} />
         {marks(props).map((m) => {
           const a = angleOf(props, m.value);
@@ -180,11 +235,28 @@ export function ScaleDial(props: ScaleDialProps) {
             </g>
           );
         })}
-        <line x1={CX} y1={CY} x2={px} y2={py} strokeWidth={3} strokeLinecap="round" className="stroke-danger" data-pointer />
+        <line
+          x1={CX}
+          y1={CY}
+          x2={px}
+          y2={py}
+          strokeWidth={3}
+          strokeLinecap="round"
+          className="stroke-danger"
+          data-pointer
+        />
         <circle cx={CX} cy={CY} r={5} className="fill-danger" />
       </svg>
       {props.onChange && (
-        <AriaSlider aria-label={name} minValue={props.min} maxValue={props.max} step={props.step} value={props.value} onChange={props.onChange} className="w-full">
+        <AriaSlider
+          aria-label={name}
+          minValue={props.min}
+          maxValue={props.max}
+          step={props.step}
+          value={props.value}
+          onChange={props.onChange}
+          className="w-full"
+        >
           <SliderTrack className="relative flex h-8 w-full cursor-pointer items-center">
             <div className="h-1 w-full rounded-full bg-muted" />
             <SliderThumb className="top-1/2 size-7 rounded-full border-2 border-primary bg-card shadow outline-offset-2 focus-visible:ring-4 focus-visible:ring-primary" />

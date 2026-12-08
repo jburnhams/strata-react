@@ -57,7 +57,9 @@ describe("Thermometer", () => {
     expect(() => renderWithStrata(<Thermometer value={50} min={0} max={40} step={1} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<Thermometer value={5} min={10} max={0} step={1} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<Thermometer value={5} min={0} max={10} step={0} />)).toThrow(RangeError);
-    expect(() => renderWithStrata(<Thermometer value={5} min={0} max={10} step={1} labelEvery={0} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<Thermometer value={5} min={0} max={10} step={1} labelEvery={0} />)).toThrow(
+      RangeError,
+    );
   });
 });
 

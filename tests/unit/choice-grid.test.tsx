@@ -266,7 +266,9 @@ describe("ChoiceGrid fitLine", () => {
 
   it("takes the smallest size from `min`, and does nothing unless asked", () => {
     const small = renderWithStrata(grid({ min: 20 }));
-    expect(small.container.querySelector<HTMLElement>("[data-choice] .type-picture")?.style.fontSize).toContain("max(20px,");
+    expect(small.container.querySelector<HTMLElement>("[data-choice] .type-picture")?.style.fontSize).toContain(
+      "max(20px,",
+    );
     small.unmount();
     const off = renderWithStrata(grid());
     expect(off.container.querySelector<HTMLElement>("[data-choice] .type-picture")?.style.whiteSpace).toBe("");

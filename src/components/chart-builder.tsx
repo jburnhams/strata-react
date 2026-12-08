@@ -46,25 +46,52 @@ export type ChartBuilderProps = {
 };
 
 /** The next counts after one is added to or taken off a category, kept between 0 and `max`; never changes its input. */
-export function bump(counts: Readonly<Record<string, number>>, id: string, by: 1 | -1, max = 20): Record<string, number> {
+export function bump(
+  counts: Readonly<Record<string, number>>,
+  id: string,
+  by: 1 | -1,
+  max = 20,
+): Record<string, number> {
   const next = Math.min(max, Math.max(0, (counts[id] ?? 0) + by));
   return { ...counts, [id]: next };
 }
 
 /** A chart the learner builds a count at a time: a row per category with add and take-away buttons, drawn as tally marks, a pictogram, a block diagram or a table. */
-export function ChartBuilder({ label, categories, counts, onChange, kind = "tally", renderPicture, max = 20, locked = false, className }: ChartBuilderProps) {
-  if (!Number.isInteger(max) || max < 1 || max > 50) throw new RangeError(`max must be a whole number from 1 to 50, not ${max}`);
+export function ChartBuilder({
+  label,
+  categories,
+  counts,
+  onChange,
+  kind = "tally",
+  renderPicture,
+  max = 20,
+  locked = false,
+  className,
+}: ChartBuilderProps) {
+  if (!Number.isInteger(max) || max < 1 || max > 50)
+    throw new RangeError(`max must be a whole number from 1 to 50, not ${max}`);
   if (categories.length === 0) throw new RangeError("a chart needs at least one category");
   for (const c of categories) {
     const n = counts[c.id] ?? 0;
-    if (!Number.isInteger(n) || n < 0 || n > max) throw new RangeError(`the count for ${c.label} must be a whole number from 0 to ${max}, not ${n}`);
+    if (!Number.isInteger(n) || n < 0 || n > max)
+      throw new RangeError(`the count for ${c.label} must be a whole number from 0 to ${max}, not ${n}`);
   }
   const draw = (c: ChartCategory, n: number) => {
-    if (kind === "tally") return <TallyMarks count={n} label={`${c.label}, ${n} in tally marks`} className="h-12 w-44" />;
-    if (kind === "table") return <span aria-hidden className="type-title w-12 text-center tabular-nums">{n}</span>;
+    if (kind === "tally")
+      return <TallyMarks count={n} label={`${c.label}, ${n} in tally marks`} className="h-12 w-44" />;
+    if (kind === "table")
+      return (
+        <span aria-hidden className="type-title w-12 text-center tabular-nums">
+          {n}
+        </span>
+      );
     const cells = Array.from({ length: n }, (_, i) =>
       kind === "pictogram" ? (
-        <span key={i} aria-hidden className="flex size-8 items-center justify-center text-2xl leading-none [&>svg]:size-7">
+        <span
+          key={i}
+          aria-hidden
+          className="flex size-8 items-center justify-center text-2xl leading-none [&>svg]:size-7"
+        >
           {renderPicture ? renderPicture(c) : <span className="size-4 rounded-full bg-primary" />}
         </span>
       ) : (
@@ -84,8 +111,20 @@ export function ChartBuilder({ label, categories, counts, onChange, kind = "tall
         return (
           <div key={c.id} data-row={c.id} className="flex items-center gap-3 border-b border-border pb-2">
             <span className="type-label w-24 shrink-0">{c.label}</span>
-            <IconButton icon={Minus} label={`Take one ${c.label} off`} variant="outline" disabled={locked || n <= 0} onPress={() => onChange(bump(counts, c.id, -1, max))} />
-            <IconButton icon={Plus} label={`Add one ${c.label}`} variant="outline" disabled={locked || n >= max} onPress={() => onChange(bump(counts, c.id, 1, max))} />
+            <IconButton
+              icon={Minus}
+              label={`Take one ${c.label} off`}
+              variant="outline"
+              disabled={locked || n <= 0}
+              onPress={() => onChange(bump(counts, c.id, -1, max))}
+            />
+            <IconButton
+              icon={Plus}
+              label={`Add one ${c.label}`}
+              variant="outline"
+              disabled={locked || n >= max}
+              onPress={() => onChange(bump(counts, c.id, 1, max))}
+            />
             <div className="min-w-0 flex-1">{draw(c, n)}</div>
             <span role="status" className="sr-only">{`${c.label}, ${n}`}</span>
           </div>

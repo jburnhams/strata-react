@@ -61,8 +61,24 @@ export function slotCentre(i: number, n: number): { x: number; y: number } {
 }
 
 /** Cards placed round a ring in a cyclic order, with an arrow showing the way round: two taps put a card in a slot. */
-export function CycleWheel<P>({ label, pieces, pieceKey, pieceLabel, renderPiece, slots, anchor, placement, onMove, slotState = () => "open", marks, pileLabel, locked = false, className }: CycleWheelProps<P>) {
-  if (!Number.isInteger(slots) || slots < 3 || slots > 12) throw new RangeError(`a wheel has 3 to 12 slots, not ${slots}`);
+export function CycleWheel<P>({
+  label,
+  pieces,
+  pieceKey,
+  pieceLabel,
+  renderPiece,
+  slots,
+  anchor,
+  placement,
+  onMove,
+  slotState = () => "open",
+  marks,
+  pileLabel,
+  locked = false,
+  className,
+}: CycleWheelProps<P>) {
+  if (!Number.isInteger(slots) || slots < 3 || slots > 12)
+    throw new RangeError(`a wheel has 3 to 12 slots, not ${slots}`);
   const free = slots - (anchor ? 1 : 0);
   if (pieces.length > free) throw new RangeError(`${pieces.length} cards do not fit in ${free} free slots`);
   const [held, setHeld] = React.useState<string | null>(null);
@@ -71,7 +87,8 @@ export function CycleWheel<P>({ label, pieces, pieceKey, pieceLabel, renderPiece
   for (const p of pieces) {
     const s = placement[pieceKey(p)];
     if (s === undefined) continue;
-    if (!Number.isInteger(s) || s < first || s >= slots) throw new RangeError(`${pieceKey(p)} is in slot ${s}, outside the ring`);
+    if (!Number.isInteger(s) || s < first || s >= slots)
+      throw new RangeError(`${pieceKey(p)} is in slot ${s}, outside the ring`);
     if (who.has(s)) throw new RangeError(`two cards are in slot ${s}`);
     who.set(s, p);
   }
@@ -85,13 +102,24 @@ export function CycleWheel<P>({ label, pieces, pieceKey, pieceLabel, renderPiece
   return (
     <section aria-label={label} className={cn("grid justify-items-center gap-6", className)}>
       <div className="relative aspect-square w-80 max-w-full">
-        <RotateCw aria-hidden className="absolute left-1/2 top-1/2 size-16 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" strokeWidth={1} />
+        <RotateCw
+          aria-hidden
+          className="absolute left-1/2 top-1/2 size-16 -translate-x-1/2 -translate-y-1/2 text-muted-foreground"
+          strokeWidth={1}
+        />
         {Array.from({ length: slots }, (_, i) => {
           const c = slotCentre(i, slots);
           const pos = { left: `${c.x}%`, top: `${c.y}%` };
           if (i === 0 && anchor)
             return (
-              <span key={i} aria-label={anchor.label} role="img" data-anchor style={pos} className={cn(card, "absolute -translate-x-1/2 -translate-y-1/2 border-foreground bg-muted")}>
+              <span
+                key={i}
+                aria-label={anchor.label}
+                role="img"
+                data-anchor
+                style={pos}
+                className={cn(card, "absolute -translate-x-1/2 -translate-y-1/2 border-foreground bg-muted")}
+              >
                 <span aria-hidden>{anchor.render}</span>
               </span>
             );
@@ -108,11 +136,24 @@ export function CycleWheel<P>({ label, pieces, pieceKey, pieceLabel, renderPiece
                   setHeld(null);
                 }
               }}
-              aria-label={p ? `${pieceLabel(p)}, ${st === "open" ? slotName(i) : (marks as Record<string, string>)[st]!.toLowerCase()}. Take it back` : held ? `Put ${pieceLabel(pieces.find((x) => pieceKey(x) === held)!)} in ${slotName(i)}` : `Empty, ${slotName(i)}`}
+              aria-label={
+                p
+                  ? `${pieceLabel(p)}, ${st === "open" ? slotName(i) : (marks as Record<string, string>)[st]!.toLowerCase()}. Take it back`
+                  : held
+                    ? `Put ${pieceLabel(pieces.find((x) => pieceKey(x) === held)!)} in ${slotName(i)}`
+                    : `Empty, ${slotName(i)}`
+              }
               data-slot={i}
               data-state={st}
               style={pos}
-              className={cn(card, "absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer outline-offset-2 press", p ? "border-primary bg-card" : "border-dashed border-border bg-surface-sunken", st === "right" && "border-success bg-success-subtle", st === "wrong" && "border-border bg-muted", held !== null && p === undefined && "border-info")}
+              className={cn(
+                card,
+                "absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer outline-offset-2 press",
+                p ? "border-primary bg-card" : "border-dashed border-border bg-surface-sunken",
+                st === "right" && "border-success bg-success-subtle",
+                st === "wrong" && "border-border bg-muted",
+                held !== null && p === undefined && "border-info",
+              )}
             >
               <span aria-hidden>{p ? renderPiece(p) : null}</span>
             </AriaButton>
@@ -129,7 +170,10 @@ export function CycleWheel<P>({ label, pieces, pieceKey, pieceLabel, renderPiece
               isDisabled={locked}
               onChange={(on) => setHeld(on ? k : null)}
               aria-label={held === k ? `${pieceLabel(p)}, ${marks.held.toLowerCase()}` : pieceLabel(p)}
-              className={cn(card, "cursor-pointer border-border bg-card outline-offset-2 press selected:border-info selected:bg-info-subtle selected:ring-4 selected:ring-info")}
+              className={cn(
+                card,
+                "cursor-pointer border-border bg-card outline-offset-2 press selected:border-info selected:bg-info-subtle selected:ring-4 selected:ring-info",
+              )}
             >
               <span aria-hidden>{renderPiece(p)}</span>
             </ToggleButton>

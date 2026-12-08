@@ -27,7 +27,8 @@ export function foldMatches(cells: StampCells, axis: "vertical" | "horizontal"):
 export function foldMisses(cells: StampCells, axis: "vertical" | "horizontal"): [number, number][] {
   const rows = cells.length;
   const columns = cells[0]?.length ?? 0;
-  if (rows === 0 || columns === 0 || cells.some((r) => r.length !== columns)) throw new RangeError("a shape needs at least one row and equal rows");
+  if (rows === 0 || columns === 0 || cells.some((r) => r.length !== columns))
+    throw new RangeError("a shape needs at least one row and equal rows");
   const out: [number, number][] = [];
   const h = axis === "vertical" ? rows : Math.floor(rows / 2);
   const w = axis === "vertical" ? Math.floor(columns / 2) : columns;
@@ -68,30 +69,54 @@ export function FoldMirror({ cells, stamps, axis, folded = false, onFold, label,
     const there = axis === "vertical" ? cells[y]![columns - 1 - x]! : cells[rows - 1 - y]![x]!;
     const missed = folded && misses.some(([my, mx]) => my === y && mx === x);
     return (
-      <span key={`${y},${x}`} data-miss={missed || undefined} className={cn("relative flex aspect-square items-center justify-center rounded-sm border border-border bg-card [&>*>svg]:size-3/4", missed && "border-2 border-warning bg-warning-subtle")}>
+      <span
+        key={`${y},${x}`}
+        data-miss={missed || undefined}
+        className={cn(
+          "relative flex aspect-square items-center justify-center rounded-sm border border-border bg-card [&>*>svg]:size-3/4",
+          missed && "border-2 border-warning bg-warning-subtle",
+        )}
+      >
         <span className="flex size-full items-center justify-center [&>svg]:size-3/4">{stampOf(here)?.render}</span>
         {folded && (
           <span data-landed className="absolute inset-0 flex items-center justify-center opacity-60 [&>svg]:size-3/4">
             {stampOf(there)?.render}
           </span>
         )}
-        {missed && <span aria-hidden className="absolute right-0.5 top-0 type-caption text-warning">×</span>}
+        {missed && (
+          <span aria-hidden className="absolute right-0.5 top-0 type-caption text-warning">
+            ×
+          </span>
+        )}
       </span>
     );
   };
   return (
     <div className={cn("flex w-fit flex-col gap-3", className)}>
-      <div role="img" aria-label={label ?? `A shape with a line ${axis === "vertical" ? "down the middle" : "across"}`} className="relative w-56 max-w-full">
-        <div aria-hidden className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${shownCols}, minmax(0, 1fr))` }}>
+      <div
+        role="img"
+        aria-label={label ?? `A shape with a line ${axis === "vertical" ? "down the middle" : "across"}`}
+        className="relative w-56 max-w-full"
+      >
+        <div
+          aria-hidden
+          className="grid gap-0.5"
+          style={{ gridTemplateColumns: `repeat(${shownCols}, minmax(0, 1fr))` }}
+        >
           {Array.from({ length: shownRows }, (_, y) => Array.from({ length: shownCols }, (_, x) => cell(y, x)))}
         </div>
         {!folded && (
-          <span aria-hidden data-line className={cn("pointer-events-none absolute border-dashed border-info", axis === "vertical" ? "inset-y-0 left-1/2 border-l-2" : "inset-x-0 top-1/2 border-t-2")} />
+          <span
+            aria-hidden
+            data-line
+            className={cn(
+              "pointer-events-none absolute border-dashed border-info",
+              axis === "vertical" ? "inset-y-0 left-1/2 border-l-2" : "inset-x-0 top-1/2 border-t-2",
+            )}
+          />
         )}
       </div>
-      {onFold && (
-        <Toggle label="Fold" pressed={folded} onChange={onFold} icon={FlipHorizontal2} />
-      )}
+      {onFold && <Toggle label="Fold" pressed={folded} onChange={onFold} icon={FlipHorizontal2} />}
     </div>
   );
 }
@@ -118,7 +143,28 @@ const UNIT = 30;
 function points(p: FigurePiece): string {
   const [x0, y0, x1, y1] = [p.x * UNIT, p.y * UNIT, (p.x + p.w) * UNIT, (p.y + p.h) * UNIT];
   if (p.shape === "rect") return `${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}`;
-  const corners = { tl: [[x0, y0], [x1, y0], [x0, y1]], tr: [[x1, y0], [x1, y1], [x0, y0]], bl: [[x0, y1], [x0, y0], [x1, y1]], br: [[x1, y1], [x0, y1], [x1, y0]] } as const;
+  const corners = {
+    tl: [
+      [x0, y0],
+      [x1, y0],
+      [x0, y1],
+    ],
+    tr: [
+      [x1, y0],
+      [x1, y1],
+      [x0, y0],
+    ],
+    bl: [
+      [x0, y1],
+      [x0, y0],
+      [x1, y1],
+    ],
+    br: [
+      [x1, y1],
+      [x0, y1],
+      [x1, y0],
+    ],
+  } as const;
   return corners[p.corner].map((c) => c.join(",")).join(" ");
 }
 
@@ -126,21 +172,29 @@ function points(p: FigurePiece): string {
 export function ShapeFigure({ pieces, look = "outlined", label, className }: ShapeFigureProps) {
   if (pieces.length === 0) throw new RangeError("a figure needs at least one piece");
   for (const p of pieces) {
-    for (const n of [p.x, p.y, p.w, p.h]) if (!Number.isInteger(n) || n < 0) throw new RangeError("a piece sits on whole units from the top left");
+    for (const n of [p.x, p.y, p.w, p.h])
+      if (!Number.isInteger(n) || n < 0) throw new RangeError("a piece sits on whole units from the top left");
     if (p.w < 1 || p.h < 1) throw new RangeError("a piece is at least one unit each way");
   }
   const width = Math.max(...pieces.map((p) => p.x + p.w)) * UNIT;
   const height = Math.max(...pieces.map((p) => p.y + p.h)) * UNIT;
   const merged = look === "merged";
   return (
-    <svg viewBox={`-2 -2 ${width + 4} ${height + 4}`} role="img" aria-label={label ?? `A figure made of ${pieces.length} piece${pieces.length === 1 ? "" : "s"}`} className={cn("block h-auto w-48", className)}>
+    <svg
+      viewBox={`-2 -2 ${width + 4} ${height + 4}`}
+      role="img"
+      aria-label={label ?? `A figure made of ${pieces.length} piece${pieces.length === 1 ? "" : "s"}`}
+      className={cn("block h-auto w-48", className)}
+    >
       {pieces.map((p, i) => (
         <polygon
           key={i}
           points={points(p)}
           strokeWidth={merged ? 1.5 : 2}
           strokeLinejoin="round"
-          className={cn(merged ? "fill-primary/70 stroke-primary/70" : cn(TONES[(p.tone ?? i) % TONES.length], "stroke-foreground"))}
+          className={cn(
+            merged ? "fill-primary/70 stroke-primary/70" : cn(TONES[(p.tone ?? i) % TONES.length], "stroke-foreground"),
+          )}
         />
       ))}
     </svg>

@@ -57,7 +57,16 @@ function offset(i: number, fives: boolean): number {
 }
 
 /** Rows by columns of dots, optionally with a control that turns it on its side. */
-export function ArrayGrid({ rows, columns, rotated = false, onRotate, rotateLabel = "Turn the array", fives = false, label, className }: ArrayGridProps) {
+export function ArrayGrid({
+  rows,
+  columns,
+  rotated = false,
+  onRotate,
+  rotateLabel = "Turn the array",
+  fives = false,
+  label,
+  className,
+}: ArrayGridProps) {
   for (const [name, n] of [
     ["rows", rows],
     ["columns", columns],
@@ -78,7 +87,13 @@ export function ArrayGrid({ rows, columns, rotated = false, onRotate, rotateLabe
       >
         {Array.from({ length: r }, (_, y) =>
           Array.from({ length: c }, (_, x) => (
-            <circle key={`${y}-${x}`} cx={pad + R + offset(x, fives)} cy={pad + R + offset(y, fives)} r={R} className="fill-primary" />
+            <circle
+              key={`${y}-${x}`}
+              cx={pad + R + offset(x, fives)}
+              cy={pad + R + offset(y, fives)}
+              r={R}
+              className="fill-primary"
+            />
           )),
         )}
       </svg>
