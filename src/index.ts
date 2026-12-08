@@ -949,6 +949,18 @@ export {
   type ScaleDialProps,
   type ThermometerProps,
 } from "./components/measure-dials";
+/** A grid you stamp onto, with an optional mirror line and a target to copy: patterns, symmetry and copying a shape on a grid. */
+export { StampGrid, stampCell, type Stamp, type StampCells, type StampGridProps } from "./components/stamp-grid";
+/** A shape folded on its line of symmetry, and a figure made of smaller shapes. */
+export {
+  FoldMirror,
+  ShapeFigure,
+  foldMatches,
+  foldMisses,
+  type FigurePiece,
+  type FoldMirrorProps,
+  type ShapeFigureProps,
+} from "./components/shape-figures";
 /** Groups of pictures, bunched or spread, and rows of pictures with gaps and a "?" slot. */
 export {
   PictureGroup,
