@@ -931,6 +931,8 @@ export { TenFrame, tenFrameWords, type TenFrameProps } from "./components/ten-fr
 export { Rekenrek, rekenrekWords, type RekenrekProps } from "./components/rekenrek";
 export { NumberLine, type NumberLineMark, type NumberLineProps } from "./components/number-line";
 export { NumberBond, numberBondWords, type NumberBondProps } from "./components/number-bond";
+/** An array of dots, rows by columns, with a control that turns it on its side: multiplication as a rectangle. */
+export { ArrayGrid, arrayWords, type ArrayGridProps } from "./components/array-grid";
 /** Groups of pictures, bunched or spread, and rows of pictures with gaps and a "?" slot. */
 export {
   PictureGroup,
