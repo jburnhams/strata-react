@@ -164,8 +164,8 @@ function GroupStage() {
         onDelete={(ids) => setItems((all) => all.filter((i) => !ids.includes(i.id)))}
       />
       <p className="type-body-sm text-muted-foreground">
-        Press a shot to select its group; drag it, or Ctrl+arrows, to move the whole group; hold Alt to select or drag
-        just that shot.
+        Press a shot to select its group; drag it, or press Ctrl+Left or Ctrl+Right, to move the whole group; hold Alt
+        to select or drag just that shot.
       </p>
     </div>
   );
