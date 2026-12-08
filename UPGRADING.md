@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-09 (creative exercises)
+
+- `NumberBond`: `whole` is now `number | null` (`null` draws the empty box); a type that narrowed it to `number` needs no change at call sites. `ChoiceGrid`, `PlaceBoard` and the rest only gain optional props (`fitLine`, `drawings`).
+
 ## 2026-12-07 (MediaPlayer limiter at -3 dBFS)
 
 - `MediaPlayer` with `gain` or `boost`: the limiter now starts at -3 dBFS (`LIMIT_DB`), not -1, so peaks between the two are held and loud passages may sound slightly different. Nothing to change; a test asserting the old figure needs it.
