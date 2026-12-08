@@ -931,6 +931,19 @@ export { TenFrame, tenFrameWords, type TenFrameProps } from "./components/ten-fr
 export { Rekenrek, rekenrekWords, type RekenrekProps } from "./components/rekenrek";
 export { NumberLine, type NumberLineMark, type NumberLineProps } from "./components/number-line";
 export { NumberBond, numberBondWords, type NumberBondProps } from "./components/number-bond";
+/** Groups of pictures, bunched or spread, and rows of pictures with gaps and a "?" slot. */
+export {
+  PictureGroup,
+  PictureRow,
+  PictureRows,
+  groupBox,
+  groupCells,
+  type GroupCell,
+  type GroupSpread,
+  type PictureGroupProps,
+  type PictureRowProps,
+  type PictureRowsProps,
+} from "./components/picture-group";
 export { TallyMarks, tallyWords, type TallyMarksProps } from "./components/tally-marks";
 export { Picture, type PictureProps } from "./components/picture";
 export { ALIASES as PICTURE_ALIASES, pictureRef, type PictureRef, type PictureSet } from "./lib/pictures";
