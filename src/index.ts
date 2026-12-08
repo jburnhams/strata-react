@@ -961,6 +961,8 @@ export {
   type FoldMirrorProps,
   type ShapeFigureProps,
 } from "./components/shape-figures";
+/** A chart the learner builds a count at a time, as tally marks, a pictogram, a block diagram or a table. */
+export { ChartBuilder, bump, type ChartBuilderProps, type ChartCategory, type ChartKind } from "./components/chart-builder";
 /** Groups of pictures, bunched or spread, and rows of pictures with gaps and a "?" slot. */
 export {
   PictureGroup,
