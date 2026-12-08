@@ -6,6 +6,7 @@ import {
   IconButton,
   Timeline,
   TimelineZoomControls,
+  noGroupOverlap,
   noOverlap,
   useTimelineZoom,
   type TimelineChange,
@@ -115,6 +116,63 @@ export const MediaEdit: Story = {
       ),
   },
 };
+
+const edit: TimelineItem[] = [
+  { id: "s1", lane: "v1", start: 0, length: 12, label: "Beach 1", group: "beach" },
+  { id: "s2", lane: "v1", start: 12, length: 8, label: "Beach 2", group: "beach" },
+  { id: "s3", lane: "v1", start: 20, length: 6, label: "Beach 3", group: "beach" },
+  { id: "s4", lane: "v1", start: 30, length: 14, label: "Dinner", group: "dinner" },
+  { id: "s5", lane: "v1", start: 50, length: 10, label: "Lone shot" },
+  { id: "m1", lane: "a1", start: 0, length: 26, label: "Beach mix", group: "beach" },
+  { id: "m2", lane: "a1", start: 30, length: 14, label: "Dinner mix", group: "dinner" },
+];
+const editGroups = [
+  { id: "beach", label: "Beach (scene)" },
+  { id: "dinner", label: "Dinner (chapter)" },
+];
+
+/** A chapter or scene added to an edit arrives as its shots, grouped: a bar under each group's members in every lane, the group selected as one (Beach here), and one lone shot that is in none. */
+export const Grouped: Story = {
+  args: {
+    items: edit,
+    groups: editGroups,
+    selectedIds: new Set(["s1", "s2", "s3", "m1"]),
+    position: 14,
+  },
+};
+
+function GroupStage() {
+  const [items, setItems] = React.useState(edit);
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const z = useTimelineZoom({ initial: 10 });
+  return (
+    <div className="grid w-full max-w-3xl gap-2">
+      <Timeline
+        label="Edit"
+        lanes={tracks}
+        items={items}
+        groups={editGroups}
+        to={90}
+        zoom={z.zoom}
+        onZoomChange={z.setZoom}
+        selectedIds={new Set(selected)}
+        onSelect={setSelected}
+        validate={noOverlap(items)}
+        validateGroupMove={noGroupOverlap(items)}
+        onItemChange={(id, c) => setItems((all) => all.map((i) => (i.id === id ? { ...i, ...c } : i)))}
+        onGroupMove={(g, by) => setItems((all) => all.map((i) => (i.group === g ? { ...i, start: i.start + by } : i)))}
+        onDelete={(ids) => setItems((all) => all.filter((i) => !ids.includes(i.id)))}
+      />
+      <p className="type-body-sm text-muted-foreground">
+        Press a shot to select its group; drag it, or press Ctrl+Left or Ctrl+Right, to move the whole group; hold Alt
+        to select or drag just that shot.
+      </p>
+    </div>
+  );
+}
+
+/** Live groups: the real rules. A group that would land on another item shows its reason and is not moved. Skipped by the visual suite. */
+export const LiveGroups: Story = { tags: ["no-visual"], render: () => <GroupStage /> };
 
 /** Zoomed in, the ruler steps down to seconds and tenths; the items keep their positions. */
 export const ZoomedIn: Story = { args: { zoom: 60, position: 4.5 } };

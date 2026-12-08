@@ -67,6 +67,8 @@ export type TimelineItem = {
   length: number;
   /** The item's name, in the item and for a screen reader. */
   label: string;
+  /** The id of the group this item belongs to (see `TimelineProps.groups`). Items of a group select, move and delete together. */
+  group?: string;
   /** What kind of thing it is (video, audio, booking). Shown as a word and a colour stripe, never colour alone. Its colour is `kindColours[kind]`, else the chart palette in order of appearance. */
   kind?: string;
 };
@@ -77,6 +79,9 @@ export type TimelineLane = {
   /** The app's controls for the lane (mute, lock, delete). Drawn in the lane's header, at the left. */
   header?: React.ReactNode;
 };
+
+/** A set of items that act as one (a chapter or scene added to an edit as its shots; a bar of a project). Named by the app, which also holds the membership (`TimelineItem.group`). */
+export type TimelineGroup = { id: string; label: string };
 
 export type TimelineMarker = { id: string; time: number; label: string };
 
@@ -134,7 +139,16 @@ export type TimelineProps = {
   /** A reason a drop cannot be made, in the product's words, or `null`. Called while a drag is over a lane, so keep it cheap. */
   validateDrop?: (next: TimelineChange) => string | null;
   /** Draws an item's content (a strip of thumbnails, a waveform). Default: the label and kind. */
-  renderItem?: (item: TimelineItem, state: { selected: boolean; width: number }) => React.ReactNode;
+  renderItem?: (
+    item: TimelineItem,
+    state: { selected: boolean; width: number; group?: TimelineGroup },
+  ) => React.ReactNode;
+  /** The groups items belong to (`TimelineItem.group`). Pressing any member selects the whole group (Alt selects just the one); a group is drawn as a bar under its members in each lane, and its name is in each member's accessible name and given to `renderItem`. */
+  groups?: readonly TimelineGroup[];
+  /** A whole group was moved by `by` time units (a drag of any member, or Ctrl+Left/Right on one; Alt-drag moves just the member through `onItemChange`). Not called for a move `validateGroupMove` refused. Without it a grouped item moves alone. */
+  onGroupMove?: (groupId: string, by: number) => void;
+  /** A reason a group cannot move by `by`, in the product's words, or `null`. Called while dragging; see `noGroupOverlap`. */
+  validateGroupMove?: (groupId: string, by: number) => string | null;
   /** A time as words ("0:14", "13:30"). Default `m:ss`, with tenths on the ruler when zoomed far in. Also labels the ruler when given, so a schedule in hours reads as clock times. */
   formatTime?: (time: number) => string;
   /** Shown instead of the lanes' area when there are no lanes. */
@@ -156,6 +170,8 @@ type Drag = {
   reason: string | null;
   guide: number | null;
   moved: boolean;
+  /** Set when the drag moves a whole group: the time shift so far. */
+  group?: { id: string; by: number };
 };
 
 /** Zoom state for a timeline: `zoomIn`, `zoomOut`, and `fit` to a viewport width. Pass `zoom` and `setZoom` as the timeline's `zoom` and `onZoomChange`. */
@@ -206,7 +222,25 @@ export function noOverlap(items: readonly TimelineItem[]): (id: string, next: Ti
   };
 }
 
-/** Items placed on a zoomable time axis in lanes, with a current-time rule and markers. Reports every move, trim, selection and time change; the app applies them. Keyboard-complete, and only the items near the view are rendered. */
+/** A rule that refuses a group move that would put any member over an item outside the group (or over another member), for `validateGroupMove`. Members keep their spacing, so only a member against a non-member can newly collide. */
+export function noGroupOverlap(items: readonly TimelineItem[]): (groupId: string, by: number) => string | null {
+  return (groupId, by) => {
+    const members = items.filter((i) => i.group === groupId);
+    for (const m of members) {
+      const other = items.find(
+        (i) =>
+          i.group !== groupId &&
+          i.lane === m.lane &&
+          i.start < m.start + by + m.length - 1e-9 &&
+          m.start + by < i.start + i.length - 1e-9,
+      );
+      if (other) return `${m.label} would overlap ${other.label}.`;
+    }
+    return null;
+  };
+}
+
+/** Items placed on a zoomable time axis in lanes, optionally grouped (a group selects, moves and deletes as one), with a current-time rule and markers. Reports every move, trim, selection and time change; the app applies them. Keyboard-complete, and only the items near the view are rendered. */
 export function Timeline({
   label,
   lanes,
@@ -236,6 +270,9 @@ export function Timeline({
   onDrop,
   validateDrop,
   formatTime = defaultFormat,
+  groups,
+  onGroupMove,
+  validateGroupMove,
   empty,
   className,
 }: TimelineProps) {
@@ -308,6 +345,22 @@ export function Timeline({
     return byLane;
   }, [lanes, items]);
 
+  // Each group's extent in each lane, built when the items change (not per render, and not per group per lane).
+  const extents = React.useMemo(() => {
+    const byLane = new Map<string, Map<string, { a: number; b: number; ids: string[] }>>();
+    for (const i of items) {
+      if (i.group === undefined) continue;
+      const lane = byLane.get(i.lane) ?? new Map();
+      const e = lane.get(i.group) ?? { a: i.start, b: i.start + i.length, ids: [] };
+      e.a = Math.min(e.a, i.start);
+      e.b = Math.max(e.b, i.start + i.length);
+      e.ids.push(i.id);
+      lane.set(i.group, e);
+      byLane.set(i.lane, lane);
+    }
+    return byLane;
+  }, [items]);
+
   const snapTimes = React.useMemo(() => {
     const pts = [...snapPoints, ...markers.map((m) => m.time)];
     if (position !== undefined) pts.push(position);
@@ -335,9 +388,33 @@ export function Timeline({
     return null;
   };
 
-  const select = (id: string, add: boolean) => {
-    const next = add ? (selected.has(id) ? [...selected].filter((s) => s !== id) : [...selected, id]) : [id];
-    onSelect?.(next);
+  const groupOf = (i: TimelineItem) => (i.group !== undefined ? groups?.find((g) => g.id === i.group) : undefined);
+  const membersOf = (groupId: string) => items.filter((i) => i.group === groupId).map((i) => i.id);
+  /** Select an item, or its whole group (unless `single`: Alt). `add` toggles instead of replacing. */
+  const select = (id: string, add: boolean, single = false) => {
+    const item = items.find((i) => i.id === id);
+    const ids = item && groupOf(item) && !single ? membersOf(item.group as string) : [id];
+    const all = ids.every((i) => selected.has(i));
+    const kept = [...selected].filter((s) => !ids.includes(s));
+    onSelect?.(add ? (all ? kept : [...kept, ...ids]) : ids);
+  };
+  /** Move the whole group of `item` by `by` (clamped to the axis), refused with the app's reason. */
+  const moveGroup = (item: TimelineItem, by: number): string | null => {
+    const g = groupOf(item);
+    if (!g) return null;
+    const mem = items.filter((i) => i.group === g.id);
+    const lo = Math.min(...mem.map((i) => i.start));
+    const hi = Math.max(...mem.map((i) => i.start + i.length));
+    const shift = tidy(clamp(by, from - lo, to - hi));
+    const reason = validateGroupMove?.(g.id, shift) ?? null;
+    if (reason) {
+      setSaid(reason);
+      return reason;
+    }
+    refocus.current = item.id;
+    onGroupMove?.(g.id, shift);
+    setSaid(`${g.label} moved to ${formatTime(lo + shift)}.`);
+    return null;
   };
 
   // --- keyboard on an item -------------------------------------------------------------------
@@ -359,6 +436,11 @@ export function Timeline({
 
   const onItemKeyDown = (e: React.KeyboardEvent, item: TimelineItem) => {
     const k = e.key;
+    // A key during a pointer drag ends the drag without applying it: the keys change the coordinates the preview is measured from.
+    if (dragRef.current) {
+      dragRef.current = null;
+      setDrag(null);
+    }
     const big = e.shiftKey ? 10 : 1;
     const lane = sorted.get(item.lane) ?? [];
     const idx = lane.findIndex((i) => i.id === item.id);
@@ -370,6 +452,10 @@ export function Timeline({
       if (k === "ArrowLeft" || k === "ArrowRight") {
         handled();
         const dir = k === "ArrowLeft" ? -1 : 1;
+        if (onGroupMove && groupOf(item)) {
+          moveGroup(item, dir * step * big);
+          return;
+        }
         commit(item, {
           start: clamp(tidy(item.start + dir * step * big), from, to - item.length),
           length: item.length,
@@ -432,7 +518,7 @@ export function Timeline({
       case "Enter":
       case " ":
         handled();
-        select(item.id, e.shiftKey || e.ctrlKey || e.metaKey);
+        select(item.id, e.shiftKey || e.ctrlKey || e.metaKey, e.altKey);
         break;
       case "Delete":
       case "Backspace":
@@ -490,6 +576,7 @@ export function Timeline({
 
   // --- pointer: move and trim ----------------------------------------------------------------
   const begin = (e: React.PointerEvent, item: TimelineItem, mode: Drag["mode"]) => {
+    const asGroup = mode === "move" && onGroupMove && groupOf(item) && !e.altKey;
     if (e.button !== 0) return;
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -502,6 +589,7 @@ export function Timeline({
       reason: null,
       guide: null,
       moved: false,
+      group: asGroup ? { id: item.group as string, by: 0 } : undefined,
     };
     dragRef.current = d;
     setDrag(d);
@@ -530,6 +618,38 @@ export function Timeline({
       if (s) guide = s.point;
       return s ? s.time : t;
     };
+    if (d.group) {
+      const mem = items.filter((i) => i.group === d.group?.id);
+      const gLo = Math.min(...mem.map((i) => i.start));
+      const gHi = Math.max(...mem.map((i) => i.start + i.length));
+      const ids = new Set(mem.map((i) => i.id));
+      const gEdges = [
+        ...snapTimes,
+        ...items.filter((i) => !ids.has(i.id)).flatMap((i) => [i.start, i.start + i.length]),
+      ];
+      // Snap the group's own ends, as an item's are.
+      const a = snap ? snapTo(gLo + dt, gEdges, zoom) : null;
+      const b = snap ? snapTo(gHi + dt, gEdges, zoom) : null;
+      let by = dt;
+      let gGuide: number | null = null;
+      if (a && (!b || Math.abs(a.time - gLo - dt) <= Math.abs(b.time - gHi - dt)))
+        [by, gGuide] = [a.time - gLo, a.point];
+      else if (b) [by, gGuide] = [b.time - gHi, b.point];
+      by = tidy(clamp(by, from - gLo, to - gHi));
+      const moved = d.moved || Math.abs(dx) >= DRAG_THRESHOLD;
+      const reason = moved ? (validateGroupMove?.(d.group.id, by) ?? null) : null;
+      const updated: Drag = {
+        ...d,
+        next: { start: o.start + by, length: o.length, lane: o.lane },
+        guide: gGuide,
+        moved,
+        reason,
+        group: { id: d.group.id, by },
+      };
+      dragRef.current = updated;
+      setDrag(updated);
+      return;
+    }
     if (d.mode === "move") {
       const m = snapMove(o.start + dt, o.length, o.id);
       const start = m.start;
@@ -558,10 +678,11 @@ export function Timeline({
     if (!d) return;
     (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
     if (!d.moved) {
-      if (d.mode === "move") select(d.id, e.shiftKey || e.ctrlKey || e.metaKey);
+      if (d.mode === "move") select(d.id, e.shiftKey || e.ctrlKey || e.metaKey, e.altKey);
       return;
     }
     if (d.reason) setSaid(d.reason);
+    else if (d.group) moveGroup(d.origin, d.group.by);
     else commit(d.origin, d.next);
   };
 
@@ -657,11 +778,20 @@ export function Timeline({
   // Only items near the view are drawn, and always the focused one so focus is never lost.
   const lo = view.left - view.width;
   const hi = view.left + 2 * view.width;
-  const visible = (i: TimelineItem) =>
-    i.id === focusId || i.id === rovingId || (x(i.start + i.length) >= lo && x(i.start) <= hi);
+  // A group being dragged shows its members where they would land, so visibility is judged there too.
+  const shiftOf = (i: TimelineItem) => (drag?.moved && drag.group && i.group === drag.group.id ? drag.group.by : 0);
+  const visible = (i: TimelineItem) => {
+    const at = i.start + shiftOf(i);
+    return (
+      i.id === focusId ||
+      i.id === rovingId ||
+      (x(at + i.length) >= lo && x(at) <= hi) ||
+      (x(i.start + i.length) >= lo && x(i.start) <= hi)
+    );
+  };
 
   const itemLabel = (i: TimelineItem) =>
-    `${i.label}, ${formatTime(i.start)} to ${formatTime(i.start + i.length)}, ${laneLabel(i.lane)}`;
+    `${i.label}, ${formatTime(i.start)} to ${formatTime(i.start + i.length)}, ${laneLabel(i.lane)}${groupOf(i) ? `, group ${groupOf(i)?.label}` : ""}`;
 
   return (
     <div
@@ -765,11 +895,40 @@ export function Timeline({
                     style={{ left: x(hover.next.start), width: Math.max(hover.next.length * zoom, 4) }}
                   />
                 )}
+                {(groups ?? []).map((g) => {
+                  // One bar under a group's members in this lane (the strip below the items), as long as they are, so a group reads as one thing. Only bars near the view are drawn.
+                  const e = extents.get(l.id)?.get(g.id);
+                  if (!e) return null;
+                  const by = drag?.moved && drag.group?.id === g.id ? drag.group.by : 0;
+                  const a = e.a + by;
+                  const b = e.b + by;
+                  if (x(b) < lo || x(a) > hi) return null;
+                  const on = e.ids.every((id) => selected.has(id));
+                  return (
+                    <span
+                      key={g.id}
+                      aria-hidden
+                      data-group={g.id}
+                      title={g.label}
+                      className={cn(
+                        "pointer-events-none absolute bottom-0 h-1 rounded-pill",
+                        on ? "bg-primary" : "bg-muted-foreground",
+                      )}
+                      style={{ left: x(a), width: Math.max((b - a) * zoom, 4) }}
+                    />
+                  );
+                })}
                 {(sorted.get(l.id) ?? []).filter(visible).map((item) => {
                   const live = drag?.id === item.id && drag.moved ? drag : null;
+                  // The other members of a group being dragged follow it, in their own lanes.
+                  const follows = drag?.moved && drag.group && item.group === drag.group.id && !live;
                   // Stays mounted in its own lane while dragged (it holds the pointer capture) and is
                   // shifted by whole lanes to show where it would land.
-                  const shown = live ? live.next : item;
+                  const shown = live
+                    ? live.next
+                    : follows
+                      ? { ...item, start: item.start + (drag?.group?.by ?? 0) }
+                      : item;
                   const laneShift = live ? (laneIndex.get(live.next.lane) ?? 0) - (laneIndex.get(item.lane) ?? 0) : 0;
                   const isSel = selected.has(item.id);
                   const px = x(shown.start);
@@ -790,7 +949,7 @@ export function Timeline({
                       className={cn(
                         "absolute top-1 bottom-1 min-w-1 cursor-grab touch-none overflow-hidden rounded-control border border-input border-t-4 bg-background px-1.5 type-caption select-none",
                         isSel && "bg-muted font-medium outline-2 outline-offset-1 outline-primary",
-                        live?.reason && "border-dashed border-danger bg-danger-subtle",
+                        (live ?? (follows ? drag : null))?.reason && "border-dashed border-danger bg-danger-subtle",
                       )}
                       style={{
                         left: px,
@@ -799,11 +958,11 @@ export function Timeline({
                           ? (kindColours?.[item.kind] ?? kindColour(item.kind, items))
                           : undefined,
                         transform: laneShift ? `translateY(calc(var(--lane-h) * ${laneShift}))` : undefined,
-                        zIndex: live ? 10 : undefined,
+                        zIndex: live ? 10 : follows ? 9 : undefined,
                       }}
                     >
                       {renderItem ? (
-                        renderItem(item, { selected: isSel, width: w })
+                        renderItem(item, { selected: isSel, width: w, group: groupOf(item) })
                       ) : (
                         <DefaultItem item={item} width={w} />
                       )}
