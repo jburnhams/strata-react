@@ -13,7 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-09 (creative exercises)
 
-- `CycleWheel` shows right, wrong and held words under its cards; `Hotspots` has default `marks` words (an app that tested for no word on a region now finds one in its name); `foldMatches`, `foldMisses` and `FoldMirror` throw `RangeError` for a one-row (across) or one-column (down the middle) shape.
+- `CycleWheel` shows right, wrong and held words under its cards; `Hotspots` has default `marks` words (an app that tested for no word on a region now finds one in its name); `foldMatches`, `foldMisses` and `FoldMirror` throw `RangeError` for a one-row (across) or one-column (down the middle) shape. `ProgramTray` always renders a (usually empty) `role="status"` line, so a test that expects one status may find two. Dial readings and marks go through the locale's number format (marks to six places, readings to three, no thousands separator); review text assertions on them. Baselines to review: any story of `CycleWheel` with a checked or held card is 16px taller (the words under the cards), and `Hotspots` regions with a state now show a default word.
 
 - `NumberBond`: `whole` is now `number | null` (`null` draws the empty box); a type that narrowed it to `number` needs no change at call sites. `ChoiceGrid`, `PlaceBoard` and the rest only gain optional props (`fitLine`, `drawings`).
 

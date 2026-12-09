@@ -51,7 +51,7 @@ export type CycleWheelProps<P> = {
   className?: string;
 };
 
-/** The state in a word under a card, so a ring or a tint is never the only sign (the name carries it for a screen reader). */
+/** The state in a word under a card (pile rows are spaced to clear it; on a ring of more than about eight slots a long word can reach a neighbour, so keep `marks` short there), so a ring or a tint is never the only sign (the name carries it for a screen reader). */
 function StateWord({ children }: { children: React.ReactNode }) {
   return (
     <span
@@ -180,7 +180,7 @@ export function CycleWheel<P>({
           );
         })}
       </div>
-      <div role="group" aria-label={pileLabel} className="flex min-h-14 flex-wrap justify-center gap-2">
+      <div role="group" aria-label={pileLabel} className="flex min-h-14 flex-wrap justify-center gap-x-2 gap-y-6">
         {pile.map((p) => {
           const k = pieceKey(p);
           return (

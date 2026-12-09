@@ -108,6 +108,7 @@ export function ProgramTray({
     if (top === undefined) return "";
     if (typeof top === "string") return `Running step ${active[0] + 1}, ${NAME[top].toLowerCase()}`;
     const inner = active[1] === undefined ? undefined : top.body[active[1]];
+    if (active[1] !== undefined && inner === undefined) return ""; // an inner step that is gone: nothing is lit
     return inner === undefined
       ? `Running step ${active[0] + 1}, repeat ${top.repeat} times`
       : `Running step ${active[0] + 1}.${(active[1] ?? 0) + 1}, ${NAME[inner].toLowerCase()}`;

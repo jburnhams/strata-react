@@ -130,3 +130,16 @@ describe("scale margins and numbers", () => {
     expect(capacityWords(2500)).toBe("2.5 litres");
   });
 });
+
+describe("fine marks", () => {
+  it("keeps 0.0005 and 0.001 as different labels", () => {
+    const { container } = renderWithStrata(<ScaleDial value={0} min={0} max={0.002} step={0.0005} labelEvery={1} />);
+    expect([...container.querySelectorAll("text")].map((t) => t.textContent)).toEqual([
+      "0",
+      "0.0005",
+      "0.001",
+      "0.0015",
+      "0.002",
+    ]);
+  });
+});

@@ -204,3 +204,10 @@ describe("running announcement", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Running step 1, repeat 2 times");
   });
 });
+
+describe("a lit step that is gone", () => {
+  it("says nothing when the inner step no longer exists", () => {
+    renderWithStrata(<Tray start={[{ repeat: 2, body: [] }]} active={[0, 0]} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});

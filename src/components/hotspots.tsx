@@ -118,7 +118,8 @@ export function Hotspots({
     validate(r);
   }
   if (!(aspect > 0)) throw new RangeError("aspect must be above 0");
-  const marks = { ...DEFAULT_MARKS, ...given };
+  // An entry left undefined keeps its default, so `{ wrong: undefined }` never drops the word from a name.
+  const marks = { ...DEFAULT_MARKS, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) };
   const over = regions.some((r) => state(r.id) === "right" || state(r.id) === "answer");
   return (
     <div

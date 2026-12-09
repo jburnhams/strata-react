@@ -61,6 +61,8 @@ const share = (c: Common, v: number) => (v - c.min) / (c.max - c.min);
 // Up to three places so 0.25 kg is not shown as 0.3, in the app's locale like every other number (`format.locale`),
 // with no thousands separator: a mark reads 1000 on the scale, as it is printed on one.
 const numbers = new Intl.NumberFormat(format.locale, { maximumFractionDigits: 3, useGrouping: false });
+// Mark labels keep the six places `marks` rounds to, so 0.0005 and 0.001 stay two different labels.
+const markNumbers = new Intl.NumberFormat(format.locale, { maximumFractionDigits: 6, useGrouping: false });
 const say = (n: number) => numbers.format(Math.round(n * 1000) / 1000);
 
 /** A reading in words: "23 degrees Celsius", "1 degree Celsius". */
@@ -152,7 +154,7 @@ export function Thermometer(props: ThermometerProps) {
             />
             {m.labelled && (
               <text x={28} y={yOf(props, m.value) + 4} textAnchor="end" fontSize={11} className="fill-foreground">
-                {say(m.value)}
+                {markNumbers.format(m.value)}
               </text>
             )}
           </g>
@@ -194,7 +196,7 @@ export function MeasuringJug(props: MeasuringJugProps) {
             />
             {m.labelled && (
               <text x={46} y={yOf(props, m.value) + 4} textAnchor="end" fontSize={11} className="fill-foreground">
-                {say(m.value)}
+                {markNumbers.format(m.value)}
               </text>
             )}
           </g>
@@ -240,7 +242,7 @@ export function ScaleDial(props: ScaleDialProps) {
               <line x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-foreground" strokeWidth={m.labelled ? 2 : 1} />
               {m.labelled && (
                 <text x={tx} y={ty + 4} textAnchor="middle" fontSize={11} className="fill-foreground">
-                  {say(m.value)}
+                  {markNumbers.format(m.value)}
                 </text>
               )}
             </g>
