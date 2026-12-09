@@ -1,3 +1,4 @@
+import { Flag, Square, Triangle, X } from "lucide-react";
 import { cn } from "../lib/utils";
 
 // A character on a grid with a goal, walls and pits: the board a child's program runs on (issue #499), and, with a key
@@ -195,10 +196,18 @@ export function GridWorld({
       </div>
       {showKey && (
         <ul aria-label="Key" className="type-caption flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground" data-key>
-          <li>▲ the robot</li>
-          <li>⚑ the goal</li>
-          <li>■ a wall</li>
-          <li>✕ a pit</li>
+          <li className="flex items-center gap-1">
+            <Triangle aria-hidden className="size-3" /> the robot
+          </li>
+          <li className="flex items-center gap-1">
+            <Flag aria-hidden className="size-3" /> the goal
+          </li>
+          <li className="flex items-center gap-1">
+            <Square aria-hidden className="size-3" /> a wall
+          </li>
+          <li className="flex items-center gap-1">
+            <X aria-hidden className="size-3" /> a pit
+          </li>
         </ul>
       )}
     </div>
