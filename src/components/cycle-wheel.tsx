@@ -142,7 +142,7 @@ export function CycleWheel<P>({
                 }
               }}
               aria-label={
-                p
+                p !== undefined
                   ? `${pieceLabel(p)}, ${st === "open" ? slotName(i) : (marks as Record<string, string>)[st]!.toLowerCase()}. Take it back`
                   : heldPiece
                     ? `Put ${pieceLabel(heldPiece)} in ${slotName(i)}`
@@ -154,13 +154,13 @@ export function CycleWheel<P>({
               className={cn(
                 card,
                 "absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer outline-offset-2 press",
-                p ? "border-primary bg-card" : "border-dashed border-border bg-surface-sunken",
+                p !== undefined ? "border-primary bg-card" : "border-dashed border-border bg-surface-sunken",
                 st === "right" && "border-success bg-success-subtle",
                 st === "wrong" && "border-border bg-muted",
                 held !== null && p === undefined && "border-info",
               )}
             >
-              <span aria-hidden>{p ? renderPiece(p) : null}</span>
+              <span aria-hidden>{p !== undefined ? renderPiece(p) : null}</span>
             </AriaButton>
           );
         })}

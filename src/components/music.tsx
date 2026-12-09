@@ -94,7 +94,7 @@ export function StepSequencer({
               aria-label={`${row.label}, beat ${s + 1}, ${steps[r]![s] ? "on" : "off"}`}
               data-active={active === s ? "" : undefined}
               className={cn(
-                "transition-state press h-10 min-w-10 flex-1 rounded-control border border-border bg-surface",
+                "transition-state press h-(--control-h) min-w-10 flex-1 rounded-control border border-border bg-surface",
                 s % 4 === 0 && "border-l-2 border-l-foreground",
                 "selected:bg-primary selected:text-primary-foreground",
                 active === s && "ring-2 ring-info",
@@ -304,7 +304,7 @@ export function PitchLadder({
             <AriaButton
               isDisabled={locked}
               onPress={() => onPick(t.key)}
-              aria-label={`Pick ${name.toLowerCase()}, ${pitchWords(t.frequency)}, ${loudWords(t.volume)} and ${durationWords(t.ms, longest)}`}
+              aria-label={`Pick ${name.toLowerCase()}, ${pitchWords(t.frequency)}, ${loudWords(t.volume)} and ${durationWords(t.ms, longest)}${st === "open" ? "" : `: ${marks[st]}`}`}
               className={cn(
                 "transition-state press rounded-control border px-4 py-2",
                 st === "picked" && "border-info bg-info-subtle",

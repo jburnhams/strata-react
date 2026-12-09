@@ -55,6 +55,7 @@ export function Experiment({
   className,
 }: ExperimentProps) {
   if (ran && prediction === null) throw new RangeError("An experiment cannot have run without a prediction");
+  if (ran && outcome === undefined) throw new RangeError("a finished experiment needs its outcome");
   const right = ran && prediction === outcome;
   return (
     <section aria-label={label} className={cn("flex flex-col gap-3", className)}>

@@ -195,3 +195,23 @@ describe("review fixes", () => {
     expect(screen.getByRole("button", { name: "Empty, slot 1 of 3" })).toBeDisabled();
   });
 });
+
+describe("numeric keys", () => {
+  it("treats a card at 0 as placed", () => {
+    renderWithStrata(
+      <CycleWheel
+        label="w"
+        pieces={[0, 1]}
+        pieceKey={String}
+        pieceLabel={(n) => `card ${n}`}
+        renderPiece={(n) => `#${n}`}
+        slots={3}
+        placement={{ "0": 0 }}
+        onMove={() => {}}
+        marks={marks}
+        pileLabel="Pile"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "card 0, slot 1 of 3. Take it back" })).toBeInTheDocument();
+  });
+});

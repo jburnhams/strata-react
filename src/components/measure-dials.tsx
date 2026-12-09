@@ -35,11 +35,14 @@ type Common = {
   className?: string;
 };
 
+const MAX_MARKS = 500;
+
 function check(c: Common): void {
   if (!(c.max > c.min) || !(c.step > 0) || !(c.step <= c.max - c.min))
     throw new RangeError("a scale needs min below max and a step that fits in it");
   if (!(c.value >= c.min && c.value <= c.max))
     throw new RangeError(`the reading must be from ${c.min} to ${c.max}, not ${c.value}`);
+  if ((c.max - c.min) / c.step > MAX_MARKS) throw new RangeError(`a scale may have at most ${MAX_MARKS} marks`);
   if (c.labelEvery !== undefined && (!Number.isInteger(c.labelEvery) || c.labelEvery < 1))
     throw new RangeError("labelEvery must be a whole number of 1 or more");
 }
@@ -68,7 +71,9 @@ export function capacityWords(ml: number): string {
 }
 /** A reading in words: "2.5 kilograms", "500 grams" (under a kilogram, in grams). */
 export function massWords(kg: number): string {
-  return kg < 1 && kg > 0 ? `${say(kg * 1000)} grams` : `${say(kg)} ${kg === 1 ? "kilogram" : "kilograms"}`;
+  return kg < 1 && kg > 0
+    ? `${say(kg * 1000)} ${Math.round(kg * 1000 * 1000) / 1000 === 1 ? "gram" : "grams"}`
+    : `${say(kg)} ${kg === 1 ? "kilogram" : "kilograms"}`;
 }
 
 // A vertical set control laid over a picture, so the liquid's height is what the learner moves.

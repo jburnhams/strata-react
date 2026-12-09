@@ -127,9 +127,9 @@ describe("PitchLadder", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Pick sound 2, high, quiet and long" }));
     expect(onPick).toHaveBeenCalledWith("b");
-    expect(screen.getByRole("button", { name: "Pick sound 1, low, loud and medium length" })).toHaveTextContent(
-      "Not this one",
-    );
+    expect(
+      screen.getByRole("button", { name: "Pick sound 1, low, loud and medium length: Not this one" }),
+    ).toHaveTextContent("Not this one");
     await userEvent.click(screen.getByRole("button", { name: "Hear sound 1" }));
   });
   it("is locked when asked and needs two sounds", () => {

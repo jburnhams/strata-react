@@ -107,3 +107,11 @@ describe("ScaleDial", () => {
     expect(screen.getByRole("slider", { name: "1.5 kilograms" })).toBeInTheDocument();
   });
 });
+
+describe("review fixes", () => {
+  it("says one gram in the singular and refuses a scale with too many marks", () => {
+    expect(massWords(0.001)).toBe("1 gram");
+    expect(massWords(0.5)).toBe("500 grams");
+    expect(() => renderWithStrata(<Thermometer value={0} min={0} max={1000} step={0.001} />)).toThrow(RangeError);
+  });
+});

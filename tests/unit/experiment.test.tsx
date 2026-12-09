@@ -98,3 +98,23 @@ describe("ColourMixer", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Red and Blue: No new colour");
   });
 });
+
+describe("review fixes", () => {
+  it("needs an outcome once it has run", () => {
+    expect(() =>
+      renderWithStrata(
+        <Experiment
+          label="x"
+          question="q"
+          options={[{ key: "a", label: "A" }]}
+          prediction="a"
+          onPredict={() => {}}
+          onRun={() => {}}
+          ran
+          words={words}
+          scene={() => null}
+        />,
+      ),
+    ).toThrow(RangeError);
+  });
+});

@@ -101,7 +101,9 @@ export function StampGrid({
     const t = size(target);
     if (t.rows !== rows || t.columns !== columns) throw new RangeError("the target must be the same size as the grid");
   }
-  const [chosen, setChosen] = React.useState<string>(stamps[0]?.id ?? ERASER);
+  const [picked, setChosen] = React.useState<string>(stamps[0]?.id ?? ERASER);
+  // A stamp the app has since removed is not kept: fall back to the first one that is there.
+  const chosen = picked === ERASER || stamps.some((s) => s.id === picked) ? picked : (stamps[0]?.id ?? ERASER);
   const stampOf = (id: string | null) => stamps.find((s) => s.id === id);
   const cols = { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` };
   const cellName = (r: number, c: number) =>
