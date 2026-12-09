@@ -2,7 +2,7 @@ import * as React from "react";
 import { VisuallyHidden, mergeProps, useDrop, useFocusRing, useSlider, useSliderThumb } from "react-aria";
 import type { DropItem } from "react-aria-components";
 import { useSliderState } from "react-stately";
-import { Ban, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import { Ban, ChevronDown, ChevronRight, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { clamp, snapTo, tickLabel, tickStep, ticksBetween, tidy } from "../lib/timeline";
 import { cn } from "../lib/utils";
 import { IconButton } from "./button";
@@ -76,8 +76,10 @@ export type TimelineItem = {
 export type TimelineLane = {
   id: string;
   label: string;
-  /** The app's controls for the lane (mute, lock, delete). Drawn in the lane's header, at the left. */
+  /** The app's controls for the lane (mute, lock, delete; `TrackHeader` is the usual set). Drawn in the lane's header, at the left. */
   header?: React.ReactNode;
+  /** The id of the lane this one is a child of (a clip's audio stems under its track). A child is drawn indented under its parent, which gets a fold button; folded, the child's lanes and the items in them are not drawn, though they still belong to their groups. The parent comes first in `lanes`. */
+  parent?: string;
 };
 
 /** A set of items that act as one (a chapter or scene added to an edit as its shots; a bar of a project). Named by the app, which also holds the membership (`TimelineItem.group`). */
@@ -143,6 +145,10 @@ export type TimelineProps = {
     item: TimelineItem,
     state: { selected: boolean; width: number; group?: TimelineGroup },
   ) => React.ReactNode;
+  /** Ids of the lanes whose child lanes are folded away (see `TimelineLane.parent`). Controlled with `onFoldChange`; without it the timeline keeps its own, all unfolded. */
+  folded?: ReadonlySet<string>;
+  /** A parent lane's fold button was pressed: `folded` is what it is now. */
+  onFoldChange?: (laneId: string, folded: boolean) => void;
   /** The groups items belong to (`TimelineItem.group`). Pressing any member selects the whole group (Alt selects just the one); a group is drawn as a bar under its members in each lane, and its name is in each member's accessible name and given to `renderItem`. */
   groups?: readonly TimelineGroup[];
   /** A whole group was moved by `by` time units (a drag of any member, or Ctrl+Left/Right on one; Alt-drag moves just the member through `onItemChange`). Not called for a move `validateGroupMove` refused. Without it a grouped item moves alone. */
@@ -243,7 +249,7 @@ export function noGroupOverlap(items: readonly TimelineItem[]): (groupId: string
 /** Items placed on a zoomable time axis in lanes, optionally grouped (a group selects, moves and deletes as one), with a current-time rule and markers. Reports every move, trim, selection and time change; the app applies them. Keyboard-complete, and only the items near the view are rendered. */
 export function Timeline({
   label,
-  lanes,
+  lanes: allLanes,
   items,
   from = 0,
   to,
@@ -271,6 +277,8 @@ export function Timeline({
   validateDrop,
   formatTime = defaultFormat,
   groups,
+  folded: foldedProp,
+  onFoldChange,
   onGroupMove,
   validateGroupMove,
   empty,
@@ -291,6 +299,42 @@ export function Timeline({
   } | null>(null);
   const refocus = React.useRef<string | null>(null);
   const selected = selectedIds ?? new Set<string>();
+  // Folding: a lane with child lanes (`parent`) folds them away. Only the lanes that are showing are drawn and walked by the
+  // keyboard, so a folded lane's items cannot take focus unseen; they stay in `items`, so a group still moves whole.
+  const [ownFolded, setOwnFolded] = React.useState<ReadonlySet<string>>(new Set());
+  const folded = foldedProp ?? ownFolded;
+  const lanes = React.useMemo(() => {
+    const byId = new Map(allLanes.map((l, i) => [l.id, { l, i }]));
+    for (const [id, { l, i }] of byId) {
+      if (l.parent === undefined) continue;
+      const at = byId.get(l.parent)?.i;
+      if (at === undefined || at >= i)
+        throw new RangeError(`lane ${id}: its parent ${l.parent} must be an earlier lane`);
+    }
+    const hidden = (l: TimelineLane): boolean => {
+      for (let p = l.parent; p !== undefined; p = byId.get(p)?.l.parent) if (folded.has(p)) return true;
+      return false;
+    };
+    return allLanes.filter((l) => !hidden(l));
+  }, [allLanes, folded]);
+  const parents = React.useMemo(
+    () => new Set(allLanes.flatMap((l) => (l.parent === undefined ? [] : [l.parent]))),
+    [allLanes],
+  );
+  const depthOf = (l: TimelineLane) => {
+    let d = 0;
+    for (let p = l.parent; p !== undefined; p = allLanes.find((x) => x.id === p)?.parent) d++;
+    return d;
+  };
+  const fold = (l: TimelineLane) => {
+    const now = !folded.has(l.id);
+    const next = new Set(folded);
+    if (now) next.add(l.id);
+    else next.delete(l.id);
+    if (foldedProp === undefined) setOwnFolded(next);
+    onFoldChange?.(l.id, now);
+    setSaid(`${l.label} ${now ? "folded" : "unfolded"}`);
+  };
   const laneIndex = React.useMemo(() => new Map(lanes.map((l, i) => [l.id, i])), [lanes]);
   const laneLabel = (id: string) => lanes.find((l) => l.id === id)?.label ?? id;
   const width = Math.max((to - from) * zoom, 1);
@@ -772,9 +816,9 @@ export function Timeline({
   }, [onZoomChange, zoom]);
 
   const rovingId =
-    focusId && items.some((i) => i.id === focusId)
+    focusId && items.some((i) => i.id === focusId && laneIndex.has(i.lane))
       ? focusId
-      : (sorted.get(lanes[0]?.id ?? "")?.[0]?.id ?? items[0]?.id ?? null);
+      : (sorted.get(lanes[0]?.id ?? "")?.[0]?.id ?? items.find((i) => laneIndex.has(i.lane))?.id ?? null);
   // Only items near the view are drawn, and always the focused one so focus is never lost.
   const lo = view.left - view.width;
   const hi = view.left + 2 * view.width;
@@ -809,6 +853,25 @@ export function Timeline({
           <div className="h-8 border-b border-border" aria-hidden />
           {lanes.map((l) => (
             <div key={l.id} className="flex h-(--lane-h) items-center gap-1 border-b border-border px-2 type-label">
+              {/* Labels line up under the parents' labels: a child steps in by its depth, a lane with no fold button of its own leaves the room one takes. */}
+              {(depthOf(l) > 0 || (parents.size > 0 && !parents.has(l.id))) && (
+                <span
+                  aria-hidden
+                  className="shrink-0"
+                  style={{
+                    width: `calc(${depthOf(l)} * 1rem + ${parents.size > 0 && !parents.has(l.id) ? `var(--control-h-sm)${depthOf(l) > 0 ? " + 0.25rem" : ""}` : "0px"})`,
+                  }}
+                />
+              )}
+              {parents.has(l.id) && (
+                <IconButton
+                  size="sm"
+                  icon={folded.has(l.id) ? ChevronRight : ChevronDown}
+                  label={`${folded.has(l.id) ? "Unfold" : "Fold"} ${l.label}`}
+                  aria-expanded={!folded.has(l.id)}
+                  onPress={() => fold(l)}
+                />
+              )}
               <span className="min-w-0 flex-1 truncate" title={l.label}>
                 {l.label}
               </span>
