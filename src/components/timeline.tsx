@@ -859,7 +859,7 @@ export function Timeline({
                   aria-hidden
                   className="shrink-0"
                   style={{
-                    width: `calc(${depthOf(l)} * 1rem + ${parents.size > 0 && !parents.has(l.id) ? "var(--control-h-sm)" : "0px"})`,
+                    width: `calc(${depthOf(l)} * 1rem + ${parents.size > 0 && !parents.has(l.id) ? `var(--control-h-sm)${depthOf(l) > 0 ? " + 0.25rem" : ""}` : "0px"})`,
                   }}
                 />
               )}

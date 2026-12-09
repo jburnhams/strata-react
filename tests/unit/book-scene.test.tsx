@@ -29,6 +29,12 @@ describe("bookParts", () => {
     expect(() => bookParts("open", ["abcdefghijkl"])).toThrow(/longer than/);
     expect(() => bookParts("open", ["a", "b", "c", "d", "e", "f"])).toThrow(/lines/);
   });
+  it("counts characters, not UTF-16 units, and allows a full stop only at the end", () => {
+    expect(() => bookParts("open", ["😀".repeat(10)])).not.toThrow();
+    expect(() => bookParts("open", ["😀".repeat(11)])).toThrow(/longer than/);
+    expect(() => bookParts("open", ["ab.cd."])).toThrow(/full stop may only end/);
+    expect(() => bookParts("open", ["ab.."])).toThrow(/full stop may only end/);
+  });
 });
 
 describe("BookScene", () => {

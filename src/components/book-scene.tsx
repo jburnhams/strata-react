@@ -10,7 +10,7 @@ import type { ChoiceState } from "./choice-grid";
 //   `bookPartKind(id)` says what an id is (front, spine, word, letter, stop...), so a round "tap one word" accepts any
 //   `word-*` without the app listing them, and strata-python's `exercises.check_hotspot` can take the same ids.
 // - The text is invented words the app gives (`text`: one string a line), never real text, so no round depends on a
-//   reading the learner has not met; a line may end in a "." (the full stop is its own part, not part of its word).
+//   reading the learner has not met; a line may end in one "." (the full stop is its own part, not part of its word; a "." anywhere else is refused).
 //   `grain` picks what the text is cut into: whole words or single letters, because a letter lies inside a word and two
 //   nested buttons cannot both be pressed.
 // - Letters sit on a fixed grid (one cell a character, drawn centred), so a region is exactly where its letter is
@@ -34,7 +34,7 @@ export type BookSceneProps = {
   label: string;
   /** A closed book (front cover, back cover, spine) or an open double page. */
   view: "closed" | "open";
-  /** Invented lines of text on the right-hand page, up to `BOOK_MAX_LINES` of `BOOK_LINE_CHARS` characters; a line may end in ".". Open view only. */
+  /** Invented lines of text on the right-hand page, up to `BOOK_MAX_LINES` of `BOOK_LINE_CHARS` characters; a line may end in one "." and has no other. Open view only. */
   text?: readonly string[];
   /** What the text is cut into to tap: words (default) or single letters. */
   grain?: "word" | "letter";
@@ -72,8 +72,12 @@ export function bookPartKind(id: string): BookPartKind {
 }
 
 function lineCells(line: string, n: number): { ch: string; col: number }[] {
-  if (line.length > BOOK_LINE_CHARS) throw new RangeError(`line ${n} is longer than ${BOOK_LINE_CHARS} characters`);
-  return [...line].map((ch, col) => ({ ch, col }));
+  const chars = [...line];
+  if (chars.length > BOOK_LINE_CHARS) throw new RangeError(`line ${n} is longer than ${BOOK_LINE_CHARS} characters`);
+  // A full stop is the end of a line, once: a "." inside a line would be a part with no word either side of it.
+  const dot = chars.indexOf(".");
+  if (dot !== -1 && dot !== chars.length - 1) throw new RangeError(`line ${n}: a full stop may only end the line`);
+  return chars.map((ch, col) => ({ ch, col }));
 }
 
 /** The parts of a book as `Hotspots` regions, in reading order, with their ids (`front`, `word-1-2`, `letter-1-2-3`, `stop-1`...). */
