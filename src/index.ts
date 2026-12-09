@@ -988,6 +988,17 @@ export {
 } from "./components/music";
 export { Experiment, SinkFloat, type ExperimentProps, type SinkFloatItem } from "./components/experiment";
 export { ColourMixer, mixOf, type ColourMixerProps, type Paint, type PaintMix } from "./components/colour-mixer";
+export {
+  shadowOf,
+  SunShadow,
+  Magnets,
+  PlantGrowth,
+  type SunShadowProps,
+  type MagnetItem,
+  type PlantOutcome,
+  type PlantGrowthProps,
+} from "./components/science-scenes";
+export { DotGrid, dotWords, type Dot, type DotGridProps } from "./components/dot-grid";
 /** A character on a grid with a goal, walls and pits: the board a program runs on, or a simple map with a key and a compass. */
 export { GridWorld, gridWorldWords, type GridCell, type GridWorldProps, type Heading } from "./components/grid-world";
 /** A program built from picture tiles: forward, turn, and a repeat block that holds steps. */
