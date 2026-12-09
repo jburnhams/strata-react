@@ -195,7 +195,7 @@ export function StampGrid({
               r.map((id, x) => (
                 <span
                   key={`${y},${x}`}
-                  className="flex aspect-square items-center justify-center rounded-sm bg-muted/40 [&>svg]:size-3/4"
+                  className="flex aspect-square items-center justify-center rounded-control bg-muted/40 [&>svg]:size-3/4"
                 >
                   {stampOf(id)?.render}
                 </span>

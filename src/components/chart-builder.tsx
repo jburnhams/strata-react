@@ -45,6 +45,11 @@ export type ChartBuilderProps = {
   className?: string;
 };
 
+/** A count by own property, so an id such as `constructor` is 0, not an inherited function. */
+function countOf(counts: Readonly<Record<string, number>>, id: string): number {
+  return Object.hasOwn(counts, id) ? counts[id]! : 0;
+}
+
 /** The next counts after one is added to or taken off a category, kept between 0 and `max`; never changes its input. */
 export function bump(
   counts: Readonly<Record<string, number>>,
@@ -52,7 +57,7 @@ export function bump(
   by: 1 | -1,
   max = 20,
 ): Record<string, number> {
-  const next = Math.min(max, Math.max(0, (counts[id] ?? 0) + by));
+  const next = Math.min(max, Math.max(0, countOf(counts, id) + by));
   return { ...counts, [id]: next };
 }
 
@@ -72,7 +77,7 @@ export function ChartBuilder({
     throw new RangeError(`max must be a whole number from 1 to 50, not ${max}`);
   if (categories.length === 0) throw new RangeError("a chart needs at least one category");
   for (const c of categories) {
-    const n = counts[c.id] ?? 0;
+    const n = countOf(counts, c.id);
     if (!Number.isInteger(n) || n < 0 || n > max)
       throw new RangeError(`the count for ${c.label} must be a whole number from 0 to ${max}, not ${n}`);
   }
@@ -90,9 +95,9 @@ export function ChartBuilder({
         <span
           key={i}
           aria-hidden
-          className="flex size-8 items-center justify-center text-2xl leading-none [&>svg]:size-7"
+          className="flex size-8 items-center justify-center type-title leading-none [&>svg]:size-7"
         >
-          {renderPicture ? renderPicture(c) : <span className="size-4 rounded-full bg-primary" />}
+          {renderPicture ? renderPicture(c) : <span className="size-4 rounded-pill bg-primary" />}
         </span>
       ) : (
         <span key={i} aria-hidden className="size-8 border-2 border-background bg-primary" />
@@ -107,7 +112,7 @@ export function ChartBuilder({
   return (
     <div role="group" aria-label={label} className={cn("grid gap-2", className)}>
       {categories.map((c) => {
-        const n = counts[c.id] ?? 0;
+        const n = countOf(counts, c.id);
         return (
           <div key={c.id} data-row={c.id} className="flex items-center gap-3 border-b border-border pb-2">
             <span className="type-label w-24 shrink-0">{c.label}</span>

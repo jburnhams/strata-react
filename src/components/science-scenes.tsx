@@ -91,7 +91,7 @@ export function Magnets({
         <span className="flex-1 bg-danger" />
         <span className="flex-1 bg-info" />
       </div>
-      <div aria-hidden className="flex flex-1 items-center justify-around text-2xl">
+      <div aria-hidden className="flex flex-1 items-center justify-around type-title">
         {items.map((i) => (
           <span
             key={i.key}

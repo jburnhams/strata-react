@@ -123,7 +123,7 @@ export function SinkFloat({
             data-item={i.key}
             data-at={!ran ? "above" : i.floats ? "top" : "bottom"}
             className={cn(
-              "flex w-16 flex-col items-center text-2xl",
+              "flex w-16 flex-col items-center type-title",
               !ran ? "justify-start pt-2" : i.floats ? "justify-start pt-14" : "justify-end pb-2",
             )}
           >

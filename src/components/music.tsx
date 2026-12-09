@@ -169,13 +169,16 @@ export function BeatTap({
   const t0 = React.useRef(0);
   const finish = React.useRef(onFinish);
   finish.current = onFinish;
+  // `muted` is read when a sound is made, never an effect dependency: switching it mid-run must not restart the clock.
+  const quiet = React.useRef(muted);
+  quiet.current = muted;
   React.useEffect(() => {
     if (!running) return;
     let beat = 0;
     t0.current = performance.now();
     const step = () => {
       setCurrent(beat);
-      if (!muted) playTone(beat === 0 ? 880 : 660, 80);
+      if (!quiet.current) playTone(beat === 0 ? 880 : 660, 80);
       beat += 1;
     };
     step();
@@ -190,7 +193,7 @@ export function BeatTap({
       step();
     }, pulse);
     return () => clearInterval(id);
-  }, [running, pulse, beats, muted]);
+  }, [running, pulse, beats]);
   return (
     <div role="group" aria-label={label} className={cn("flex flex-col items-start gap-3", className)}>
       <ol aria-label="Beats" className="flex gap-2">
@@ -215,9 +218,10 @@ export function BeatTap({
         </Button>
         <AriaButton
           isDisabled={!running}
-          onPress={() => {
+          // The moment of the press, not of its release (`onPress` fires on release, late by however long it was held).
+          onPressStart={() => {
             taps.current.push(Math.round(performance.now() - t0.current));
-            if (!muted) playTone(440, 60, 0.15);
+            if (!quiet.current) playTone(440, 60, 0.15);
           }}
           className="transition-state press h-(--control-h) rounded-control bg-primary px-6 text-primary-foreground disabled:opacity-50"
         >
@@ -250,6 +254,8 @@ export type PitchLadderProps = {
 };
 
 const pitchWords = (f: number) => (f >= 700 ? "high" : f >= 350 ? "middle" : "low");
+const durationWords = (ms: number, longest: number) =>
+  ms >= longest * 0.75 ? "long" : ms >= longest * 0.4 ? "medium length" : "short";
 const loudWords = (v: number) => (v >= 0.5 ? "loud" : v >= 0.2 ? "medium" : "quiet");
 
 /** Sounds side by side: each is heard (a button) and drawn (height for pitch, width for loudness, length for how long), then one is picked. */
@@ -298,7 +304,7 @@ export function PitchLadder({
             <AriaButton
               isDisabled={locked}
               onPress={() => onPick(t.key)}
-              aria-label={`Pick ${name.toLowerCase()}, ${pitchWords(t.frequency)} and ${loudWords(t.volume)}`}
+              aria-label={`Pick ${name.toLowerCase()}, ${pitchWords(t.frequency)}, ${loudWords(t.volume)} and ${durationWords(t.ms, longest)}`}
               className={cn(
                 "transition-state press rounded-control border px-4 py-2",
                 st === "picked" && "border-info bg-info-subtle",

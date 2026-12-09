@@ -134,7 +134,7 @@ export function Hotspots({
             key={r.id}
             isDisabled={over || s !== "open"}
             onPress={() => onChoose(r.id)}
-            aria-label={mark ? `${r.label}, ${mark.toLowerCase()}` : r.label}
+            aria-label={[r.label, r.caption, mark?.toLowerCase()].filter(Boolean).join(", ")}
             data-region={r.id}
             data-choice={s}
             style={{

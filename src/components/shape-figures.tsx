@@ -73,7 +73,7 @@ export function FoldMirror({ cells, stamps, axis, folded = false, onFold, label,
         key={`${y},${x}`}
         data-miss={missed || undefined}
         className={cn(
-          "relative flex aspect-square items-center justify-center rounded-sm border border-border bg-card [&>*>svg]:size-3/4",
+          "relative flex aspect-square items-center justify-center rounded-control border border-border bg-card [&>*>svg]:size-3/4",
           missed && "border-2 border-warning bg-warning-subtle",
         )}
       >

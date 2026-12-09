@@ -81,7 +81,10 @@ export function CycleWheel<P>({
     throw new RangeError(`a wheel has 3 to 12 slots, not ${slots}`);
   const free = slots - (anchor ? 1 : 0);
   if (pieces.length > free) throw new RangeError(`${pieces.length} cards do not fit in ${free} free slots`);
-  const [held, setHeld] = React.useState<string | null>(null);
+  const [heldKey, setHeld] = React.useState<string | null>(null);
+  // A held card the app has since removed from `pieces` is let go, so a label is never looked up for nothing.
+  const heldPiece = heldKey === null ? undefined : pieces.find((x) => pieceKey(x) === heldKey);
+  const held = heldPiece === undefined ? null : heldKey;
   const first = anchor ? 1 : 0;
   const who = new Map<number, P>();
   for (const p of pieces) {
@@ -132,6 +135,8 @@ export function CycleWheel<P>({
               onPress={() => {
                 if (p !== undefined && held === null) onMove(pieceKey(p), null);
                 else if (held !== null) {
+                  // A full slot sends its card back first, so the app never holds two cards in one slot.
+                  if (p !== undefined) onMove(pieceKey(p), null);
                   onMove(held, i);
                   setHeld(null);
                 }
@@ -139,8 +144,8 @@ export function CycleWheel<P>({
               aria-label={
                 p
                   ? `${pieceLabel(p)}, ${st === "open" ? slotName(i) : (marks as Record<string, string>)[st]!.toLowerCase()}. Take it back`
-                  : held
-                    ? `Put ${pieceLabel(pieces.find((x) => pieceKey(x) === held)!)} in ${slotName(i)}`
+                  : heldPiece
+                    ? `Put ${pieceLabel(heldPiece)} in ${slotName(i)}`
                     : `Empty, ${slotName(i)}`
               }
               data-slot={i}

@@ -109,3 +109,9 @@ describe("ChartBuilder", () => {
     );
   });
 });
+
+describe("review fixes", () => {
+  it("treats an id that is an inherited property name as zero", () => {
+    expect(bump({}, "constructor", 1)).toEqual({ constructor: 1 });
+  });
+});

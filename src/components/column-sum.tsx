@@ -59,7 +59,7 @@ export function columnSumWords(
   return `${first}, answer ${answer.map((d) => (d === null ? "a missing digit" : String(d))).join(" ")}`;
 }
 
-const HEADS = ["H", "T", "O"] as const;
+const HEADS = ["Th", "H", "T", "O"] as const;
 
 /** A written addition or subtraction in place-value columns, with carries, borrows and an answer row to fill in. */
 export function ColumnSum({
@@ -96,7 +96,7 @@ export function ColumnSum({
   const digits = (n: number) => String(n).padStart(cols, " ").split("");
   const t = digits(top);
   const b = digits(bottom);
-  const heads = HEADS.slice(3 - cols);
+  const heads = HEADS.slice(HEADS.length - cols);
   const cell = "flex h-12 w-12 items-center justify-center tabular-nums type-title";
   return (
     <div
@@ -169,7 +169,7 @@ export function ColumnSum({
                 i === active && "ring-4 ring-primary",
               )}
             >
-              {d === null ? "" : d}
+              {d === null || (i < cols - 1 && answer.slice(0, i + 1).every((x) => x === 0)) ? "" : d}
             </span>
           ))}
         </>

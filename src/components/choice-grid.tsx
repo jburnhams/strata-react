@@ -187,7 +187,11 @@ export function ChoiceGrid<T>({
               return (
                 <span
                   aria-hidden
-                  className={cn("type-picture transition-state", s === "wrong" && "opacity-40")}
+                  className={cn(
+                    "type-picture transition-state",
+                    fitLine && "max-w-full overflow-hidden",
+                    s === "wrong" && "opacity-40",
+                  )}
                   style={
                     fitLine ? pictureOnOneLine(drawn, fitLine === true ? undefined : fitLine.min) : pictureInTile(drawn)
                   }

@@ -125,9 +125,11 @@ describe("PitchLadder", () => {
         state={(k) => (k === "a" ? "wrong" : "open")}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Pick sound 2, high and quiet" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pick sound 2, high, quiet and long" }));
     expect(onPick).toHaveBeenCalledWith("b");
-    expect(screen.getByRole("button", { name: "Pick sound 1, low and loud" })).toHaveTextContent("Not this one");
+    expect(screen.getByRole("button", { name: "Pick sound 1, low, loud and medium length" })).toHaveTextContent(
+      "Not this one",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Hear sound 1" }));
   });
   it("is locked when asked and needs two sounds", () => {
@@ -152,5 +154,25 @@ describe("PitchLadder", () => {
         />,
       ),
     ).toThrow(RangeError);
+  });
+});
+
+describe("review fixes", () => {
+  it("keeps the beat clock when muted changes mid-run", () => {
+    vi.useFakeTimers();
+    const onFinish = vi.fn();
+    const { rerender } = renderWithStrata(
+      <BeatTap label="t" pulse={500} beats={3} muted={false} onFinish={onFinish} />,
+    );
+    act(() => screen.getByRole("button", { name: "Start" }).click());
+    act(() => {
+      vi.advanceTimersByTime(750);
+    });
+    rerender(<BeatTap label="t" pulse={500} beats={3} muted onFinish={onFinish} />);
+    expect(screen.getByRole("listitem", { name: "Beat 2, now" })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onFinish).toHaveBeenCalledTimes(1);
   });
 });

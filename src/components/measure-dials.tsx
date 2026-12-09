@@ -86,7 +86,7 @@ function Setter({ c, name }: { c: Common; name: string }) {
       className="absolute inset-0"
     >
       <SliderTrack className="relative h-full w-full cursor-pointer">
-        <SliderThumb className="absolute left-1/2 size-8 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-primary bg-card shadow outline-offset-2 focus-visible:ring-4 focus-visible:ring-primary" />
+        <SliderThumb className="absolute left-1/2 size-8 -translate-x-1/2 translate-y-1/2 rounded-pill border-2 border-primary bg-card shadow-overlay outline-offset-2 focus-visible:ring-4 focus-visible:ring-primary" />
       </SliderTrack>
     </AriaSlider>
   );
@@ -258,8 +258,8 @@ export function ScaleDial(props: ScaleDialProps) {
           className="w-full"
         >
           <SliderTrack className="relative flex h-8 w-full cursor-pointer items-center">
-            <div className="h-1 w-full rounded-full bg-muted" />
-            <SliderThumb className="top-1/2 size-7 rounded-full border-2 border-primary bg-card shadow outline-offset-2 focus-visible:ring-4 focus-visible:ring-primary" />
+            <div className="h-1 w-full rounded-pill bg-muted" />
+            <SliderThumb className="top-1/2 size-7 rounded-pill border-2 border-primary bg-card shadow-overlay outline-offset-2 focus-visible:ring-4 focus-visible:ring-primary" />
           </SliderTrack>
         </AriaSlider>
       )}

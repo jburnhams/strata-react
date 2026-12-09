@@ -146,7 +146,7 @@ function rowWords(count: number, slot?: number): string {
 }
 
 const THING =
-  "flex size-12 shrink-0 items-center justify-center text-4xl leading-none [&>img]:size-full [&>img]:object-contain [&>svg]:size-full";
+  "flex size-12 shrink-0 items-center justify-center type-title leading-none [&>img]:size-full [&>img]:object-contain [&>svg]:size-full";
 
 /** Pictures in a row with optional gaps, and optionally a "?" box where one is missing (a repeating pattern). */
 export function PictureRow({ count, renderThing, gaps = [], slot, label, className }: PictureRowProps) {

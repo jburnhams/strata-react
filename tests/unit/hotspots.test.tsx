@@ -110,6 +110,7 @@ describe("Hotspots", () => {
       </Hotspots>,
     );
     expect(container.querySelector("[data-caption]")?.textContent).toBe("Wales");
+    expect(screen.getAllByRole("button")[0]).toHaveAccessibleName(`${regions[0]!.label}, Wales`);
   });
 
   it("refuses regions it cannot draw", () => {

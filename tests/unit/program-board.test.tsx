@@ -183,3 +183,11 @@ describe("ProgramTray", () => {
     expect(() => renderWithStrata(<Tray start={[{ repeat: 10, body: [] }]} />)).toThrow(RangeError);
   });
 });
+
+describe("review fixes", () => {
+  it("names walls and pits in the default description", () => {
+    expect(gridWorldWords(3, 3, [0, 0], "east", [2, 2], [[1, 1]], [[2, 0]])).toContain(
+      "Walls: column 2, row 2. Pits: column 3, row 1.",
+    );
+  });
+});

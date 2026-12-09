@@ -148,3 +148,50 @@ describe("CycleWheel", () => {
     void wheel;
   });
 });
+
+describe("review fixes", () => {
+  it("sends the occupant back before placing a held card in a full slot", async () => {
+    const onMove = vi.fn();
+    renderWithStrata(<Wheel onMove={onMove} initial={{ spring: 0 }} />);
+    await userEvent.click(screen.getByRole("button", { name: "summer" }));
+    await userEvent.click(screen.getByRole("button", { name: "spring, slot 1 of 4. Take it back" }));
+    expect(onMove.mock.calls).toEqual([
+      ["spring", null],
+      ["summer", 0],
+    ]);
+    expect(screen.getByRole("button", { name: "summer, slot 1 of 4. Take it back" })).toBeInTheDocument();
+  });
+
+  it("lets go of a held card the app has removed", async () => {
+    const view = renderWithStrata(
+      <CycleWheel
+        label="w"
+        pieces={["a", "b"]}
+        pieceKey={(s) => s}
+        pieceLabel={(s) => s.toUpperCase()}
+        renderPiece={(s) => s}
+        slots={3}
+        placement={{}}
+        onMove={() => {}}
+        marks={marks}
+        pileLabel="Pile"
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "A" }));
+    view.rerender(
+      <CycleWheel
+        label="w"
+        pieces={["b"]}
+        pieceKey={(s) => s}
+        pieceLabel={(s) => s.toUpperCase()}
+        renderPiece={(s) => s}
+        slots={3}
+        placement={{}}
+        onMove={() => {}}
+        marks={marks}
+        pileLabel="Pile"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Empty, slot 1 of 3" })).toBeDisabled();
+  });
+});

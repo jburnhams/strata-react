@@ -83,7 +83,9 @@ export function ArrayGrid({
         viewBox={`0 0 ${width + pad * 2} ${height + pad * 2}`}
         role="img"
         aria-label={label ?? arrayWords(r, c)}
-        className="block h-auto w-full"
+        // One unit is a fixed size, so turning the array swaps its drawn width and height and the dots stay the same size.
+        style={{ width: `${(width + pad * 2) * 0.28}rem` }}
+        className="block h-auto max-w-full"
       >
         {Array.from({ length: r }, (_, y) =>
           Array.from({ length: c }, (_, x) => (

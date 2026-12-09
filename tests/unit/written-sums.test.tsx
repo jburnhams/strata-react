@@ -106,3 +106,14 @@ describe("BarModel", () => {
     expect(() => renderWithStrata(<BarModel whole={101} parts={[1, 2]} />)).toThrow(RangeError);
   });
 });
+
+describe("review fixes", () => {
+  it("has a heading for every column up to the thousands and blanks leading zeros", () => {
+    const { container } = renderWithStrata(<ColumnSum top={999} bottom={1} answer={[1, 0, 0, 0]} />);
+    expect(container.textContent).toContain("Th");
+    const { container: c2 } = renderWithStrata(<ColumnSum top={100} bottom={99} op="-" answer={[0, 0, 1]} />);
+    expect(c2.querySelector('[data-answer="0"]')?.textContent).toBe("");
+    expect(c2.querySelector('[data-answer="1"]')?.textContent).toBe("");
+    expect(c2.querySelector('[data-answer="2"]')?.textContent).toBe("1");
+  });
+});

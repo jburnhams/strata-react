@@ -58,8 +58,12 @@ export function gridWorldWords(
   position: GridCell,
   facing: Heading,
   goal: GridCell,
+  walls: readonly GridCell[] = [],
+  pits: readonly GridCell[] = [],
 ): string {
-  return `A ${width} by ${height} grid. The robot is at ${place(position)}, facing ${facing}. The goal is at ${place(goal)}.`;
+  const list = (name: string, cells: readonly GridCell[]) =>
+    cells.length ? ` ${name}: ${cells.map(place).join("; ")}.` : "";
+  return `A ${width} by ${height} grid. The robot is at ${place(position)}, facing ${facing}. The goal is at ${place(goal)}.${list("Walls", walls)}${list("Pits", pits)}`;
 }
 
 /** A grid with a character, a goal, walls and pits; the board a program runs on, or a simple map with a key and a compass. */
@@ -101,7 +105,7 @@ export function GridWorld({
         <svg
           viewBox={`-2 -2 ${W + 4} ${H + 4}`}
           role="img"
-          aria-label={label ?? gridWorldWords(width, height, position, facing, goal)}
+          aria-label={label ?? gridWorldWords(width, height, position, facing, goal, walls, pits)}
           className="block h-auto w-72 max-w-full"
         >
           <rect x={0} y={0} width={W} height={H} className="fill-card stroke-foreground" strokeWidth={2} />

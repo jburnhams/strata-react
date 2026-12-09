@@ -5,8 +5,8 @@ const meta: Meta = { title: "Components/Experiment", parameters: { layout: "padd
 export default meta;
 
 const items = [
-  { key: "cork", label: "Cork", floats: true, draw: "🟤" },
-  { key: "coin", label: "Coin", floats: false, draw: "🪙" },
+  { key: "cork", label: "Cork", floats: true, draw: "C" },
+  { key: "coin", label: "Coin", floats: false, draw: "M" },
 ];
 const base = {
   label: "Sink or float",
