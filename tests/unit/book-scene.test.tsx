@@ -45,19 +45,25 @@ describe("BookScene", () => {
     expect(onChoose).toHaveBeenCalledWith("word-1-2");
     expect(screen.getByRole("button", { name: "Full stop at the end of line 1" })).toBeInTheDocument();
   });
-  it("rings a part and draws the way the words go", () => {
-    const { container } = renderWithStrata(
-      <BookScene
-        label="Which way"
-        view="open"
-        text={text}
-        arrow="right-to-left"
-        highlight="title"
-        onChoose={() => {}}
-      />,
-    );
-    expect(container.querySelector("[data-highlight='title']")).not.toBeNull();
-    expect(container.querySelector("[data-arrow='right-to-left']")).not.toBeNull();
+  it("rings a part and draws the way the words go, by the line's ends and the head", () => {
+    const draw = (arrow: "left-to-right" | "right-to-left") => {
+      const { container, unmount } = renderWithStrata(
+        <BookScene label="Which way" view="open" text={text} arrow={arrow} highlight="title" onChoose={() => {}} />,
+      );
+      expect(container.querySelector("[data-highlight='title']")).not.toBeNull();
+      const g = container.querySelector(`[data-arrow='${arrow}']`)!;
+      const line = g.querySelector("line")!;
+      const head = g.querySelector("polyline")!.getAttribute("points")!.split(" ")[1]!.split(",")[0]!;
+      const out = { x1: Number(line.getAttribute("x1")), x2: Number(line.getAttribute("x2")), tip: Number(head) };
+      unmount();
+      return out;
+    };
+    const right = draw("left-to-right");
+    expect(right.x2).toBeGreaterThan(right.x1);
+    expect(right.tip).toBe(right.x2);
+    const left = draw("right-to-left");
+    expect(left.x2).toBeLessThan(left.x1);
+    expect(left.tip).toBe(left.x2);
   });
   it("refuses text on a closed book and a ring on nothing", () => {
     expect(() => renderWithStrata(<BookScene label="x" view="closed" text={["a"]} onChoose={() => {}} />)).toThrow();

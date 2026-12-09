@@ -389,7 +389,7 @@ export const StemsFolded: Story = {
 
 function StemStage() {
   const [muted, setMuted] = React.useState<ReadonlySet<string>>(new Set());
-  const [vol, setVol] = React.useState(0.7);
+  const [vols, setVols] = React.useState<Record<string, number>>({});
   return (
     <Timeline
       label="Edit"
@@ -402,8 +402,8 @@ function StemStage() {
             label={l.label}
             muted={muted.has(l.id)}
             onMute={(m) => setMuted((s) => new Set(m ? [...s, l.id] : [...s].filter((x) => x !== l.id)))}
-            volume={vol}
-            onVolume={setVol}
+            volume={vols[l.id] ?? 0.7}
+            onVolume={(v) => setVols((all) => ({ ...all, [l.id]: v }))}
           />
         ),
       }))}
