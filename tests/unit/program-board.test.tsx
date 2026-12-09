@@ -191,3 +191,23 @@ describe("review fixes", () => {
     );
   });
 });
+
+describe("running announcement", () => {
+  it("says which step is running in words, for a step and for one inside a repeat", () => {
+    const a = renderWithStrata(<Tray start={["forward", "left"]} active={[1]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Running step 2, turn left");
+    a.unmount();
+    const b = renderWithStrata(<Tray start={[{ repeat: 2, body: ["forward", "left"] }]} active={[0, 1]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Running step 1.2, turn left");
+    b.unmount();
+    renderWithStrata(<Tray start={[{ repeat: 2, body: ["forward"] }]} active={[0]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Running step 1, repeat 2 times");
+  });
+});
+
+describe("a lit step that is gone", () => {
+  it("says nothing when the inner step no longer exists", () => {
+    renderWithStrata(<Tray start={[{ repeat: 2, body: [] }]} active={[0, 0]} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});

@@ -101,6 +101,18 @@ export function ProgramTray({
         steps.map((s, k) => (k === i && typeof s !== "string" ? { ...s, body: s.body.filter((_, m) => m !== j) } : s)),
       );
   };
+  // What is running, in words, for a screen reader: the lit ring is only a picture.
+  const running = (() => {
+    if (active === undefined) return "";
+    const top = steps[active[0]];
+    if (top === undefined) return "";
+    if (typeof top === "string") return `Running step ${active[0] + 1}, ${NAME[top].toLowerCase()}`;
+    const inner = active[1] === undefined ? undefined : top.body[active[1]];
+    if (active[1] !== undefined && inner === undefined) return ""; // an inner step that is gone: nothing is lit
+    return inner === undefined
+      ? `Running step ${active[0] + 1}, repeat ${top.repeat} times`
+      : `Running step ${active[0] + 1}.${(active[1] ?? 0) + 1}, ${NAME[inner].toLowerCase()}`;
+  })();
   const lit = (i: number, j?: number) => active !== undefined && active[0] === i && active[1] === j;
   return (
     <div role="group" aria-label={label} className={cn("flex flex-col gap-3", className)}>
@@ -220,6 +232,9 @@ export function ProgramTray({
           </li>
         )}
       </ol>
+      <span role="status" className="sr-only">
+        {running}
+      </span>
     </div>
   );
 }

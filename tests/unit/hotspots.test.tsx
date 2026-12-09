@@ -145,3 +145,47 @@ describe("Hotspots", () => {
     expect(() => draw([regions[0]!], 0)).toThrow(RangeError);
   });
 });
+
+describe("default marks", () => {
+  it("says a state in a word when the app gives none, and lets it replace one", () => {
+    const first = renderWithStrata(
+      <Hotspots
+        label="Find Wales"
+        regions={regions}
+        state={(id) => (id === "england" ? "wrong" : "open")}
+        onChoose={() => {}}
+      >
+        <svg />
+      </Hotspots>,
+    );
+    expect(screen.getByRole("button", { name: "England, not this one" })).toBeInTheDocument();
+    first.unmount();
+    renderWithStrata(
+      <Hotspots
+        label="Find Wales"
+        regions={regions}
+        marks={{ wrong: "Try again" }}
+        state={(id) => (id === "england" ? "wrong" : "open")}
+        onChoose={() => {}}
+      >
+        <svg />
+      </Hotspots>,
+    );
+    expect(screen.getByRole("button", { name: "England, try again" })).toBeInTheDocument();
+  });
+
+  it("keeps the default for a mark left undefined", () => {
+    renderWithStrata(
+      <Hotspots
+        label="Find Wales"
+        regions={regions}
+        marks={{ wrong: undefined }}
+        state={(id) => (id === "england" ? "wrong" : "open")}
+        onChoose={() => {}}
+      >
+        <svg />
+      </Hotspots>,
+    );
+    expect(screen.getByRole("button", { name: "England, not this one" })).toBeInTheDocument();
+  });
+});

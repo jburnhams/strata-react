@@ -34,3 +34,20 @@ export const Settable: Story = {
     return <MeasuringJug value={v} min={0} max={1000} step={50} labelEvery={2} onChange={setV} className="w-36" />;
   },
 };
+
+/** A scale that starts below zero and reads in halves: the marks and the liquid line up with the thumb's reach. */
+export const SettableFreezing: Story = {
+  tags: ["no-visual"],
+  render: () => {
+    const [v, setV] = React.useState(-2);
+    return <Thermometer value={v} min={-10} max={20} step={2} labelEvery={5} onChange={setV} className="w-28" />;
+  },
+};
+
+/** A dial in quarter kilograms, a number on every mark. */
+export const FineDial: Story = { render: () => <ScaleDial value={0.75} min={0} max={2} step={0.25} labelEvery={1} /> };
+
+/** A jug read at its top mark, full to the brim. */
+export const FullJug: Story = {
+  render: () => <MeasuringJug value={1000} min={0} max={1000} step={100} labelEvery={5} className="w-36" />,
+};

@@ -1,4 +1,5 @@
 import { Slider as AriaSlider, SliderThumb, SliderTrack } from "react-aria-components";
+import { format } from "../lib/format";
 import { cn } from "../lib/utils";
 
 // Readings from a measuring instrument (issue #511): a thermometer, a scale with a pointer and a measuring jug, the
@@ -57,7 +58,12 @@ function marks(c: Common): { value: number; labelled: boolean }[] {
 }
 
 const share = (c: Common, v: number) => (v - c.min) / (c.max - c.min);
-const say = (n: number) => String(Math.round(n * 1000) / 1000);
+// Up to three places so 0.25 kg is not shown as 0.3, in the app's locale like every other number (`format.locale`),
+// with no thousands separator: a mark reads 1000 on the scale, as it is printed on one.
+const numbers = new Intl.NumberFormat(format.locale, { maximumFractionDigits: 3, useGrouping: false });
+// Mark labels keep the six places `marks` rounds to, so 0.0005 and 0.001 stay two different labels.
+const markNumbers = new Intl.NumberFormat(format.locale, { maximumFractionDigits: 6, useGrouping: false });
+const say = (n: number) => numbers.format(Math.round(n * 1000) / 1000);
 
 /** A reading in words: "23 degrees Celsius", "1 degree Celsius". */
 export function temperatureWords(value: number): string {
@@ -76,7 +82,8 @@ export function massWords(kg: number): string {
     : `${say(kg)} ${kg === 1 ? "kilogram" : "kilograms"}`;
 }
 
-// A vertical set control laid over a picture, so the liquid's height is what the learner moves.
+// A vertical set control laid over a picture, so the liquid's height is what the learner moves. Its track is inset by
+// the scale's own margins (TOP and VIEW_H - BOT of the drawing's height), so the thumb sits on the mark it stands for.
 function Setter({ c, name }: { c: Common; name: string }) {
   if (!c.onChange) return null;
   return (
@@ -88,7 +95,8 @@ function Setter({ c, name }: { c: Common; name: string }) {
       step={c.step}
       value={c.value}
       onChange={c.onChange}
-      className="absolute inset-0"
+      className="absolute inset-x-0"
+      style={{ top: `${(TOP / VIEW_H) * 100}%`, bottom: `${((VIEW_H - BOT) / VIEW_H) * 100}%` }}
     >
       <SliderTrack className="relative h-full w-full cursor-pointer">
         <SliderThumb className="absolute left-1/2 size-8 -translate-x-1/2 translate-y-1/2 rounded-pill border-2 border-primary bg-card shadow-overlay outline-offset-2 focus-visible:ring-4 focus-visible:ring-primary" />
@@ -146,7 +154,7 @@ export function Thermometer(props: ThermometerProps) {
             />
             {m.labelled && (
               <text x={28} y={yOf(props, m.value) + 4} textAnchor="end" fontSize={11} className="fill-foreground">
-                {m.value}
+                {markNumbers.format(m.value)}
               </text>
             )}
           </g>
@@ -188,7 +196,7 @@ export function MeasuringJug(props: MeasuringJugProps) {
             />
             {m.labelled && (
               <text x={46} y={yOf(props, m.value) + 4} textAnchor="end" fontSize={11} className="fill-foreground">
-                {m.value}
+                {markNumbers.format(m.value)}
               </text>
             )}
           </g>
@@ -234,7 +242,7 @@ export function ScaleDial(props: ScaleDialProps) {
               <line x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-foreground" strokeWidth={m.labelled ? 2 : 1} />
               {m.labelled && (
                 <text x={tx} y={ty + 4} textAnchor="middle" fontSize={11} className="fill-foreground">
-                  {m.value}
+                  {markNumbers.format(m.value)}
                 </text>
               )}
             </g>

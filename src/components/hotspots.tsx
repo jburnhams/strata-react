@@ -47,13 +47,20 @@ export type HotspotsProps = {
   onChoose: (id: string) => void;
   /** Each region's state in the round; default every region `open`. The app owns the answer. */
   state?: (id: string) => ChoiceState;
-  /** The word under a closed region: `{ wrong, right, answer }`, as `ChoiceGrid`'s `marks`, so a state is never colour alone. */
+  /** The word under a closed region, as `ChoiceGrid`'s `marks`, so a state is never colour alone; defaults say "Not this one", "Right", "The answer" and "Picked", and any can be replaced. */
   marks?: Partial<Record<Exclude<ChoiceState, "open">, string>>;
   /** Print each region's name on the map; default false (a find round must not give the answer). */
   showNames?: boolean;
   /** The picture's shape: width over height; default 1 (square). */
   aspect?: number;
   className?: string;
+};
+
+const DEFAULT_MARKS: Record<Exclude<ChoiceState, "open">, string> = {
+  wrong: "Not this one",
+  right: "Right",
+  answer: "The answer",
+  picked: "Picked",
 };
 
 function box(shape: HotspotShape): { x: number; y: number; w: number; h: number } {
@@ -99,7 +106,7 @@ export function Hotspots({
   children,
   onChoose,
   state = () => "open",
-  marks = {},
+  marks: given = {},
   showNames = false,
   aspect = 1,
   className,
@@ -111,6 +118,8 @@ export function Hotspots({
     validate(r);
   }
   if (!(aspect > 0)) throw new RangeError("aspect must be above 0");
+  // An entry left undefined keeps its default, so `{ wrong: undefined }` never drops the word from a name.
+  const marks = { ...DEFAULT_MARKS, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) };
   const over = regions.some((r) => state(r.id) === "right" || state(r.id) === "answer");
   return (
     <div

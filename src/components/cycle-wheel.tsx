@@ -51,6 +51,19 @@ export type CycleWheelProps<P> = {
   className?: string;
 };
 
+/** The state in a word under a card (pile rows are spaced to clear it; on a ring of more than about eight slots a long word can reach a neighbour, so keep `marks` short there), so a ring or a tint is never the only sign (the name carries it for a screen reader). */
+function StateWord({ children }: { children: React.ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      data-state-word
+      className="absolute left-1/2 top-full z-10 mt-0.5 -translate-x-1/2 rounded-control bg-background/90 px-1 type-caption whitespace-nowrap"
+    >
+      {children}
+    </span>
+  );
+}
+
 const SIZE = 100;
 const R = 36;
 
@@ -100,7 +113,8 @@ export function CycleWheel<P>({
     const prev = before === 0 && anchor ? anchor.label : who.has(before) ? pieceLabel(who.get(before)!) : null;
     return prev ? `the slot after ${prev}` : `slot ${i + 1} of ${slots}`;
   };
-  const card = "flex size-14 items-center justify-center rounded-overlay border-2 type-title leading-none select-none";
+  const card =
+    "relative flex size-14 items-center justify-center rounded-overlay border-2 type-title leading-none select-none";
   const pile = pieces.filter((p) => placement[pieceKey(p)] === undefined);
   return (
     <section aria-label={label} className={cn("grid justify-items-center gap-6", className)}>
@@ -143,7 +157,7 @@ export function CycleWheel<P>({
               }}
               aria-label={
                 p !== undefined
-                  ? `${pieceLabel(p)}, ${st === "open" ? slotName(i) : (marks as Record<string, string>)[st]!.toLowerCase()}. Take it back`
+                  ? `${pieceLabel(p)}, ${st === "open" ? slotName(i) : marks[st].toLowerCase()}. Take it back`
                   : heldPiece
                     ? `Put ${pieceLabel(heldPiece)} in ${slotName(i)}`
                     : `Empty, ${slotName(i)}`
@@ -161,11 +175,12 @@ export function CycleWheel<P>({
               )}
             >
               <span aria-hidden>{p !== undefined ? renderPiece(p) : null}</span>
+              {p !== undefined && st !== "open" && <StateWord>{marks[st]}</StateWord>}
             </AriaButton>
           );
         })}
       </div>
-      <div role="group" aria-label={pileLabel} className="flex min-h-14 flex-wrap justify-center gap-2">
+      <div role="group" aria-label={pileLabel} className="flex min-h-14 flex-wrap justify-center gap-x-2 gap-y-6">
         {pile.map((p) => {
           const k = pieceKey(p);
           return (
@@ -181,6 +196,7 @@ export function CycleWheel<P>({
               )}
             >
               <span aria-hidden>{renderPiece(p)}</span>
+              {held === k && <StateWord>{marks.held}</StateWord>}
             </ToggleButton>
           );
         })}

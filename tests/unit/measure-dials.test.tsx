@@ -115,3 +115,31 @@ describe("review fixes", () => {
     expect(() => renderWithStrata(<Thermometer value={0} min={0} max={1000} step={0.001} />)).toThrow(RangeError);
   });
 });
+
+describe("scale margins and numbers", () => {
+  it("insets the set slider by the scale's own margins so the thumb sits on its mark", () => {
+    renderWithStrata(<MeasuringJug value={200} min={0} max={1000} step={50} onChange={() => {}} />);
+    const track = screen.getByRole("group");
+    expect(track.style.top).toBe("7.27273%");
+    expect(track.style.bottom).toBe("7.27273%");
+  });
+
+  it("writes a long reading in the locale's way, up to three places", () => {
+    expect(massWords(0.25)).toBe("250 grams");
+    expect(massWords(1.125)).toBe("1.125 kilograms");
+    expect(capacityWords(2500)).toBe("2.5 litres");
+  });
+});
+
+describe("fine marks", () => {
+  it("keeps 0.0005 and 0.001 as different labels", () => {
+    const { container } = renderWithStrata(<ScaleDial value={0} min={0} max={0.002} step={0.0005} labelEvery={1} />);
+    expect([...container.querySelectorAll("text")].map((t) => t.textContent)).toEqual([
+      "0",
+      "0.0005",
+      "0.001",
+      "0.0015",
+      "0.002",
+    ]);
+  });
+});

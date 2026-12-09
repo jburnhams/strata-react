@@ -29,6 +29,11 @@ export function foldMisses(cells: StampCells, axis: "vertical" | "horizontal"): 
   const columns = cells[0]?.length ?? 0;
   if (rows === 0 || columns === 0 || cells.some((r) => r.length !== columns))
     throw new RangeError("a shape needs at least one row and equal rows");
+  // One row (or column) has no far side to fold onto, and would "match" with nothing compared.
+  if ((axis === "horizontal" ? rows : columns) < 2)
+    throw new RangeError(
+      `a line ${axis === "vertical" ? "down the middle needs at least two columns" : "across needs at least two rows"}`,
+    );
   const out: [number, number][] = [];
   const h = axis === "vertical" ? rows : Math.floor(rows / 2);
   const w = axis === "vertical" ? Math.floor(columns / 2) : columns;
