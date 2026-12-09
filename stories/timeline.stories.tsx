@@ -6,6 +6,7 @@ import {
   IconButton,
   Timeline,
   TimelineZoomControls,
+  TrackHeader,
   noGroupOverlap,
   noOverlap,
   useTimelineZoom,
@@ -354,3 +355,62 @@ function DropStage() {
 
 /** Dropping from outside by pointer and keyboard, with a refusal on a locked lane. Skipped by the visual suite. */
 export const DropFromOutside: Story = { tags: ["no-visual"], render: () => <DropStage /> };
+
+const stemLanes: TimelineLane[] = [
+  { id: "v1", label: "Video 1" },
+  { id: "v1a", label: "Video 1 audio", parent: "v1" },
+  { id: "v1m", label: "Music", parent: "v1" },
+  { id: "a1", label: "Audio" },
+];
+const stemItems: TimelineItem[] = [
+  { id: "c1", lane: "v1", start: 2, length: 30, label: "run-02.mp4", kind: "Video" },
+  { id: "c1a", lane: "v1a", start: 2, length: 30, label: "run-02 sound", kind: "Audio" },
+  { id: "c1m", lane: "v1m", start: 4, length: 24, label: "theme", kind: "Audio" },
+  { id: "c2", lane: "a1", start: 0, length: 60, label: "ambience.wav", kind: "Audio" },
+];
+
+/** A track with its audio stems under it, unfolded: the parent lane has a fold button, the stems are indented, and every lane has its mute, lock and volume. */
+export const Stems: Story = {
+  args: {
+    lanes: stemLanes.map((l) => ({
+      ...l,
+      header: <TrackHeader label={l.label} onMute={() => {}} onLock={() => {}} volume={0.7} onVolume={() => {}} />,
+    })),
+    items: stemItems,
+    laneRows: 1,
+    position: 10,
+  },
+};
+
+/** The same, folded: the stems and their items are gone, the parent lane says it can be unfolded. */
+export const StemsFolded: Story = {
+  args: { ...Stems.args, folded: new Set(["v1"]) },
+};
+
+function StemStage() {
+  const [muted, setMuted] = React.useState<ReadonlySet<string>>(new Set());
+  const [vol, setVol] = React.useState(0.7);
+  return (
+    <Timeline
+      label="Edit"
+      to={60}
+      zoom={10}
+      lanes={stemLanes.map((l) => ({
+        ...l,
+        header: (
+          <TrackHeader
+            label={l.label}
+            muted={muted.has(l.id)}
+            onMute={(m) => setMuted((s) => new Set(m ? [...s, l.id] : [...s].filter((x) => x !== l.id)))}
+            volume={vol}
+            onVolume={setVol}
+          />
+        ),
+      }))}
+      items={stemItems}
+    />
+  );
+}
+
+/** Live: press the chevron to fold the stems, the speaker to mute a track. Skipped by the visual suite. */
+export const StemsLive: Story = { tags: ["no-visual"], render: () => <StemStage /> };

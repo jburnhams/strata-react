@@ -971,6 +971,18 @@ export {
 } from "./components/chart-builder";
 /** A picture with named regions, each a real button clipped to its shape: tap the one asked for (a map, a body, a flower). */
 export { Hotspots, type HotspotRegion, type HotspotShape, type HotspotsProps } from "./components/hotspots";
+/** Mute, lock and volume for one timeline lane, each named for its track: the usual `TimelineLane` `header`. */
+export { TrackHeader, type TrackHeaderProps } from "./components/track-header";
+/** A book, closed or open, whose cover, spine, title, picture, words, letters and full stops are tappable by id: the print-concepts round. */
+export {
+  BookScene,
+  BOOK_LINE_CHARS,
+  BOOK_MAX_LINES,
+  bookPartKind,
+  bookParts,
+  type BookPartKind,
+  type BookSceneProps,
+} from "./components/book-scene";
 /** Cards placed round a ring in a cyclic order (seasons, life cycles, the year), with the way round drawn; two taps put a card in a slot. */
 export { CycleWheel, slotCentre, type CycleWheelProps } from "./components/cycle-wheel";
 export {

@@ -1,0 +1,68 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { BookScene, bookPartKind, bookParts } from "../../src";
+import { renderWithStrata } from "../../src/testing";
+
+// A book whose parts are tappable by id.
+
+const text = ["tep dib.", "sun"];
+
+describe("bookParts", () => {
+  it("lists a closed book's cover, spine and back", () => {
+    expect(bookParts("closed").map((p) => p.id)).toEqual(["back", "spine", "front"]);
+  });
+  it("cuts the text into words, with the full stop its own part", () => {
+    const ids = bookParts("open", text).map((p) => p.id);
+    expect(ids).toEqual(["title", "picture", "word-1-1", "word-1-2", "stop-1", "word-2-1"]);
+  });
+  it("cuts the text into letters when asked", () => {
+    const ids = bookParts("open", ["ab c"], "letter").map((p) => p.id);
+    expect(ids).toEqual(["title", "picture", "letter-1-1-1", "letter-1-1-2", "letter-1-2-1"]);
+  });
+  it("names kinds and refuses what is not a part", () => {
+    expect(bookPartKind("word-1-2")).toBe("word");
+    expect(bookPartKind("stop-1")).toBe("stop");
+    expect(() => bookPartKind("chapter")).toThrow(RangeError);
+  });
+  it("refuses a line that is too long or too many lines", () => {
+    expect(() => bookParts("open", ["abcdefghijkl"])).toThrow(/longer than/);
+    expect(() => bookParts("open", ["a", "b", "c", "d", "e", "f"])).toThrow(/lines/);
+  });
+});
+
+describe("BookScene", () => {
+  it("reports the part pressed", async () => {
+    const onChoose = vi.fn();
+    renderWithStrata(<BookScene label="Find the front" view="closed" onChoose={onChoose} />);
+    await userEvent.click(screen.getByRole("button", { name: "Front cover" }));
+    expect(onChoose).toHaveBeenCalledWith("front");
+  });
+  it("reports a word of the open book", async () => {
+    const onChoose = vi.fn();
+    renderWithStrata(<BookScene label="Find a word" view="open" text={text} onChoose={onChoose} />);
+    await userEvent.click(screen.getByRole("button", { name: "Word 2 on line 1" }));
+    expect(onChoose).toHaveBeenCalledWith("word-1-2");
+    expect(screen.getByRole("button", { name: "Full stop at the end of line 1" })).toBeInTheDocument();
+  });
+  it("rings a part and draws the way the words go", () => {
+    const { container } = renderWithStrata(
+      <BookScene
+        label="Which way"
+        view="open"
+        text={text}
+        arrow="right-to-left"
+        highlight="title"
+        onChoose={() => {}}
+      />,
+    );
+    expect(container.querySelector("[data-highlight='title']")).not.toBeNull();
+    expect(container.querySelector("[data-arrow='right-to-left']")).not.toBeNull();
+  });
+  it("refuses text on a closed book and a ring on nothing", () => {
+    expect(() => renderWithStrata(<BookScene label="x" view="closed" text={["a"]} onChoose={() => {}} />)).toThrow();
+    expect(() => renderWithStrata(<BookScene label="x" view="open" highlight="nope" onChoose={() => {}} />)).toThrow(
+      /no part/,
+    );
+  });
+});
