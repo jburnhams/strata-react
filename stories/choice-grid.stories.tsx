@@ -32,6 +32,11 @@ const numberedDays: Choice[] = ["Monday", "Tuesday", "Wednesday", "Thursday"].ma
   word: d,
   caption: String(i + 1),
 }));
+const sums: Choice[] = ["3 + 4 = 7", "3 + 4 = 8", "10 - 6 = 4", "12 + 13 = 25"].map((d) => ({
+  id: d,
+  picture: d,
+  word: d,
+}));
 const marks = { wrong: "Not this one", right: "Right", answer: "This one" };
 
 function Round({
@@ -41,7 +46,9 @@ function Round({
   stretch,
   beckon,
   reading,
+  fitLine,
 }: {
+  fitLine?: boolean;
   reading?: string;
   items?: Choice[];
   states?: Record<string, ChoiceState>;
@@ -65,6 +72,7 @@ function Round({
       beckon={beckon}
       renderCaption={items.some((c) => c.caption) ? (c) => c.caption : undefined}
       reading={reading}
+      fitLine={fitLine}
     />
   );
 }
@@ -138,3 +146,6 @@ export const Loading: Story = { render: () => <ChoiceGridSkeleton count={4} /> }
 
 /** On a phone: two tiles a row, each still well over the touch minimum. */
 export const Phone: Story = { tags: ["visual-phone"], args: { states: { dog: "wrong" } } };
+
+/** Number sentences kept on one line and scaled to the tile (`fitLine`), the longest smallest. */
+export const OneLine: Story = { args: { items: sums, size: "lg", fitLine: true, states: { "3 + 4 = 8": "wrong" } } };

@@ -34,4 +34,18 @@ describe("NumberBond", () => {
     expect(() => renderWithStrata(<NumberBond whole={7} parts={[-1, null]} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<NumberBond whole={7} parts={[3, 5]} />)).toThrow(RangeError);
   });
+
+  it("can hide the whole, as an empty box above the parts, for a find-the-whole round", () => {
+    const { container } = renderWithStrata(<NumberBond whole={null} parts={[3, 4]} />);
+    expect([...container.querySelectorAll("text")].map((t) => t.textContent)).toEqual(["3", "4"]);
+    expect(container.querySelectorAll("rect")).toHaveLength(1);
+    expect(numberBondWords(null, [3, 4])).toBe("A missing whole, made of three and four");
+    expect(screen.getByRole("img", { name: "A missing whole, made of three and four" })).toBeInTheDocument();
+  });
+
+  it("refuses a hidden whole with a hidden part, or parts too big to add up", () => {
+    expect(() => renderWithStrata(<NumberBond whole={null} parts={[3, null]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberBond whole={null} parts={[60, 50]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberBond whole={null} parts={[101, 0]} />)).toThrow(RangeError);
+  });
 });

@@ -20,3 +20,6 @@ export const MissingPart: Story = { args: { parts: [3, null] } };
 
 /** A bond to ten, with the other part hidden, for the bond round. */
 export const BondToTen: Story = { args: { whole: 10, parts: [null, 6], className: "w-64" } };
+
+/** Find the whole: both parts shown, the whole is the box. */
+export const HiddenWhole: Story = { args: { whole: null, parts: [3, 4] } };

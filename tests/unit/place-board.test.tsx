@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import * as React from "react";
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PlaceBoard, type PlaceState } from "../../src";
+import { LengthBar, PlaceBoard, type PlaceState } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
 // Pictures put into places with two taps (Flashtap's give-N, order, match and sort rounds).
@@ -497,5 +497,38 @@ describe("PlaceBoard", () => {
     rerender(<Order onMove={onMove} />);
     await user.click(piece("2"));
     expect(piece("2, picked up")).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("PlaceBoard drawings", () => {
+  const lengths = [3, 7, 5];
+  const board = (drawings: boolean) => (
+    <PlaceBoard
+      label="Put the ribbons shortest first"
+      pieces={lengths}
+      pieceKey={(n) => `l${n}`}
+      pieceLabel={(n) => `ribbon ${n}`}
+      renderPiece={(n) => <LengthBar length={n} max={10} />}
+      drawings={drawings}
+      places={["first", "second", "third"]}
+      placeKey={(s) => s}
+      placeLabel={(s) => s}
+      placement={{}}
+      onMove={() => {}}
+      pileLabel="Ribbons"
+      marks={marks}
+    />
+  );
+
+  it("gives a drawing the whole tile, not the text step", () => {
+    const { container } = renderWithStrata(board(true));
+    expect(container.querySelectorAll("[data-drawing] svg")).toHaveLength(3);
+    expect(container.querySelector(".type-picture")).toBeNull();
+  });
+
+  it("keeps the text step unless asked, and names each piece by its label", () => {
+    const { container } = renderWithStrata(board(false));
+    expect(container.querySelector("[data-drawing]")).toBeNull();
+    expect(screen.getByRole("button", { name: "ribbon 7" })).toBeInTheDocument();
   });
 });

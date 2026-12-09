@@ -931,6 +931,99 @@ export { TenFrame, tenFrameWords, type TenFrameProps } from "./components/ten-fr
 export { Rekenrek, rekenrekWords, type RekenrekProps } from "./components/rekenrek";
 export { NumberLine, type NumberLineMark, type NumberLineProps } from "./components/number-line";
 export { NumberBond, numberBondWords, type NumberBondProps } from "./components/number-bond";
+/** An array of dots, rows by columns, with a control that turns it on its side: multiplication as a rectangle. */
+export { ArrayGrid, arrayWords, type ArrayGridProps } from "./components/array-grid";
+/** A written addition or subtraction in place-value columns, with carries, borrows and an answer row to fill in. */
+export { ColumnSum, columnSumWords, type ColumnSumProps } from "./components/column-sum";
+/** A whole as one bar over its parts, widths in proportion, with one number hidden and the relational equals under it. */
+export { BarModel, barModelWords, type BarModelProps } from "./components/bar-model";
+/** A thermometer, a measuring jug and a scale's dial: marked scales read between their marks, or set by the learner. */
+export {
+  MeasuringJug,
+  ScaleDial,
+  Thermometer,
+  capacityWords,
+  massWords,
+  temperatureWords,
+  type MeasuringJugProps,
+  type ScaleDialProps,
+  type ThermometerProps,
+} from "./components/measure-dials";
+/** A grid you stamp onto, with an optional mirror line and a target to copy: patterns, symmetry and copying a shape on a grid. */
+export { StampGrid, stampCell, type Stamp, type StampCells, type StampGridProps } from "./components/stamp-grid";
+/** A shape folded on its line of symmetry, and a figure made of smaller shapes. */
+export {
+  FoldMirror,
+  ShapeFigure,
+  foldMatches,
+  foldMisses,
+  type FigurePiece,
+  type FoldMirrorProps,
+  type ShapeFigureProps,
+} from "./components/shape-figures";
+/** A chart the learner builds a count at a time, as tally marks, a pictogram, a block diagram or a table. */
+export {
+  ChartBuilder,
+  bump,
+  type ChartBuilderProps,
+  type ChartCategory,
+  type ChartKind,
+} from "./components/chart-builder";
+/** A picture with named regions, each a real button clipped to its shape: tap the one asked for (a map, a body, a flower). */
+export { Hotspots, type HotspotRegion, type HotspotShape, type HotspotsProps } from "./components/hotspots";
+/** Cards placed round a ring in a cyclic order (seasons, life cycles, the year), with the way round drawn; two taps put a card in a slot. */
+export { CycleWheel, slotCentre, type CycleWheelProps } from "./components/cycle-wheel";
+export {
+  playTone,
+  StepSequencer,
+  BeatTap,
+  PitchLadder,
+  scoreTaps,
+  type SequencerRow,
+  type StepSequencerProps,
+  type TapScore,
+  type BeatTapProps,
+  type LadderTone,
+  type PitchLadderProps,
+} from "./components/music";
+export { Experiment, SinkFloat, type ExperimentProps, type SinkFloatItem } from "./components/experiment";
+export { ColourMixer, mixOf, type ColourMixerProps, type Paint, type PaintMix } from "./components/colour-mixer";
+export {
+  shadowOf,
+  SunShadow,
+  Magnets,
+  PlantGrowth,
+  type SunShadowProps,
+  type MagnetItem,
+  type PlantOutcome,
+  type PlantGrowthProps,
+} from "./components/science-scenes";
+export { DotGrid, dotWords, type Dot, type DotGridProps } from "./components/dot-grid";
+/** A character on a grid with a goal, walls and pits: the board a program runs on, or a simple map with a key and a compass. */
+export { GridWorld, gridWorldWords, type GridCell, type GridWorldProps, type Heading } from "./components/grid-world";
+/** A program built from picture tiles: forward, turn, and a repeat block that holds steps. */
+export {
+  ProgramTray,
+  addStep,
+  programOf,
+  tileCount,
+  type ProgramTrayProps,
+  type SimpleStep,
+  type TrayStep,
+} from "./components/program-tray";
+/** Groups of pictures, bunched or spread, and rows of pictures with gaps and a "?" slot. */
+export {
+  PictureGroup,
+  PictureRow,
+  PictureRows,
+  groupBox,
+  groupCells,
+  type GroupCell,
+  type GroupSpread,
+  type PictureGroupProps,
+  type PictureRowProps,
+  type PictureRowsProps,
+} from "./components/picture-group";
 export { TallyMarks, tallyWords, type TallyMarksProps } from "./components/tally-marks";
 export { Picture, type PictureProps } from "./components/picture";
 export { ALIASES as PICTURE_ALIASES, pictureRef, type PictureRef, type PictureSet } from "./lib/pictures";
