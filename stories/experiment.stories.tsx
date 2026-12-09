@@ -45,3 +45,8 @@ export const Mixer: StoryObj = {
     />
   ),
 };
+
+/** A guess that matches what happened. */
+export const RightGuess: StoryObj = { render: () => <Experiment {...base} prediction="sink" ran /> };
+/** No guess yet: the run waits for one. */
+export const NoGuess: StoryObj = { render: () => <Experiment {...base} prediction={null} ran={false} /> };

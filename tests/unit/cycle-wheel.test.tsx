@@ -215,3 +215,17 @@ describe("numeric keys", () => {
     expect(screen.getByRole("button", { name: "card 0, slot 1 of 3. Take it back" })).toBeInTheDocument();
   });
 });
+
+describe("visible state words", () => {
+  it("prints the state under a checked slot and under a held card, not only in the name", async () => {
+    const { container } = renderWithStrata(
+      <Wheel initial={{ spring: 0, summer: 1 }} state={(s) => (s === 0 ? "right" : s === 1 ? "wrong" : "open")} />,
+    );
+    expect([...container.querySelectorAll("[data-state-word]")].map((e) => e.textContent)).toEqual([
+      "Right",
+      "Not yet",
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "autumn" }));
+    expect(container.querySelectorAll("[data-state-word]")).toHaveLength(3);
+  });
+});

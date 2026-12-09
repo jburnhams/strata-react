@@ -191,3 +191,16 @@ describe("review fixes", () => {
     );
   });
 });
+
+describe("running announcement", () => {
+  it("says which step is running in words, for a step and for one inside a repeat", () => {
+    const a = renderWithStrata(<Tray start={["forward", "left"]} active={[1]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Running step 2, turn left");
+    a.unmount();
+    const b = renderWithStrata(<Tray start={[{ repeat: 2, body: ["forward", "left"] }]} active={[0, 1]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Running step 1.2, turn left");
+    b.unmount();
+    renderWithStrata(<Tray start={[{ repeat: 2, body: ["forward"] }]} active={[0]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Running step 1, repeat 2 times");
+  });
+});

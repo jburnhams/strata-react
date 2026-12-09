@@ -150,3 +150,11 @@ describe("ShapeFigure", () => {
     );
   });
 });
+
+describe("a fold needs two sides", () => {
+  it("refuses one row for a line across and one column for a line down the middle", () => {
+    expect(() => foldMatches([["a", "b"]], "horizontal")).toThrow(RangeError);
+    expect(() => foldMatches([["a"], ["b"]], "vertical")).toThrow(RangeError);
+    expect(foldMatches([["a", "a"]], "vertical")).toBe(true);
+  });
+});

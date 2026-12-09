@@ -13,6 +13,8 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-09 (creative exercises)
 
+- `CycleWheel` shows right, wrong and held words under its cards; `Hotspots` has default `marks` words (an app that tested for no word on a region now finds one in its name); `foldMatches`, `foldMisses` and `FoldMirror` throw `RangeError` for a one-row (across) or one-column (down the middle) shape.
+
 - `NumberBond`: `whole` is now `number | null` (`null` draws the empty box); a type that narrowed it to `number` needs no change at call sites. `ChoiceGrid`, `PlaceBoard` and the rest only gain optional props (`fitLine`, `drawings`).
 
 ## 2026-12-07 (MediaPlayer limiter at -3 dBFS)
