@@ -594,7 +594,7 @@ export function BookScene({
     throw new RangeError('a closed book shows no text or arrow; use view="open"');
   const parts = bookParts(view, text, grain, angle);
   const marked = highlight === undefined ? undefined : parts.find((p) => p.id === highlight);
-  if (highlight !== undefined && !marked) throw new RangeError(`there is no part ${highlight} to ring`);
+  if (highlight !== undefined && !marked) throw new RangeError(`there is no part ${highlight} to mark`);
   const filter = `book-pen-${id}`;
   const picture = (
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">

@@ -114,7 +114,7 @@ describe("BookScene", () => {
     expect(left.x2).toBeLessThan(left.x1);
     expect(left.tip).toBe(left.x2);
   });
-  it("refuses text on a closed book and a ring on nothing", () => {
+  it("refuses text on a closed book and a mark on nothing", () => {
     expect(() => renderWithStrata(<BookScene label="x" view="closed" text={["a"]} onChoose={() => {}} />)).toThrow();
     expect(() => renderWithStrata(<BookScene label="x" view="open" highlight="nope" onChoose={() => {}} />)).toThrow(
       /no part/,
