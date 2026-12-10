@@ -106,9 +106,9 @@ const ELEV: Record<BookAngle, number> = {
   right: 0.95,
 };
 const YAW: Record<BookAngle, number> = {
-  front: Math.PI - 0.5,
+  front: Math.PI + 0.5,
   "front-spine": Math.PI - 1.15,
-  back: 0.5,
+  back: -0.5,
   "back-spine": 1.15,
   left: -0.3,
   centre: 0.1,
@@ -233,7 +233,7 @@ export function bookParts(
   grain: "word" | "letter" = "word",
   angle: BookAngle = view === "closed" ? "front-spine" : "centre",
 ): Part[] {
-  if (CLOSED_ANGLES.includes(angle) !== (view === "closed"))
+  if (!(view === "closed" ? CLOSED_ANGLES : OPEN_ANGLES).includes(angle))
     throw new RangeError(`${angle} is not an angle of an ${view === "closed" ? "closed" : "open"} book`);
   if (view === "closed") {
     const { f, visible } = closedGeometry(angle);
@@ -321,8 +321,10 @@ function Marker({ part, filter }: { part: Part; filter: string }) {
     const d = Math.hypot(x - cx, y - cy) || 1;
     return [x + ((x - cx) / d) * grow, y + ((y - cy) / d) * grow];
   });
+  // Over text the pen lets the ink through (multiply), so a marked letter stays readable; over a cover it is solid.
+  const onText = part.kind === "word" || part.kind === "letter" || part.kind === "stop";
   return (
-    <g data-highlight={part.id} filter={`url(#${filter})`}>
+    <g data-highlight={part.id} filter={`url(#${filter})`} style={onText ? { mixBlendMode: "multiply" } : undefined}>
       <polygon
         points={points(pushed)}
         strokeWidth={2.4}
@@ -333,7 +335,7 @@ function Marker({ part, filter }: { part: Part; filter: string }) {
   );
 }
 
-function ClosedBook({ angle }: { angle: BookAngle }) {
+function ClosedBook({ angle, id }: { angle: BookAngle; id: string }) {
   const { f, visible } = closedGeometry(angle);
   const lines = (n: number, len: number, step: number) =>
     Array.from({ length: n }, (_, i) => (
@@ -346,7 +348,7 @@ function ClosedBook({ angle }: { angle: BookAngle }) {
         const lv = Math.hypot(...fc.v);
         const poly = points(faceOf(fc, f));
         const m = matrix(f.at, fc.o, fc.u, fc.v, lu, lv);
-        const clip = `book-face-${fc.name}`;
+        const clip = `book-face-${id}-${fc.name}`;
         return (
           <g key={fc.name}>
             <clipPath id={clip}>
@@ -403,14 +405,16 @@ function ClosedBook({ angle }: { angle: BookAngle }) {
 
 function OpenBook({
   angle,
+  id,
   text,
   arrow,
 }: {
   angle: BookAngle;
+  id: string;
   text: readonly string[];
   arrow?: "left-to-right" | "right-to-left";
 }) {
-  const { f } = openGeometry(angle);
+  const { f, yaw } = openGeometry(angle);
   const arrowY = Y(0.34);
   const [a0, a1] = arrow === "right-to-left" ? [X(TEXT_X + 10 * CELL), X(TEXT_X)] : [X(TEXT_X), X(TEXT_X + 10 * CELL)];
   const head = a1 > a0 ? -3 : 3;
@@ -462,7 +466,7 @@ function OpenBook({
     return {
       poly: points(corners.map(([x, y]) => f.at(lay(x, y)))),
       m: `${flat(X(p0), Y(PAGE_Y[0]))} translate(${-X(p0)} ${-Y(PAGE_Y[0])})`,
-      clip: `book-page-${side}`,
+      clip: `book-page-${id}-${side}`,
       side,
     };
   };
@@ -507,8 +511,7 @@ function OpenBook({
       />
       {strip(-out, -gut)}
       {strip(gut, out)}
-      {end(-out)}
-      {end(out)}
+      {turn([-1, 0, 0], yaw, ELEV[angle])[2] > 0 ? end(-out) : end(out)}
       {[page("l"), page("r")].map((pg) => (
         <g key={pg.side}>
           <clipPath id={pg.clip}>
@@ -601,7 +604,11 @@ export function BookScene({
           <feDisplacementMap in="SourceGraphic" in2="n" scale={2.6} />
         </filter>
       </defs>
-      {view === "closed" ? <ClosedBook angle={angle} /> : <OpenBook angle={angle} text={text} arrow={arrow} />}
+      {view === "closed" ? (
+        <ClosedBook angle={angle} id={id} />
+      ) : (
+        <OpenBook angle={angle} id={id} text={text} arrow={arrow} />
+      )}
       {marked && <Marker part={marked} filter={filter} />}
     </svg>
   );

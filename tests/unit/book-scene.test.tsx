@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ANGLES_SHOWING, BookScene, CLOSED_ANGLES, OPEN_ANGLES, bookPartKind, bookParts } from "../../src";
+import {
+  ANGLES_SHOWING,
+  type BookAngle,
+  BookScene,
+  CLOSED_ANGLES,
+  OPEN_ANGLES,
+  bookPartKind,
+  bookParts,
+} from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
 // A book whose parts are tappable by id.
@@ -27,10 +35,11 @@ function expectInside(p: { id: string; shape: { kind: string; points?: readonly 
 describe("bookParts", () => {
   it("lists the parts of a closed book that its angle shows", () => {
     expect(bookParts("closed").map((p) => p.id)).toEqual(["spine", "front"]);
-    expect(bookParts("closed", [], "word", "front").map((p) => p.id)).toContain("front");
-    expect(bookParts("closed", [], "word", "front").map((p) => p.id)).not.toContain("back");
-    expect(bookParts("closed", [], "word", "back").map((p) => p.id)).toContain("back");
-    expect(bookParts("closed", [], "word", "back-spine").map((p) => p.id)).toEqual(["back", "spine"]);
+    const ids = (a: BookAngle) => bookParts("closed", [], "word", a).map((p) => p.id);
+    expect(ids("front")).toEqual(["front"]);
+    expect(ids("back")).toEqual(["back"]);
+    expect(ids("front-spine")).toEqual(["spine", "front"]);
+    expect(ids("back-spine")).toEqual(["back", "spine"]);
   });
   it("shows each cover part at the angles named for it", () => {
     for (const [part, angles] of Object.entries(ANGLES_SHOWING))
@@ -39,6 +48,7 @@ describe("bookParts", () => {
   it("refuses an angle of the other view", () => {
     expect(() => bookParts("closed", [], "word", "centre")).toThrow(/not an angle/);
     expect(() => bookParts("open", [], "word", "front")).toThrow(/not an angle/);
+    expect(() => bookParts("open", [], "word", "center" as BookAngle)).toThrow(/not an angle/);
   });
   it("puts every part inside the picture, as a shape with area, at every angle", () => {
     for (const angle of CLOSED_ANGLES) for (const p of bookParts("closed", [], "word", angle)) expectInside(p);

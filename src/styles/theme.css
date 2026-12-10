@@ -10,6 +10,8 @@
    Ramps: 1-2 grounds, 3-5 component fills, 6-8 borders, 9-10 solids, 11-12 text.
    Record the reason for these seeds in DESIGN.md; regenerate rather than hand-edit. */
 :root {
+  /* The highlighter pen's yellow (BookScene): the same in light and dark, since a pen is yellow on any page. */
+  --highlighter: #ffe600;
   --background: oklch(98.9% 0.008 216.6);
   --foreground: oklch(21.6% 0.012 225.8);
   --card: oklch(98.9% 0.008 216.6);
