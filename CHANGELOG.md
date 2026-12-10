@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-10
+
+**`FilterBar` (`claude/project-thread-qgm4ef`).** Asked for from Tubes' search page: filters on the results, the main ones (channel, group, order) in a row and the least common behind a nested dropdown, all in the URL. Tubes built it as `web/src/watch/FilterBar.tsx` (jburnhams/tubes#122) as a stand-in; this is the same control for every app, so a list screen does not hand-write a `URLSearchParams` update per filter.
+
+- `src/components/filter-bar.tsx` (**new**): `FilterBar` and `chosenFilters`. Selects in a row, `more` selects and switches in a "More filters" `Popover` (count on its button, "Clear these"), one router update per change, unknown values ignored, any value kept while the options load. Built from `NativeSelect`, `Field`, `Popover`, `Switch`; React Aria's `Select` was not used (short lists, the native picker is better on touch; the stack table's rule). The file's opening comment has the two mistakes the first version in Tubes made (a clear that set params one tick at a time kept only the last).
+- `src/index.ts`: exports. `stories/filter-bar.stories.tsx` (**new**): default, chosen, row only, phone. `tests/unit/filter-bar.test.tsx` (**new**). README component table row.
+- Baselines: six new `forms-filter-bar--*` shots, written on Chromium 158.0.8127.88 (not the pinned build, so CI may ask for them again with `update-visual-baselines`). `actions-conversation--with-pictures` also differs on that Chromium and was left alone.
+
 ## 2026-12-09
 
 **Book scene, folding timeline lanes and the lane header (`claude/project-thread-ga9o7o`).** The last open pieces of issues #516 and #493. A check of the other fifteen open issues (#496 to #511, #503, #510) found them built and merged by #512 and #514, so their issues need only closing; nothing was left of them.

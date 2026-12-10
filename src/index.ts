@@ -57,6 +57,13 @@ export {
 export { geo, type LatLng } from "./lib/geo";
 export { formatChord, matchesChord, parseChord, isReservedChord, detectPlatform, type Platform } from "./lib/chords";
 export { Toolbar, ToolbarSeparator, type ToolbarProps } from "./components/toolbar";
+export {
+  FilterBar,
+  chosenFilters,
+  type FilterBarProps,
+  type FilterSelect,
+  type FilterSwitch,
+} from "./components/filter-bar";
 export { PauseButton } from "./components/pause-button";
 export { Toggle, ToggleGroup, type ToggleProps, type ToggleGroupProps, type ToggleOption } from "./components/toggle";
 export { Switch, type SwitchProps } from "./components/switch";
