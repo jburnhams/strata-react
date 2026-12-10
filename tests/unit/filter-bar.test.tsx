@@ -72,6 +72,11 @@ describe("FilterBar", () => {
     expect(url()).toBe("?q=moon&channel=c1");
   });
 
+  it("shows Any, not a blank select, for a kept value whose options have not loaded", () => {
+    renderWithStrata(<FilterBar label="Narrow" fields={[{ ...fields[0]!, options: [] }]} />, { route: "/?channel=c9" });
+    expect(screen.getByRole("combobox", { name: "Channel" })).toHaveDisplayValue("Any channel");
+  });
+
   it("draws no panel button when it has nothing for one", () => {
     renderWithStrata(<FilterBar label="Narrow" fields={fields.slice(0, 2)} className="mb-4" />);
     expect(screen.queryByRole("button", { name: /More filters/ })).toBeNull();

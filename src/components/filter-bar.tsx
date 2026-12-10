@@ -30,6 +30,7 @@ export type FilterSelect = {
   label: string;
   /** The word for no filter ("Any channel"); choosing it removes the param. */
   any: string;
+  /** The choices. An empty list means "not loaded yet": a value in the URL is kept (and sent) until they arrive, so the first read is already narrowed. A list that has loaded and is empty cannot be told apart from that, so an app with no choices leaves the field out. */
   options: { value: string; label: string }[];
   /** Put it in the "More filters" panel instead of the row. */
   more?: boolean;
@@ -87,7 +88,7 @@ export function FilterBar({ label, fields, switches = [], moreLabel = "More filt
     <Field key={f.param} label={f.label} className={inPanel ? undefined : "min-w-36"}>
       <NativeSelect
         size="sm"
-        value={now[f.param] ?? ""}
+        value={f.options.some((o) => o.value === now[f.param]) ? now[f.param] : ""} // a kept value with no option yet shows "Any", not a blank face
         onChange={(e) => change({ [f.param]: e.target.value || null })}
       >
         <option value="">{f.any}</option>

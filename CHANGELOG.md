@@ -6,7 +6,7 @@
 
 - `src/components/filter-bar.tsx` (**new**): `FilterBar` and `chosenFilters`. Selects in a row, `more` selects and switches in a "More filters" `Popover` (count on its button, "Clear these"), one router update per change, unknown values ignored, any value kept while the options load. Built from `NativeSelect`, `Field`, `Popover`, `Switch`; React Aria's `Select` was not used (short lists, the native picker is better on touch; the stack table's rule). The file's opening comment has the two mistakes the first version in Tubes made (a clear that set params one tick at a time kept only the last).
 - `src/index.ts`: exports. `stories/filter-bar.stories.tsx` (**new**): default, chosen, row only, phone. `tests/unit/filter-bar.test.tsx` (**new**). README component table row.
-- Baselines: six new `forms-filter-bar--*` shots, written on Chromium 158.0.8127.88 (not the pinned build, so CI may ask for them again with `update-visual-baselines`). `actions-conversation--with-pictures` also differs on that Chromium and was left alone.
+- Baselines: eight new `forms-filter-bar--*` shots (four stories, light and dark), written on Chromium 158.0.8127.88 (not the pinned build, so CI may ask for them again with `update-visual-baselines`). `actions-conversation--with-pictures` also differs on that Chromium and was left alone.
 
 ## 2026-12-09
 
