@@ -32,13 +32,33 @@ type Story = StoryObj<typeof meta>;
 
 /** A closed book: tap the front. */
 export const Closed: Story = { render: () => <Round view="closed" right="front" /> };
-/** The front cover ringed, as a question's own finger. */
-export const ClosedRinged: Story = { render: () => <Round view="closed" right="spine" highlight="spine" /> };
+/** The front cover marked with the yellow pen, as a question's own finger. */
+export const ClosedFront: Story = {
+  render: () => <Round view="closed" angle="front" right="front" highlight="front" />,
+};
+/** The spine marked, from the front. */
+export const ClosedSpine: Story = {
+  render: () => <Round view="closed" angle="front-spine" right="spine" highlight="spine" />,
+};
+/** The back cover marked. */
+export const ClosedBack: Story = { render: () => <Round view="closed" angle="back" right="back" highlight="back" /> };
+/** The spine marked, from the back. */
+export const ClosedBackSpine: Story = {
+  render: () => <Round view="closed" angle="back-spine" right="spine" highlight="spine" />,
+};
+/** An open book seen from the left, with a word marked. */
+export const OpenLeft: Story = {
+  render: () => <Round view="open" angle="left" text={text} right="word" highlight="word-1-2" />,
+};
+/** An open book seen from the right, with a letter marked. */
+export const OpenRight: Story = {
+  render: () => <Round view="open" angle="right" text={text} grain="letter" right="letter" highlight="letter-2-1-2" />,
+};
 /** An open book: tap a word. */
 export const OpenWords: Story = { render: () => <Round view="open" text={text} right="word" /> };
 /** Tap a single letter. */
 export const OpenLetters: Story = { render: () => <Round view="open" text={text} grain="letter" right="letter" /> };
-/** Tap the full stop, with the full stop ringed. */
+/** Tap the full stop, with the full stop marked. */
 export const FullStop: Story = { render: () => <Round view="open" text={text} right="stop" highlight="stop-1" /> };
 /** Which way do we read: the arrow along the first line. */
 export const Arrow: Story = { render: () => <Round view="open" text={text} arrow="left-to-right" right="word" /> };
