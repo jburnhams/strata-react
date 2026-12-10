@@ -1,16 +1,59 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { BookScene, bookPartKind, bookParts } from "../../src";
+import {
+  ANGLES_SHOWING,
+  type BookAngle,
+  BookScene,
+  CLOSED_ANGLES,
+  OPEN_ANGLES,
+  bookPartKind,
+  bookParts,
+} from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
 // A book whose parts are tappable by id.
 
 const text = ["tep dib.", "sun"];
 
+function expectInside(p: { id: string; shape: { kind: string; points?: readonly (readonly [number, number])[] } }) {
+  expect(p.shape.kind).toBe("polygon");
+  const pts = p.shape.points!;
+  for (const [x, y] of pts) {
+    expect(x, p.id).toBeGreaterThanOrEqual(0);
+    expect(x, p.id).toBeLessThanOrEqual(1);
+    expect(y, p.id).toBeGreaterThanOrEqual(0);
+    expect(y, p.id).toBeLessThanOrEqual(1);
+  }
+  const area =
+    Math.abs(
+      pts.reduce((a, [x, y], i) => a + x * pts[(i + 1) % pts.length]![1] - pts[(i + 1) % pts.length]![0] * y, 0),
+    ) / 2;
+  expect(area, p.id).toBeGreaterThan(0.0005);
+}
+
 describe("bookParts", () => {
-  it("lists a closed book's cover, spine and back", () => {
-    expect(bookParts("closed").map((p) => p.id)).toEqual(["back", "spine", "front"]);
+  it("lists the parts of a closed book that its angle shows", () => {
+    expect(bookParts("closed").map((p) => p.id)).toEqual(["spine", "front"]);
+    const ids = (a: BookAngle) => bookParts("closed", [], "word", a).map((p) => p.id);
+    expect(ids("front")).toEqual(["front"]);
+    expect(ids("back")).toEqual(["back"]);
+    expect(ids("front-spine")).toEqual(["spine", "front"]);
+    expect(ids("back-spine")).toEqual(["back", "spine"]);
+  });
+  it("shows each cover part at the angles named for it", () => {
+    for (const [part, angles] of Object.entries(ANGLES_SHOWING))
+      for (const angle of angles) expect(bookParts("closed", [], "word", angle).map((p) => p.id)).toContain(part);
+  });
+  it("refuses an angle of the other view", () => {
+    expect(() => bookParts("closed", [], "word", "centre")).toThrow(/not an angle/);
+    expect(() => bookParts("open", [], "word", "front")).toThrow(/not an angle/);
+    expect(() => bookParts("open", [], "word", "center" as BookAngle)).toThrow(/not an angle/);
+  });
+  it("puts every part inside the picture, as a shape with area, at every angle", () => {
+    for (const angle of CLOSED_ANGLES) for (const p of bookParts("closed", [], "word", angle)) expectInside(p);
+    for (const angle of OPEN_ANGLES)
+      for (const p of bookParts("open", ["tep dib.", "sun"], "letter", angle)) expectInside(p);
   });
   it("cuts the text into words, with the full stop its own part", () => {
     const ids = bookParts("open", text).map((p) => p.id);
@@ -40,7 +83,7 @@ describe("bookParts", () => {
 describe("BookScene", () => {
   it("reports the part pressed", async () => {
     const onChoose = vi.fn();
-    renderWithStrata(<BookScene label="Find the front" view="closed" onChoose={onChoose} />);
+    renderWithStrata(<BookScene label="Find the front" view="closed" angle="front" onChoose={onChoose} />);
     await userEvent.click(screen.getByRole("button", { name: "Front cover" }));
     expect(onChoose).toHaveBeenCalledWith("front");
   });
@@ -51,7 +94,7 @@ describe("BookScene", () => {
     expect(onChoose).toHaveBeenCalledWith("word-1-2");
     expect(screen.getByRole("button", { name: "Full stop at the end of line 1" })).toBeInTheDocument();
   });
-  it("rings a part and draws the way the words go, by the line's ends and the head", () => {
+  it("marks a part with the pen and draws the way the words go, by the line's ends and the head", () => {
     const draw = (arrow: "left-to-right" | "right-to-left") => {
       const { container, unmount } = renderWithStrata(
         <BookScene label="Which way" view="open" text={text} arrow={arrow} highlight="title" onChoose={() => {}} />,
