@@ -976,10 +976,14 @@ export { TrackHeader, type TrackHeaderProps } from "./components/track-header";
 /** A book, closed or open, whose cover, spine, title, picture, words, letters and full stops are tappable by id: the print-concepts round. */
 export {
   BookScene,
+  ANGLES_SHOWING,
+  CLOSED_ANGLES,
+  OPEN_ANGLES,
   BOOK_LINE_CHARS,
   BOOK_MAX_LINES,
   bookPartKind,
   bookParts,
+  type BookAngle,
   type BookPartKind,
   type BookSceneProps,
 } from "./components/book-scene";
