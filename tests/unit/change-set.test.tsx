@@ -34,6 +34,10 @@ describe("ChangeSet", () => {
     act(() => void vi.advanceTimersByTime(500));
     expect(screen.getByRole("status")).toHaveTextContent("5 ducks");
     expect(onSay.mock.calls).toEqual([["four"], ["five"]]);
+    // The last duck is still arriving: the answers stay shut until it has.
+    expect(onPlayed).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "five" })).toBeDisabled();
+    act(() => void vi.advanceTimersByTime(300));
     expect(onPlayed).toHaveBeenCalledOnce();
     await userEvent
       .setup({ advanceTimers: vi.advanceTimersByTime })
@@ -65,7 +69,7 @@ describe("ChangeSet", () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { rerender } = renderWithStrata(<ChangeSet {...base} stepMs={500} />);
     await user.click(screen.getByRole("button", { name: "Watch" }));
-    act(() => void vi.advanceTimersByTime(1000));
+    act(() => void vi.advanceTimersByTime(1300));
     expect(screen.getByRole("status")).toHaveTextContent("5 ducks");
     expect(screen.getByRole("button", { name: "five" })).toBeEnabled();
     rerender(<ChangeSet {...base} start={2} stepMs={500} />);

@@ -80,9 +80,12 @@ export function ChangeSet({
   latest.current = { onSay, onPlayed };
 
   const run = React.useRef<ReturnType<typeof setInterval> | null>(null);
+  const settle = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const stop = () => {
     if (run.current !== null) clearInterval(run.current);
+    if (settle.current !== null) clearTimeout(settle.current);
     run.current = null;
+    settle.current = null;
   };
   React.useEffect(() => stop, []);
 
@@ -93,6 +96,8 @@ export function ChangeSet({
     setPlaying(false);
   }, [start, change]);
 
+  // A thing takes no longer than a step to come or go (so a fast `stepMs` does not overlap two), and at most 300 ms.
+  const fade = Math.min(300, stepMs);
   const size = Math.abs(change);
   const played = step === size;
   const shown = start + Math.sign(change) * step;
@@ -113,9 +118,14 @@ export function ChangeSet({
       const now = start + Math.sign(change) * at;
       latest.current.onSay?.(numberWord(now) ?? String(now));
       if (at >= size) {
-        stop();
-        setPlaying(false);
-        latest.current.onPlayed?.();
+        // The last thing is still arriving or leaving: the round is over, and the answers open, when it has finished.
+        if (run.current !== null) clearInterval(run.current);
+        run.current = null;
+        settle.current = setTimeout(() => {
+          settle.current = null;
+          setPlaying(false);
+          latest.current.onPlayed?.();
+        }, fade);
       }
     }, stepMs);
   };
@@ -136,13 +146,13 @@ export function ChangeSet({
               aria-hidden
               data-there={there || undefined}
               style={{
+                transitionDuration: reduced ? undefined : `${fade}ms`,
                 left: `${(i / slots) * 100}%`,
                 width: `${100 / slots}%`,
                 fontSize: `${(100 / Math.max(slots, 1)) * 0.8}cqmin`,
               }}
               className={cn(
                 "absolute inset-y-0 grid place-items-center p-1 leading-none transition-state",
-                !reduced && "duration-300",
                 there ? "scale-100 opacity-100" : "scale-75 opacity-0",
               )}
             >
