@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Check } from "lucide-react";
 import { GridList, GridListItem } from "react-aria-components";
-import { captionInTile, pictureInTile, pictureOnOneLine, useBeckon } from "../lib/beckon";
+import { captionInTile, longestText, pictureInTile, pictureOnOneLine, pictureWrapped, useBeckon } from "../lib/beckon";
 import { cn } from "../lib/utils";
 import { Status } from "./status";
 
@@ -53,6 +53,10 @@ import { Status } from "./status";
 // and shrinks with its length to fit the tile, down to a minimum size, instead of wrapping into two lines of a tile
 // that is only as tall as it is wide. It is a prop here, not an app's CSS utility, so the fit knows the tile's width
 // (the tile is a size container) and the tile's own `type-picture` step.
+//
+// `fitText` (issue #554, Flashtap's story answers): a picture that is a phrase wraps and scales to the tile and its
+// longest sibling, and the tile grows taller (never cuts, never overflows) once the smallest size is reached; the row's
+// tiles share its height as they are grid items.
 //
 // For a learner who cannot read a tile's word yet (Flashtap's owner, 2026-11-29: day and month names, "speaking them
 // means reading not needed"): `renderCaption` puts a line under the picture ("12 December" under a tree), `onHover`
@@ -114,6 +118,8 @@ export type ChoiceGridProps<T> = {
   onHover?: (item: T) => void;
   /** Keep each tile's picture on one line and scale it to the tile, for text that is more than a word or a numeral ("3 + 4 = 7"); `{ min }` sets the smallest size in px (default 16). Default off: a word or a picture, as before. */
   fitLine?: boolean | { min?: number };
+  /** Wrap each tile's picture onto lines and scale it to the tile, for answers that are phrases ("she put it in a pot"): the whole text always shows, never cut; one size for the answers of a question (set by the longest), never below `{ min }` px (default 16), and past that the tile grows taller and the row with it. Default off. Not with `fitLine`. */
+  fitText?: boolean | { min?: number };
   /** The key of the tile being read aloud now (`useReadAloud`): drawn lit, and nothing beckons while it is set. */
   reading?: string | null;
   /** A word kept on a tile whatever its state, with a tick, for what it has already had ("Heard", "Done"); null for none. It is part of the tile's name. A tile with a badge can still be chosen. */
@@ -152,11 +158,13 @@ export function ChoiceGrid<T>({
   onHover,
   reading = null,
   fitLine = false,
+  fitText = false,
   badge,
   columns,
   className,
 }: ChoiceGridProps<T>) {
   const byKey = new Map(items.map((item) => [itemKey(item), item]));
+  const longest = fitText ? longestText(items.map(renderPicture)) : 0;
   const over = items.some((item) => closed(state(item)));
   const disabledKeys = items.filter((item) => over || state(item) !== "open").map(itemKey);
   const lit = useBeckon(
@@ -198,6 +206,8 @@ export function ChoiceGrid<T>({
             className={cn(
               "@container relative flex aspect-square min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-overlay border-2 border-border bg-card p-2 text-card-foreground select-none outline-offset-2 transition-state press",
               "hover:border-primary disabled:cursor-default disabled:hover:border-border",
+              // A tile with an aspect ratio is not stretched by its row; the stretch is asked for, so a taller tile's row-mates match it, and the width is held (a stretched height would otherwise give the ratio a wider tile).
+              fitText && "w-full self-stretch",
               key === lit?.key && cn(lit.className, "border-primary"),
               key === reading && "border-primary ring-4 ring-primary",
               (s === "right" || s === "answer") &&
@@ -213,10 +223,15 @@ export function ChoiceGrid<T>({
                   className={cn(
                     "type-picture transition-state",
                     fitLine && "max-w-full overflow-hidden",
+                    fitText && "min-w-0",
                     s === "wrong" && "opacity-40",
                   )}
                   style={
-                    fitLine ? pictureOnOneLine(drawn, fitLine === true ? undefined : fitLine.min) : pictureInTile(drawn)
+                    fitText
+                      ? pictureWrapped(longest, fitText === true ? undefined : fitText.min)
+                      : fitLine
+                        ? pictureOnOneLine(drawn, fitLine === true ? undefined : fitLine.min)
+                        : pictureInTile(drawn)
                   }
                 >
                   {drawn}

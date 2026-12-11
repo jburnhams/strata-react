@@ -60,8 +60,10 @@ function Round({
   beckon,
   reading,
   fitLine,
+  fitText,
 }: {
   fitLine?: boolean;
+  fitText?: boolean;
   reading?: string;
   items?: Choice[];
   states?: Record<string, ChoiceState>;
@@ -86,6 +88,7 @@ function Round({
       renderCaption={items.some((c) => c.caption) ? (c) => c.caption : undefined}
       reading={reading}
       fitLine={fitLine}
+      fitText={fitText}
     />
   );
 }
@@ -162,6 +165,26 @@ export const Phone: Story = { tags: ["visual-phone"], args: { states: { dog: "wr
 
 /** Number sentences kept on one line and scaled to the tile (`fitLine`), the longest smallest. */
 export const OneLine: Story = { args: { items: sums, size: "lg", fitLine: true, states: { "3 + 4 = 8": "wrong" } } };
+
+// Issue #554: answers that are phrases wrap and scale to the tile (`fitText`), all to the longest's size; the tile grows
+// taller, and the row with it, once the smallest size is reached.
+const phrases: Choice[] = [
+  ["a", "In a pot"],
+  ["b", "She put it in a pot on the shelf"],
+  ["c", "Because it was raining and the road was wet all the way to the farm"],
+  ["d", "The spoon was heavy"],
+].map(([id, text]) => ({ id: id!, picture: text, word: text! }));
+
+/** Phrases as answers (`fitText`): the whole text shows, one size for the four, the tiles of a row one height. */
+export const Phrases: Story = { args: { items: phrases, size: "lg", fitText: true, states: { b: "wrong" } } };
+
+/** Phrases on a phone, where the tiles are smallest and the text reaches its smallest size: the tiles grow taller. */
+export const PhrasesPhone: Story = { tags: ["visual-phone"], args: { items: phrases, size: "lg", fitText: true } };
+
+/** Short phrases keep the large step, so `fitText` costs a word nothing. */
+export const PhrasesShort: Story = {
+  args: { items: phrases.slice(0, 1).concat(days.slice(0, 1).map((d) => ({ ...d }))), size: "lg", fitText: true },
+};
 
 // Issues #533 and #530 (Flashtap's story rounds): covers with a done badge and a strip of captioned panels. Neither is a
 // component of its own: a `badge` and a fixed `columns` on ChoiceGrid do both.

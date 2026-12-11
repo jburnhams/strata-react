@@ -98,6 +98,38 @@ export function pictureOnOneLine(content: unknown, min = 16): { fontSize: string
   };
 }
 
+// Text that is a phrase, not a word (Flashtap's story answers, issue #554: "she put it in a pot", "because it was
+// raining"): it wraps, balanced, and its size falls with the square root of its length, because the lines it needs grow
+// with the length and the height each line takes grows with the size (n characters at size s fill about n * 0.5 * s * 1.2 s
+// of the tile's area, so s goes as 1/sqrt(n)): `FIT_SHARE` cqi / sqrt(n) was checked at 320 to 1440px with 3 to 12 words.
+// It never goes below `min` px: past that the tile grows taller instead (a tile is `aspect-square` with a minimum, not a
+// fixed height, and the tiles of a row share its height), so nothing is cut and nothing overflows the width.
+const FIT_SHARE = 130;
+
+/** The longest text among a question's answers (letters counted), so its tiles can share one size; 0 if none is text. */
+export function longestText(contents: unknown[]): number {
+  return Math.max(0, ...contents.map((c) => (typeof c === "string" ? [...letters.segment(c)].length : 0)));
+}
+
+/** A tile's picture wrapped onto lines and scaled to the tile by `n`, the length of the longest answer of its question (so
+ * the answers of one question share a size): the `type-picture` step for a word, smaller for a phrase, never below `min` px. */
+export function pictureWrapped(n: number, min = 16): React.CSSProperties {
+  const wrap: React.CSSProperties = {
+    display: "block",
+    inlineSize: "100%",
+    textAlign: "center",
+    lineHeight: 1.2,
+    textWrap: "balance",
+    overflowWrap: "anywhere",
+    hyphens: "auto",
+  };
+  if (n <= 3) return { ...wrap, fontSize: TILE };
+  return {
+    ...wrap,
+    fontSize: `max(${min}px, min(var(--type-picture-size, 4.5rem), 75cqi, ${Math.round((FIT_SHARE / Math.sqrt(n)) * 10) / 10}cqi))`,
+  };
+}
+
 // A caption under a tile's picture (Flashtap's month tiles, 2026-11-29: "12 December" under a Christmas tree, and a
 // day's number under its name, for a learner who cannot read the name yet): the body step (drawn `type-body`), made
 // smaller by its length so "12 September" fits across a 96px tile on one line.

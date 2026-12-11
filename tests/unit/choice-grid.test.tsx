@@ -275,6 +275,67 @@ describe("ChoiceGrid fitLine", () => {
   });
 });
 
+// Issue #554: answers that are phrases wrap and scale, all to the longest's size, and are never cut.
+describe("ChoiceGrid fitText", () => {
+  const answers = ["Pot", "She put it in a pot", "Because it was raining and the road was wet all the way to the farm"];
+  const grid = (fitText?: boolean | { min?: number }) => (
+    <ChoiceGrid
+      label="Why?"
+      items={answers}
+      itemKey={(s) => s}
+      itemLabel={(s) => s}
+      renderPicture={(s) => s}
+      state={() => "open"}
+      marks={marks}
+      onChoose={() => {}}
+      fitText={fitText}
+    />
+  );
+  const pictures = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("[data-choice] .type-picture")];
+
+  it("wraps every answer whole, never truncated, to one size set by the longest", () => {
+    const { container } = renderWithStrata(grid(true));
+    const drawn = pictures(container);
+    expect(drawn.map((d) => d.textContent)).toEqual(answers);
+    for (const d of drawn) {
+      expect(d).not.toHaveClass("truncate");
+      expect(d.style.whiteSpace).toBe("");
+      expect(d.style.textWrap).toBe("balance");
+      expect(d.style.overflowWrap).toBe("anywhere");
+    }
+    expect(new Set(drawn.map((d) => d.style.fontSize)).size).toBe(1);
+    expect(drawn[0]?.style.fontSize).toContain("cqi");
+    expect(drawn[0]?.style.fontSize).toContain("max(16px,");
+  });
+
+  it("takes the smallest size from `min`, lets the tile grow, and does nothing unless asked", () => {
+    const small = renderWithStrata(grid({ min: 22 }));
+    expect(pictures(small.container)[0]?.style.fontSize).toContain("max(22px,");
+    expect(small.container.querySelector("[data-choice]")).toHaveClass("self-stretch", "w-full");
+    expect(small.container.querySelector("[data-choice]")).not.toHaveClass("overflow-hidden");
+    small.unmount();
+    const off = renderWithStrata(grid());
+    expect(pictures(off.container)[0]?.style.textWrap).toBe("");
+  });
+
+  it("keeps the large step when every answer is a word", () => {
+    const { container } = renderWithStrata(
+      <ChoiceGrid
+        label="Which?"
+        items={["Pot", "Pan"]}
+        itemKey={(s) => s}
+        itemLabel={(s) => s}
+        renderPicture={(s) => s}
+        state={() => "open"}
+        marks={marks}
+        onChoose={() => {}}
+        fitText
+      />,
+    );
+    expect(pictures(container)[0]?.style.fontSize).not.toContain("max(");
+  });
+});
+
 // Issues #533 and #530: a done badge for a choice that can be made again (a story's cover), and a fixed row.
 describe("ChoiceGrid badge and columns", () => {
   const covers = [
