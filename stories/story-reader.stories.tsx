@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { StoryReader, type StorySentence } from "../src";
+import { StoryReader, WordBlend, type StorySentence } from "../src";
 import { silentWav } from "./fixtures/media";
 
 // A story read aloud, each spoken word lit (Flashtap's story rounds). The recording is the app's; these stories have none,
@@ -37,3 +37,23 @@ export const PressWords: Story = { args: { onPressWord: () => {} } };
 
 /** Driven by the app, with no buttons of its own. */
 export const NoControls: Story = { args: { hideControls: true } };
+
+/** A word that is a thing to do: "duck" drawn as its sounds to tap, small, in the sentence. */
+export const SoundsInASentence: Story = {
+  args: {
+    hideControls: true,
+    renderWord: (id, j) =>
+      id === "s1" && j === 1 ? (
+        <WordBlend
+          inline
+          label="duck sounds"
+          word="duck"
+          mode="tap"
+          segments={[
+            { id: "d", grapheme: "d" },
+            { id: "uck", grapheme: "uck" },
+          ]}
+        />
+      ) : undefined,
+  },
+};

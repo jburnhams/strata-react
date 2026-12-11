@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import * as React from "react";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StoryReader, type StoryReaderHandle, type StorySentence } from "../../src";
+import { StoryReader, WordBlend, type StoryReaderHandle, type StorySentence } from "../../src";
 import { installFakeMedia, type FakeMedia } from "../utils/media";
 
 // A story read from a recording, the spoken word lit (issue #526). jsdom has no decoder, so tests/utils/media.ts plays the
@@ -244,5 +244,35 @@ describe("StoryReader", () => {
     act(() => media.fail(audio(container), 4));
     expect(screen.getByRole("alert")).toHaveTextContent(/format is not supported|not there/);
     expect(screen.getByRole("button", { name: "Play the story" })).toBeInTheDocument();
+  });
+
+  it("draws a word its own way with renderWord, and the word keeps its place and light", async () => {
+    const onSay = vi.fn();
+    render(
+      <Harness
+        onPressWord={() => {}}
+        renderWord={(id, j) =>
+          id === "s1" && j === 1 ? (
+            <WordBlend
+              inline
+              label="duck sounds"
+              word="duck"
+              mode="tap"
+              onSay={onSay}
+              segments={[
+                { id: "d", grapheme: "d" },
+                { id: "uck", grapheme: "uck" },
+              ]}
+            />
+          ) : undefined
+        }
+      />,
+    );
+    // The other words are still buttons; the replaced one holds the blend's own boxes, not a button around them.
+    expect(screen.getByRole("button", { name: "The" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "duck" })).not.toBeInTheDocument();
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: "uck" }));
+    expect(onSay).toHaveBeenCalledWith("uck");
+    expect(document.querySelector("[data-word='1']")).toContainElement(screen.getByRole("list", { name: "duck" }));
   });
 });

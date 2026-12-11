@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
 import { Apple, Bird } from "lucide-react";
-import { CompareSets, CountObjects } from "../src";
+import { ChangeSet, CompareSets, CountObjects } from "../src";
 
 // Count by tapping each picture, then choose the total (Flashtap's story rounds). Counted things take a ring and their number.
 
@@ -58,3 +58,27 @@ export const Compare: Story = {
     />
   ),
 };
+
+function Change(props: Partial<React.ComponentProps<typeof ChangeSet>>) {
+  const [chosen, setChosen] = React.useState<number | null>(null);
+  return (
+    <ChangeSet
+      label="How many ducks now?"
+      start={3}
+      change={2}
+      renderThing={duck}
+      playLabel="Watch"
+      describe={(n) => `${n} ducks`}
+      answers={[4, 5, 6]}
+      chosen={chosen}
+      onAnswer={setChosen}
+      {...props}
+    />
+  );
+}
+
+/** Three ducks, two more come: Watch runs it a duck at a time, and the total can be chosen once it has been seen. */
+export const AddMore: Story = { render: () => <Change /> };
+
+/** Five ducks, two fly away: the things leave from the end of the line. */
+export const TakeAway: Story = { render: () => <Change start={5} change={-2} answers={[2, 3, 4]} /> };

@@ -1,0 +1,89 @@
+import { describe, expect, it, vi, afterEach } from "vite-plus/test";
+import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ChangeSet } from "../../src";
+import { renderWithStrata } from "../../src/testing";
+
+afterEach(() => vi.useRealTimers());
+
+const base = {
+  label: "How many ducks now?",
+  start: 3,
+  change: 2,
+  renderThing: () => <i />,
+  playLabel: "Watch",
+  describe: (n: number) => `${n} ducks`,
+  answers: [4, 5, 6],
+};
+
+describe("ChangeSet", () => {
+  it("adds a thing a step, says each new total, and lets the total be chosen only after it has been watched", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onSay = vi.fn();
+    const onPlayed = vi.fn();
+    const onAnswer = vi.fn();
+    renderWithStrata(<ChangeSet {...base} onSay={onSay} onPlayed={onPlayed} onAnswer={onAnswer} stepMs={500} />);
+    expect(screen.getByRole("status")).toHaveTextContent("3 ducks");
+    expect(screen.getByRole("button", { name: "five" })).toBeDisabled();
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole("button", { name: "Watch" }));
+    expect(screen.getByRole("button", { name: "Watch" })).toBeDisabled();
+    act(() => void vi.advanceTimersByTime(500));
+    expect(screen.getByRole("status")).toHaveTextContent("4 ducks");
+    act(() => void vi.advanceTimersByTime(500));
+    expect(screen.getByRole("status")).toHaveTextContent("5 ducks");
+    expect(onSay.mock.calls).toEqual([["four"], ["five"]]);
+    expect(onPlayed).toHaveBeenCalledOnce();
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole("button", { name: "five" }));
+    expect(onAnswer).toHaveBeenCalledWith(5);
+  });
+
+  it("takes things away from the end of the line", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { container } = renderWithStrata(
+      <ChangeSet {...base} start={5} change={-2} answers={[2, 3, 4]} stepMs={500} />,
+    );
+    expect(container.querySelectorAll("[data-there]")).toHaveLength(5);
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole("button", { name: "Watch" }));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(container.querySelectorAll("[data-there]")).toHaveLength(3);
+    expect([...container.querySelectorAll("[data-there]")].map((e) => (e as HTMLElement).style.left)).toEqual([
+      "0%",
+      "20%",
+      "40%",
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent("3 ducks");
+  });
+
+  it("rewinds when the round changes", () => {
+    const { rerender } = renderWithStrata(<ChangeSet {...base} />);
+    rerender(<ChangeSet {...base} start={2} />);
+    expect(screen.getByRole("status")).toHaveTextContent("2 ducks");
+  });
+
+  it("jumps to the end under reduced motion", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: true,
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const onSay = vi.fn();
+    renderWithStrata(<ChangeSet {...base} onSay={onSay} />);
+    await userEvent.click(screen.getByRole("button", { name: "Watch" }));
+    expect(screen.getByRole("status")).toHaveTextContent("5 ducks");
+    expect(onSay).toHaveBeenCalledWith("five");
+    expect(screen.getByRole("button", { name: "five" })).toBeEnabled();
+    vi.unstubAllGlobals();
+  });
+
+  it("refuses a change that is nothing or goes below none", () => {
+    expect(() => renderWithStrata(<ChangeSet {...base} change={0} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<ChangeSet {...base} start={1} change={-2} />)).toThrow(RangeError);
+  });
+});

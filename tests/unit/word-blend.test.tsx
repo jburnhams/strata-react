@@ -124,4 +124,13 @@ describe("WordBlend", () => {
       renderWithStrata(<WordBlend label="x" word="ship" segments={segments} mode="read" choices={choices} />),
     ).toThrow(RangeError);
   });
+
+  it("is drawn small inside a sentence, and only in tap mode with no choices", () => {
+    expect(() => renderWithStrata(<WordBlend inline label="x" word="ship" segments={segments} mode="read" />)).toThrow(
+      RangeError,
+    );
+    const { container } = renderWithStrata(<WordBlend inline label="x" word="ship" segments={segments} mode="tap" />);
+    expect(container.querySelector("section")).toHaveClass("inline-block");
+    expect(screen.getAllByRole("button")).toHaveLength(3);
+  });
 });
