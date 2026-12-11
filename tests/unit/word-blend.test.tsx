@@ -129,8 +129,16 @@ describe("WordBlend", () => {
     expect(() => renderWithStrata(<WordBlend inline label="x" word="ship" segments={segments} mode="read" />)).toThrow(
       RangeError,
     );
+    expect(() =>
+      renderWithStrata(
+        <WordBlend inline label="x" word="ship" segments={segments} mode="tap" choices={choices} marks={marks} />,
+      ),
+    ).toThrow(RangeError);
     const { container } = renderWithStrata(<WordBlend inline label="x" word="ship" segments={segments} mode="tap" />);
-    expect(container.querySelector("section")).toHaveClass("inline-block");
+    // Phrasing content only, so it can sit in a sentence's span; the roles are still a named group of a list.
+    expect(container.querySelector("section, ul, li")).toBeNull();
+    expect(screen.getByRole("group", { name: "x" })).toHaveClass("inline-block");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getAllByRole("button")).toHaveLength(3);
   });
 });

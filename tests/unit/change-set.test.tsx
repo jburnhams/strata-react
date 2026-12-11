@@ -60,10 +60,18 @@ describe("ChangeSet", () => {
     expect(screen.getByRole("status")).toHaveTextContent("3 ducks");
   });
 
-  it("rewinds when the round changes", () => {
-    const { rerender } = renderWithStrata(<ChangeSet {...base} />);
-    rerender(<ChangeSet {...base} start={2} />);
+  it("rewinds when the round changes, so the answers are shut until it is watched again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { rerender } = renderWithStrata(<ChangeSet {...base} stepMs={500} />);
+    await user.click(screen.getByRole("button", { name: "Watch" }));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status")).toHaveTextContent("5 ducks");
+    expect(screen.getByRole("button", { name: "five" })).toBeEnabled();
+    rerender(<ChangeSet {...base} start={2} stepMs={500} />);
     expect(screen.getByRole("status")).toHaveTextContent("2 ducks");
+    expect(screen.getByRole("button", { name: "five" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Watch" })).toBeEnabled();
   });
 
   it("jumps to the end under reduced motion", async () => {

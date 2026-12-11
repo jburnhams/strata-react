@@ -116,6 +116,10 @@ export function WordBlend({
     onSegment?.(s, replays.current);
   };
 
+  // Inside a sentence the parts are spans (a section, list and item cannot sit in a span) with the same roles.
+  const Root = inline ? "span" : "section";
+  const List = inline ? "span" : "ul";
+  const Item = inline ? "span" : "li";
   const boxClass = (s: BlendSegment, lit: boolean) =>
     cn(
       inline
@@ -126,16 +130,26 @@ export function WordBlend({
     );
 
   return (
-    <section
+    <Root
+      {...(inline ? { role: "group" } : {})}
       aria-label={label}
       className={cn(inline ? "inline-block align-middle" : "grid min-w-0 justify-items-center gap-4", className)}
     >
-      <ul aria-label={word} className={cn("flex list-none flex-wrap justify-center p-0", inline ? "gap-1" : "gap-2")}>
+      <List
+        {...(inline ? { role: "list" } : {})}
+        aria-label={word}
+        className={cn("flex list-none flex-wrap justify-center p-0", inline ? "gap-1" : "gap-2")}
+      >
         {segments.map((s, i) => {
           const lit = mode === "slide" && i < reached;
           const name = `${s.grapheme}${s.phoneme && s.phoneme !== s.grapheme ? `, sound ${s.phoneme}` : ""}${s.tricky ? ", tricky" : ""}`;
           return (
-            <li key={s.id} data-tricky={s.tricky || undefined} data-lit={lit || undefined}>
+            <Item
+              key={s.id}
+              {...(inline ? { role: "listitem" } : {})}
+              data-tricky={s.tricky || undefined}
+              data-lit={lit || undefined}
+            >
               {mode === "tap" ? (
                 <AriaButton
                   aria-label={name}
@@ -152,10 +166,10 @@ export function WordBlend({
                   {s.grapheme}
                 </span>
               )}
-            </li>
+            </Item>
           );
         })}
-      </ul>
+      </List>
       {mode === "slide" && (
         <AriaSlider
           aria-label={slideLabel}
@@ -193,6 +207,6 @@ export function WordBlend({
           className="w-full"
         />
       )}
-    </section>
+    </Root>
   );
 }

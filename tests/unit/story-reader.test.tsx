@@ -246,7 +246,7 @@ describe("StoryReader", () => {
     expect(screen.getByRole("button", { name: "Play the story" })).toBeInTheDocument();
   });
 
-  it("draws a word its own way with renderWord, and the word keeps its place and light", async () => {
+  it("draws a word its own way with renderWord, in the word's place, read once", async () => {
     const onSay = vi.fn();
     render(
       <Harness
@@ -285,6 +285,8 @@ describe("StoryReader", () => {
     // The other word of the sentence is a bar; the replaced one is drawn as the app said.
     expect(container.querySelector("[data-word='0']")).not.toHaveTextContent("The");
     expect(container.querySelector("[data-own]")).toHaveTextContent("duck");
+    // The sentence's hidden text leaves out the word the app drew, so a screen reader hears it once.
+    expect(container.querySelector("[data-sentence='s1'] .sr-only")).toHaveTextContent(/^The$/);
     await user.click(screen.getByRole("button", { name: "Play the story" }));
     at(container, 1.0);
     expect(container.querySelector("[data-word='1']")).toHaveAttribute("data-lit");

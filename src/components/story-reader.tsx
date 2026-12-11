@@ -321,11 +321,13 @@ export function StoryReader({
         {sentences.map((s, i) => {
           const newParagraph = i > 0 && (s.paragraph === undefined || sentences[i - 1]!.paragraph !== s.paragraph);
           const current = lit?.id === s.id;
+          // The words the app draws itself (never inside a sentence button, which cannot hold another control).
+          const owns = s.words.map((_, j) => (onPressSentence === undefined ? renderWord?.(s.id, j) : undefined));
           const drawn = (
             <>
               {s.words.map((w, j) => {
                 const on = current && lit.word === j;
-                const own = onPressSentence === undefined ? renderWord?.(s.id, j) : undefined;
+                const own = owns[j];
                 const face =
                   own !== undefined ? (
                     own
@@ -365,7 +367,15 @@ export function StoryReader({
                 );
               })}
               {/* The words, once, for a screen reader, whatever is drawn. */}
-              {!(onPressWord && onPressSentence === undefined) && <span className="sr-only">{textOf(s)}</span>}
+              {/* A word the app draws is read by what it drew, so it is left out here and each word is heard once. */}
+              {!(onPressWord && onPressSentence === undefined) && (
+                <span className="sr-only">
+                  {s.words
+                    .filter((_, j) => owns[j] === undefined)
+                    .map((w) => w.text)
+                    .join(" ")}
+                </span>
+              )}
             </>
           );
           return (
