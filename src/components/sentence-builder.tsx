@@ -89,7 +89,6 @@ export function SentenceBuilder({
     ...(stop ? [{ key: STOP_KEY, text: ".", say: "full stop" }] : []),
   ];
   const slots = all.map((_, i) => i);
-  const names = new Map(all.map((t) => [t.key, t.say ?? t.text]));
   return (
     <div className={cn("grid min-w-0 gap-3", className)}>
       {onSay && (
@@ -102,7 +101,7 @@ export function SentenceBuilder({
         label={label}
         pieces={all}
         pieceKey={(t) => t.key}
-        pieceLabel={(t) => names.get(t.key) ?? t.text}
+        pieceLabel={(t) => (t.key === CAPITAL_KEY || t.key === STOP_KEY ? (t.say ?? t.text) : t.text)}
         renderPiece={(t) => t.text}
         places={slots}
         placeKey={(i) => `slot-${i}`}

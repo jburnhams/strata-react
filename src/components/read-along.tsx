@@ -62,13 +62,16 @@ export type ReadAlongProps = {
   onChoosePart?: (key: string) => void;
   /** Each part's state when parts are tapped; default every part `open`. The app owns the answer. */
   partState?: (key: string) => ChoiceState;
-  /** The word under a closed part, as `ChoiceGrid`'s `marks`, so a state is never colour alone. Needed for any state `partState` can give. */
+  /** The word under a closed part, as `ChoiceGrid`'s `marks`; defaults "Not this one", "Right", "This one" and "Picked", and any can be replaced. */
   marks?: ChoiceMarks;
   className?: string;
 };
 
 const closed = (s: ChoiceState) => s === "right" || s === "answer" || s === "picked";
-const nameOf = (p: ReadAlongPart) => p.label ?? (typeof p.text === "string" ? p.text : p.key);
+const nameOf = (p: ReadAlongPart) =>
+  p.label ?? (typeof p.text === "string" || typeof p.text === "number" ? String(p.text) : p.key);
+// A state is never colour alone, so a part tapped gets a word even when the app gave none.
+const DEFAULT_MARKS = { wrong: "Not this one", right: "Right", answer: "This one", picked: "Picked" };
 
 /** A run of words or numbers read aloud a part at a time, each lit as it is said, with the part the question is about left lit and pulsing. */
 export function ReadAlong({
@@ -118,7 +121,9 @@ export function ReadAlong({
         {(() => {
           const state = partState(p.key);
           const mark =
-            state === "open" ? null : ((marks as Partial<Record<ChoiceState, string>> | undefined)?.[state] ?? null);
+            state === "open"
+              ? null
+              : (({ ...DEFAULT_MARKS, ...marks } as Partial<Record<ChoiceState, string>>)[state] ?? null);
           return (
             <>
               <Button

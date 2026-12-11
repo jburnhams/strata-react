@@ -86,7 +86,8 @@ export function SpeakerBubble<T>({
         data-tail={from}
         className="absolute -bottom-2.5 size-4 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-border bg-card"
         // The tail's place is the middle of its character's column, as a share of the row.
-        style={{ left: `${((at + 0.5) / n) * 100}%` }}
+        // (the columns are `gap-4` apart, 1rem, which is taken out of the row before it is shared.)
+        style={{ left: `calc((100% - ${n - 1}rem) / ${n} * ${at + 0.5} + ${at}rem)` }}
       />
     );
   return (
@@ -131,6 +132,7 @@ export function SpeakerBubble<T>({
               data-speaker={speakerKey(s)}
               data-reading={speakerKey(s) === reading || undefined}
               aria-label={speakerLabel(s)}
+              onPointerEnter={onHover && ((e) => e.pointerType !== "touch" && onHover(s))}
               className={cn(
                 "flex aspect-square min-w-0 items-center justify-center rounded-overlay border-2 border-border bg-card",
                 speakerKey(s) === reading && "border-primary ring-4 ring-primary",

@@ -143,7 +143,7 @@ export function FeelingFace({ feeling, label, className }: FeelingFaceProps) {
       role="img"
       aria-label={label ?? `${FEELING_WORDS[feeling]} face`}
       data-feeling={feeling}
-      className={cn("block size-full", className)}
+      className={cn("block aspect-square w-full", className)}
     >
       <circle cx={32} cy={32} r={29} className="fill-muted stroke-foreground" strokeWidth={3} />
       <Features feeling={feeling} />

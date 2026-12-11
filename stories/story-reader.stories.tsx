@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { StoryReader, type StorySentence } from "../src";
+import { silentWav } from "./fixtures/media";
 
 // A story read aloud, each spoken word lit (Flashtap's story rounds). The recording is the app's; these stories have none,
 // so they show the reader at rest, the sentence read last and the words hidden for a listening round.
@@ -20,7 +21,7 @@ const meta = {
   title: "Data/StoryReader",
   component: StoryReader,
   parameters: { layout: "padded" },
-  args: { label: "The duck's bag", sentences: story, src: "/none.mp3" },
+  args: { label: "The duck's bag", sentences: story, src: silentWav(10) },
 } satisfies Meta<typeof StoryReader>;
 export default meta;
 type Story = StoryObj<typeof meta>;

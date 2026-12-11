@@ -123,12 +123,16 @@ export type ChoiceGridProps<T> = {
   className?: string;
 };
 
-const columnsOf = (size: ChoiceSize, stretch = false, fixed?: number) => ({
-  gridTemplateColumns:
-    fixed === undefined
-      ? `repeat(${stretch ? "auto-fit" : "auto-fill"}, minmax(min(${minSide[size]}px, 100%), 1fr))`
-      : `repeat(${fixed}, minmax(0, 1fr))`,
-});
+const columnsOf = (size: ChoiceSize, stretch = false, fixed?: number) => {
+  if (fixed !== undefined && (!Number.isInteger(fixed) || fixed < 1))
+    throw new RangeError(`columns must be a whole number from 1, not ${fixed}`);
+  return {
+    gridTemplateColumns:
+      fixed === undefined
+        ? `repeat(${stretch ? "auto-fit" : "auto-fill"}, minmax(min(${minSide[size]}px, 100%), 1fr))`
+        : `repeat(${fixed}, minmax(0, 1fr))`,
+  };
+};
 
 /** A grid of large picture tiles for answering one question with a tap: each tile open, wrong, right, shown as the answer or (no answer key) picked, with its word; answered tiles cannot be pressed again, and the grid closes once the answer shows. */
 export function ChoiceGrid<T>({
@@ -257,8 +261,11 @@ export function ChoiceGridSkeleton({
   count = 4,
   size = "md",
   stretch = false,
+  columns,
   className,
 }: {
+  /** As the grid it stands in for. */
+  columns?: number;
   count?: number;
   size?: ChoiceSize;
   /** As the grid it stands in for. */
@@ -266,7 +273,7 @@ export function ChoiceGridSkeleton({
   className?: string;
 }) {
   return (
-    <div aria-hidden className={cn("grid min-w-0 gap-4", className)} style={columnsOf(size, stretch)}>
+    <div aria-hidden className={cn("grid min-w-0 gap-4", className)} style={columnsOf(size, stretch, columns)}>
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className="block aspect-square rounded-overlay bg-muted" />
       ))}

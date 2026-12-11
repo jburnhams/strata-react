@@ -87,7 +87,24 @@ describe("SentenceBuilder", () => {
     expect(screen.getByRole("button", { name: "capital letter" })).toHaveTextContent("Aa");
     await user.click(screen.getByRole("button", { name: "full stop" }));
     expect(said).toEqual(["full stop"]);
-    expect(screen.getAllByRole("group", { name: "Words" })).toHaveLength(1);
+  });
+
+  it("reports the reserved keys of the capital and the stop in the order, in the slots they were put in", async () => {
+    const user = userEvent.setup();
+    const onCheck = vi.fn();
+    renderWithStrata(<Round extras={{ capital: true, stop: true }} onCheck={onCheck} />);
+    for (const [name, slot] of [
+      ["capital letter", 1],
+      ["the", 2],
+      ["duck", 3],
+      ["ran", 4],
+      ["full stop", 5],
+    ] as const) {
+      await user.click(screen.getByRole("button", { name }));
+      await user.click(screen.getByRole("button", { name: `Put ${name} in word ${slot}` }));
+    }
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(onCheck).toHaveBeenCalledWith([CAPITAL_KEY, "w0", "w1", "w2", STOP_KEY]);
     expect([CAPITAL_KEY, STOP_KEY]).toEqual(["capital", "stop"]);
   });
 

@@ -539,28 +539,40 @@ describe("PlaceBoard word tiles and onPick", () => {
     { id: "w0", text: "the" },
     { id: "w1", text: "duck" },
   ];
-  const wordBoard = (onPick: (id: string) => void, tile: "word" | "square" = "word") => (
-    <PlaceBoard
-      label="Build it"
-      tile={tile}
-      pieces={words}
-      pieceKey={(w) => w.id}
-      pieceLabel={(w) => w.text}
-      renderPiece={(w) => w.text}
-      places={[0, 1]}
-      placeKey={(i) => `slot-${i}`}
-      placeLabel={(i) => `word ${i + 1}`}
-      limit={() => 1}
-      placement={{}}
-      onMove={() => {}}
-      onPick={(w) => onPick(w.id)}
-      pileLabel="Words"
-      marks={marks}
-    />
-  );
+  // The app's side: it applies the moves. `tile` is left out for the default.
+  function WordBoard({
+    onPick,
+    tile,
+    places = [0, 1],
+  }: {
+    onPick: (id: string) => void;
+    tile?: "word";
+    places?: number[];
+  }) {
+    const [placement, setPlacement] = React.useState<Record<string, string | undefined>>({});
+    return (
+      <PlaceBoard
+        label="Build it"
+        {...(tile ? { tile } : {})}
+        pieces={words}
+        pieceKey={(w) => w.id}
+        pieceLabel={(w) => w.text}
+        renderPiece={(w) => w.text}
+        places={places}
+        placeKey={(i) => `slot-${i}`}
+        placeLabel={(i) => `word ${i + 1}`}
+        limit={() => 1}
+        placement={placement}
+        onMove={(id, place) => setPlacement((m) => ({ ...m, [id]: place ?? undefined }))}
+        onPick={(w) => onPick(w.id)}
+        pileLabel="Words"
+        marks={marks}
+      />
+    );
+  }
 
   it("draws a tile as wide as its word instead of a square, and a slot as wide as the longest word", () => {
-    const { container } = renderWithStrata(wordBoard(() => {}));
+    const { container } = renderWithStrata(<WordBoard onPick={() => {}} tile="word" />);
     const tile = screen.getByRole("button", { name: "duck" });
     expect(tile).not.toHaveClass("aspect-square");
     expect(container.querySelector("[data-word]")).toHaveTextContent("the");
@@ -568,27 +580,37 @@ describe("PlaceBoard word tiles and onPick", () => {
     expect(container.querySelector("[data-piece] .type-picture")).toBeNull();
   });
 
-  it("keeps square pieces by default", () => {
-    renderWithStrata(wordBoard(() => {}, "square"));
+  it("keeps square pieces when tile is left out", () => {
+    renderWithStrata(<WordBoard onPick={() => {}} />);
     expect(screen.getByRole("button", { name: "duck" })).toHaveClass("aspect-square");
   });
 
   it("tells the app once when a piece is picked up by a tap, not when it is put down", async () => {
     const picked: string[] = [];
-    renderWithStrata(wordBoard((id) => picked.push(id)));
+    renderWithStrata(<WordBoard onPick={(id) => picked.push(id)} tile="word" />);
     await userEvent.click(screen.getByRole("button", { name: "duck" }));
     expect(picked).toEqual(["w1"]);
-    await userEvent.click(screen.getByRole("button", { name: "duck, picked up" }));
+    await userEvent.click(screen.getByRole("button", { name: "Put duck in word 2" }));
+    expect(screen.getByRole("group", { name: "In word 2" })).toBeInTheDocument(); // it was put down
     expect(picked).toEqual(["w1"]);
   });
 
-  it("tells the app when a drag picks a piece up", () => {
+  it("tells the app when a drag picks a piece up, at once and not again on release", () => {
     const picked: string[] = [];
-    renderWithStrata(wordBoard((id) => picked.push(id)));
+    renderWithStrata(<WordBoard onPick={(id) => picked.push(id)} tile="word" />);
     const from = document.querySelector('[data-piece="w0"]')!;
     fireEvent.pointerDown(from, { pointerId: 1, isPrimary: true, button: 0, clientX: 5, clientY: 5 });
+    expect(picked).toEqual([]);
     fireEvent.pointerMove(window, { pointerId: 1, clientX: 40, clientY: 40 });
+    expect(picked).toEqual(["w0"]);
     fireEvent.pointerUp(window, { pointerId: 1, clientX: 40, clientY: 40 });
     expect(picked).toEqual(["w0"]);
+  });
+
+  it("tells the app when a lone place takes a piece at a tap, the only moment it is picked up", async () => {
+    const picked: string[] = [];
+    renderWithStrata(<WordBoard onPick={(id) => picked.push(id)} tile="word" places={[0]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Put duck in word 1" }));
+    expect(picked).toEqual(["w1"]);
   });
 });

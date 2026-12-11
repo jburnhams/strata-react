@@ -49,7 +49,7 @@ export type StorySentence = {
   words: readonly StoryWord[];
   /** Its own recording (a clip), when the story is not one file; the times are then from the clip's start. */
   src?: string;
-  /** The paragraph it belongs to (any value; a change starts a new one). Default: each sentence its own. */
+  /** The paragraph it belongs to (any value; a change starts a new one). Without one, each sentence is its own paragraph. */
   paragraph?: string | number;
 };
 
@@ -215,6 +215,23 @@ export function StoryReader({
   };
   startRef.current = start;
 
+  // The element can be stopped from outside: another player in a `MediaGroup` started, or the file failed to load or play.
+  // The reader's own state follows it, so the button never says Pause over silence. A check on the next tick, so the
+  // gap between one sentence ending and the next starting (the element is paused for an instant) is not taken for it.
+  React.useEffect(() => {
+    if (media.playing || state !== "playing") return;
+    const id = setTimeout(() => {
+      if (audio.current?.paused && run.current !== null) setState("paused");
+    }, 0);
+    return () => clearTimeout(id);
+  }, [media.playing, state]);
+  React.useEffect(() => {
+    if (media.error === null) return;
+    run.current = null;
+    setLit(null);
+    setState("idle");
+  }, [media.error]);
+
   const handle: StoryReaderHandle = {
     play: (id) => start(id ?? resumeAt.current ?? sentences[0]?.id ?? "", "through"),
     playSentence: (id) => start(id, "alone"),
@@ -222,6 +239,12 @@ export function StoryReader({
       const s = sentences.find((q) => q.id === id);
       const w = s?.words[index];
       if (s === undefined || w === undefined) throw new RangeError(`no word ${index} in the sentence ${id}`);
+      // A word of a sentence already heard is a replay too, and the sentence is heard once a word of it has been.
+      if (heard.current.has(id)) {
+        replays.current += 1;
+        props.current.onReplay?.(replays.current);
+      }
+      heard.current.add(id);
       wordRun.current = true;
       run.current = { mode: "alone", id };
       setLit({ id, word: index });
@@ -259,7 +282,7 @@ export function StoryReader({
         toggle();
       }}
       // Focusable so Space has somewhere to be pressed when no control has focus.
-      tabIndex={-1}
+      tabIndex={0}
       className={cn("grid min-w-0 gap-4 outline-none", className)}
     >
       <audio
@@ -286,9 +309,14 @@ export function StoryReader({
           />
         </div>
       )}
+      {media.error !== null && (
+        <p role="alert" className="type-body text-center text-danger">
+          {media.error.message}
+        </p>
+      )}
       <ol aria-label={label} className="grid min-w-0 list-none gap-1 p-0">
         {sentences.map((s, i) => {
-          const newParagraph = i > 0 && sentences[i - 1]!.paragraph !== s.paragraph;
+          const newParagraph = i > 0 && (s.paragraph === undefined || sentences[i - 1]!.paragraph !== s.paragraph);
           const current = lit?.id === s.id;
           const drawn = (
             <>

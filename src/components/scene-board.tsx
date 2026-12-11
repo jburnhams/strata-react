@@ -163,8 +163,8 @@ export function SceneBoard({
     onMove({ piece, target: to });
     setFollow(piece);
   };
-  const latest = React.useRef({ send, onSayName, pieces });
-  latest.current = { send, onSayName, pieces };
+  const latest = React.useRef({ send, at });
+  latest.current = { send, at };
 
   const press = (id: string) => (e: React.PointerEvent<HTMLElement>) => {
     if (locked || e.button !== 0 || !e.isPrimary) return;
@@ -189,9 +189,6 @@ export function SceneBoard({
         began = true;
         dragged.current = true;
         setHeld(id);
-        // A mouse or pen was over the piece, which said its name then; a finger was not.
-        const p = latest.current.pieces.find((q) => q.id === id);
-        if (p && ev.pointerType === "touch") latest.current.onSayName?.({ kind: "piece", id, say: p.say ?? p.label });
       }
       ev.preventDefault();
       setDrag(spot(ev));
@@ -201,7 +198,8 @@ export function SceneBoard({
       const over = ev.type === "pointerup" ? spot(ev).over : null;
       stop();
       if (!began) return;
-      if (over !== null) latest.current.send(id, over);
+      // Dropped back where it already is: not a move (it would repeat the log's entry and change the order).
+      if (over !== null && latest.current.at[id] !== over) latest.current.send(id, over);
       else setHeld(null);
       // The click that follows this pointerup, if any, comes before a timer does.
       setTimeout(() => {

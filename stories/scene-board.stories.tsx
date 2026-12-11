@@ -60,7 +60,7 @@ export const Start: Story = { render: () => <Round /> };
 /** Names printed on the outlines, for a round that reads them. */
 export const ShowNames: Story = { render: () => <Round showNames /> };
 
-/** After two moves, the second a correction of the first: the bag is under the bench, the bell in the basket. */
+/** After three moves, the third a correction of the first: the bag was put on the bench, then under it; the bell is in the basket. */
 export const Moved: Story = {
   render: () => (
     <Round

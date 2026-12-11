@@ -202,4 +202,47 @@ describe("StoryReader", () => {
     render(<Harness hideControls />);
     expect(screen.queryByRole("button", { name: "Play the story" })).toBeNull();
   });
+
+  it("counts a word replayed from a sentence already heard, and marks a sentence heard by a word of it", () => {
+    const handle = React.createRef<StoryReaderHandle>();
+    const counts: number[] = [];
+    const { container } = render(<Harness handle={handle} onReplay={(n) => counts.push(n)} />);
+    act(() => media.loaded(audio(container), 10));
+    act(() => handle.current!.playWord("s1", 1));
+    expect(counts).toEqual([]);
+    act(() => handle.current!.playSentence("s1")); // heard by its word
+    expect(counts).toEqual([1]);
+    act(() => handle.current!.playWord("s1", 0));
+    expect(counts).toEqual([1, 2]);
+  });
+
+  it("starts a new paragraph at every sentence that has no paragraph of its own", () => {
+    const plain = story.map(({ paragraph: _p, ...s }) => s);
+    const { container } = render(<StoryReader label="Plain" sentences={plain} src="/s.mp3" />);
+    const items = [...container.querySelectorAll("li")];
+    expect(items.map((li) => li.classList.contains("mt-4"))).toEqual([false, true, true]);
+  });
+
+  it("follows the element when something else stops it, so the button never says Pause over silence", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { container } = render(<Harness />);
+    act(() => media.loaded(audio(container), 10));
+    await user.click(screen.getByRole("button", { name: "Play the story" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+    act(() => {
+      audio(container).pause(); // as a MediaGroup does when another player starts
+      vi.advanceTimersByTime(20);
+    });
+    // The reader checks on the next tick, so the gap between two sentences is not taken for a stop.
+    expect(await screen.findByRole("button", { name: "Go on" })).toBeInTheDocument();
+  });
+
+  it("says when the recording failed to load, and goes back to ready", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { container } = render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Play the story" }));
+    act(() => media.fail(audio(container), 4));
+    expect(screen.getByRole("alert")).toHaveTextContent(/format is not supported|not there/);
+    expect(screen.getByRole("button", { name: "Play the story" })).toBeInTheDocument();
+  });
 });

@@ -161,7 +161,31 @@ describe("SceneBoard", () => {
     expect(log()).toEqual([{ piece: "bag", target: "under" }]);
   });
 
+  it("does not log a drag that ends on the target the piece is already at", () => {
+    renderWithStrata(<Round initial={[{ piece: "bag", target: "under" }]} />);
+    const scene = document.querySelector("[data-scene]") as HTMLElement;
+    const rect = (l: number, t: number, w: number, h: number) =>
+      ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h, x: l, y: t, toJSON() {} }) as DOMRect;
+    scene.getBoundingClientRect = () => rect(0, 0, 400, 300);
+    for (const t of document.querySelectorAll("[data-target]")) t.getBoundingClientRect = () => rect(900, 900, 50, 50);
+    (document.querySelector('[data-target="under"]') as HTMLElement).getBoundingClientRect = () =>
+      rect(200, 150, 160, 60);
+    fireEvent.pointerDown(piece("bag"), { pointerId: 1, isPrimary: true, button: 0, clientX: 280, clientY: 180 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 300, clientY: 190 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 300, clientY: 190 });
+    expect(log()).toEqual([{ piece: "bag", target: "under" }]);
+  });
+
   it("asks the app to say a name when a piece is picked up", async () => {
+    const said: string[] = [];
+    renderWithStrata(<Round onSayName={(n) => said.push(`${n.kind}:${n.say}`)} />);
+    // By keyboard, so no pointer comes over it first: the pick-up is what says the name.
+    screen.getByRole("button", { name: "the bell" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(said).toEqual(["piece:bell"]);
+  });
+
+  it("says a name once for a mouse click: the pointer coming over it did, the pick-up does not", async () => {
     const said: string[] = [];
     renderWithStrata(<Round onSayName={(n) => said.push(`${n.kind}:${n.say}`)} />);
     await userEvent.click(screen.getByRole("button", { name: "the bell" }));
@@ -173,10 +197,12 @@ describe("SceneBoard", () => {
     const onCheck = vi.fn();
     renderWithStrata(<Round check={{ label: "Check", onCheck, untilMoved: true }} />);
     expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
-    for (const name of ["the blue bag", "the bell"]) {
-      await user.click(screen.getByRole("button", { name }));
-      await user.click(screen.getByRole("button", { name: `Put ${name} on the bench` }));
-    }
+    await user.click(screen.getByRole("button", { name: "the blue bag" }));
+    await user.click(screen.getByRole("button", { name: "Put the blue bag on the bench" }));
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled(); // one piece still not moved
+    await user.click(screen.getByRole("button", { name: "the bell" }));
+    await user.click(screen.getByRole("button", { name: "Put the bell on the bench" }));
+    expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Check" }));
     expect(onCheck).toHaveBeenCalledTimes(1);
   });

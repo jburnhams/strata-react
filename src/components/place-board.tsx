@@ -140,7 +140,7 @@ export type PlaceBoardProps<P, S> = {
   onHoverPlace?: (place: S) => void;
   /** The key of the piece being read aloud now (`useReadAloud`): drawn lit, and nothing beckons while it is set. */
   reading?: string | null;
-  /** The learner picked a piece up (a tap or the start of a drag): say its word. Not called by the one-tap mode of a lone place, which puts the piece straight down. */
+  /** The learner picked a piece up (a tap or the start of a drag): say its word. With one place a tap on a piece in the pile puts it down at once, and that is when this is called. */
   onPick?: (piece: P) => void;
   /** The shape of a piece: `square` (a picture, the default) or `word`, a tile as wide as its word with the places as a row of slots (a sentence's words). */
   tile?: "square" | "word";
@@ -385,7 +385,10 @@ export function PlaceBoard<P, S>({
           ref={ref(key)}
           isDisabled={locked}
           onPress={() => {
-            if (!dragged.current) send(key, placed ? null : placeKey(only));
+            if (dragged.current) return;
+            // A lone place puts the piece straight down, so picking it up is told here (a one-word sentence).
+            if (!placed) picked.current?.(p);
+            send(key, placed ? null : placeKey(only));
           }}
           aria-label={placed ? `Take ${name} out of ${placeLabel(only)}` : `Put ${name} in ${placeLabel(only)}`}
           data-beckon={key === lit?.key || undefined}
@@ -488,7 +491,14 @@ export function PlaceBoard<P, S>({
 
   const target = (over: boolean) => over && "bg-info-subtle";
   // The longest piece, in characters, for the width of a word slot.
-  const slotWidth = Math.max(0, ...pieces.map((p) => pieceLabel(p).length));
+  // (the drawn word where it is a string, else the name).
+  const slotWidth = Math.max(
+    0,
+    ...pieces.map((p) => {
+      const drawn = renderPiece(p);
+      return typeof drawn === "string" ? drawn.length : pieceLabel(p).length;
+    }),
+  );
   const swap = (out: P | undefined) => (out === undefined ? "" : ` in place of ${pieceLabel(out)}`);
 
   return (

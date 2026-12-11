@@ -27,12 +27,14 @@ describe("SpeakerBubble", () => {
     expect(screen.getByText("Give it to me")).toBeVisible();
     const tail = container.querySelector("[data-tail]") as HTMLElement;
     expect(tail).toHaveAttribute("data-tail", "cat");
-    expect(parseFloat(tail.style.left)).toBeCloseTo(50, 5); // the middle of three columns
+    // the middle of the second of three columns: half the row, whatever the 1rem gaps take (jsdom simplifies the calc)
+    expect(tail.style.left).toMatch(/50%/);
   });
 
   it("draws a sound icon and keeps the words for a screen reader when they are heard, not shown", () => {
     renderWithStrata(<SpeakerBubble {...props} showText={false} />);
     expect(screen.getByText("Give it to me")).toHaveClass("sr-only");
+    expect(document.querySelector("section svg")).not.toBeNull(); // the sound icon
   });
 
   it("draws no tail while the speaker is not known, so it does not give the answer away", () => {
@@ -75,6 +77,8 @@ describe("SpeakerBubble", () => {
 
   it("refuses fewer than two or more than four characters, and a speaker that is not there", () => {
     expect(() => renderWithStrata(<SpeakerBubble {...props} speakers={cast.slice(0, 1)} />)).toThrow(RangeError);
+    const five = [...cast, { id: "cow", name: "the cow", face: "🐮" }, { id: "pig", name: "the pig", face: "🐷" }];
+    expect(() => renderWithStrata(<SpeakerBubble {...props} speakers={five} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<SpeakerBubble {...props} from="cow" />)).toThrow(/no character/);
   });
 });

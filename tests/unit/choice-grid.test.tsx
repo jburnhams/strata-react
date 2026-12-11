@@ -303,6 +303,7 @@ describe("ChoiceGrid badge and columns", () => {
     const tile = screen.getByRole("row", { name: "The bell, heard" });
     expect(within(tile).getByText("Heard")).toBeInTheDocument();
     expect(container.querySelectorAll("[data-badge]")).toHaveLength(1);
+    expect(container.querySelector("[data-badge] svg")).not.toBeNull(); // the tick
     expect(screen.getByRole("row", { name: "The fox" })).toBeInTheDocument();
     await userEvent.click(tile);
     expect(onChoose).toHaveBeenCalledWith(covers[1]);
@@ -330,5 +331,26 @@ describe("ChoiceGrid badge and columns", () => {
     expect(screen.getByRole("grid", { name: "Choose a story" }).style.gridTemplateColumns).toBe(
       "repeat(3, minmax(0px, 1fr))",
     );
+  });
+
+  it("refuses a column count that is not a whole number from 1, and the skeleton takes the same count", () => {
+    for (const bad of [0, 1.5, Number.NaN])
+      expect(() =>
+        renderWithStrata(
+          <ChoiceGrid
+            label="x"
+            items={covers}
+            itemKey={(c) => c.id}
+            itemLabel={(c) => c.title}
+            renderPicture={() => "📖"}
+            state={() => "open"}
+            marks={{ picked: "Picked" }}
+            onChoose={() => {}}
+            columns={bad}
+          />,
+        ),
+      ).toThrow(RangeError);
+    const { container } = renderWithStrata(<ChoiceGridSkeleton count={3} columns={3} />);
+    expect((container.firstChild as HTMLElement).style.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
   });
 });

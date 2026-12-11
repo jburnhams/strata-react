@@ -54,7 +54,7 @@ describe("ReadAlong gap, hideText and tapping a part", () => {
     );
     const gap = part("gap");
     expect(gap.querySelector("svg")).not.toBeNull();
-    expect(gap).toHaveTextContent("");
+    expect(gap.textContent).toBe("");
     expect(gap).toHaveAttribute("data-target");
     expect(gap).toHaveClass("beckon-loop");
   });
@@ -75,7 +75,7 @@ describe("ReadAlong gap, hideText and tapping a part", () => {
     renderWithStrata(
       <ReadAlong parts={[sentence[0]!, { key: "gap", text: null, gap: true }]} hideText label="sentence" />,
     );
-    expect(part("w0")).toHaveTextContent("");
+    expect(part("w0").textContent).toBe("");
     expect(part("w0").querySelector("span")).not.toBeNull();
     expect(part("gap").querySelector("svg")).not.toBeNull();
     expect(screen.getByRole("group", { name: "sentence" })).toBeInTheDocument();
