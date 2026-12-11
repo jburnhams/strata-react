@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
-import { Apple, Bird, Cat, Dog, Fish, ShoppingBasket, type LucideIcon } from "lucide-react";
+import { Apple, Bell, Bird, Briefcase, Cat, Dog, Fish, ShoppingBasket, type LucideIcon } from "lucide-react";
 import { LengthBar, PlaceBoard, type PlaceState } from "../src";
 
 // Pictures put into places with two taps, one tap where there is one place, or a drag (Flashtap's give-N, order,
@@ -89,11 +89,17 @@ function Board({
       reading={reading}
       drawings={drawings}
       // An order's slot holds one: a number put on another sends that one back to the pile.
-      limit={places === order || places === shortest ? () => 1 : undefined}
+      limit={places === order || places === shortest || places === panelSlots ? () => 1 : undefined}
       check={
         // An order has a set number of answers, so its Check waits for every number; a basket's count is the
         // challenge, so its Check is ready from the start.
-        check ? { label: "Check", onCheck: () => {}, untilPlaced: places === order || places === shortest } : undefined
+        check
+          ? {
+              label: "Check",
+              onCheck: () => {},
+              untilPlaced: places === order || places === shortest || places === panelSlots,
+            }
+          : undefined
       }
     />
   );
@@ -195,4 +201,21 @@ export const Drawings: Story = {
     pileLabel: "Ribbons",
     label: "Put the ribbons shortest first",
   },
+};
+
+// Issue #530 (Flashtap's story rounds): captioned panels to put in order are this board, not a component of its own; its
+// `renderCaption` is the caption, `reading` the lit panel and `limit` the one-panel slots. The same panels as display only
+// are a `ChoiceGrid` (see its `PanelStrip` story).
+const panelPieces: Piece[] = [
+  { id: "p3", picture: icon(Bell), word: "the bell rings", caption: "The bell rings" },
+  { id: "p1", picture: icon(Bird), word: "the duck finds a bag", caption: "The duck finds a bag" },
+  { id: "p2", picture: icon(Briefcase), word: "she puts it on the bench", caption: "She puts it on the bench" },
+];
+const panelSlots: Place[] = ["first", "second", "third"].map((name) => ({ id: name, name }));
+
+/** Put the panels in order: each with its caption, one lit as it is read, a slot for each. */
+export const PanelOrder: Story = {
+  render: () => (
+    <Board label="Put the story in order" pieces={panelPieces} places={panelSlots} pileLabel="Panels" reading="p1" />
+  ),
 };

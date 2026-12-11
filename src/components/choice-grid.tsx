@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Check } from "lucide-react";
 import { GridList, GridListItem } from "react-aria-components";
 import { captionInTile, pictureInTile, pictureOnOneLine, useBeckon } from "../lib/beckon";
 import { cn } from "../lib/utils";
@@ -62,6 +63,13 @@ import { Status } from "./status";
 // pointer's own `pointerenter`, not React Aria's `onHoverStart`, which a disabled tile never gets: a tile already
 // tried can still be heard.
 
+// Two more asks, from the story rounds (issues #533 and #530, Flashtap 2026-12-11). `badge` is a word kept on a tile
+// whatever its state, for something the tile has already had: a story's cover with "Heard" is a choice that can be made
+// again (the tile is still `open`), so it is a mark of its own, drawn as a tick and the word in the tile's corner and
+// said in its name, never colour alone. It is why there is no `StoryPicker`: covers with a done mark are this grid
+// with a `badge`. `columns` fixes the number of tiles in a row (a strip of three panels, two to four characters under
+// a bubble), where `auto-fill` would wrap a short row; the tiles still grow to fill it and shrink with the screen.
+
 /** Where a tile stands in the round: not yet tried, tried and wrong, tried and right, or shown as the answer after the tries ran out. */
 export type ChoiceState = "open" | "wrong" | "right" | "answer" | "picked";
 
@@ -108,11 +116,18 @@ export type ChoiceGridProps<T> = {
   fitLine?: boolean | { min?: number };
   /** The key of the tile being read aloud now (`useReadAloud`): drawn lit, and nothing beckons while it is set. */
   reading?: string | null;
+  /** A word kept on a tile whatever its state, with a tick, for what it has already had ("Heard", "Done"); null for none. It is part of the tile's name. A tile with a badge can still be chosen. */
+  badge?: (item: T) => string | null;
+  /** A fixed number of tiles in each row (a strip of 2 to 5), not as many as fit; the tiles share the row. Default: as many as fit. */
+  columns?: number;
   className?: string;
 };
 
-const columns = (size: ChoiceSize, stretch = false) => ({
-  gridTemplateColumns: `repeat(${stretch ? "auto-fit" : "auto-fill"}, minmax(min(${minSide[size]}px, 100%), 1fr))`,
+const columnsOf = (size: ChoiceSize, stretch = false, fixed?: number) => ({
+  gridTemplateColumns:
+    fixed === undefined
+      ? `repeat(${stretch ? "auto-fit" : "auto-fill"}, minmax(min(${minSide[size]}px, 100%), 1fr))`
+      : `repeat(${fixed}, minmax(0, 1fr))`,
 });
 
 /** A grid of large picture tiles for answering one question with a tap: each tile open, wrong, right, shown as the answer or (no answer key) picked, with its word; answered tiles cannot be pressed again, and the grid closes once the answer shows. */
@@ -133,6 +148,8 @@ export function ChoiceGrid<T>({
   onHover,
   reading = null,
   fitLine = false,
+  badge,
+  columns,
   className,
 }: ChoiceGridProps<T>) {
   const byKey = new Map(items.map((item) => [itemKey(item), item]));
@@ -155,25 +172,27 @@ export function ChoiceGrid<T>({
         if (item !== undefined) onChoose(item);
       }}
       className={cn("grid min-w-0 gap-4 outline-none", className)}
-      style={columns(size, stretch)}
+      style={columnsOf(size, stretch, columns)}
     >
       {items.map((item) => {
         const key = itemKey(item);
         const s = state(item);
         const mark = s === "open" ? null : ((marks as Partial<Record<ChoiceState, string>>)[s] ?? null);
+        const badged = badge?.(item) ?? null;
+        const said = [itemLabel(item), badged, mark].filter((w): w is string => !!w);
         return (
           <GridListItem
             key={key}
             id={key}
             textValue={itemLabel(item)}
-            aria-label={mark ? `${itemLabel(item)}, ${mark.toLowerCase()}` : itemLabel(item)}
+            aria-label={said.map((w, i) => (i === 0 ? w : w.toLowerCase())).join(", ")}
             data-choice={s}
             data-beckon={key === lit?.key || undefined}
             data-reading={key === reading || undefined}
             // Pointer events, not React Aria's hover: a tile already answered is disabled, and its word can still be heard.
             onPointerEnter={onHover && ((e) => e.pointerType !== "touch" && onHover(item))}
             className={cn(
-              "@container flex aspect-square min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-overlay border-2 border-border bg-card p-2 text-card-foreground select-none outline-offset-2 transition-state press",
+              "@container relative flex aspect-square min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-overlay border-2 border-border bg-card p-2 text-card-foreground select-none outline-offset-2 transition-state press",
               "hover:border-primary disabled:cursor-default disabled:hover:border-border",
               key === lit?.key && cn(lit.className, "border-primary"),
               key === reading && "border-primary ring-4 ring-primary",
@@ -219,6 +238,13 @@ export function ChoiceGrid<T>({
                 {mark}
               </Status>
             )}
+            {badged && (
+              <span data-badge className="absolute top-1 right-1 left-1 flex justify-end">
+                <Status tone="success" icon={Check} className="max-w-full truncate">
+                  {badged}
+                </Status>
+              </span>
+            )}
           </GridListItem>
         );
       })}
@@ -240,7 +266,7 @@ export function ChoiceGridSkeleton({
   className?: string;
 }) {
   return (
-    <div aria-hidden className={cn("grid min-w-0 gap-4", className)} style={columns(size, stretch)}>
+    <div aria-hidden className={cn("grid min-w-0 gap-4", className)} style={columnsOf(size, stretch)}>
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className="block aspect-square rounded-overlay bg-muted" />
       ))}

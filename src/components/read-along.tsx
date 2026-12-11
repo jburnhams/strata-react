@@ -1,6 +1,9 @@
 import * as React from "react";
+import { Volume2 } from "lucide-react";
 import { Button } from "react-aria-components";
 import { cn } from "../lib/utils";
+import type { ChoiceMarks, ChoiceState } from "./choice-grid";
+import { Status } from "./status";
 
 // A short run said aloud a part at a time with each part lit as it is said, then the part the question is about left
 // lit and pulsing: Flashtap's Missing number ("4 5 ? 7 8") and Missing day (the owner, 2026-11-29: "read out as part
@@ -20,8 +23,26 @@ import { cn } from "../lib/utils";
 // beckon swell repeated (`beckon-loop`, collapsed under reduced motion, at rest in a screenshot). Not a React Aria
 // part beyond the Button: nothing here is a control but the press.
 
+// Two more gestures on the same run (issue #528, Flashtap's words-and-sentences rounds, 2026-12-11), as props of this
+// component, not a second one: both are a sentence drawn in boxes with one part lit while it is said.
+// - A gap: a part with `gap: true` is the word left out. It is drawn as a box with a sound icon, never a blank line a
+//   child who cannot read would not know to fill, and pulses as the `target`. Given its `text` too (once answered) it
+//   shows the word, and the run read again lights it as any other part ("said whole afterwards").
+// - Tap a part: with `onChoosePart` each part is a button ("tap the longest word", "tap the word that tells where"),
+//   with `ChoiceGrid`'s states (`open`, `wrong`, `right`, `answer`, `picked`) and the word for each in `marks`; wrong is
+//   neutral, and once one is right or `picked` the others stop. A part's name is its `label`, else its text.
+// - `hideText`: the words are not drawn (a listening round), each part a bar the length of its word, a gap still its
+//   sound icon; the names stay, so a screen reader still has the sentence.
+
 /** One part of a run: its key and what is drawn. */
-export type ReadAlongPart = { key: string; text: React.ReactNode };
+export type ReadAlongPart = {
+  key: string;
+  text: React.ReactNode;
+  /** The word left out: drawn as a sound icon in a box until it has `text`, and the part a question is about. */
+  gap?: boolean;
+  /** The part's name when it is tapped (`onChoosePart`); default its text. */
+  label?: string;
+};
 
 /** Props of `ReadAlong`. */
 export type ReadAlongProps = {
@@ -35,27 +56,100 @@ export type ReadAlongProps = {
   onPress?: () => void;
   /** The run as it is said, for its name ("4, 5, missing, 7, 8"): the button's name with `onPress`, else the group's. */
   label: string;
+  /** Do not draw the words (a round the learner only listens to): a bar the length of each, a gap its sound icon. The names stay. */
+  hideText?: boolean;
+  /** Make each part a button (tap a word): called with the part's key. Without `onPress`, which makes the whole run one button. */
+  onChoosePart?: (key: string) => void;
+  /** Each part's state when parts are tapped; default every part `open`. The app owns the answer. */
+  partState?: (key: string) => ChoiceState;
+  /** The word under a closed part, as `ChoiceGrid`'s `marks`, so a state is never colour alone. Needed for any state `partState` can give. */
+  marks?: ChoiceMarks;
   className?: string;
 };
 
+const closed = (s: ChoiceState) => s === "right" || s === "answer" || s === "picked";
+const nameOf = (p: ReadAlongPart) => p.label ?? (typeof p.text === "string" ? p.text : p.key);
+
 /** A run of words or numbers read aloud a part at a time, each lit as it is said, with the part the question is about left lit and pulsing. */
-export function ReadAlong({ parts, reading = null, target = null, onPress, label, className }: ReadAlongProps) {
-  const drawn = parts.map((p) => (
-    <span
-      key={p.key}
-      data-part={p.key}
-      data-reading={p.key === reading || undefined}
-      data-target={(p.key === target && reading === null) || undefined}
-      className={cn(
-        "inline-block min-w-6 rounded-control border border-border bg-card text-card-foreground px-2 ring-primary transition-state",
-        p.key === reading && "bg-accent text-accent-foreground ring-4",
-        p.key === target && reading === null && "beckon-loop bg-accent text-accent-foreground ring-4",
-      )}
-    >
-      {p.text}
-    </span>
-  ));
+export function ReadAlong({
+  parts,
+  reading = null,
+  target = null,
+  onPress,
+  label,
+  hideText = false,
+  onChoosePart,
+  partState = () => "open",
+  marks,
+  className,
+}: ReadAlongProps) {
+  const over = onChoosePart !== undefined && parts.some((p) => closed(partState(p.key)));
+  const face = (p: ReadAlongPart) => {
+    const empty = p.text === undefined || p.text === null || p.text === false;
+    if (p.gap && (empty || hideText)) return <Volume2 aria-hidden className="inline size-5 align-text-bottom" />;
+    if (hideText)
+      return (
+        <span
+          aria-hidden
+          className="inline-block h-4 rounded-pill bg-muted align-middle"
+          style={{ width: `${Math.max(2, typeof p.text === "string" ? p.text.length : 3)}ch` }}
+        />
+      );
+    return p.text;
+  };
+  const look = (p: ReadAlongPart, state: ChoiceState) =>
+    cn(
+      "inline-block min-w-6 rounded-control border border-border bg-card text-card-foreground px-2 ring-primary transition-state",
+      p.gap && "min-w-12 border-dashed",
+      p.key === reading && "bg-accent text-accent-foreground ring-4",
+      p.key === target && reading === null && "beckon-loop bg-accent text-accent-foreground ring-4",
+      state === "wrong" && "opacity-40",
+      (state === "right" || state === "answer") && "border-2 border-success bg-success-subtle",
+      state === "picked" && "border-2 border-primary bg-surface-sunken",
+    );
+  const lit = (p: ReadAlongPart) => ({
+    "data-part": p.key,
+    "data-reading": p.key === reading || undefined,
+    "data-target": (p.key === target && reading === null) || undefined,
+  });
+  const drawn = parts.map((p) =>
+    onChoosePart ? (
+      <span key={p.key} className="inline-flex flex-col items-center gap-1">
+        {(() => {
+          const state = partState(p.key);
+          const mark =
+            state === "open" ? null : ((marks as Partial<Record<ChoiceState, string>> | undefined)?.[state] ?? null);
+          return (
+            <>
+              <Button
+                {...lit(p)}
+                data-choice={state}
+                isDisabled={over || state !== "open"}
+                aria-label={mark ? `${nameOf(p)}, ${mark.toLowerCase()}` : nameOf(p)}
+                onPress={() => onChoosePart(p.key)}
+                className={cn(look(p, state), "cursor-pointer press hover:border-primary disabled:cursor-default")}
+              >
+                <span aria-hidden>{face(p)}</span>
+              </Button>
+              {mark && <Status tone={state === "wrong" || state === "picked" ? "neutral" : "success"}>{mark}</Status>}
+            </>
+          );
+        })()}
+      </span>
+    ) : (
+      <span key={p.key} {...lit(p)} className={look(p, "open")}>
+        {face(p)}
+      </span>
+    ),
+  );
   const row = "flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center";
+  // Parts that are buttons are the run's controls: each is named, so nothing in them is hidden from a reader.
+  if (onChoosePart)
+    return (
+      <div role="group" aria-label={label} className={cn(row, className)}>
+        {drawn}
+      </div>
+    );
   return onPress ? (
     <Button
       aria-label={label}

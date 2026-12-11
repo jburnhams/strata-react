@@ -29,3 +29,51 @@ export const Target: Story = { args: { target: "p2", onPress: () => {} } };
 export const Days: Story = {
   args: { parts: days, label: "missing, Monday, Tuesday, Wednesday", className: "type-title", reading: "p2" },
 };
+
+// Issue #528 (Flashtap's story rounds): a sentence with a word left out, and a sentence to tap a word of.
+const sentence = ["The", "duck", "ran", "home"].map((text, i) => ({ key: `w${i}`, text }));
+const gapped = sentence.map((p) => (p.key === "w1" ? { ...p, text: null, gap: true } : p));
+
+/** A gap: the missing word is a box with a sound icon, never a blank, pulsing as the target. */
+export const Gap: Story = {
+  args: { parts: gapped, label: "The, missing, ran home", className: "type-title", target: "w1" },
+};
+
+/** Answered: the completed sentence said whole, the word in the gap lit as it is said. */
+export const GapFilled: Story = {
+  args: {
+    parts: gapped.map((p) => (p.key === "w1" ? { ...p, text: "duck" } : p)),
+    label: "The duck ran home",
+    className: "type-title",
+    reading: "w1",
+  },
+};
+
+/** A listening round: the words are bars, the gap its icon; the names stay for a screen reader. */
+export const HiddenWords: Story = {
+  args: { parts: gapped, label: "The, missing, ran home", className: "type-title", hideText: true, target: "w1" },
+};
+
+/** Tap a word ("tap the longest word"): each part a button, one tried and wrong (neutral, with its word). */
+export const TapWord: Story = {
+  args: {
+    parts: sentence,
+    label: "Tap the longest word",
+    className: "type-title",
+    onChoosePart: () => {},
+    partState: (k: string) => (k === "w0" ? "wrong" : "open"),
+    marks: { wrong: "Not this one", right: "Right", answer: "This one" },
+  },
+};
+
+/** Tap a word, answered: the right word shown, the rest stopped. */
+export const TapWordRight: Story = {
+  args: {
+    parts: sentence,
+    label: "Tap the longest word",
+    className: "type-title",
+    onChoosePart: () => {},
+    partState: (k: string) => (k === "w1" ? "right" : "open"),
+    marks: { wrong: "Not this one", right: "Right", answer: "This one" },
+  },
+};

@@ -274,3 +274,61 @@ describe("ChoiceGrid fitLine", () => {
     expect(off.container.querySelector<HTMLElement>("[data-choice] .type-picture")?.style.whiteSpace).toBe("");
   });
 });
+
+// Issues #533 and #530: a done badge for a choice that can be made again (a story's cover), and a fixed row.
+describe("ChoiceGrid badge and columns", () => {
+  const covers = [
+    { id: "duck", title: "The duck's bag" },
+    { id: "bell", title: "The bell" },
+    { id: "fox", title: "The fox" },
+  ];
+  const grid = (badge: (c: (typeof covers)[number]) => string | null, onChoose = () => {}) => (
+    <ChoiceGrid
+      label="Choose a story"
+      items={covers}
+      itemKey={(c) => c.id}
+      itemLabel={(c) => c.title}
+      renderPicture={() => "📖"}
+      state={() => "open"}
+      marks={{ picked: "Picked" }}
+      onChoose={onChoose}
+      badge={badge}
+      columns={3}
+    />
+  );
+
+  it("draws a tick and the word on a badged tile, says it in the name, and still lets the tile be chosen", async () => {
+    const onChoose = vi.fn();
+    const { container } = renderWithStrata(grid((c) => (c.id === "bell" ? "Heard" : null), onChoose));
+    const tile = screen.getByRole("row", { name: "The bell, heard" });
+    expect(within(tile).getByText("Heard")).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-badge]")).toHaveLength(1);
+    expect(screen.getByRole("row", { name: "The fox" })).toBeInTheDocument();
+    await userEvent.click(tile);
+    expect(onChoose).toHaveBeenCalledWith(covers[1]);
+  });
+
+  it("keeps the badge beside a closed state's word in the name", () => {
+    renderWithStrata(
+      <ChoiceGrid
+        label="Choose a story"
+        items={covers}
+        itemKey={(c) => c.id}
+        itemLabel={(c) => c.title}
+        renderPicture={() => "📖"}
+        state={(c) => (c.id === "bell" ? "picked" : "open")}
+        marks={{ picked: "Picked" }}
+        onChoose={() => {}}
+        badge={() => "Heard"}
+      />,
+    );
+    expect(screen.getByRole("row", { name: "The bell, heard, picked" })).toBeInTheDocument();
+  });
+
+  it("puts exactly `columns` tiles in a row, not as many as fit", () => {
+    renderWithStrata(grid(() => null));
+    expect(screen.getByRole("grid", { name: "Choose a story" }).style.gridTemplateColumns).toBe(
+      "repeat(3, minmax(0px, 1fr))",
+    );
+  });
+});

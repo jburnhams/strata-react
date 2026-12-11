@@ -1,6 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
-import { Bird, Cat, Dog, Fish, Leaf, Snowflake, Sun, TreePine, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  Bird,
+  BookOpen,
+  Briefcase,
+  Cat,
+  Dog,
+  Fish,
+  Leaf,
+  Snowflake,
+  Sun,
+  TreePine,
+  type LucideIcon,
+} from "lucide-react";
 import { ChoiceGrid, ChoiceGridSkeleton, type ChoiceState } from "../src";
 
 // A grid of large picture tiles for answering one question with a tap (Flashtap's rounds for
@@ -149,3 +162,59 @@ export const Phone: Story = { tags: ["visual-phone"], args: { states: { dog: "wr
 
 /** Number sentences kept on one line and scaled to the tile (`fitLine`), the longest smallest. */
 export const OneLine: Story = { args: { items: sums, size: "lg", fitLine: true, states: { "3 + 4 = 8": "wrong" } } };
+
+// Issues #533 and #530 (Flashtap's story rounds): covers with a done badge and a strip of captioned panels. Neither is a
+// component of its own: a `badge` and a fixed `columns` on ChoiceGrid do both.
+const covers = [
+  { id: "duck", title: "The duck's bag", done: true },
+  { id: "bell", title: "The bell", done: false },
+  { id: "fox", title: "The fox and the egg", done: true },
+];
+
+function Covers() {
+  return (
+    <ChoiceGrid
+      label="Choose a story"
+      items={covers}
+      itemKey={(c) => c.id}
+      itemLabel={(c) => c.title}
+      renderPicture={() => <BookOpen aria-hidden className="size-[1em]" strokeWidth={1.5} />}
+      renderCaption={(c) => c.title}
+      state={() => "open"}
+      marks={{ picked: "Picked" }}
+      badge={(c) => (c.done ? "Heard" : null)}
+      onChoose={() => {}}
+      size="lg"
+      columns={3}
+    />
+  );
+}
+
+/** A story picker: covers with their titles, a tick and "Heard" on the ones already heard; a heard story can be chosen again. */
+export const StoryCovers: Story = { render: () => <Covers /> };
+
+const panels = [
+  { id: "p1", caption: "The duck finds a bag", Icon: Bird },
+  { id: "p2", caption: "She puts it on the bench", Icon: Briefcase },
+  { id: "p3", caption: "The bell rings", Icon: Bell },
+];
+
+/** A strip of panels as display only: three in one row, one lit as it is read, a press to hear one (all open, never closing). */
+export const PanelStrip: Story = {
+  render: () => (
+    <ChoiceGrid
+      label="The story in pictures"
+      items={panels}
+      itemKey={(p) => p.id}
+      itemLabel={(p) => p.caption}
+      renderPicture={(p) => <p.Icon aria-hidden className="size-[1em]" strokeWidth={1.5} />}
+      renderCaption={(p) => p.caption}
+      state={() => "open"}
+      marks={marks}
+      reading="p2"
+      onChoose={() => {}}
+      size="lg"
+      columns={3}
+    />
+  ),
+};
