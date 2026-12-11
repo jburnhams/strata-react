@@ -18,6 +18,8 @@ import { Picture } from "./picture";
 //   an app that speaks it itself. The component only reports it (`onSay`, on press): the app's speech does the saying.
 // - `correct` and `wrong` are a mark in the corner (a tick, a cross) as well as a colour, never colour alone; `selected`
 //   is a heavier outline. They are drawn, not announced twice: a screen reader hears them in the name.
+// - Not the tile of `ChoiceGrid`, `PlaceBoard` or `SceneBoard`, checked when those were moved onto `usePickPlace`: a
+//   `ChoiceGrid` tile is a cell of a labelled grid with its own states and words, so a button would nest in it; a piece takes any node.
 // - Sizes are the `ChoiceGrid` ones, so a card drops into a tile with no resizing; it fills its parent's width and is square.
 // - Pressable only when it does something (`onPress` or `onSay`): a plain picture is an `img`, not a button.
 

@@ -375,7 +375,6 @@ export function StoryReader({
                   </React.Fragment>
                 );
               })}
-              {/* The words, once, for a screen reader, whatever is drawn. */}
               {/* The words, once, for a screen reader, whatever is drawn; with words the app draws they are read in place, above. */}
               {!(onPressWord && onPressSentence === undefined) && !anyOwn && (
                 <span className="sr-only">{textOf(s)}</span>
