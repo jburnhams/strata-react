@@ -290,6 +290,15 @@ export {
   type EditListSlot,
   type EditListOptions,
 } from "./components/edit-list-player";
+/** Synchronized multi-camera video and N-track audio preview player with real-time dB gain and `clean`/`bleed` backing subtraction. */
+export {
+  MultiTrackPlayer,
+  syncMediaElement,
+  type MultiTrackAudioTrack,
+  type MultiTrackPlayerProps,
+  type MultiTrackVideoClip,
+  type MultiTrackVideoLane,
+} from "./components/multi-track-player";
 /** The arithmetic of an edit list: where each clip starts, which clip plays at a time, and which clip needs a second element ready. */
 export {
   editTimes,
