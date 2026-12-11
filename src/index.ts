@@ -587,7 +587,7 @@ export {
   type SentenceBuilderProps,
   type SentenceTile,
 } from "./components/sentence-builder";
-/** A plain face showing one of eight feelings, for "how did they feel?" rounds and ratings. */
+/** A plain face showing one of nine feelings, for "how did they feel?" rounds and ratings. */
 export { FeelingFace, FEELINGS, FEELING_WORDS, type Feeling, type FeelingFaceProps } from "./components/feeling-face";
 /** Three plain faces (happy, all right, sad) for a child to rate how something was; one tap picks, another face changes it, and it is never right or wrong. */
 export { FaceScale, type FaceScaleProps, type FaceStep } from "./components/face-scale";

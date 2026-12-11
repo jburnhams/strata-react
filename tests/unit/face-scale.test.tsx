@@ -57,12 +57,15 @@ describe("FaceScale", () => {
     await userEvent.tab();
     await userEvent.keyboard("{ArrowRight}");
     expect(onChange).toHaveBeenLastCalledWith(0);
+    expect(screen.getByRole("radio", { name: "It was all right" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "It was all right" })).toHaveFocus();
   });
 
   it("draws the chosen face as picked, not as right, and the others plain", () => {
     const { container } = renderWithStrata(<Rate value={0} />);
     const tile = (v: number) => container.querySelector(`[data-step='${v}']`) as HTMLElement;
-    expect(tile(0).className).toMatch(/border-primary/);
+    expect(tile(0).classList.contains("border-primary")).toBe(true);
+    expect(tile(1).classList.contains("border-primary")).toBe(false);
     expect(tile(0).className).not.toMatch(/success/);
     expect(tile(1).className).not.toMatch(/border-4/);
   });

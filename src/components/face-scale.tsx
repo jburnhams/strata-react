@@ -94,7 +94,7 @@ export function FaceScale({
             // Pointer events, not React Aria's hover: a group that is saving is disabled, and a word can still be heard.
             onPointerEnter={onHover && ((e) => e.pointerType !== "touch" && onHover(step))}
             className={cn(
-              "@container relative flex aspect-square min-w-30 cursor-pointer flex-col items-center justify-center gap-2 rounded-overlay border-2 border-border bg-card p-3 text-card-foreground select-none outline-offset-2 transition-state press",
+              "@container relative flex aspect-square min-w-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-overlay border-2 border-border bg-card p-3 text-card-foreground select-none outline-offset-2 transition-state press",
               "hover:border-primary focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:hover:border-border",
               on && "border-4 border-primary bg-surface-sunken disabled:hover:border-primary",
             )}
