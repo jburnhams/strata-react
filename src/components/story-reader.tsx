@@ -342,7 +342,7 @@ export function StoryReader({
                     w.text
                   );
                 const look = cn(
-                  "inline-block rounded-control px-1 transition-state",
+                  "inline-block max-w-full rounded-control px-1 transition-state",
                   on && "bg-accent text-accent-foreground ring-2 ring-primary",
                   on && hideText && "[&>span]:bg-primary",
                 );

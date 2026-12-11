@@ -57,3 +57,16 @@ export const SoundsInASentence: Story = {
       ) : undefined,
   },
 };
+
+const longStory: StorySentence[] = [
+  sentence("s1", 1, "Jo had a toy mouse called Button and she made a little bed for him in a shoebox"),
+  sentence("s2", 1, "A sock was the blanket and Jo tucked Button in with great care", 17),
+  sentence("s3", 2, "Then Jo heard a squeak and sat down on his squeaky cheese by mistake", 30),
+  sentence("s4", 2, "Supercalifragilisticexpialidocious", 44),
+];
+
+/** A story of long sentences on a phone: the sentences wrap inside the reader and nothing runs off the screen. */
+export const LongSentencesPhone: Story = {
+  tags: ["visual-phone"],
+  args: { sentences: longStory, label: "Button's bed" },
+};

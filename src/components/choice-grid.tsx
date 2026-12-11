@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Check } from "lucide-react";
 import { GridList, GridListItem } from "react-aria-components";
-import { captionInTile, pictureInTile, pictureOnOneLine, useBeckon } from "../lib/beckon";
+import { captionInTile, pictureInTile, pictureOnOneLine, textInTile, useBeckon } from "../lib/beckon";
 import { cn } from "../lib/utils";
 import { Status } from "./status";
 
@@ -82,6 +82,9 @@ export type ChoiceMarks =
 export type ChoiceSize = "md" | "lg";
 
 const minSide: Record<ChoiceSize, number> = { md: 120, lg: 160 };
+// Tiles of wrapped text are wider at least, so two answers share a phone's row only when each can hold its words at a
+// readable size; narrower, the grid drops to one column (`auto-fill` with this minimum) instead of squeezing both.
+const textMinSide: Record<ChoiceSize, number> = { md: 160, lg: 180 };
 const closed = (s: ChoiceState) => s === "right" || s === "answer" || s === "picked";
 
 /** Props of `ChoiceGrid`. */
@@ -114,6 +117,8 @@ export type ChoiceGridProps<T> = {
   onHover?: (item: T) => void;
   /** Keep each tile's picture on one line and scale it to the tile, for text that is more than a word or a numeral ("3 + 4 = 7"); `{ min }` sets the smallest size in px (default 16). Default off: a word or a picture, as before. */
   fitLine?: boolean | { min?: number };
+  /** Draw each tile's picture, when it is text, as words that wrap and scale to the tile (a story's answer: "the glue held it"): sized by the longest answer and the tile's width, so one question's tiles share a size, never below `{ min }` px (default 16), and past that a tile grows taller (tiles in a row may then differ in height) rather than cut the answer off. Tiles are wider at least, so a phone shows one column when two answers would not fit. A picture that is not text is drawn as before. Default off. */
+  fitText?: boolean | { min?: number };
   /** The key of the tile being read aloud now (`useReadAloud`): drawn lit, and nothing beckons while it is set. */
   reading?: string | null;
   /** A word kept on a tile whatever its state, with a tick, for what it has already had ("Heard", "Done"); null for none. It is part of the tile's name. A tile with a badge can still be chosen. */
@@ -123,16 +128,23 @@ export type ChoiceGridProps<T> = {
   className?: string;
 };
 
-const columnsOf = (size: ChoiceSize, stretch = false, fixed?: number) => {
+// `wordPx`: the width the longest word needs at the smallest text size, so a column is never narrower than that and the
+// text keeps its minimum (a phone gets one column) rather than shrinking below it.
+const columnsOf = (size: ChoiceSize, stretch = false, fixed?: number, text = false, wordPx = 0) => {
   if (fixed !== undefined && (!Number.isInteger(fixed) || fixed < 1))
     throw new RangeError(`columns must be a whole number from 1, not ${fixed}`);
   return {
     gridTemplateColumns:
       fixed === undefined
-        ? `repeat(${stretch ? "auto-fit" : "auto-fill"}, minmax(min(${minSide[size]}px, 100%), 1fr))`
+        ? `repeat(${stretch ? "auto-fit" : "auto-fill"}, minmax(min(${Math.max((text ? textMinSide : minSide)[size], wordPx)}px, 100%), 1fr))`
         : `repeat(${fixed}, minmax(0, 1fr))`,
   };
 };
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** The length of a drawn picture that is a string, in characters a person sees; 0 for anything that is not text (an `img`, an icon), which `fitText` leaves as it was. */
+const textLength = (drawn: React.ReactNode) =>
+  typeof drawn === "string" ? [...graphemes.segment(drawn.trim())].length : 0;
 
 /** A grid of large picture tiles for answering one question with a tap: each tile open, wrong, right, shown as the answer or (no answer key) picked, with its word; answered tiles cannot be pressed again, and the grid closes once the answer shows. */
 export function ChoiceGrid<T>({
@@ -152,11 +164,19 @@ export function ChoiceGrid<T>({
   onHover,
   reading = null,
   fitLine = false,
+  fitText = false,
   badge,
   columns,
   className,
 }: ChoiceGridProps<T>) {
   const byKey = new Map(items.map((item) => [itemKey(item), item]));
+  // The longest answer sets every tile's text size, so a question's tiles are one size (see `textInTile`).
+  const texts = fitText ? items.map((item) => renderPicture(item)) : [];
+  const longest = Math.max(0, ...texts.map(textLength));
+  const longestWord = Math.max(
+    0,
+    ...texts.flatMap((t) => (typeof t === "string" ? t.split(/\s+/).map(textLength) : [])),
+  );
   const over = items.some((item) => closed(state(item)));
   const disabledKeys = items.filter((item) => over || state(item) !== "open").map(itemKey);
   const lit = useBeckon(
@@ -176,7 +196,14 @@ export function ChoiceGrid<T>({
         if (item !== undefined) onChoose(item);
       }}
       className={cn("grid min-w-0 gap-4 outline-none", className)}
-      style={columnsOf(size, stretch, columns)}
+      style={columnsOf(
+        size,
+        stretch,
+        columns,
+        longest > 0,
+        // 0.6 em a letter, as in `textInTile`, plus the tile's padding
+        Math.ceil(longestWord * 0.6 * (fitText === true || fitText === false ? 16 : (fitText.min ?? 16))) + 32,
+      )}
     >
       {items.map((item) => {
         const key = itemKey(item);
@@ -216,7 +243,11 @@ export function ChoiceGrid<T>({
                     s === "wrong" && "opacity-40",
                   )}
                   style={
-                    fitLine ? pictureOnOneLine(drawn, fitLine === true ? undefined : fitLine.min) : pictureInTile(drawn)
+                    fitText && textLength(drawn) > 0
+                      ? textInTile(longest, fitText === true ? undefined : fitText.min, longestWord)
+                      : fitLine
+                        ? pictureOnOneLine(drawn, fitLine === true ? undefined : fitLine.min)
+                        : pictureInTile(drawn)
                   }
                 >
                   {drawn}

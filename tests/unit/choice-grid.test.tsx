@@ -354,3 +354,113 @@ describe("ChoiceGrid badge and columns", () => {
     expect((container.firstChild as HTMLElement).style.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
   });
 });
+
+describe("ChoiceGrid fitText", () => {
+  const answers = [
+    { id: "a", text: "a shoebox" },
+    { id: "b", text: "The glue held it" },
+    { id: "c", text: "she put it in a pot on the red stove and shut the lid" },
+    { id: "d", text: "because it was raining hard all day" },
+  ];
+  const render = (items = answers, fitText?: boolean | { min?: number }) =>
+    renderWithStrata(
+      <ChoiceGrid
+        label="What was it?"
+        items={items}
+        itemKey={(a) => a.id}
+        itemLabel={(a) => a.text}
+        renderPicture={(a) => a.text}
+        state={() => "open"}
+        marks={{ wrong: "Not this one", right: "Right", answer: "This one" }}
+        onChoose={() => {}}
+        fitText={fitText}
+      />,
+    );
+  const words = () => Array.from(document.querySelectorAll<HTMLElement>("[role=row] .type-picture"));
+  const size = (el: HTMLElement) => el.style.fontSize;
+
+  it("shows every answer whole, whatever its length, and never truncates one", () => {
+    render(answers, true);
+    expect(words().map((w) => w.textContent)).toEqual(answers.map((a) => a.text));
+    for (const w of words()) expect(w.className).not.toMatch(/truncate/);
+  });
+
+  it("wraps and balances the text at spaces and never breaks a word", () => {
+    render(answers, true);
+    for (const w of words()) {
+      expect(w.style.textWrap).toBe("balance");
+      expect(w.style.overflowWrap).toBe("normal");
+      expect(w.style.display).toBe("block");
+    }
+  });
+
+  it("gives every tile of one question the size of the longest answer, between the minimum and the picture step", () => {
+    render(answers, true);
+    const sizes = new Set(words().map(size));
+    expect(sizes.size).toBe(1);
+    const only = [...sizes][0] ?? "";
+    expect(only).toMatch(/^min\(clamp\(16px, calc\(100cqi \* 1\.3 \/ /);
+    expect(only).toContain("var(--type-picture-size");
+    const longest = Math.max(...answers.map((a) => a.text.length));
+    expect(only).toContain(`/ ${Math.sqrt(longest).toFixed(3)})`);
+    // the longest word ("shoebox", "afternoon") must fit across too, so it is never cut mid-word, even below the minimum size
+    const word = Math.max(...answers.flatMap((a) => a.text.split(" ").map((w) => w.length)));
+    expect(only).toContain(`calc(100cqi / ${(word * 0.6).toFixed(2)})`);
+  });
+
+  it("makes the size smaller as the longest answer grows, and honours a smaller minimum", () => {
+    const { unmount } = render(
+      [
+        { id: "a", text: "a shoebox" },
+        { id: "b", text: "a tin" },
+      ],
+      { min: 12 },
+    );
+    const short = size(words()[0]!);
+    expect(short).toContain("clamp(12px");
+    unmount();
+    render(answers, { min: 12 });
+    const long = size(words()[0]!);
+    const root = (s: string) => Number(/\* 1\.3 \/ ([\d.]+)\)/.exec(s)?.[1]);
+    expect(root(long)).toBeGreaterThan(root(short));
+  });
+
+  it("widens the smallest tile so a phone shows one column when two answers would not fit", () => {
+    const { container } = render(answers, true);
+    const template = (container.querySelector("[role=grid]") as HTMLElement).style.gridTemplateColumns;
+    expect(template).toContain("minmax(min(160px, 100%), 1fr)");
+  });
+
+  it("makes the columns wide enough for the longest word at the minimum text size", () => {
+    const { container } = render(
+      [
+        { id: "a", text: "a grandmother" },
+        { id: "b", text: "a tin" },
+      ],
+      { min: 24 },
+    );
+    const template = (container.querySelector("[role=grid]") as HTMLElement).style.gridTemplateColumns;
+    // 11 letters * 0.6 * 24px + 32px padding
+    expect(template).toContain("minmax(min(191px, 100%), 1fr)");
+  });
+
+  it("leaves a picture that is not text, and a grid without it, as they were", () => {
+    renderWithStrata(
+      <ChoiceGrid
+        label="Find the cat"
+        items={[{ id: "cat" }]}
+        itemKey={(a) => a.id}
+        itemLabel={(a) => a.id}
+        renderPicture={() => <img alt="" src="data:," />}
+        state={() => "open"}
+        marks={{ wrong: "Not this one", right: "Right", answer: "This one" }}
+        onChoose={() => {}}
+        fitText
+      />,
+    );
+    expect(words()[0]!.style.textWrap).toBe("");
+    document.body.innerHTML = "";
+    render(answers);
+    expect(words()[0]!.style.textWrap).toBe("");
+  });
+});

@@ -50,6 +50,15 @@ const sums: Choice[] = ["3 + 4 = 7", "3 + 4 = 8", "10 - 6 = 4", "12 + 13 = 25"].
   picture: d,
   word: d,
 }));
+// A story's answers, from a word or two to a sentence (fitText): the longest sets the size of every tile.
+const answer = (text: string): Choice => ({ id: text, picture: text, word: text });
+const storyAnswers: Choice[] = ["a shoebox", "The glue held it", "She put it in a pot", "a bag"].map(answer);
+const longestAnswers: Choice[] = [
+  "Jo sat on Button's squeaky cheese and it squeaked",
+  "She put the little mouse into the shoebox bed",
+  "Then Jo went to find a sock to be the blanket",
+  "because the rain had been falling all afternoon",
+].map(answer);
 const marks = { wrong: "Not this one", right: "Right", answer: "This one" };
 
 function Round({
@@ -60,8 +69,10 @@ function Round({
   beckon,
   reading,
   fitLine,
+  fitText,
 }: {
   fitLine?: boolean;
+  fitText?: boolean;
   reading?: string;
   items?: Choice[];
   states?: Record<string, ChoiceState>;
@@ -86,6 +97,7 @@ function Round({
       renderCaption={items.some((c) => c.caption) ? (c) => c.caption : undefined}
       reading={reading}
       fitLine={fitLine}
+      fitText={fitText}
     />
   );
 }
@@ -217,4 +229,25 @@ export const PanelStrip: Story = {
       columns={3}
     />
   ),
+};
+
+/** A story's answers as words that wrap and scale to the tile (`fitText`), the longest setting every tile's size. */
+export const LongAnswers: Story = { args: { items: storyAnswers, size: "lg", fitText: true } };
+
+/** The same on a phone: one column when two answers would not fit at a readable size. */
+export const LongAnswersPhone: Story = {
+  tags: ["visual-phone"],
+  args: { items: storyAnswers, size: "lg", fitText: true },
+};
+
+/** The longest realistic answers (about nine words) on a phone: the whole answer shows, tiles growing taller past the smallest size. */
+export const LongestAnswersPhone: Story = {
+  tags: ["visual-phone"],
+  args: { items: longestAnswers, size: "lg", fitText: true, states: { [longestAnswers[1]!.id]: "wrong" } },
+};
+
+/** The longest answers on a wide screen. */
+export const LongestAnswers: Story = {
+  tags: ["visual-wide"],
+  args: { items: longestAnswers, size: "lg", fitText: true },
 };
