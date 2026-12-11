@@ -11,11 +11,22 @@ import { cn } from "../lib/utils";
 //   smile), so two faces are not told apart by one curve a small child would not see.
 // - Each has a word (`FEELING_WORDS`) for the tile's name and for speech; the drawing alone is `role="img"` named
 //   "happy face". Inside a `ChoiceGrid` tile the picture is hidden from a reader, which has the tile's name.
-// - Not a scale: a rating from sad to happy is the app's choice of faces in an order (a `ChoiceGrid` with `picked` and its
-//   own marks, as issue #306), so there is no second component for it; `FEELINGS` gives the order faces are drawn in.
+// - `neutral` (2026-12-11, for `FaceScale`) is the plain middle of a scale: the same dots for eyes and a level mouth, no brows,
+//   so it is told from `sleepy` (closed lids) and `cross` (low brows) by more than the mouth. A rating from sad to happy is
+//   `FaceScale`, which draws `happy`, `neutral` and `sad`; `FEELINGS` gives the order faces are drawn in.
 
 /** The feelings drawn, in the order a set of choices lists them. */
-export const FEELINGS = ["happy", "sad", "cross", "scared", "surprised", "sleepy", "proud", "worried"] as const;
+export const FEELINGS = [
+  "happy",
+  "sad",
+  "cross",
+  "scared",
+  "surprised",
+  "sleepy",
+  "proud",
+  "worried",
+  "neutral",
+] as const;
 
 /** One of the feelings a face can show. */
 export type Feeling = (typeof FEELINGS)[number];
@@ -30,6 +41,7 @@ export const FEELING_WORDS: Readonly<Record<Feeling, string>> = {
   sleepy: "sleepy",
   proud: "proud",
   worried: "worried",
+  neutral: "all right",
 };
 
 const stroke = "fill-none stroke-foreground";
@@ -115,6 +127,13 @@ function Features({ feeling }: { feeling: Feeling }) {
           {line("M18 38 Q32 56 46 38 Z", "fill-background")}
         </>
       );
+    case "neutral":
+      return (
+        <>
+          {eyes("dots")}
+          {line("M23 46 L41 46")}
+        </>
+      );
     case "worried":
       return (
         <>
@@ -135,7 +154,7 @@ export type FeelingFaceProps = {
   className?: string;
 };
 
-/** A plain face showing one of eight feelings, with no skin tone or gender, for "how did they feel?" rounds and ratings. */
+/** A plain face showing one of nine feelings, with no skin tone or gender, for "how did they feel?" rounds and ratings. */
 export function FeelingFace({ feeling, label, className }: FeelingFaceProps) {
   return (
     <svg

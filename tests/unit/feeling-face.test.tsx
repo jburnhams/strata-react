@@ -8,7 +8,7 @@ import { renderWithStrata } from "../../src/testing";
 // Faces for "how did they feel?" (issue #531): a picture in a ChoiceGrid, named by its word.
 
 describe("FeelingFace", () => {
-  it("is an image named by its feeling, one drawing for each of the eight", () => {
+  it("is an image named by its feeling, one drawing for each of the nine", () => {
     const drawn = new Set<string>();
     for (const feeling of FEELINGS) {
       const { container, unmount } = renderWithStrata(<FeelingFace feeling={feeling} />);

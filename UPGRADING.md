@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-11
+
+- `FEELINGS` and the `Feeling` type gain `neutral` (`FEELING_WORDS.neutral` is "all right"), added last: an app with an exhaustive `Record<Feeling, …>` needs the new key, and one that draws every feeling gets a ninth face.
+
 ## 2026-12-09 (creative exercises)
 
 - `CycleWheel` shows right, wrong and held words under its cards; `Hotspots` has default `marks` words (an app that tested for no word on a region now finds one in its name); `foldMatches`, `foldMisses` and `FoldMirror` throw `RangeError` for a one-row (across) or one-column (down the middle) shape. `ProgramTray` always renders a (usually empty) `role="status"` line, so a test that expects one status may find two. Dial readings and marks go through the locale's number format (marks to six places, readings to three, no thousands separator); review text assertions on them. Baselines to review: any story of `CycleWheel` with a checked or held card is 16px taller (the words under the cards), and `Hotspots` regions with a state now show a default word.
