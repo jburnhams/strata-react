@@ -1,7 +1,7 @@
 import * as React from "react";
 
-// The gesture `PlaceBoard` and `SceneBoard` each wrote for themselves, taken out once for the boards that follow it
-// (`MatchPairs`, `SortBins`, `RouteBoard`; Flashtap's story rounds, issues #536 to #538). Shaped that way because:
+// The gesture `PlaceBoard` and `SceneBoard` each wrote for themselves, taken out once; both now run on it, with `MatchPairs`,
+// `SortBins` and `RouteBoard` (Flashtap's story rounds, issues #536 to #538). Shaped that way because:
 // - One held thing, then a place: tap a source to pick it up (`held`), tap a target to put it there; tap the source
 //   again to put it down. Tab walks the sources, and with one held, the targets, so the keyboard path is the tap path.
 // - A drag is the same gesture from the press: past `DRAG_START` px the source is held, the target under the pointer is
@@ -10,6 +10,10 @@ import * as React from "react";
 // - Not React Aria's drag and drop, for the reason `PlaceBoard`'s comment gives: HTML drag starts after a long press on a
 //   touch screen, and a child's finger must start at once. The controls are still React Aria's (`Button`, `ToggleButton`),
 //   which the board puts these props on.
+// - A board that draws the piece under the finger (`PlaceBoard`'s copy, `SceneBoard`'s piece moving over the art) reads the
+//   pointer and the source's size from `drag`; one that says a word when a piece is picked up uses `onHold`; one whose
+//   control acts on its own click (a lone place: a tap puts the piece in) asks `dragged()` so the click after a drag is not a tap.
+// - Where targets overlap (a scene's regions) the last in document order wins, the one drawn on top.
 // - What a drop means is the board's: the hook only says "this source, that target" (`onDrop`), after `accepts`.
 
 /** How far a press moves, in px, before it is a drag rather than a tap. */
@@ -23,16 +27,20 @@ export type PickPlaceOptions = {
   accepts?: (source: string, target: string) => boolean;
   /** Nothing moves. */
   locked?: boolean;
+  /** A source was picked up (a tap, or the start of a drag), for an app that says its word then. Not called when it is put down. */
+  onHold?: (source: string) => void;
 };
 
 /** What `usePickPlace` returns. */
 export type PickPlace = {
   /** The source picked up, by tap or drag. */
   held: string | null;
-  /** The source being dragged, and the target under the pointer (or null). */
-  drag: { id: string; over: string | null } | null;
+  /** The source being dragged, the target under the pointer (or null), the pointer in client px and the source's size, for a board that draws the piece under the finger. */
+  drag: { id: string; over: string | null; x: number; y: number; w: number; h: number } | null;
   /** Put the held source down, or pick one up (`null` puts down). */
   hold: (id: string | null) => void;
+  /** Whether a drag has just ended on this source, so the click the browser sends after it is not a tap. For a control that acts on its own click (one place: a tap puts the piece in at once). */
+  dragged: () => boolean;
   /** Props for a source's control. */
   source: (id: string) => {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => void;
@@ -50,14 +58,14 @@ export type PickPlace = {
 };
 
 /** The tap-tap and drag gesture for moving one thing to a place: held source, the target under the pointer, and the props that wire a control to them. */
-export function usePickPlace({ onDrop, accepts, locked = false }: PickPlaceOptions): PickPlace {
+export function usePickPlace({ onDrop, accepts, locked = false, onHold }: PickPlaceOptions): PickPlace {
   const [held, setHeld] = React.useState<string | null>(null);
   const [drag, setDrag] = React.useState<PickPlace["drag"]>(null);
   const targets = React.useRef(new Map<string, HTMLElement>());
   const ignoreClick = React.useRef(false);
   const stopDrag = React.useRef<(() => void) | null>(null);
-  const latest = React.useRef({ onDrop, accepts, locked });
-  latest.current = { onDrop, accepts, locked };
+  const latest = React.useRef({ onDrop, accepts, locked, onHold });
+  latest.current = { onDrop, accepts, locked, onHold };
 
   React.useEffect(() => () => stopDrag.current?.(), []);
   React.useEffect(() => {
@@ -77,8 +85,10 @@ export function usePickPlace({ onDrop, accepts, locked = false }: PickPlaceOptio
   const press = (id: string) => (e: React.PointerEvent<HTMLElement>) => {
     if (latest.current.locked || e.button !== 0 || !e.isPrimary) return;
     stopDrag.current?.();
+    const el = e.currentTarget;
     const { clientX: x0, clientY: y0, pointerId } = e;
     let began = false;
+    let size = { w: 0, h: 0 };
     const under = (ev: PointerEvent) => {
       let over: string | null = null;
       for (const [key, el] of targets.current) {
@@ -100,10 +110,13 @@ export function usePickPlace({ onDrop, accepts, locked = false }: PickPlaceOptio
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_START) return;
         began = true;
         ignoreClick.current = true;
+        const r = el.getBoundingClientRect();
+        size = { w: r.width, h: r.height };
         setHeld(id);
+        latest.current.onHold?.(id);
       }
       ev.preventDefault();
-      setDrag({ id, over: under(ev) });
+      setDrag({ id, over: under(ev), x: ev.clientX, y: ev.clientY, ...size });
     };
     const ended = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
@@ -132,10 +145,12 @@ export function usePickPlace({ onDrop, accepts, locked = false }: PickPlaceOptio
     held,
     drag,
     hold: setHeld,
+    dragged: () => ignoreClick.current,
     source: (id) => ({
       onPointerDown: press(id),
       onClick: () => {
         if (ignoreClick.current || latest.current.locked) return;
+        if (held !== id) latest.current.onHold?.(id);
         setHeld((h) => (h === id ? null : id));
       },
       "data-held": held === id || undefined,

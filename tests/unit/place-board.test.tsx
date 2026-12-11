@@ -372,6 +372,8 @@ describe("PlaceBoard", () => {
   it("drags a placed piece back to the pile, and a drag let go over nowhere moves nothing", () => {
     const onMove = vi.fn();
     renderWithStrata(<Order onMove={onMove} initial={{ n5: "first" }} />);
+    // The layout shims give every place the same rectangle, so the places are put out of the way, as a layout would.
+    for (const el of board().querySelectorAll("[data-place]")) at(el, 1000, 1000);
     at(pile(), 0, 0, 150);
     dragTo(piece("5"), 50, 50);
     drop(50, 50);
