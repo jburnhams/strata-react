@@ -283,7 +283,7 @@ describe("StoryReader", () => {
     );
     act(() => media.loaded(audio(container), 10));
     // The other word of the sentence is a bar; the replaced one is drawn as the app said.
-    expect(container.querySelector("[data-word='0']")).not.toHaveTextContent("The");
+    expect(container.querySelector("[data-word='0'] [aria-hidden]")?.textContent).toBe("");
     expect(container.querySelector("[data-own]")).toHaveTextContent("duck");
     // The sentence's hidden text leaves out the word the app drew, so a screen reader hears it once.
     expect(container.querySelector("[data-sentence='s1'] .sr-only")).toHaveTextContent(/^The$/);
@@ -291,5 +291,27 @@ describe("StoryReader", () => {
     at(container, 1.0);
     expect(container.querySelector("[data-word='1']")).toHaveAttribute("data-lit");
     expect(container.querySelector("[data-word='0']")).not.toHaveAttribute("data-lit");
+  });
+
+  it("reads a sentence in order when the app draws a word in the middle of it", () => {
+    const sentences: StorySentence[] = [
+      {
+        id: "x",
+        words: [
+          { text: "The", start: 0, end: 0.4 },
+          { text: "duck", start: 0.5, end: 0.9 },
+          { text: "quacks", start: 1, end: 1.4 },
+        ],
+      },
+    ];
+    const { container } = render(
+      <Harness sentences={sentences} renderWord={(_, j) => (j === 1 ? <b>duck</b> : undefined)} />,
+    );
+    // Document order is the reading order: each other word is read where it stands, the drawn one where it is drawn.
+    const heard = [...container.querySelectorAll("[data-sentence='x'] [data-word]")].map((w) =>
+      [...w.querySelectorAll(".sr-only, b")].map((e) => e.textContent).join(""),
+    );
+    expect(heard).toEqual(["The", "duck", "quacks"]);
+    expect(container.querySelectorAll("[data-sentence='x'] .sr-only")).toHaveLength(2);
   });
 });

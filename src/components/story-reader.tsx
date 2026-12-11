@@ -323,6 +323,7 @@ export function StoryReader({
           const current = lit?.id === s.id;
           // The words the app draws itself (never inside a sentence button, which cannot hold another control).
           const owns = s.words.map((_, j) => (onPressSentence === undefined ? renderWord?.(s.id, j) : undefined));
+          const anyOwn = owns.some((o) => o !== undefined);
           const drawn = (
             <>
               {s.words.map((w, j) => {
@@ -360,21 +361,24 @@ export function StoryReader({
                       </AriaButton>
                     ) : (
                       <span data-word={j} data-lit={on || undefined} className={look}>
-                        {own !== undefined ? face : <span aria-hidden>{face}</span>}
+                        {own !== undefined ? (
+                          face
+                        ) : (
+                          <>
+                            <span aria-hidden>{face}</span>
+                            {/* With a word drawn by the app, each other word carries its own text, so the sentence is heard in order. */}
+                            {anyOwn && <span className="sr-only">{w.text}</span>}
+                          </>
+                        )}
                       </span>
                     )}
                   </React.Fragment>
                 );
               })}
               {/* The words, once, for a screen reader, whatever is drawn. */}
-              {/* A word the app draws is read by what it drew, so it is left out here and each word is heard once. */}
-              {!(onPressWord && onPressSentence === undefined) && (
-                <span className="sr-only">
-                  {s.words
-                    .filter((_, j) => owns[j] === undefined)
-                    .map((w) => w.text)
-                    .join(" ")}
-                </span>
+              {/* The words, once, for a screen reader, whatever is drawn; with words the app draws they are read in place, above. */}
+              {!(onPressWord && onPressSentence === undefined) && !anyOwn && (
+                <span className="sr-only">{textOf(s)}</span>
               )}
             </>
           );
