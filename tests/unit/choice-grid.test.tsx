@@ -385,11 +385,11 @@ describe("ChoiceGrid fitText", () => {
     for (const w of words()) expect(w.className).not.toMatch(/truncate/);
   });
 
-  it("wraps and balances the text, and breaks a long word rather than leave the tile", () => {
+  it("wraps and balances the text at spaces and never breaks a word", () => {
     render(answers, true);
     for (const w of words()) {
       expect(w.style.textWrap).toBe("balance");
-      expect(w.style.overflowWrap).toBe("anywhere");
+      expect(w.style.overflowWrap).toBe("normal");
       expect(w.style.display).toBe("block");
     }
   });
@@ -399,11 +399,11 @@ describe("ChoiceGrid fitText", () => {
     const sizes = new Set(words().map(size));
     expect(sizes.size).toBe(1);
     const only = [...sizes][0] ?? "";
-    expect(only).toMatch(/^clamp\(16px, min\(calc\(100cqi \* 1\.3 \/ /);
+    expect(only).toMatch(/^min\(clamp\(16px, calc\(100cqi \* 1\.3 \/ /);
     expect(only).toContain("var(--type-picture-size");
     const longest = Math.max(...answers.map((a) => a.text.length));
     expect(only).toContain(`/ ${Math.sqrt(longest).toFixed(3)})`);
-    // the longest word ("shoebox", "afternoon") must fit across too, so it is never cut mid-word at a size above the minimum
+    // the longest word ("shoebox", "afternoon") must fit across too, so it is never cut mid-word, even below the minimum size
     const word = Math.max(...answers.flatMap((a) => a.text.split(" ").map((w) => w.length)));
     expect(only).toContain(`calc(100cqi / ${(word * 0.6).toFixed(2)})`);
   });

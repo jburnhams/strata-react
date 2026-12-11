@@ -55,13 +55,13 @@ describe("StoryReader", () => {
     expect(screen.getByText("The duck", { selector: ".sr-only" })).toBeInTheDocument();
   });
 
-  it("lets a word wider than the reader break and stay inside it, so a long story never runs off a phone", () => {
+  it("keeps a long word whole and inside the reader's width", () => {
     const long: StorySentence[] = [
       { id: "s1", paragraph: 1, words: [{ text: "Supercalifragilisticexpialidocious", start: 0, end: 1 }] },
     ];
     const { container } = render(<Harness sentences={long} />);
     const w = container.querySelector("[data-word='0']") as HTMLElement;
-    expect(w.className).toContain("wrap-anywhere");
+    expect(w.className).not.toContain("wrap-anywhere");
     expect(w.className).toContain("max-w-full");
     expect(container.querySelector("ol")?.className).toContain("min-w-0");
     expect(w.textContent).toContain("Supercalifragilisticexpialidocious");
