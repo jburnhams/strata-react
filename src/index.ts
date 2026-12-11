@@ -576,6 +576,39 @@ export {
 /** Reads a grid's tiles aloud once, one at a time, saying which is being read so ChoiceGrid or PlaceBoard can light it (`reading`). */
 export { useReadAloud, type ReadAloud, type ReadAloudOptions } from "./lib/read-aloud";
 export { ReadAlong, type ReadAlongPart, type ReadAlongProps } from "./components/read-along";
+/** A speech bubble over two to four characters, its tail on the speaker, the words shown or heard only; the characters answer "who said it". */
+export { SpeakerBubble, type SpeakerBubbleProps } from "./components/speaker-bubble";
+/** Word tiles to put in order in numbered slots, with a capital letter and a full stop as optional tiles; the order is the result. */
+export {
+  SentenceBuilder,
+  orderOf,
+  CAPITAL_KEY,
+  STOP_KEY,
+  type SentenceBuilderProps,
+  type SentenceTile,
+} from "./components/sentence-builder";
+/** A plain face showing one of eight feelings, for "how did they feel?" rounds and ratings. */
+export { FeelingFace, FEELINGS, FEELING_WORDS, type Feeling, type FeelingFaceProps } from "./components/feeling-face";
+/** A story whose sentences are said from a recording, each word lit as spoken, with replay, one sentence alone and stop points. */
+export {
+  StoryReader,
+  type StoryReaderHandle,
+  type StoryReaderLabels,
+  type StoryReaderProps,
+  type StorySentence,
+  type StoryWord,
+} from "./components/story-reader";
+/** A scene with pieces to move to named places by taps, keys or drag; every move is logged for the app to judge. */
+export {
+  SceneBoard,
+  scenePlacement,
+  sceneOrder,
+  type SceneBoardProps,
+  type SceneMove,
+  type SceneName,
+  type ScenePiece,
+  type SceneTarget,
+} from "./components/scene-board";
 export { SayAgain, SayPicture, type SayAgainProps, type SayPictureProps } from "./components/say-again";
 export {
   browserMicrophone,

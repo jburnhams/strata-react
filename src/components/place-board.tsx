@@ -78,6 +78,14 @@ import { Status } from "./status";
 // line under each piece's picture, `onHover` and `onHoverPlace` let the app say a piece's word or a place's name when
 // a mouse comes over it, and `reading` lights the piece being read aloud (`useReadAloud`), with beckoning paused.
 
+// Words as pieces (issue #529, Flashtap's sentence rounds, 2026-12-11): `tile="word"` draws each piece as a tile as wide as
+// its word (a row of them wraps, as words do) instead of a square, in `type-heading`, and lays the places out as a row
+// of slots, each one as wide as the longest piece so a filled slot never pushes its neighbour. Everything else is the
+// same board: two taps, a drag, the one-in-a-place `limit`, Check greyed until all are placed. Nothing in a word tile
+// is sized by the tile (there is no picture to fit), so the container-query cap on a picture is not applied. `onPick`
+// tells the app a piece was picked up (by a tap or a drag), so it can say the word then, as a child who cannot read it
+// yet needs ("a tile's word said when picked up"); `SentenceBuilder` is this board with a sentence's words.
+
 /** A place after the app has checked the arrangement: not checked, or right or wrong. */
 export type PlaceState = "open" | "right" | "wrong";
 
@@ -132,6 +140,10 @@ export type PlaceBoardProps<P, S> = {
   onHoverPlace?: (place: S) => void;
   /** The key of the piece being read aloud now (`useReadAloud`): drawn lit, and nothing beckons while it is set. */
   reading?: string | null;
+  /** The learner picked a piece up (a tap or the start of a drag): say its word. With one place a tap on a piece in the pile puts it down at once, and that is when this is called. */
+  onPick?: (piece: P) => void;
+  /** The shape of a piece: `square` (a picture, the default) or `word`, a tile as wide as its word with the places as a row of slots (a sentence's words). */
+  tile?: "square" | "word";
   className?: string;
 };
 
@@ -168,14 +180,25 @@ export function PlaceBoard<P, S>({
   onHover,
   onHoverPlace,
   reading = null,
+  onPick,
+  tile = "square",
   className,
 }: PlaceBoardProps<P, S>) {
+  const words = tile === "word";
   const fill = stretch ? "auto-fit" : "auto-fill";
   const [heldKey, setHeld] = React.useState<string | null>(null);
   // The piece to focus once it has moved: its button is a new element in its new area.
   const [follow, setFollow] = React.useState<string | null>(null);
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const buttons = React.useRef(new Map<string, HTMLElement>());
+  const picked = React.useRef(onPick);
+  picked.current = onPick;
+  // Holding a piece is picking it up: tell the app, once per pick-up.
+  const hold = (key: string, pieces_: readonly P[]) => {
+    setHeld(key);
+    const p = pieces_.find((q) => pieceKey(q) === key);
+    if (p !== undefined) picked.current?.(p);
+  };
   // Where a dragged piece can be let go: each place by its key, and the pile.
   const zones = React.useRef(new Map<string, HTMLElement>());
   // Set once a press has become a drag, until the click the browser sends after it, so letting go over the piece
@@ -228,8 +251,8 @@ export function PlaceBoard<P, S>({
     if (held !== undefined) send(pieceKey(held), to);
   };
   // The drag's handlers live past this render, so they read the board as it is when they run.
-  const latest = React.useRef({ send, placement, placeKeys });
-  latest.current = { send, placement, placeKeys };
+  const latest = React.useRef({ send, placement, placeKeys, hold: (key: string) => hold(key, pieces) });
+  latest.current = { send, placement, placeKeys, hold: (key: string) => hold(key, pieces) };
 
   const hit = (x: number, y: number): string | undefined => {
     for (const [key, el] of zones.current) {
@@ -252,7 +275,7 @@ export function PlaceBoard<P, S>({
         const r = el.getBoundingClientRect();
         size = { w: r.width, h: r.height };
         dragged.current = true;
-        setHeld(key);
+        latest.current.hold(key);
       }
       ev.preventDefault();
       setDrag({ key, x: ev.clientX, y: ev.clientY, ...size, over: hit(ev.clientX, ev.clientY) });
@@ -302,7 +325,9 @@ export function PlaceBoard<P, S>({
 
   const pieceClass = (key: string) =>
     cn(
-      "@container relative flex aspect-square w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-overlay border-2 border-border bg-card p-1 text-card-foreground select-none outline-offset-2 transition-state press",
+      words
+        ? "relative flex min-h-16 w-full min-w-0 cursor-pointer items-center justify-center gap-1 rounded-overlay border-2 border-border bg-card px-4 py-2 text-card-foreground select-none outline-offset-2 transition-state press"
+        : "@container relative flex aspect-square w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-overlay border-2 border-border bg-card p-1 text-card-foreground select-none outline-offset-2 transition-state press",
       "hover:border-primary disabled:cursor-default disabled:hover:border-border",
       "selected:border-info selected:bg-info-subtle selected:ring-4 selected:ring-info",
       key === lit?.key && cn(lit.className, "border-primary"),
@@ -310,6 +335,12 @@ export function PlaceBoard<P, S>({
     );
   const picture = (p: P, placed: boolean) => {
     const drawn = renderPiece(p);
+    if (words)
+      return (
+        <span aria-hidden data-word className="type-heading whitespace-nowrap">
+          {drawn}
+        </span>
+      );
     if (drawings)
       return (
         <span
@@ -354,7 +385,10 @@ export function PlaceBoard<P, S>({
           ref={ref(key)}
           isDisabled={locked}
           onPress={() => {
-            if (!dragged.current) send(key, placed ? null : placeKey(only));
+            if (dragged.current) return;
+            // A lone place puts the piece straight down, so picking it up is told here (a one-word sentence).
+            if (!placed) picked.current?.(p);
+            send(key, placed ? null : placeKey(only));
           }}
           aria-label={placed ? `Take ${name} out of ${placeLabel(only)}` : `Put ${name} in ${placeLabel(only)}`}
           data-beckon={key === lit?.key || undefined}
@@ -378,7 +412,9 @@ export function PlaceBoard<P, S>({
           ref={ref(key)}
           isSelected={isHeld}
           onChange={(on) => {
-            if (!dragged.current) setHeld(on ? key : null);
+            if (dragged.current) return;
+            if (on) hold(key, pieces);
+            else setHeld(null);
           }}
           isDisabled={locked}
           aria-label={isHeld ? `${name}, ${marks.held.toLowerCase()}` : name}
@@ -425,7 +461,15 @@ export function PlaceBoard<P, S>({
     if (where(p) === null) return piece(p, false);
     const key = pieceKey(p);
     const isHeld = held !== undefined && pieceKey(held) === key && only === undefined;
-    const gap = "aspect-square min-w-0 rounded-overlay border-2 border-dashed border-border";
+    const gap = words
+      ? "min-h-16 min-w-0 rounded-overlay border-2 border-dashed border-border px-4 py-2"
+      : "aspect-square min-w-0 rounded-overlay border-2 border-dashed border-border";
+    // A word's gap is as wide as the word (its tile, unseen), so the pile does not reflow as words leave it.
+    const sized = words ? (
+      <span aria-hidden className="type-heading invisible whitespace-nowrap">
+        {renderPiece(p)}
+      </span>
+    ) : null;
     return isHeld ? (
       <AriaButton
         key={key}
@@ -435,13 +479,26 @@ export function PlaceBoard<P, S>({
           gap,
           "cursor-pointer border-solid border-info ring-4 ring-info outline-offset-2 transition-state press hover:bg-info-subtle",
         )}
-      />
+      >
+        {sized}
+      </AriaButton>
     ) : (
-      <div key={key} aria-hidden data-gap className={gap} />
+      <div key={key} aria-hidden data-gap className={gap}>
+        {sized}
+      </div>
     );
   };
 
   const target = (over: boolean) => over && "bg-info-subtle";
+  // The longest piece, in characters, for the width of a word slot.
+  // (the drawn word where it is a string, else the name).
+  const slotWidth = Math.max(
+    0,
+    ...pieces.map((p) => {
+      const drawn = renderPiece(p);
+      return typeof drawn === "string" ? drawn.length : pieceLabel(p).length;
+    }),
+  );
   const swap = (out: P | undefined) => (out === undefined ? "" : ` in place of ${pieceLabel(out)}`);
 
   return (
@@ -451,15 +508,19 @@ export function PlaceBoard<P, S>({
         role="group"
         aria-label={pileLabel}
         className={cn(
-          "grid min-w-0 items-start gap-2 rounded-overlay transition-state",
+          words ? "flex min-w-0 flex-wrap items-start gap-2" : "grid min-w-0 items-start gap-2",
+          "rounded-overlay transition-state",
           target(drag?.over === PILE && heldAt !== null),
         )}
-        style={columns(pieceSide, fill)}
+        style={words ? undefined : columns(pieceSide, fill)}
       >
         {pieces.map(slot)}
       </div>
       {/* A lone place (a basket) takes the whole row, so its room for every piece is a row or two, not a tall column. */}
-      <div className="grid min-w-0 gap-4" style={only !== undefined ? undefined : columns(placeSide, fill)}>
+      <div
+        className={words ? "flex min-w-0 flex-wrap items-start gap-3" : "grid min-w-0 gap-4"}
+        style={words || only !== undefined ? undefined : columns(placeSide, fill)}
+      >
         {places.map((s) => {
           const key = placeKey(s);
           const state = placeState(s);
@@ -472,6 +533,8 @@ export function PlaceBoard<P, S>({
               ref={zone(key)}
               data-place={state}
               onPointerEnter={onHoverPlace && hover(() => onHoverPlace(s))}
+              // A word slot is as wide as the longest word (+ its padding), so a filled slot never pushes its neighbour.
+              style={words ? { minWidth: `${slotWidth + 4}ch` } : undefined}
               className={cn(
                 "grid min-w-0 content-start items-start gap-2 rounded-overlay border-2 border-dashed border-input p-2 transition-state",
                 takes && "border-solid border-info ring-4 ring-info",
@@ -490,9 +553,12 @@ export function PlaceBoard<P, S>({
                     ? `Put ${pieceLabel(held)} in ${name}` + swap(bumped(pieceKey(held), key))
                     : name) + (state === "open" ? "" : `, ${marks[state].toLowerCase()}`)
                 }
-                className="flex min-h-30 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-surface outline-offset-2 transition-state press hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                className={cn(
+                  words ? "min-h-10" : "min-h-30",
+                  "flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-surface outline-offset-2 transition-state press hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent",
+                )}
               >
-                <span aria-hidden className={renderPlace ? "type-picture" : "type-heading"}>
+                <span aria-hidden className={words ? "type-label" : renderPlace ? "type-picture" : "type-heading"}>
                   {renderPlace ? renderPlace(s) : name}
                 </span>
                 {state !== "open" && (
@@ -509,11 +575,16 @@ export function PlaceBoard<P, S>({
                 role={inside.length > 0 ? "group" : undefined}
                 aria-label={inside.length > 0 ? `In ${name}` : undefined}
                 className="grid min-w-0 items-start gap-2"
-                style={columns(placedSide, "auto-fill")}
+                style={words ? undefined : columns(placedSide, "auto-fill")}
               >
                 {inside.map((p) => piece(p, true))}
                 {Array.from({ length: Math.max(0, room(s) - inside.length) }, (_, i) => (
-                  <div key={`room${i}`} aria-hidden data-room className="aspect-square min-w-0" />
+                  <div
+                    key={`room${i}`}
+                    aria-hidden
+                    data-room
+                    className={words ? "min-h-16 min-w-0" : "aspect-square min-w-0"}
+                  />
                 ))}
               </div>
             </div>
