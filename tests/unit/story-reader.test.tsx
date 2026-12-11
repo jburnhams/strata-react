@@ -55,6 +55,18 @@ describe("StoryReader", () => {
     expect(screen.getByText("The duck", { selector: ".sr-only" })).toBeInTheDocument();
   });
 
+  it("lets a word wider than the reader break and stay inside it, so a long story never runs off a phone", () => {
+    const long: StorySentence[] = [
+      { id: "s1", paragraph: 1, words: [{ text: "Supercalifragilisticexpialidocious", start: 0, end: 1 }] },
+    ];
+    const { container } = render(<Harness sentences={long} />);
+    const w = container.querySelector("[data-word='0']") as HTMLElement;
+    expect(w.className).toContain("wrap-anywhere");
+    expect(w.className).toContain("max-w-full");
+    expect(container.querySelector("ol")?.className).toContain("min-w-0");
+    expect(w.textContent).toContain("Supercalifragilisticexpialidocious");
+  });
+
   it("lights each word for the length of that word, then nothing in the gap, and a pause freezes it", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { container } = render(<Harness />);

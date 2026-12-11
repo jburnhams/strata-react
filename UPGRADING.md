@@ -13,6 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-11
 
+- `StoryReader`'s words are `max-w-full wrap-anywhere`: a word wider than the reader breaks inside it instead of running past its edge. A screenshot with such a word moves.
 - `FEELINGS` and the `Feeling` type gain `neutral` (`FEELING_WORDS.neutral` is "all right"), added last: an app with an exhaustive `Record<Feeling, …>` needs the new key, and one that draws every feeling gets a ninth face.
 
 ## 2026-12-09 (creative exercises)

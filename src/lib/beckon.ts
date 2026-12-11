@@ -98,6 +98,32 @@ export function pictureOnOneLine(content: unknown, min = 16): { fontSize: string
   };
 }
 
+// A tile whose picture is a phrase or a sentence of words (a story's answer, issue #554, Flashtap 2026-12-11: "the
+// glue held it"), never a word or a numeral: it wraps, so the line-fit above does not apply, and a tile of about square
+// shape holds n characters at size s when n * 0.5s * 1.2s is about the tile's width squared, so s = 1.3 * width / sqrt(n).
+// The size is CSS (`clamp` on the tile's own width, `cqi`), so it needs no measuring and renders the same twice. `chars`
+// is the longest answer of the question, not this tile's own, so a row of answers shares one size and the eye does not
+// read size as meaning. Never below `min` px: past it the text keeps wrapping (balanced, breaking a long word (never hyphenating a short one, which a child reads as two words) rather than
+// leaving the tile) and the tile grows taller, which a row shares, never truncating the answer.
+const TEXT_SHARE = 1.3;
+
+/** The style of a wrapped text picture: sized by the longest answer's length (`chars`), the longest word (`word`) and the tile's width, between `min` px and the picture step. */
+export function textInTile(chars: number, min = 16, word = 0): React.CSSProperties {
+  const n = Math.max(1, chars);
+  // A word cannot break at a space, so it also sets a ceiling: the longest word must fit across the tile (about 0.6 em
+  // a character), or it would be cut mid-word. Below `min` it breaks anyway, as `overflow-wrap` allows.
+  const ceiling = word > 0 ? `, calc(100cqi / ${(word * 0.6).toFixed(2)})` : "";
+  return {
+    display: "block",
+    inlineSize: "100%",
+    textAlign: "center",
+    lineHeight: 1.2,
+    textWrap: "balance",
+    overflowWrap: "anywhere",
+    fontSize: `clamp(${min}px, min(calc(100cqi * ${TEXT_SHARE} / ${Math.sqrt(n).toFixed(3)})${ceiling}), var(--type-picture-size, 4.5rem))`,
+  };
+}
+
 // A caption under a tile's picture (Flashtap's month tiles, 2026-11-29: "12 December" under a Christmas tree, and a
 // day's number under its name, for a learner who cannot read the name yet): the body step (drawn `type-body`), made
 // smaller by its length so "12 September" fits across a 96px tile on one line.
