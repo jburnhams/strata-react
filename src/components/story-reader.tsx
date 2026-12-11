@@ -92,7 +92,7 @@ export type StoryReaderProps = {
   onPressWord?: (sentenceId: string, index: number) => void;
   /** A sentence was pressed: each sentence is one button (words are not). */
   onPressSentence?: (sentenceId: string) => void;
-  /** Draws a word in place of its text, for a word that is something to do (a `WordBlend inline` to tap its sounds); return `undefined` to leave the word as it is. The light still goes round it. Not with `onPressSentence`, whose button cannot hold another. */
+  /** Draws a word in place of its text, for a word that is something to do (a `WordBlend inline` to tap its sounds); return `undefined` to leave the word as it is. The light still goes round it. It wins over `hideText` for that word, so a round that hides the text can leave one word to do. Not with `onPressSentence`, whose button cannot hold another. */
   renderWord?: (sentenceId: string, index: number) => React.ReactNode | undefined;
   /** Hide the play, pause and replay buttons, for a round whose app drives the reader itself. Default: drawn. */
   hideControls?: boolean;

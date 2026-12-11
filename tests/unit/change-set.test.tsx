@@ -82,6 +82,25 @@ describe("ChangeSet", () => {
     vi.unstubAllGlobals();
   });
 
+  it("stops a change that is running when the round changes: nothing more is said or reported for the old one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onSay = vi.fn();
+    const onPlayed = vi.fn();
+    const { rerender } = renderWithStrata(<ChangeSet {...base} onSay={onSay} onPlayed={onPlayed} stepMs={500} />);
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole("button", { name: "Watch" }));
+    act(() => void vi.advanceTimersByTime(500));
+    expect(onSay).toHaveBeenCalledTimes(1);
+    rerender(<ChangeSet {...base} start={1} onSay={onSay} onPlayed={onPlayed} stepMs={500} />);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(onSay).toHaveBeenCalledTimes(1);
+    expect(onPlayed).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("1 ducks");
+    expect(screen.getByRole("button", { name: "Watch" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "five" })).toBeDisabled();
+  });
+
   it("refuses a change that is nothing or goes below none", () => {
     expect(() => renderWithStrata(<ChangeSet {...base} change={0} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<ChangeSet {...base} start={1} change={-2} />)).toThrow(RangeError);

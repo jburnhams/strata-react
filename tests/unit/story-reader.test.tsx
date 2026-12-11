@@ -275,4 +275,19 @@ describe("StoryReader", () => {
     expect(onSay).toHaveBeenCalledWith("uck");
     expect(document.querySelector("[data-word='1']")).toContainElement(screen.getByRole("list", { name: "duck" }));
   });
+
+  it("lights a word drawn by renderWord when it is said, and it wins over hideText for that word only", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { container } = render(
+      <Harness hideText renderWord={(id, j) => (id === "s1" && j === 1 ? <b data-own>duck</b> : undefined)} />,
+    );
+    act(() => media.loaded(audio(container), 10));
+    // The other word of the sentence is a bar; the replaced one is drawn as the app said.
+    expect(container.querySelector("[data-word='0']")).not.toHaveTextContent("The");
+    expect(container.querySelector("[data-own]")).toHaveTextContent("duck");
+    await user.click(screen.getByRole("button", { name: "Play the story" }));
+    at(container, 1.0);
+    expect(container.querySelector("[data-word='1']")).toHaveAttribute("data-lit");
+    expect(container.querySelector("[data-word='0']")).not.toHaveAttribute("data-lit");
+  });
 });

@@ -79,17 +79,19 @@ export function ChangeSet({
   const latest = React.useRef({ onSay, onPlayed });
   latest.current = { onSay, onPlayed };
 
-  React.useEffect(() => {
-    setStep(0);
-    setPlaying(false);
-  }, [start, change]);
-
   const run = React.useRef<ReturnType<typeof setInterval> | null>(null);
   const stop = () => {
     if (run.current !== null) clearInterval(run.current);
     run.current = null;
   };
   React.useEffect(() => stop, []);
+
+  // A new round rewinds it, and a change still running belongs to the old round: stop it so it says and reports nothing more.
+  React.useEffect(() => {
+    stop();
+    setStep(0);
+    setPlaying(false);
+  }, [start, change]);
 
   const size = Math.abs(change);
   const played = step === size;
