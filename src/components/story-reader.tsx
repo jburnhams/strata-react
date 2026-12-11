@@ -283,7 +283,7 @@ export function StoryReader({
       }}
       // Focusable so Space has somewhere to be pressed when no control has focus.
       tabIndex={0}
-      className={cn("grid min-w-0 gap-4 outline-none", className)}
+      className={cn("grid min-w-0 gap-4 outline-none focus-visible:outline-2 focus-visible:outline-ring", className)}
     >
       <audio
         ref={audio}
