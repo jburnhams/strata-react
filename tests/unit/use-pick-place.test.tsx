@@ -58,7 +58,8 @@ describe("usePickPlace", () => {
       h: 40,
     });
     fireEvent.pointerUp(window, { pointerId: 1, clientX: 120, clientY: 120 });
-    expect(onDrop).toHaveBeenCalledWith("a", "spot");
+    expect(onDrop).toHaveBeenCalledExactlyOnceWith("a", "spot");
+    expect(screen.getByTestId("after")).toHaveTextContent("true"); // the click after the drag is not a tap
     expect(screen.getByTestId("drag")).toHaveTextContent("none");
   });
 });

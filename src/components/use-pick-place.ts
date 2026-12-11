@@ -13,7 +13,7 @@ import * as React from "react";
 // - A board that draws the piece under the finger (`PlaceBoard`'s copy, `SceneBoard`'s piece moving over the art) reads the
 //   pointer and the source's size from `drag`; one that says a word when a piece is picked up uses `onHold`; one whose
 //   control acts on its own click (a lone place: a tap puts the piece in) asks `dragged()` so the click after a drag is not a tap.
-// - Where targets overlap (a scene's regions) the last in document order wins, the one drawn on top.
+// - Where targets overlap (a scene's regions) the last in document order wins, the one drawn on top, and if it does not accept the source the drop is ignored rather than falling to one beneath.
 // - What a drop means is the board's: the hook only says "this source, that target" (`onDrop`), after `accepts`.
 
 /** How far a press moves, in px, before it is a drag rather than a tap. */
@@ -93,16 +93,11 @@ export function usePickPlace({ onDrop, accepts, locked = false, onHold }: PickPl
       let over: string | null = null;
       for (const [key, el] of targets.current) {
         const r = el.getBoundingClientRect();
-        if (
-          ev.clientX >= r.left &&
-          ev.clientX <= r.right &&
-          ev.clientY >= r.top &&
-          ev.clientY <= r.bottom &&
-          ok(id, key)
-        )
-          over = key;
+        if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) over = key;
       }
-      return over;
+      // The topmost target under the pointer decides: if it does not take the source, nothing does, so a drop never falls
+      // through to a target beneath it (a piece let go over the region it is already in stays there).
+      return over !== null && ok(id, over) ? over : null;
     };
     const moved = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
