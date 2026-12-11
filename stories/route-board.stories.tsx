@@ -52,5 +52,8 @@ export const Trail: Story = { render: () => <Round showTrail initial={["bridge",
 /** Strict: a place that is not joined to where the token is cannot be chosen. */
 export const Strict: Story = { render: () => <Round strict initial={["bridge"]} /> };
 
+/** The round is over: nothing moves. */
+export const Locked: Story = { render: () => <Round locked showTrail initial={["bridge", "pond"]} /> };
+
 /** On a phone. */
 export const Phone: Story = { tags: ["visual-phone"], render: () => <Round showTrail initial={["bridge", "pond"]} /> };

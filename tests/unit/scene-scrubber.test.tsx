@@ -70,7 +70,17 @@ describe("SceneScrubber", () => {
     expect(screen.getByRole("button", { name: "Scene 6" })).toBeInTheDocument();
   });
 
+  it("takes null only in pick mode", () => {
+    expect(() => renderWithStrata(<SceneScrubber label="S" stops={stops} value={null} onChange={() => {}} />)).toThrow(
+      RangeError,
+    );
+  });
+
   it("takes three to six stops and a stop it knows", () => {
+    const seven = Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, label: `Scene ${i}` }));
+    expect(() => renderWithStrata(<SceneScrubber label="S" stops={seven} value="s0" onChange={() => {}} />)).toThrow(
+      RangeError,
+    );
     expect(() =>
       renderWithStrata(<SceneScrubber label="S" stops={stops.slice(0, 2)} value="a" onChange={() => {}} />),
     ).toThrow(RangeError);

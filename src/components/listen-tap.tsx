@@ -49,7 +49,10 @@ export function judgeTap(
   targets: readonly string[],
   after: number = TAP_AFTER,
 ): TapJudgement {
-  const hit = words.find((w) => targets.includes(w.id) && time >= w.start && time <= w.end + after);
+  // A target being spoken now wins over an earlier target's grace window.
+  const hit =
+    words.find((w) => targets.includes(w.id) && time >= w.start && time <= w.end) ??
+    words.find((w) => targets.includes(w.id) && time > w.end && time <= w.end + after);
   if (hit) return { wordId: hit.id, late: time > hit.end, early: false };
   const coming = words.some((w) => targets.includes(w.id) && w.start > time && w.start - time <= EARLY_WITHIN);
   return { wordId: null, late: false, early: coming };
@@ -143,7 +146,7 @@ export function ListenTap({
     setPulse(true);
     onTap?.(j);
   };
-  const current = stepMode ? words[step] : undefined;
+  const current = stepMode && !done ? words[step] : undefined;
 
   return (
     <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-4", className)}>

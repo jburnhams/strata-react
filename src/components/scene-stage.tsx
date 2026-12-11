@@ -181,16 +181,23 @@ export function SceneStage({
   const [last, setLast] = React.useState<number | null>(null);
   // `resetTo` pins a sentence until the app's own `sentenceId` changes or `play` runs.
   const [pinned, setPinned] = React.useState<{ id: string | null } | null>(null);
-  React.useEffect(() => setPinned(null), [sentenceId]);
+  // A new `sentenceId` from the app takes over from a finished run, as well as from a pin; a run still going keeps the stage.
+  React.useEffect(() => {
+    setPinned(null);
+    if (timer.current === null) setRan(null);
+  }, [sentenceId]);
   const at = pinned ? pinned.id : sentenceId;
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const els = React.useRef(new Map<string, HTMLElement>());
+  const running = React.useRef<Animation[]>([]);
   const latest = React.useRef({ onEvent, onEnd, events, stepMs, reduce });
   latest.current = { onEvent, onEnd, events, stepMs, reduce };
 
   const stop = () => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
+    for (const a of running.current) a.cancel();
+    running.current = [];
   };
   React.useEffect(() => stop, []);
 
@@ -211,16 +218,15 @@ export function SceneStage({
   const animate = (e: StageEvent) => {
     const el = els.current.get(e.entity);
     if (latest.current.reduce || el === undefined || typeof el.animate !== "function") return;
-    if (e.action === "jump")
-      el.animate([{ translate: "0 0" }, { translate: "0 -30%" }, { translate: "0 0" }], {
-        duration: 500,
-        easing: "ease-out",
-      });
-    if (e.action === "wobble")
-      el.animate(
-        [{ rotate: "0deg" }, { rotate: "-12deg" }, { rotate: "12deg" }, { rotate: "-8deg" }, { rotate: "0deg" }],
-        { duration: 600 },
-      );
+    const frames: Keyframe[] | null =
+      e.action === "jump"
+        ? [{ translate: "0 0" }, { translate: "0 -30%" }, { translate: "0 0" }]
+        : e.action === "wobble"
+          ? [{ rotate: "0deg" }, { rotate: "-12deg" }, { rotate: "12deg" }, { rotate: "-8deg" }, { rotate: "0deg" }]
+          : null;
+    // Kept, so `stop` and `resetTo` can cancel a move that is still going.
+    if (frames)
+      running.current.push(el.animate(frames, { duration: e.action === "jump" ? 500 : 600, easing: "ease-out" }));
   };
 
   React.useImperativeHandle(ref, () => ({

@@ -47,6 +47,11 @@ describe("matchSpeech", () => {
     expect(matchSpeech("the frog hops", "a long way home", { kind: "edit-distance" }).outcome).toBe("miss");
   });
 
+  it("matches a repeated word only as many times as it was heard", () => {
+    expect(matchSpeech("go go go", "go").outcome).toBe("miss");
+    expect(matchSpeech("go go", "go go").outcome).toBe("match");
+  });
+
   it("needs a target with words", () => {
     expect(() => matchSpeech("...", "x")).toThrow(RangeError);
   });
@@ -162,6 +167,12 @@ describe("SayItBack", () => {
       ["c1", "match"],
       ["c2", "match"],
     ]);
+  });
+
+  it("refuses empty cards and a target with no words", () => {
+    const props = { label: "x", recognise: said("x"), labels };
+    expect(() => renderWithStrata(<SayItBack {...props} cards={[]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<SayItBack {...props} target="..." />)).toThrow(RangeError);
   });
 
   it("wants a target or cards, not both or neither", () => {

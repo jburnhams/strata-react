@@ -32,13 +32,13 @@ type Story = StoryObj<typeof meta>;
 export const Line: Story = { render: () => <Count layout="line" /> };
 
 /** A tight group. */
-export const Group: Story = { render: () => <Count layout="group" count={7} /> };
+export const Group: Story = { render: () => <Count layout="group" count={7} answers={[6, 7, 8]} /> };
 
 /** A scatter: the same things with room between them, the hardest. */
-export const Scatter: Story = { render: () => <Count layout="scatter" count={6} /> };
+export const Scatter: Story = { render: () => <Count layout="scatter" count={6} answers={[5, 6, 7]} /> };
 
 /** A ten-frame: two rows of five. */
-export const TenFrame: Story = { render: () => <Count layout="ten-frame" count={7} /> };
+export const TenFrame: Story = { render: () => <Count layout="ten-frame" count={7} answers={[6, 7, 8]} /> };
 
 /** Hidden after a look, for counting from memory. */
 export const Hidden: Story = { render: () => <Count hidden count={5} /> };

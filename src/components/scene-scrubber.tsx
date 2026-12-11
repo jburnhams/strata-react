@@ -74,6 +74,7 @@ export function SceneScrubber({
   if (stops.length < 3 || stops.length > 6) throw new RangeError(`a scrubber has 3 to 6 stops, not ${stops.length}`);
   if (mode === "mark" && (onMark === undefined || flagLabel === undefined))
     throw new RangeError("`mark` mode needs `onMark` and `flagLabel`");
+  if (value === null && mode !== "pick") throw new RangeError("`value` can be null only in `pick` mode");
   const index = value === null ? -1 : stops.findIndex((s) => s.id === value);
   if (value !== null && index < 0) throw new RangeError(`no stop ${value}`);
   const compact = stops.length >= 6;
@@ -108,7 +109,9 @@ export function SceneScrubber({
                 s.id === value ? "border-primary bg-primary" : "border-border bg-card",
               )}
             >
-              {flag === s.id && <Flag className="size-3 text-primary-foreground" />}
+              {flag === s.id && (
+                <Flag className={cn("size-3", s.id === value ? "text-primary-foreground" : "text-primary")} />
+              )}
             </span>
             {names && <span className="type-caption break-words">{s.label}</span>}
           </AriaButton>

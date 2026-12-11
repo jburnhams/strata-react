@@ -33,6 +33,7 @@ export type RoutePlace = {
   label: string;
   /** What is said for it; default `label`. */
   say?: string;
+  /** Keep spots within 0.05 and 0.95, so a place at the edge is not cut off by the board. */
   x: number;
   y: number;
 };
@@ -238,6 +239,9 @@ export function RouteBoard({
           </span>
         </ToggleButton>
       </div>
+      <p role="status" className="sr-only">
+        {`${token.label}: ${here.label}, ${marks.at}`}
+      </p>
       {pp.held === TOKEN && (
         <p role="status" className="type-caption text-center text-primary">
           {marks.held}

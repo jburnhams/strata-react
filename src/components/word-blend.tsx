@@ -95,8 +95,17 @@ export function WordBlend({
   const pressed = React.useRef(new Set<string>());
   const replays = React.useRef(0);
   const said = (s: BlendSegment) => s.say ?? s.phoneme ?? s.grapheme;
-  const hear = (s: BlendSegment) => {
-    onSay?.(said(s));
+  // The word or its sounds changing is a new round: nothing lit, nothing pressed, no replays.
+  const roundKey = `${word}|${segments.map((s) => s.id).join(",")}`;
+  const [round, setRound] = React.useState(roundKey);
+  if (round !== roundKey) {
+    setRound(roundKey);
+    setReached(0);
+    pressed.current = new Set();
+    replays.current = 0;
+  }
+  const hear = (s: BlendSegment, speak = true) => {
+    if (speak) onSay?.(said(s));
     if (pressed.current.has(s.id)) replays.current += 1;
     pressed.current.add(s.id);
     onSegment?.(s, replays.current);
@@ -145,7 +154,8 @@ export function WordBlend({
           step={1}
           value={reached}
           onChange={(v) => {
-            if (v > reached) for (let i = reached; i < v; i++) hear(segments[i]!);
+            // A jump over several sounds says only the newest: speech said in one burst would cut itself off.
+            if (v > reached) for (let i = reached; i < v; i++) hear(segments[i]!, i === v - 1);
             if (v === segments.length && reached < v) {
               onSay?.(sayWord ?? word);
               onBlend?.();

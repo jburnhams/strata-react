@@ -88,9 +88,11 @@ export function CountObjects({
 }: CountObjectsProps) {
   const [order, setOrder] = React.useState<number[]>([]);
   const [gone, setGone] = React.useState(false);
+  // A new set is a new round: nothing counted yet.
+  React.useEffect(() => setOrder([]), [count]);
   React.useEffect(() => {
-    if (hideAfterMs === undefined) return;
     setGone(false);
+    if (hideAfterMs === undefined) return;
     const t = setTimeout(() => setGone(true), hideAfterMs);
     return () => clearTimeout(t);
   }, [hideAfterMs, count]);

@@ -67,7 +67,7 @@ describe("WordBlend", () => {
     expect(onSay.mock.calls).toEqual([["sh"]]);
     expect(container.querySelectorAll("[data-lit]")).toHaveLength(1);
     await userEvent.keyboard("{End}");
-    expect(onSay.mock.calls).toEqual([["sh"], ["ih"], ["p"], ["ship"]]);
+    expect(onSay.mock.calls).toEqual([["sh"], ["p"], ["ship"]]);
     expect(onBlend).toHaveBeenCalledTimes(1);
     await userEvent.keyboard("{ArrowLeft}{End}");
     expect(onBlend).toHaveBeenCalledTimes(2);
@@ -92,6 +92,28 @@ describe("WordBlend", () => {
     await userEvent.click(screen.getByRole("row", { name: "ship" }));
     expect(onChoose).toHaveBeenCalledWith(choices[0]);
     expect(onSay).not.toHaveBeenCalled();
+  });
+
+  it("starts afresh when the word changes", async () => {
+    const onSegment = vi.fn();
+    const { rerender } = renderWithStrata(
+      <WordBlend label="x" word="ship" segments={segments} mode="tap" onSegment={onSegment} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "sh" }));
+    rerender(
+      <WordBlend
+        label="x"
+        word="shop"
+        segments={[
+          { id: "1", grapheme: "sh", phoneme: "sh" },
+          { id: "9", grapheme: "o" },
+        ]}
+        mode="tap"
+        onSegment={onSegment}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "sh" }));
+    expect(onSegment).toHaveBeenLastCalledWith(expect.objectContaining({ id: "1" }), 0);
   });
 
   it("needs words for the slider and marks for its choices", () => {

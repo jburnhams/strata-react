@@ -37,6 +37,21 @@ describe("PictureCard", () => {
     expect(screen.getByText("hat")).toBeInTheDocument();
   });
 
+  it("draws the name when there is neither a file nor an icon", () => {
+    const { container } = renderWithStrata(<PictureCard name="hat" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText("hat")).toBeInTheDocument();
+  });
+
+  it("is a toggle only when it has a selected state, and wants words for its marks", () => {
+    const { unmount } = renderWithStrata(<PictureCard name="hat" onPress={() => {}} />);
+    expect(screen.getByRole("button", { name: "hat" })).not.toHaveAttribute("aria-pressed");
+    unmount();
+    renderWithStrata(<PictureCard name="hat" onPress={() => {}} selected={false} />);
+    expect(screen.getByRole("button", { name: "hat" })).toHaveAttribute("aria-pressed", "false");
+    expect(() => renderWithStrata(<PictureCard name="hat" correct />)).toThrow(RangeError);
+  });
+
   it("marks right and wrong with a shape as well as a colour, and says so in its name", () => {
     const { container } = renderWithStrata(
       <PictureCard name="hat" correct marks={{ correct: "right", wrong: "not this one" }} />,

@@ -95,7 +95,14 @@ export function matchSpeech(
     const skip = policy.ignore ?? SMALL_WORDS;
     const need = t.filter((w) => !skip.has(w));
     const wanted = need.length > 0 ? need : t;
-    const got = wanted.filter((w) => h.includes(w)).length;
+    // Each heard word answers one wanted word, so "go go" is not matched by a single "go".
+    const heardLeft = [...h];
+    const got = wanted.filter((w) => {
+      const at = heardLeft.indexOf(w);
+      if (at < 0) return false;
+      heardLeft.splice(at, 1);
+      return true;
+    }).length;
     const score = got / wanted.length;
     return { outcome: score === 1 ? "match" : score >= 0.6 ? "near" : "miss", score };
   }
@@ -176,8 +183,10 @@ export function SayItBack({
   labels: w,
   className,
 }: SayItBackProps) {
-  if ((target === undefined) === (cards === undefined))
-    throw new RangeError("give `target` or `cards`, not both or neither");
+  if ((target === undefined) === (cards === undefined) || cards?.length === 0)
+    throw new RangeError("give `target` or a non-empty `cards`, not both or neither");
+  for (const line of cards ? cards.map((c) => c.target) : [target!])
+    if (words(line).length === 0) throw new RangeError(`a target needs words, not "${line}"`);
   const recorder = useRecorder({ maxSeconds, microphone });
   const [index, setIndex] = React.useState(0);
   const [phase, setPhase] = React.useState<"idle" | "checking" | "near" | "done" | "grown-up">("idle");
@@ -207,7 +216,10 @@ export function SayItBack({
 
   const take = async () => {
     const recording = await recorder.start();
-    if (recording === null) return setPhase("grown-up");
+    if (recording === null) {
+      setLast({ recording: null, heard: null, outcome: "grown-up" });
+      return setPhase("grown-up");
+    }
     const tries = attempts + 1;
     setAttempts(tries);
     setPhase("checking");
@@ -277,7 +289,7 @@ export function SayItBack({
           variant="default"
           size="lg"
           onClick={() => (recorder.recording ? recorder.stop() : void take())}
-          disabled={phase === "checking"}
+          disabled={phase === "checking" || recorder.state.phase === "opening"}
         >
           {recorder.recording ? <Square aria-hidden /> : <Mic aria-hidden />}
           {recorder.recording ? w.stop : w.record}

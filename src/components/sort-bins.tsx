@@ -72,7 +72,8 @@ export function sortResult({
   const unplaced = items.filter((i) => placed[i.id] === undefined).map((i) => i.id);
   const wrong = key === undefined ? [] : items.filter((i) => placed[i.id] !== key[i.id]).map((i) => i.id);
   const counts = bins.map((b) => items.filter((i) => placed[i.id] === b.id).length);
-  const unequal = equalShare ? bins.filter((_, i) => counts[i] !== counts[0]).map((b) => b.id) : [];
+  const each = Math.floor(items.length / Math.max(1, bins.length));
+  const unequal = equalShare ? bins.filter((_, i) => counts[i] !== each).map((b) => b.id) : [];
   const left = equalShare ? (unplaced.length === items.length % bins.length ? [] : ["pile"]) : [];
   return { right: wrong.length === 0 && unequal.length === 0 && left.length === 0, wrong, unequal, unplaced };
 }

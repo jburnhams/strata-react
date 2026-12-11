@@ -18,6 +18,10 @@ const labels = {
   notYet: "Not yet",
 };
 const recognise = async () => ({ text: "the frog hops", confidence: 0.9 });
+// For the retell, what a child would say for each card in turn.
+const heard = ["the cat sat", "the bird flew"];
+let turn = 0;
+const retell = async () => ({ text: heard[turn++ % heard.length]!, confidence: 0.9 });
 const cards = [
   { id: "c1", label: "Cat sat", picture: <Cat aria-hidden className="size-full" />, target: "The cat sat" },
   { id: "c2", label: "Bird flew", picture: <Bird aria-hidden className="size-full" />, target: "The bird flew" },
@@ -40,7 +44,7 @@ export const Sentence: Story = {
 export const Retell: Story = {
   render: () => (
     <MicrophoneContext.Provider value={fakeMicrophone()}>
-      <SayItBack label="Tell the story" cards={cards} recognise={recognise} labels={labels} />
+      <SayItBack label="Tell the story" cards={cards} recognise={retell} labels={labels} />
     </MicrophoneContext.Provider>
   ),
 };

@@ -91,9 +91,22 @@ describe("SortBins", () => {
       sortResult({ items: three, bins, placed: { boat: "float", stone: "float" }, equalShare: true }),
     ).toMatchObject({
       right: false,
-      unequal: ["sink"],
+      unequal: ["float", "sink"],
     });
     expect(sortResult({ items, bins, placed: { boat: "float", stone: "sink" }, equalShare: true }).right).toBe(false);
+  });
+
+  it("flags an underfilled first bin, not the bins that are right", () => {
+    const three = items.slice(0, 3);
+    const r = sortResult({ items: three, bins, placed: { boat: "sink", stone: "sink" }, equalShare: true });
+    expect(r.unequal).toEqual(["float", "sink"]);
+    const s = sortResult({
+      items: items,
+      bins,
+      placed: { boat: "sink", stone: "sink", duck: "float", key: "float" },
+      equalShare: true,
+    });
+    expect(s).toMatchObject({ right: true, unequal: [] });
   });
 
   it("reports the result and the placement from the Check, and needs two to four bins", async () => {
@@ -102,5 +115,7 @@ describe("SortBins", () => {
     await userEvent.click(screen.getByRole("button", { name: /Check/ }));
     expect(onCheck.mock.calls[0]![0]).toMatchObject({ right: false, unplaced: ["boat", "stone", "duck", "key"] });
     expect(() => renderWithStrata(<Round bins={[bins[0]!]} />)).toThrow(RangeError);
+    const five = [1, 2, 3, 4, 5].map((n) => ({ id: `b${n}`, label: `Bin ${n}` }));
+    expect(() => renderWithStrata(<Round bins={five} />)).toThrow(RangeError);
   });
 });

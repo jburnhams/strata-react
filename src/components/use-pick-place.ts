@@ -63,6 +63,7 @@ export function usePickPlace({ onDrop, accepts, locked = false }: PickPlaceOptio
   React.useEffect(() => {
     if (locked) {
       stopDrag.current?.();
+      ignoreClick.current = false;
       setHeld(null);
     }
   }, [locked]);

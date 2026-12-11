@@ -57,6 +57,7 @@ export type PictureCardProps = {
   onPress?: () => void;
   /** Called on press with the spoken name, for the app's speech. */
   onSay?: (spoken: string) => void;
+  /** Chosen; a pressable card with this set (even `false`) is a toggle button. */
   selected?: boolean;
   correct?: boolean;
   wrong?: boolean;
@@ -79,7 +80,7 @@ export function PictureCard({
   count,
   onPress,
   onSay,
-  selected = false,
+  selected,
   correct = false,
   wrong = false,
   loading = false,
@@ -87,6 +88,8 @@ export function PictureCard({
   marks,
   className,
 }: PictureCardProps) {
+  if ((correct || wrong) && marks === undefined)
+    throw new RangeError("`correct` and `wrong` need `marks`, the words a screen reader hears");
   const [broken, setBroken] = React.useState(false);
   React.useEffect(() => setBroken(false), [src]);
   const spoken = spokenName({ name, plural, article, count });
@@ -138,7 +141,7 @@ export function PictureCard({
   return (
     <AriaButton
       aria-label={named}
-      aria-pressed={selected || undefined}
+      aria-pressed={selected}
       isDisabled={disabled}
       onPress={() => {
         onSay?.(spoken);

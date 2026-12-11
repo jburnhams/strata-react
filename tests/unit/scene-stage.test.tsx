@@ -97,6 +97,17 @@ describe("SceneStage", () => {
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
 
+  it("follows the app's sentence again once a run has finished", () => {
+    const ref = React.createRef<SceneStageHandle>();
+    const props = { label: "Stage", entities, events, stepMs: 100 };
+    const { rerender } = renderWithStrata(<SceneStage ref={ref} {...props} sentenceId="s1" />);
+    act(() => ref.current!.play());
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status")).toHaveTextContent("The hat grows.");
+    rerender(<SceneStage ref={ref} {...props} sentenceId="s2" />);
+    expect(screen.getByRole("status")).toHaveTextContent("The frog appears.");
+  });
+
   it("stops, and resets to the state after a sentence", () => {
     const onEvent = vi.fn();
     const ref = React.createRef<SceneStageHandle>();

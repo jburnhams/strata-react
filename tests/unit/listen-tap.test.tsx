@@ -59,6 +59,15 @@ describe("ListenTap", () => {
     expect(screen.getByRole("button", { name: "Tap" })).toBeDisabled();
   });
 
+  it("stops asking once the sentence is done, in step mode too", () => {
+    renderWithStrata(<ListenTap label="x" words={words} targets={["w2"]} stepMode done labels={labels} />);
+    expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
+  });
+
+  it("prefers the target being spoken to an earlier target's grace window", () => {
+    expect(judgeTap(1.1, words, ["w2", "w3"]).wordId).toBe("w3");
+  });
+
   it("needs a clock unless it is in step mode", () => {
     expect(() => renderWithStrata(<ListenTap label="x" words={words} targets={[]} labels={labels} />)).toThrow(
       RangeError,

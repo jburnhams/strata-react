@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CompareSets, CountObjects } from "../../src";
@@ -9,7 +9,9 @@ import { renderWithStrata } from "../../src/testing";
 const base = { label: "Count the ducks", renderThing: () => "🦆", undoLabel: "Undo", count: 4 };
 
 describe("CountObjects", () => {
-  it("rings each thing as it is counted, numbers it and says the number, in the order tapped", async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("marks each counted thing with a ring and its number, says the number, and reports the order tapped", async () => {
     const onSay = vi.fn();
     const onCount = vi.fn();
     const { container } = renderWithStrata(<CountObjects {...base} onSay={onSay} onCount={onCount} />);
@@ -19,6 +21,7 @@ describe("CountObjects", () => {
     expect(onCount).toHaveBeenLastCalledWith([2, 0]);
     expect(screen.getByRole("button", { name: "Thing 3, counted one" })).toBeInTheDocument();
     expect([...container.querySelectorAll("[data-number]")].map((n) => n.textContent)).toEqual(["2", "1"]);
+    expect(container.querySelectorAll("[data-counted]")).toHaveLength(2);
   });
 
   it("counts a thing once, and takes back the last count with Undo", async () => {
@@ -40,6 +43,16 @@ describe("CountObjects", () => {
     expect(onAnswer).toHaveBeenCalledWith(5);
   });
 
+  it("starts the count again when the set changes", async () => {
+    const onCount = vi.fn();
+    const { rerender } = renderWithStrata(<CountObjects {...base} onCount={onCount} />);
+    await userEvent.click(screen.getByRole("button", { name: "Thing 2" }));
+    rerender(<CountObjects {...base} count={3} onCount={onCount} />);
+    expect(screen.getByRole("button", { name: "Thing 2" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Thing 3" }));
+    expect(onCount).toHaveBeenLastCalledWith([2]);
+  });
+
   it("lays out a line, a ten-frame and a scatter, and refuses a ten-frame over ten", () => {
     for (const layout of ["line", "group", "scatter", "ten-frame"] as const) {
       const { unmount } = renderWithStrata(<CountObjects {...base} layout={layout} />);
@@ -55,7 +68,6 @@ describe("CountObjects", () => {
     expect(screen.getAllByRole("button", { name: /^Thing/ })).toHaveLength(4);
     act(() => void vi.advanceTimersByTime(1000));
     expect(screen.queryAllByRole("button", { name: /^Thing/ })).toHaveLength(0);
-    vi.useRealTimers();
   });
 });
 
@@ -64,7 +76,7 @@ describe("CompareSets", () => {
     { id: "a", count: 3, label: "The red bag", renderThing: () => "🍎" },
     { id: "b", count: 5, label: "The blue bag", renderThing: () => "🍎" },
   ];
-  it("draws the groups to choose between, at one scale", async () => {
+  it("lets one of the groups be chosen and shows which is", async () => {
     const onPick = vi.fn();
     renderWithStrata(<CompareSets label="Which has more?" sets={sets} onPick={onPick} picked="a" />);
     expect(screen.getByRole("button", { name: "The red bag" })).toHaveAttribute("aria-pressed", "true");

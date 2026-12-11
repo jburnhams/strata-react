@@ -122,12 +122,15 @@ export function MatchPairs({
     onDrop: (a, b) => {
       const pair: MatchPair = { left: (split(a).l ?? split(b).l)!, right: (split(a).r ?? split(b).r)! };
       const right = answer === undefined ? true : answer[pair.left] === pair.right;
-      if (immediate || onAttempt) onAttempt?.(pair, right);
+      if (answer !== undefined) onAttempt?.(pair, right);
       if (immediate && !right) return;
       onJoin(pair);
     },
   });
   const numberOf = (pair: MatchPair) => pairs.indexOf(pair) + 1;
+  // With `many` a right card can be in several pairs: it shows each of their numbers.
+  const numbersOn = (c: MatchCard, side: "l" | "r") =>
+    pairs.filter((p) => (side === "l" ? p.left === c.id : p.right === c.id)).map(numberOf);
 
   const card = (c: MatchCard, side: "l" | "r") => {
     const key = (side === "l" ? L : R) + c.id;
@@ -155,8 +158,9 @@ export function MatchPairs({
           }}
           ref={target.ref as unknown as React.Ref<HTMLButtonElement>}
           className={cn(
-            "relative flex min-h-20 w-full cursor-pointer touch-none items-center gap-2 rounded-overlay border-2 border-border bg-card p-3 text-left text-card-foreground select-none outline-offset-2 transition-state press",
+            "relative flex min-h-20 w-full cursor-pointer items-center gap-2 rounded-overlay border-2 border-border bg-card p-3 text-left text-card-foreground select-none outline-offset-2 transition-state press",
             "hover:border-primary focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default",
+            !locked && !pair && "touch-none",
             "data-[open]:border-info data-[open]:bg-info-subtle data-[over]:border-primary data-[over]:ring-4 data-[over]:ring-primary",
             "data-[held]:border-primary data-[held]:ring-4 data-[held]:ring-primary data-[dragging]:opacity-60",
             "data-[joined]:border-success data-[joined]:bg-success-subtle",
@@ -175,7 +179,7 @@ export function MatchPairs({
               aria-hidden
               className="type-label ml-auto grid size-7 shrink-0 place-items-center rounded-pill bg-primary text-primary-foreground tabular-nums"
             >
-              {numberOf(pair)}
+              {numbersOn(c, side).join(", ")}
             </span>
           )}
         </AriaButton>
