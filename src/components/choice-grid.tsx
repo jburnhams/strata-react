@@ -128,13 +128,15 @@ export type ChoiceGridProps<T> = {
   className?: string;
 };
 
-const columnsOf = (size: ChoiceSize, stretch = false, fixed?: number, text = false) => {
+// `wordPx`: the width the longest word needs at the smallest text size, so a column is never narrower than that and the
+// text keeps its minimum (a phone gets one column) rather than shrinking below it.
+const columnsOf = (size: ChoiceSize, stretch = false, fixed?: number, text = false, wordPx = 0) => {
   if (fixed !== undefined && (!Number.isInteger(fixed) || fixed < 1))
     throw new RangeError(`columns must be a whole number from 1, not ${fixed}`);
   return {
     gridTemplateColumns:
       fixed === undefined
-        ? `repeat(${stretch ? "auto-fit" : "auto-fill"}, minmax(min(${(text ? textMinSide : minSide)[size]}px, 100%), 1fr))`
+        ? `repeat(${stretch ? "auto-fit" : "auto-fill"}, minmax(min(${Math.max((text ? textMinSide : minSide)[size], wordPx)}px, 100%), 1fr))`
         : `repeat(${fixed}, minmax(0, 1fr))`,
   };
 };
@@ -194,7 +196,14 @@ export function ChoiceGrid<T>({
         if (item !== undefined) onChoose(item);
       }}
       className={cn("grid min-w-0 gap-4 outline-none", className)}
-      style={columnsOf(size, stretch, columns, longest > 0)}
+      style={columnsOf(
+        size,
+        stretch,
+        columns,
+        longest > 0,
+        // 0.6 em a letter, as in `textInTile`, plus the tile's padding
+        Math.ceil(longestWord * 0.6 * (fitText === true || fitText === false ? 16 : (fitText.min ?? 16))) + 32,
+      )}
     >
       {items.map((item) => {
         const key = itemKey(item);
