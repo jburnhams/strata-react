@@ -69,6 +69,8 @@ export type WordBlendProps = {
   onBlend?: () => void;
   /** Words for the slider in `slide` mode: "Slide to blend". */
   slideLabel?: string;
+  /** Drawn small, inside a sentence of a `StoryReader` (its `renderWord`): `tap` mode with no `choices`. */
+  inline?: boolean;
   className?: string;
 };
 
@@ -87,8 +89,11 @@ export function WordBlend({
   onSegment,
   onBlend,
   slideLabel,
+  inline = false,
   className,
 }: WordBlendProps) {
+  if (inline && (mode !== "tap" || choices !== undefined))
+    throw new RangeError("`inline` is for `tap` mode with no `choices`: a word inside a sentence");
   if (mode === "slide" && slideLabel === undefined) throw new RangeError("`slide` mode needs `slideLabel`");
   if (choices && marks === undefined) throw new RangeError("`choices` need `marks`");
   const [reached, setReached] = React.useState(0);
@@ -111,21 +116,40 @@ export function WordBlend({
     onSegment?.(s, replays.current);
   };
 
+  // Inside a sentence the parts are spans (a section, list and item cannot sit in a span) with the same roles.
+  const Root = inline ? "span" : "section";
+  const List = inline ? "span" : "ul";
+  const Item = inline ? "span" : "li";
   const boxClass = (s: BlendSegment, lit: boolean) =>
     cn(
-      "type-title grid min-h-16 min-w-14 place-items-center rounded-control border-2 px-3 py-2 font-mono",
+      inline
+        ? "type-body grid min-h-8 min-w-6 place-items-center rounded-control border-2 px-1 font-mono"
+        : "type-title grid min-h-16 min-w-14 place-items-center rounded-control border-2 px-3 py-2 font-mono",
       s.tricky ? "border-dashed border-muted-foreground" : "border-border",
       lit ? "border-primary bg-info-subtle ring-4 ring-primary" : "bg-card",
     );
 
   return (
-    <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-4", className)}>
-      <ul aria-label={word} className="flex list-none flex-wrap justify-center gap-2 p-0">
+    <Root
+      {...(inline ? { role: "group" } : {})}
+      aria-label={label}
+      className={cn(inline ? "inline-block align-middle" : "grid min-w-0 justify-items-center gap-4", className)}
+    >
+      <List
+        {...(inline ? { role: "list" } : {})}
+        aria-label={word}
+        className={cn("flex list-none flex-wrap justify-center p-0", inline ? "gap-1" : "gap-2")}
+      >
         {segments.map((s, i) => {
           const lit = mode === "slide" && i < reached;
           const name = `${s.grapheme}${s.phoneme && s.phoneme !== s.grapheme ? `, sound ${s.phoneme}` : ""}${s.tricky ? ", tricky" : ""}`;
           return (
-            <li key={s.id} data-tricky={s.tricky || undefined} data-lit={lit || undefined}>
+            <Item
+              key={s.id}
+              {...(inline ? { role: "listitem" } : {})}
+              data-tricky={s.tricky || undefined}
+              data-lit={lit || undefined}
+            >
               {mode === "tap" ? (
                 <AriaButton
                   aria-label={name}
@@ -142,10 +166,10 @@ export function WordBlend({
                   {s.grapheme}
                 </span>
               )}
-            </li>
+            </Item>
           );
         })}
-      </ul>
+      </List>
       {mode === "slide" && (
         <AriaSlider
           aria-label={slideLabel}
@@ -183,6 +207,6 @@ export function WordBlend({
           className="w-full"
         />
       )}
-    </section>
+    </Root>
   );
 }

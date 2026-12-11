@@ -673,6 +673,8 @@ export {
   type CountLayout,
   type CountObjectsProps,
 } from "./components/count-objects";
+/** A set that gains or loses things one at a time in front of the child (3 ducks, 2 more come), then the total chosen. */
+export { ChangeSet, type ChangeSetProps } from "./components/change-set";
 /** A speaking round: say a sentence or retell picture cards; the words heard are matched to the target leniently and a failed microphone never blocks. */
 export {
   SayItBack,

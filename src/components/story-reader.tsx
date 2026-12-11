@@ -92,6 +92,8 @@ export type StoryReaderProps = {
   onPressWord?: (sentenceId: string, index: number) => void;
   /** A sentence was pressed: each sentence is one button (words are not). */
   onPressSentence?: (sentenceId: string) => void;
+  /** Draws a word in place of its text, for a word that is something to do (a `WordBlend inline` to tap its sounds); return `undefined` to leave the word as it is. The light still goes round it. It wins over `hideText` for that word, so a round that hides the text can leave one word to do. Not with `onPressSentence`, whose button cannot hold another. */
+  renderWord?: (sentenceId: string, index: number) => React.ReactNode | undefined;
   /** Hide the play, pause and replay buttons, for a round whose app drives the reader itself. Default: drawn. */
   hideControls?: boolean;
   ref?: React.Ref<StoryReaderHandle>;
@@ -119,6 +121,7 @@ export function StoryReader({
   sentences,
   src,
   hideText = false,
+  renderWord,
   stops = [],
   labels,
   onSentenceEnd,
@@ -318,19 +321,26 @@ export function StoryReader({
         {sentences.map((s, i) => {
           const newParagraph = i > 0 && (s.paragraph === undefined || sentences[i - 1]!.paragraph !== s.paragraph);
           const current = lit?.id === s.id;
+          // The words the app draws itself (never inside a sentence button, which cannot hold another control).
+          const owns = s.words.map((_, j) => (onPressSentence === undefined ? renderWord?.(s.id, j) : undefined));
+          const anyOwn = owns.some((o) => o !== undefined);
           const drawn = (
             <>
               {s.words.map((w, j) => {
                 const on = current && lit.word === j;
-                const face = hideText ? (
-                  <span
-                    aria-hidden
-                    className="inline-block h-4 rounded-pill bg-muted align-middle"
-                    style={{ width: `${Math.max(2, w.text.length)}ch` }}
-                  />
-                ) : (
-                  w.text
-                );
+                const own = owns[j];
+                const face =
+                  own !== undefined ? (
+                    own
+                  ) : hideText ? (
+                    <span
+                      aria-hidden
+                      className="inline-block h-4 rounded-pill bg-muted align-middle"
+                      style={{ width: `${Math.max(2, w.text.length)}ch` }}
+                    />
+                  ) : (
+                    w.text
+                  );
                 const look = cn(
                   "inline-block rounded-control px-1 transition-state",
                   on && "bg-accent text-accent-foreground ring-2 ring-primary",
@@ -339,7 +349,7 @@ export function StoryReader({
                 return (
                   <React.Fragment key={j}>
                     {j > 0 && " "}
-                    {onPressWord && onPressSentence === undefined ? (
+                    {onPressWord && onPressSentence === undefined && own === undefined ? (
                       <AriaButton
                         data-word={j}
                         data-lit={on || undefined}
@@ -351,14 +361,24 @@ export function StoryReader({
                       </AriaButton>
                     ) : (
                       <span data-word={j} data-lit={on || undefined} className={look}>
-                        <span aria-hidden>{face}</span>
+                        {own !== undefined ? (
+                          face
+                        ) : (
+                          <>
+                            <span aria-hidden>{face}</span>
+                            {/* With a word drawn by the app, each other word carries its own text, so the sentence is heard in order. */}
+                            {anyOwn && <span className="sr-only">{w.text}</span>}
+                          </>
+                        )}
                       </span>
                     )}
                   </React.Fragment>
                 );
               })}
-              {/* The words, once, for a screen reader, whatever is drawn. */}
-              {!(onPressWord && onPressSentence === undefined) && <span className="sr-only">{textOf(s)}</span>}
+              {/* The words, once, for a screen reader, whatever is drawn; with words the app draws they are read in place, above. */}
+              {!(onPressWord && onPressSentence === undefined) && !anyOwn && (
+                <span className="sr-only">{textOf(s)}</span>
+              )}
             </>
           );
           return (

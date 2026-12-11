@@ -23,7 +23,7 @@ import { groupBox, groupCells, type GroupCell } from "./picture-group";
 // - `hideAfterMs` hides the things after a look (a dotted place each) for counting from memory; `hidden` is the same, set by
 //   the app. A hidden thing cannot be tapped, so the child counts in the head and chooses.
 // - Compare mode, `sets`: two or more groups drawn at one scale (`groupBox`), each a button the child taps to choose it ("which
-//   has more?"); the app judges. Add and take-away with objects that move waits for `SceneStage` to be used here.
+//   has more?"); the app judges. Add and take-away with things that move is `ChangeSet`, which shares the answer row.
 // - Keyboard: Tab walks the things in the layout's order, Space counts one.
 
 /** How the things are laid out. */
@@ -164,26 +164,43 @@ export function CountObjects({
         <Undo2 aria-hidden />
         {undoLabel}
       </Button>
-      {answers && (
-        <div role="group" aria-label={label} className="flex flex-wrap justify-center gap-3">
-          {answers.map((a) => (
-            <AriaButton
-              key={a}
-              aria-label={numberWord(a) ?? String(a)}
-              aria-pressed={chosen === a}
-              isDisabled={locked}
-              onPress={() => onAnswer?.(a)}
-              className={cn(
-                "type-figure grid size-16 cursor-pointer place-items-center rounded-overlay border-2 bg-card tabular-nums outline-offset-2 transition-state press focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default",
-                chosen === a ? "border-4 border-primary bg-surface-sunken" : "border-border hover:border-primary",
-              )}
-            >
-              {a}
-            </AriaButton>
-          ))}
-        </div>
-      )}
+      {answers && <NumberAnswers label={label} answers={answers} chosen={chosen} onAnswer={onAnswer} locked={locked} />}
     </section>
+  );
+}
+
+/** The totals to choose from, each named by its number word; the app judges. Shared by the rounds that end in a count. */
+export function NumberAnswers({
+  label,
+  answers,
+  chosen,
+  onAnswer,
+  locked = false,
+}: {
+  label: string;
+  answers: readonly number[];
+  chosen: number | null;
+  onAnswer?: (n: number) => void;
+  locked?: boolean;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap justify-center gap-3">
+      {answers.map((a) => (
+        <AriaButton
+          key={a}
+          aria-label={numberWord(a) ?? String(a)}
+          aria-pressed={chosen === a}
+          isDisabled={locked}
+          onPress={() => onAnswer?.(a)}
+          className={cn(
+            "type-figure grid size-16 cursor-pointer place-items-center rounded-overlay border-2 bg-card tabular-nums outline-offset-2 transition-state press focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default",
+            chosen === a ? "border-4 border-primary bg-surface-sunken" : "border-border hover:border-primary",
+          )}
+        >
+          {a}
+        </AriaButton>
+      ))}
+    </div>
   );
 }
 
