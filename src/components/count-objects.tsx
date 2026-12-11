@@ -50,7 +50,7 @@ export type CountObjectsProps = {
   /** The picture of the `i`th thing. */
   renderThing: (index: number) => React.ReactNode;
   layout?: CountLayout;
-  /** The things, in the order tapped: called after every tap and every undo. */
+  /** The things, in the order tapped: called after every tap and every undo, and with `[]` when a new `count` starts a round. */
   onCount?: (order: readonly number[]) => void;
   /** A number should be said as a thing is counted: "three". */
   onSay?: (word: string) => void;
