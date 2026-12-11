@@ -1,0 +1,155 @@
+import * as React from "react";
+
+// The gesture `PlaceBoard` and `SceneBoard` each wrote for themselves, taken out once for the boards that follow it
+// (`MatchPairs`, `SortBins`, `RouteBoard`; Flashtap's story rounds, issues #536 to #538). Shaped that way because:
+// - One held thing, then a place: tap a source to pick it up (`held`), tap a target to put it there; tap the source
+//   again to put it down. Tab walks the sources, and with one held, the targets, so the keyboard path is the tap path.
+// - A drag is the same gesture from the press: past `DRAG_START` px the source is held, the target under the pointer is
+//   `over` (the board draws it lit), and letting go on one drops it there. A drag that ends elsewhere puts nothing down
+//   and the source stays where it was.
+// - Not React Aria's drag and drop, for the reason `PlaceBoard`'s comment gives: HTML drag starts after a long press on a
+//   touch screen, and a child's finger must start at once. The controls are still React Aria's (`Button`, `ToggleButton`),
+//   which the board puts these props on.
+// - What a drop means is the board's: the hook only says "this source, that target" (`onDrop`), after `accepts`.
+
+/** How far a press moves, in px, before it is a drag rather than a tap. */
+export const DRAG_START = 8;
+
+/** Options of `usePickPlace`. */
+export type PickPlaceOptions = {
+  /** A source was put on a target (the second tap, or a drop). */
+  onDrop: (source: string, target: string) => void;
+  /** Whether a target takes a source; default always. A target that does not is not lit and a drop on it is ignored. */
+  accepts?: (source: string, target: string) => boolean;
+  /** Nothing moves. */
+  locked?: boolean;
+};
+
+/** What `usePickPlace` returns. */
+export type PickPlace = {
+  /** The source picked up, by tap or drag. */
+  held: string | null;
+  /** The source being dragged, and the target under the pointer (or null). */
+  drag: { id: string; over: string | null } | null;
+  /** Put the held source down, or pick one up (`null` puts down). */
+  hold: (id: string | null) => void;
+  /** Props for a source's control. */
+  source: (id: string) => {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => void;
+    onClick: () => void;
+    "data-held": true | undefined;
+    "data-dragging": true | undefined;
+  };
+  /** Props for a target's control. */
+  target: (id: string) => {
+    onClick: () => void;
+    "data-over": true | undefined;
+    "data-open": true | undefined;
+    ref: (el: HTMLElement | null) => void;
+  };
+};
+
+/** The tap-tap and drag gesture for moving one thing to a place: held source, the target under the pointer, and the props that wire a control to them. */
+export function usePickPlace({ onDrop, accepts, locked = false }: PickPlaceOptions): PickPlace {
+  const [held, setHeld] = React.useState<string | null>(null);
+  const [drag, setDrag] = React.useState<PickPlace["drag"]>(null);
+  const targets = React.useRef(new Map<string, HTMLElement>());
+  const ignoreClick = React.useRef(false);
+  const stopDrag = React.useRef<(() => void) | null>(null);
+  const latest = React.useRef({ onDrop, accepts, locked });
+  latest.current = { onDrop, accepts, locked };
+
+  React.useEffect(() => () => stopDrag.current?.(), []);
+  React.useEffect(() => {
+    if (locked) {
+      stopDrag.current?.();
+      setHeld(null);
+    }
+  }, [locked]);
+
+  const ok = (s: string, t: string) => latest.current.accepts?.(s, t) ?? true;
+  const put = (s: string, t: string) => {
+    setHeld(null);
+    latest.current.onDrop(s, t);
+  };
+
+  const press = (id: string) => (e: React.PointerEvent<HTMLElement>) => {
+    if (latest.current.locked || e.button !== 0 || !e.isPrimary) return;
+    stopDrag.current?.();
+    const { clientX: x0, clientY: y0, pointerId } = e;
+    let began = false;
+    const under = (ev: PointerEvent) => {
+      let over: string | null = null;
+      for (const [key, el] of targets.current) {
+        const r = el.getBoundingClientRect();
+        if (
+          ev.clientX >= r.left &&
+          ev.clientX <= r.right &&
+          ev.clientY >= r.top &&
+          ev.clientY <= r.bottom &&
+          ok(id, key)
+        )
+          over = key;
+      }
+      return over;
+    };
+    const moved = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      if (!began) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_START) return;
+        began = true;
+        ignoreClick.current = true;
+        setHeld(id);
+      }
+      ev.preventDefault();
+      setDrag({ id, over: under(ev) });
+    };
+    const ended = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const over = ev.type === "pointerup" ? under(ev) : null;
+      stop();
+      if (!began) return;
+      if (over !== null) put(id, over);
+      else setHeld(null);
+      // The click that follows this pointerup comes before a timer does.
+      setTimeout(() => (ignoreClick.current = false), 0);
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", moved);
+      window.removeEventListener("pointerup", ended);
+      window.removeEventListener("pointercancel", ended);
+      stopDrag.current = null;
+      setDrag(null);
+    };
+    window.addEventListener("pointermove", moved, { passive: false });
+    window.addEventListener("pointerup", ended);
+    window.addEventListener("pointercancel", ended);
+    stopDrag.current = stop;
+  };
+
+  return {
+    held,
+    drag,
+    hold: setHeld,
+    source: (id) => ({
+      onPointerDown: press(id),
+      onClick: () => {
+        if (ignoreClick.current || latest.current.locked) return;
+        setHeld((h) => (h === id ? null : id));
+      },
+      "data-held": held === id || undefined,
+      "data-dragging": drag?.id === id || undefined,
+    }),
+    target: (id) => ({
+      onClick: () => {
+        if (held !== null && !latest.current.locked && ok(held, id)) put(held, id);
+      },
+      "data-over": drag?.over === id || undefined,
+      "data-open": (held !== null && ok(held, id)) || undefined,
+      ref: (el) => {
+        if (el) targets.current.set(id, el);
+        else targets.current.delete(id);
+      },
+    }),
+  };
+}
