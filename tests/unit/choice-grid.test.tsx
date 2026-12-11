@@ -432,7 +432,13 @@ describe("ChoiceGrid fitText", () => {
   });
 
   it("makes the columns wide enough for the longest word at the minimum text size", () => {
-    const { container } = render([{ id: "a", text: "a grandmother" }, { id: "b", text: "a tin" }], { min: 24 });
+    const { container } = render(
+      [
+        { id: "a", text: "a grandmother" },
+        { id: "b", text: "a tin" },
+      ],
+      { min: 24 },
+    );
     const template = (container.querySelector("[role=grid]") as HTMLElement).style.gridTemplateColumns;
     // 11 letters * 0.6 * 24px + 32px padding
     expect(template).toContain("minmax(min(191px, 100%), 1fr)");
