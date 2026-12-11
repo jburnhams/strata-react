@@ -23,7 +23,7 @@ function subscribeReduce(change: () => void): () => void {
   return () => q?.removeEventListener("change", change);
 }
 /** Whether the person asked for reduced motion; false where there is no `matchMedia` (a server, plain jsdom). */
-function useReducedMotion(): boolean {
+export function useReducedMotion(): boolean {
   return React.useSyncExternalStore(
     subscribeReduce,
     () => reduceQuery()?.matches ?? false,

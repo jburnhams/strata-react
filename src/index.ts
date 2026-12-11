@@ -609,6 +609,89 @@ export {
   type ScenePiece,
   type SceneTarget,
 } from "./components/scene-board";
+/** A named story picture: the picture or its name, a spoken name, a loading skeleton and shape marks for right and wrong. */
+export { PictureCard, spokenName, type PictureCardProps } from "./components/picture-card";
+/** Two sets of cards joined in pairs by taps, keys or drag; the app owns the pairs and the key. */
+export {
+  MatchPairs,
+  matchResult,
+  type MatchCard,
+  type MatchPair,
+  type MatchPairsProps,
+  type MatchResult,
+} from "./components/match-pairs";
+/** Things sorted into two to four labelled bins, or shared out equally, by taps, keys or drag. */
+export {
+  SortBins,
+  sortResult,
+  type SortBin,
+  type SortBinsProps,
+  type SortItem,
+  type SortResult,
+} from "./components/sort-bins";
+/** A token taken along a route between named places; the app owns the route and `routeResult` judges it. */
+export {
+  RouteBoard,
+  directionWord,
+  routeResult,
+  type RouteBoardProps,
+  type RoutePlace,
+  type RouteResult,
+} from "./components/route-board";
+/** The tap-tap and drag gesture for moving one thing to a place, shared by the boards. */
+export { usePickPlace, type PickPlace, type PickPlaceOptions } from "./components/use-pick-place";
+/** A picture that acts out a story's events as it is read (a hat jumps, a frog hops out), or shows its state after any sentence. */
+export {
+  SceneStage,
+  stageStateAt,
+  type SceneStageHandle,
+  type SceneStageProps,
+  type StageAction,
+  type StageEntity,
+  type StageEvent,
+  type StageThing,
+} from "./components/scene-stage";
+/** A slider along a story's scenes that snaps to named stops: explore, flag the stop an event happened at, or pick one. */
+export { SceneScrubber, type SceneScrubberProps, type ScrubberStop } from "./components/scene-scrubber";
+/** A big tap button for a word heard in a sentence, judged by when the tap falls; step mode asks Yes or No word by word. */
+export {
+  ListenTap,
+  judgeTap,
+  summarise,
+  TAP_AFTER,
+  type ListenSummary,
+  type ListenTapProps,
+  type ListenWord,
+  type TapJudgement,
+} from "./components/listen-tap";
+/** A set of pictures counted by tapping each one, then the total chosen; `CompareSets` draws groups at one scale to choose between. */
+export {
+  CompareSets,
+  CountObjects,
+  type CompareSet,
+  type CompareSetsProps,
+  type CountLayout,
+  type CountObjectsProps,
+} from "./components/count-objects";
+/** A speaking round: say a sentence or retell picture cards; the words heard are matched to the target leniently and a failed microphone never blocks. */
+export {
+  SayItBack,
+  matchSpeech,
+  type MatchPolicy,
+  type Recognised,
+  type RetellCard,
+  type SayItBackProps,
+  type SayResult,
+  type SpeechMatch,
+} from "./components/say-it-back";
+/** A word shown as its sounds, each in a box: tap to hear a sound, slide to blend, or read it and choose the picture. */
+export {
+  WordBlend,
+  type BlendChoice,
+  type BlendMode,
+  type BlendSegment,
+  type WordBlendProps,
+} from "./components/word-blend";
 export { SayAgain, SayPicture, type SayAgainProps, type SayPictureProps } from "./components/say-again";
 export {
   browserMicrophone,
