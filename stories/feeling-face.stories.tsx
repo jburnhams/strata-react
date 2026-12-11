@@ -2,16 +2,16 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
 import { ChoiceGrid, FEELINGS, FEELING_WORDS, FeelingFace, type Feeling } from "../src";
 
-// Faces for "how did they feel?" (Flashtap's story rounds): eight plain faces, then a round of three in a ChoiceGrid.
+// Faces for "how did they feel?" (Flashtap's story rounds): nine plain faces, then a round of three in a ChoiceGrid.
 
 const meta = { title: "Data/FeelingFace", parameters: { layout: "padded" } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** All eight, as a person looks them over: the feeling's word under each. */
+/** All nine, as a person looks them over: the feeling's word under each. */
 export const All: Story = {
   render: () => (
-    <ul className="grid max-w-3xl grid-cols-4 gap-6">
+    <ul className="grid max-w-3xl grid-cols-3 gap-6">
       {FEELINGS.map((f) => (
         <li key={f} className="grid justify-items-center gap-2">
           <span className="block size-24">

@@ -589,6 +589,8 @@ export {
 } from "./components/sentence-builder";
 /** A plain face showing one of eight feelings, for "how did they feel?" rounds and ratings. */
 export { FeelingFace, FEELINGS, FEELING_WORDS, type Feeling, type FeelingFaceProps } from "./components/feeling-face";
+/** Three plain faces (happy, all right, sad) for a child to rate how something was; one tap picks, another face changes it, and it is never right or wrong. */
+export { FaceScale, type FaceScaleProps, type FaceStep } from "./components/face-scale";
 /** A story whose sentences are said from a recording, each word lit as spoken, with replay, one sentence alone and stop points. */
 export {
   StoryReader,
