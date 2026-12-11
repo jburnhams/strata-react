@@ -176,6 +176,22 @@ describe("SceneBoard", () => {
     expect(log()).toEqual([{ piece: "bag", target: "under" }]);
   });
 
+  it("a drag let go over the region the piece is already in, where regions overlap, stays there", () => {
+    renderWithStrata(<Round initial={[{ piece: "bag", target: "under" }]} />);
+    const rect = (l: number, t: number, w: number, h: number) =>
+      ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h, x: l, y: t, toJSON() {} }) as DOMRect;
+    (document.querySelector("[data-scene]") as HTMLElement).getBoundingClientRect = () => rect(0, 0, 400, 300);
+    for (const t of document.querySelectorAll("[data-target]")) t.getBoundingClientRect = () => rect(900, 900, 50, 50);
+    // "under" is drawn after "on", so it is on top of it where they overlap.
+    (document.querySelector('[data-target="on"]') as HTMLElement).getBoundingClientRect = () => rect(200, 150, 160, 60);
+    (document.querySelector('[data-target="under"]') as HTMLElement).getBoundingClientRect = () =>
+      rect(200, 150, 160, 60);
+    fireEvent.pointerDown(piece("bag"), { pointerId: 1, isPrimary: true, button: 0, clientX: 280, clientY: 180 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 300, clientY: 190 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 300, clientY: 190 });
+    expect(log()).toEqual([{ piece: "bag", target: "under" }]);
+  });
+
   it("asks the app to say a name when a piece is picked up", async () => {
     const said: string[] = [];
     renderWithStrata(<Round onSayName={(n) => said.push(`${n.kind}:${n.say}`)} />);

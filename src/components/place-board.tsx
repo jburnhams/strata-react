@@ -6,12 +6,17 @@ import { captionInTile, pictureInTile, useBeckon } from "../lib/beckon";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Status } from "./status";
+import { usePickPlace } from "./use-pick-place";
 
 // Answering by putting pictures in places: "Put 4 apples in the basket", "Put the numbers in
 // order", "Match each capital to its small letter", "Sort the pictures by their first sound".
 // Flashtap's placing rounds (give-N, sequence, match pairs, sort), Jonathan 2026-11-22: "add
 // components to strata react as needed". `ChoiceGrid` answers one question with one tap and closes;
 // here an answer is an arrangement, built up and changed freely until the app checks it.
+//
+// The gesture itself, held piece, drag, the target under the pointer, is `usePickPlace`'s (it was written here first and taken
+// out for the boards that followed; `SceneBoard` shares it): this file keeps what is the board's own, the pile with its
+// gaps, the places' room, the copy of the piece under the pointer, a full place sending its piece back, and focus following.
 //
 // Three gestures, one model (Flashtap's owner, 2026-11-28: drag as well as taps, "picked up" far more of a visual
 // clue, one tap for a single basket, and nothing moving round during the round):
@@ -186,25 +191,11 @@ export function PlaceBoard<P, S>({
 }: PlaceBoardProps<P, S>) {
   const words = tile === "word";
   const fill = stretch ? "auto-fit" : "auto-fill";
-  const [heldKey, setHeld] = React.useState<string | null>(null);
   // The piece to focus once it has moved: its button is a new element in its new area.
   const [follow, setFollow] = React.useState<string | null>(null);
-  const [drag, setDrag] = React.useState<Drag | null>(null);
   const buttons = React.useRef(new Map<string, HTMLElement>());
   const picked = React.useRef(onPick);
   picked.current = onPick;
-  // Holding a piece is picking it up: tell the app, once per pick-up.
-  const hold = (key: string, pieces_: readonly P[]) => {
-    setHeld(key);
-    const p = pieces_.find((q) => pieceKey(q) === key);
-    if (p !== undefined) picked.current?.(p);
-  };
-  // Where a dragged piece can be let go: each place by its key, and the pile.
-  const zones = React.useRef(new Map<string, HTMLElement>());
-  // Set once a press has become a drag, until the click the browser sends after it, so letting go over the piece
-  // itself does not also pick it up or place it.
-  const dragged = React.useRef(false);
-  const stopDrag = React.useRef<(() => void) | null>(null);
   const placeKeys = new Set(places.map(placeKey));
   const where = (p: P) => {
     const at = placement[pieceKey(p)];
@@ -212,7 +203,22 @@ export function PlaceBoard<P, S>({
   };
   // One place: a tap moves at once (in or out), with nothing held in between.
   const only = places.length === 1 ? places[0] : undefined;
-  const held = locked ? undefined : pieces.find((p) => pieceKey(p) === heldKey);
+  // The gesture is `usePickPlace`'s (one held thing, then a place; a drag is the same gesture from the press). A piece may
+  // go to any place it is not already in, and back to the pile (`PILE`) from a place.
+  const pp = usePickPlace({
+    locked,
+    accepts: (key, to) => {
+      const p = pieces.find((q) => pieceKey(q) === key);
+      return p !== undefined && (to === PILE ? where(p) !== null : where(p) !== to);
+    },
+    onDrop: (key, to) => send(key, to === PILE ? null : to),
+    // Picked up (a tap or the start of a drag): tell the app, once per pick-up.
+    onHold: (key) => {
+      const p = pieces.find((q) => pieceKey(q) === key);
+      if (p !== undefined) picked.current?.(p);
+    },
+  });
+  const held = locked ? undefined : pieces.find((p) => pieceKey(p) === pp.held);
   const heldAt = held === undefined ? null : where(held);
   // Only the pile beckons, and only while nothing is in hand: once a piece is picked up, the places are what to press.
   const lit = useBeckon(
@@ -226,10 +232,6 @@ export function PlaceBoard<P, S>({
     buttons.current.get(follow)?.focus();
     setFollow(null);
   }, [follow]);
-  React.useEffect(() => () => stopDrag.current?.(), []);
-  React.useEffect(() => {
-    if (locked) stopDrag.current?.();
-  }, [locked]);
 
   // What a full place gives back when a piece goes in: the first piece there, back to the pile.
   const bumped = (key: string, to: string): P | undefined => {
@@ -241,83 +243,12 @@ export function PlaceBoard<P, S>({
   // How many pieces a place keeps room for: its limit, never more than there are pieces.
   const room = (s: S) => Math.min(pieces.length, limit === undefined ? Infinity : limit(s));
   const send = (key: string, to: string | null) => {
-    setHeld(null);
     const out = to === null ? undefined : bumped(key, to);
     if (out !== undefined) onMove(pieceKey(out), null);
     onMove(key, to);
     setFollow(key);
   };
-  const move = (to: string | null) => {
-    if (held !== undefined) send(pieceKey(held), to);
-  };
-  // The drag's handlers live past this render, so they read the board as it is when they run.
-  const latest = React.useRef({ send, placement, placeKeys, hold: (key: string) => hold(key, pieces) });
-  latest.current = { send, placement, placeKeys, hold: (key: string) => hold(key, pieces) };
 
-  const hit = (x: number, y: number): string | undefined => {
-    for (const [key, el] of zones.current) {
-      const r = el.getBoundingClientRect();
-      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return key;
-    }
-    return undefined;
-  };
-
-  const press = (key: string) => (e: React.PointerEvent<HTMLElement>) => {
-    if (locked || e.button !== 0 || !e.isPrimary) return;
-    stopDrag.current?.();
-    const el = e.currentTarget;
-    const { clientX: x0, clientY: y0, pointerId } = e;
-    let size: { w: number; h: number } | null = null;
-    const moved = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      if (size === null) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_START) return;
-        const r = el.getBoundingClientRect();
-        size = { w: r.width, h: r.height };
-        dragged.current = true;
-        latest.current.hold(key);
-      }
-      ev.preventDefault();
-      setDrag({ key, x: ev.clientX, y: ev.clientY, ...size, over: hit(ev.clientX, ev.clientY) });
-    };
-    const ended = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      stop();
-      if (size === null) return;
-      const over = ev.type === "pointerup" ? hit(ev.clientX, ev.clientY) : undefined;
-      const { send, placement, placeKeys } = latest.current;
-      const raw = placement[key];
-      const at = raw !== undefined && placeKeys.has(raw) ? raw : null;
-      const to = over === PILE ? null : over;
-      if (to !== undefined && to !== at) send(key, to);
-      else setHeld(null);
-      // The click that follows this pointerup, if any, comes before a timer does.
-      setTimeout(() => {
-        dragged.current = false;
-      }, 0);
-    };
-    const stop = () => {
-      window.removeEventListener("pointermove", moved);
-      window.removeEventListener("pointerup", ended);
-      window.removeEventListener("pointercancel", ended);
-      stopDrag.current = null;
-      setDrag(null);
-    };
-    window.addEventListener("pointermove", moved);
-    window.addEventListener("pointerup", ended);
-    window.addEventListener("pointercancel", ended);
-    // Called from outside the drag (the board locks or goes away): no pointerup will clear what the drag set.
-    stopDrag.current = () => {
-      stop();
-      dragged.current = false;
-      if (size !== null) setHeld(null);
-    };
-  };
-
-  const zone = (key: string) => (el: HTMLElement | null) => {
-    if (el) zones.current.set(key, el);
-    else zones.current.delete(key);
-  };
   const ref = (key: string) => (el: HTMLElement | null) => {
     if (el) buttons.current.set(key, el);
     else buttons.current.delete(key);
@@ -384,8 +315,8 @@ export function PlaceBoard<P, S>({
         <AriaButton
           ref={ref(key)}
           isDisabled={locked}
-          onPress={() => {
-            if (dragged.current) return;
+          onClick={() => {
+            if (pp.dragged()) return;
             // A lone place puts the piece straight down, so picking it up is told here (a one-word sentence).
             if (!placed) picked.current?.(p);
             send(key, placed ? null : placeKey(only));
@@ -411,11 +342,7 @@ export function PlaceBoard<P, S>({
         <ToggleButton
           ref={ref(key)}
           isSelected={isHeld}
-          onChange={(on) => {
-            if (dragged.current) return;
-            if (on) hold(key, pieces);
-            else setHeld(null);
-          }}
+          onClick={pp.source(key).onClick}
           isDisabled={locked}
           aria-label={isHeld ? `${name}, ${marks.held.toLowerCase()}` : name}
           data-held={isHeld || undefined}
@@ -439,11 +366,11 @@ export function PlaceBoard<P, S>({
       <div
         key={key}
         data-piece={key}
-        onPointerDownCapture={press(key)}
+        onPointerDownCapture={pp.source(key).onPointerDown}
         onPointerEnter={onHover && hover(() => onHover(p))}
         data-reading={key === reading || undefined}
         onDragStart={(e) => e.preventDefault()}
-        className={cn("grid min-w-0 items-start", !locked && "touch-none", drag?.key === key && "opacity-30")}
+        className={cn("grid min-w-0 items-start", !locked && "touch-none", pp.drag?.id === key && "opacity-30")}
       >
         {control}
       </div>
@@ -473,7 +400,7 @@ export function PlaceBoard<P, S>({
     return isHeld ? (
       <AriaButton
         key={key}
-        onPress={() => move(null)}
+        onPress={() => pp.target(PILE).onClick()}
         aria-label={`Put ${pieceLabel(p)} back`}
         className={cn(
           gap,
@@ -504,13 +431,13 @@ export function PlaceBoard<P, S>({
   return (
     <section aria-label={label} className={cn("grid min-w-0 items-start gap-6", className)}>
       <div
-        ref={zone(PILE)}
+        ref={pp.target(PILE).ref}
         role="group"
         aria-label={pileLabel}
         className={cn(
           words ? "flex min-w-0 flex-wrap items-start gap-2" : "grid min-w-0 items-start gap-2",
           "rounded-overlay transition-state",
-          target(drag?.over === PILE && heldAt !== null),
+          target(pp.drag?.over === PILE && heldAt !== null),
         )}
         style={words ? undefined : columns(pieceSide, fill)}
       >
@@ -530,7 +457,7 @@ export function PlaceBoard<P, S>({
           return (
             <div
               key={key}
-              ref={zone(key)}
+              ref={pp.target(key).ref}
               data-place={state}
               onPointerEnter={onHoverPlace && hover(() => onHoverPlace(s))}
               // A word slot is as wide as the longest word (+ its padding), so a filled slot never pushes its neighbour.
@@ -538,7 +465,7 @@ export function PlaceBoard<P, S>({
               className={cn(
                 "grid min-w-0 content-start items-start gap-2 rounded-overlay border-2 border-dashed border-input p-2 transition-state",
                 takes && "border-solid border-info ring-4 ring-info",
-                takes && target(drag?.over === key),
+                takes && target(pp.drag?.over === key),
                 state === "right" && "border-solid border-success bg-success-subtle ring-2 ring-success",
                 state === "wrong" && "border-solid border-muted-foreground",
               )}
@@ -546,7 +473,7 @@ export function PlaceBoard<P, S>({
               <AriaButton
                 // One place takes a piece by a tap on the piece, so the place itself is only where a drag lets go.
                 isDisabled={!takes || only !== undefined}
-                onPress={() => move(key)}
+                onPress={() => pp.target(key).onClick()}
                 // The checked word is part of the name, as on a ChoiceGrid tile ("second, not yet"): the Status inside is overridden by aria-label.
                 aria-label={
                   (takes && held !== undefined && only === undefined
@@ -611,10 +538,11 @@ export function PlaceBoard<P, S>({
           </Button>
         </div>
       )}
-      {drag !== null &&
+      {pp.drag !== null &&
         createPortal(
           (() => {
-            const p = pieces.find((q) => pieceKey(q) === drag.key);
+            const drag = pp.drag;
+            const p = pieces.find((q) => pieceKey(q) === drag.id);
             return p === undefined ? null : (
               <div
                 aria-hidden
@@ -633,10 +561,5 @@ export function PlaceBoard<P, S>({
   );
 }
 
-/** A piece being dragged: where the pointer is, the piece's size, and the zone under it (a place's key, `PILE`, or none). */
-type Drag = { key: string; x: number; y: number; w: number; h: number; over: string | undefined };
-
 /** The pile's key among the drop zones: not a string a place key can be. */
 const PILE = "\u0000pile";
-/** How far a press moves, in px, before it is a drag rather than a tap (a finger wobbles a few). */
-const DRAG_START = 8;
