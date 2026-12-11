@@ -164,7 +164,7 @@ export function ChoiceGrid<T>({
   className,
 }: ChoiceGridProps<T>) {
   const byKey = new Map(items.map((item) => [itemKey(item), item]));
-  const longest = fitText ? longestText(items.map(renderPicture)) : 0;
+  const longest = fitText ? longestText(items.map(renderPicture)) : { chars: 0, word: 0 };
   const over = items.some((item) => closed(state(item)));
   const disabledKeys = items.filter((item) => over || state(item) !== "open").map(itemKey);
   const lit = useBeckon(

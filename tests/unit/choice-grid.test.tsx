@@ -301,7 +301,8 @@ describe("ChoiceGrid fitText", () => {
       expect(d).not.toHaveClass("truncate");
       expect(d.style.whiteSpace).toBe("");
       expect(d.style.textWrap).toBe("balance");
-      expect(d.style.overflowWrap).toBe("anywhere");
+      expect(d.style.overflowWrap).toBe("break-word");
+      expect(d.style.hyphens).toBe("");
     }
     expect(new Set(drawn.map((d) => d.style.fontSize)).size).toBe(1);
     expect(drawn[0]?.style.fontSize).toContain("cqi");
@@ -316,6 +317,25 @@ describe("ChoiceGrid fitText", () => {
     small.unmount();
     const off = renderWithStrata(grid());
     expect(pictures(off.container)[0]?.style.textWrap).toBe("");
+  });
+
+  it("shrinks until the longest word fits across, so a word is not broken", () => {
+    const render = (items: string[]) =>
+      renderWithStrata(
+        <ChoiceGrid
+          label="Which?"
+          items={items}
+          itemKey={(s) => s}
+          itemLabel={(s) => s}
+          renderPicture={(s) => s}
+          state={() => "open"}
+          marks={marks}
+          onChoose={() => {}}
+          fitText
+        />,
+      ).container.querySelector<HTMLElement>("[data-choice] .type-picture")?.style.fontSize;
+    expect(render(["a b c d e f g h i j", "x"])).not.toContain("15cqi");
+    expect(render(["extraordinarily big elephants", "x"])).toContain(", 10cqi))");
   });
 
   it("keeps the large step when every answer is a word", () => {
