@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import * as React from "react";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FaceScale, type FaceScaleProps } from "../../src";
 import { renderWithStrata } from "../../src/testing";
@@ -100,12 +100,35 @@ describe("FaceScale", () => {
     expect(onHover).toHaveBeenCalledWith(steps[0]);
   });
 
+  it("never reports a touch, and still reports a mouse while saving", () => {
+    const onHover = vi.fn();
+    renderWithStrata(<Rate onHover={onHover} saving />);
+    const tile = screen.getByRole("radio", { name: "Liked it" }).closest("[data-step]") as HTMLElement;
+    fireEvent.pointerEnter(tile, { pointerType: "touch" });
+    expect(onHover).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(tile, { pointerType: "mouse" });
+    expect(onHover).toHaveBeenCalledWith(steps[0]);
+  });
+
   it("refuses a value no step has, and steps that share a value", () => {
     expect(() => renderWithStrata(<FaceScale label="x" steps={steps} value={5} onChange={() => {}} />)).toThrow(
       RangeError,
     );
     expect(() =>
       renderWithStrata(<FaceScale label="x" steps={[steps[0], steps[0], steps[2]]} value={null} onChange={() => {}} />),
+    ).toThrow(RangeError);
+    expect(() =>
+      renderWithStrata(<FaceScale label="x" steps={[steps[0], steps[1]] as never} value={null} onChange={() => {}} />),
+    ).toThrow(RangeError);
+    expect(() =>
+      renderWithStrata(
+        <FaceScale
+          label="x"
+          steps={[steps[0], steps[1], { value: NaN, word: "?" }]}
+          value={null}
+          onChange={() => {}}
+        />,
+      ),
     ).toThrow(RangeError);
   });
 });

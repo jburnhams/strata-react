@@ -64,12 +64,13 @@ export function FaceScale({
   className,
 }: FaceScaleProps) {
   if (steps.length !== 3) throw new RangeError("a `FaceScale` has three steps");
+  if (!steps.every((s) => Number.isFinite(s.value))) throw new RangeError("every step needs a finite value");
   if (new Set(steps.map((s) => s.value)).size !== 3) throw new RangeError("the steps need three different values");
   if (value !== null && !steps.some((s) => s.value === value)) throw new RangeError(`no step has the value ${value}`);
   const chosen = value === null ? null : String(value);
   // React Aria's group passes no `aria-busy` on to its element (checked in the rendered DOM), so it is set here.
   const group = React.useRef<HTMLDivElement>(null);
-  React.useLayoutEffect(() => {
+  React.useEffect(() => {
     if (saving) group.current?.setAttribute("aria-busy", "true");
     else group.current?.removeAttribute("aria-busy");
   }, [saving]);
