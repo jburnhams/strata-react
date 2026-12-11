@@ -49,7 +49,7 @@ export type SortResult = {
   right: boolean;
   /** Items in a bin that is not theirs (with a `key`), or in no bin at all. */
   wrong: string[];
-  /** Bins whose count differs from the others (with `equalShare`). */
+  /** Bins whose count is not the fair share, `floor(items / bins)` (with `equalShare`). */
   unequal: string[];
   /** Items not yet in a bin. */
   unplaced: string[];

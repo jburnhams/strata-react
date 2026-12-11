@@ -89,7 +89,13 @@ export function CountObjects({
   const [order, setOrder] = React.useState<number[]>([]);
   const [gone, setGone] = React.useState(false);
   // A new set is a new round: nothing counted yet.
-  React.useEffect(() => setOrder([]), [count]);
+  const counted = React.useRef(order);
+  counted.current = order;
+  React.useEffect(() => {
+    if (counted.current.length === 0) return;
+    setOrder([]);
+    onCount?.([]);
+  }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     setGone(false);
     if (hideAfterMs === undefined) return;

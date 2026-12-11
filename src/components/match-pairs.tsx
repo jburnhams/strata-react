@@ -141,7 +141,7 @@ export function MatchPairs({
     return (
       <li key={key} className="min-w-0">
         <AriaButton
-          aria-label={pair ? `${c.label}, joined, pair ${numberOf(pair)}` : c.label}
+          aria-label={pair ? `${c.label}, joined, pair ${numbersOn(c, side).join(", ")}` : c.label}
           aria-pressed={pair ? undefined : holding}
           isDisabled={locked}
           data-held={source["data-held"]}
