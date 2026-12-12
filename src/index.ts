@@ -1302,3 +1302,22 @@ export {
   type PipelineStep,
   type PipelineSummaryItem,
 } from "./components/pipeline-diagram";
+
+/** 1–5 moment rating buttons (with keyboard shortcuts) and cut-aware rating line graph over a media timeline. */
+export { MomentRatingTrack, isEditableTarget, type MomentRatingTrackProps } from "./components/moment-rating-track";
+export {
+  cutsOf,
+  buildRatingSegments,
+  ratingAt,
+  type CutRange,
+  type RatingPoint,
+  type RatingSegment,
+} from "./components/rating-curve";
+
+/** Async button that fetches a binary resource from `getUrl()` and downloads it as a file. */
+export {
+  DownloadActionButton,
+  filenameFromDisposition,
+  currentTimeOf,
+  type DownloadActionButtonProps,
+} from "./components/download-action-button";
