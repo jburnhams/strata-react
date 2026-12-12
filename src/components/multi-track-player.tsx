@@ -4,6 +4,7 @@ import { format } from "../lib/format";
 import { gainToVolume } from "../lib/loudness";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { SeekBar } from "./media";
 
 export { gainToVolume };
 
@@ -14,12 +15,12 @@ export { gainToVolume };
 // - `<audio>` elements are keyed strictly by track `id` (and `splitSig` for split pairs), never by
 //   `gainDb`, `gainOverrides`, or `subtractAmount`, so adjusting mix levels or backing subtraction
 //   in real time updates `el.volume` in place without remounting or stuttering playback.
-// - `syncMediaElement` avoids seek thrashing within a 0.15 s tolerance; for split `clean`/`bleed`
+// - `syncMediaElement` avoids seek thrashing within a 0.15 s tolerance during playback while
+//   applying exact seeks (0.001 s) when paused or when `exact` is true; for split `clean`/`bleed`
 //   pairs it also snaps `bleed` to `clean` whenever drift exceeds 0.02 s during playback so phase
 //   alignment stays tight.
 // - Checked: React Aria has no media element primitive; the transport and camera switcher buttons
-//   use Strata's `Button`, and the scrub bar is a native `<input type="range">` for fine 0.05 s
-//   scrubbing over arbitrary timeline durations.
+//   use Strata's `Button`, and the scrub bar uses Strata's `SeekBar` (React Aria slider hooks).
 
 /** One video clip placed on a camera lane of the timeline. */
 export type MultiTrackVideoClip = {
@@ -140,18 +141,26 @@ function visibleVideoAt(
   return null;
 }
 
-/** Sync a single HTMLMediaElement to `targetTime`, `shouldPlay`, `volume`, and `rate` without thrashing seeks within 0.15 s. */
+type AudioTrackRefs = {
+  single?: HTMLAudioElement;
+  clean?: HTMLAudioElement;
+  bleed?: HTMLAudioElement;
+};
+
+/** Sync a single HTMLMediaElement to `targetTime`, `shouldPlay`, `volume`, and `rate` without thrashing seeks within 0.15 s during playback. */
 export function syncMediaElement(
   el: HTMLMediaElement | null | undefined,
   targetTime: number,
   shouldPlay: boolean,
   volume?: number,
   rate = 1,
+  exact = false,
 ): void {
   if (!el) return;
   if (volume !== undefined) el.volume = volume;
   if (el.playbackRate !== rate) el.playbackRate = rate;
-  if (Math.abs(el.currentTime - targetTime) > 0.15) {
+  const threshold = exact || !shouldPlay ? 0.001 : 0.15;
+  if (Math.abs(el.currentTime - targetTime) > threshold) {
     el.currentTime = Math.max(0, targetTime);
   }
   if (shouldPlay) {
@@ -188,7 +197,20 @@ export function MultiTrackPlayer({
   const posRef = React.useRef(position);
   posRef.current = position;
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
-  const audioRefs = React.useRef(new Map<string, HTMLAudioElement>());
+  const audioRefs = React.useRef(new Map<string, AudioTrackRefs>());
+
+  const setTrackAudioRef = (id: string, slot: keyof AudioTrackRefs, el: HTMLAudioElement | null) => {
+    const entry = audioRefs.current.get(id) ?? {};
+    if (el) {
+      entry[slot] = el;
+      audioRefs.current.set(id, entry);
+    } else {
+      delete entry[slot];
+      if (Object.keys(entry).length === 0) {
+        audioRefs.current.delete(id);
+      }
+    }
+  };
 
   const subAmt = Math.min(1, Math.max(0, subtractAmount));
   const active = React.useMemo(() => visibleVideoAt(videos, position, resolvedLane), [videos, position, resolvedLane]);
@@ -211,9 +233,10 @@ export function MultiTrackPlayer({
         const overrideKey = tr.gainKey ?? tr.id;
         const gainDb = gainOverrides?.[overrideKey] ?? tr.gainDb;
         const vol = gainToVolume(gainDb);
+        const refs = audioRefs.current.get(tr.id);
         if (tr.splitSig && tr.cleanSrc && tr.bleedSrc) {
-          const cleanEl = audioRefs.current.get(`${tr.id}:clean`);
-          const bleedEl = audioRefs.current.get(`${tr.id}:bleed`);
+          const cleanEl = refs?.clean;
+          const bleedEl = refs?.bleed;
           syncMediaElement(cleanEl, inRange ? localT : tr.srcStart, isPlaying && inRange, vol, rate);
           syncMediaElement(
             bleedEl,
@@ -232,8 +255,7 @@ export function MultiTrackPlayer({
             bleedEl.currentTime = cleanEl.currentTime;
           }
         } else {
-          const el = audioRefs.current.get(tr.id);
-          syncMediaElement(el, inRange ? localT : tr.srcStart, isPlaying && inRange, vol, rate);
+          syncMediaElement(refs?.single, inRange ? localT : tr.srcStart, isPlaying && inRange, vol, rate);
         }
       }
     },
@@ -323,15 +345,12 @@ export function MultiTrackPlayer({
           )}
           {playing ? "Pause" : "Play"}
         </Button>
-        <input
-          type="range"
-          aria-label="Preview timeline position"
-          min={0}
-          max={safeDuration}
+        <SeekBar
+          time={Math.min(position, safeDuration)}
+          duration={safeDuration}
+          onSeek={onPositionChange}
+          label="Preview timeline position"
           step={0.05}
-          value={Math.min(position, safeDuration)}
-          onChange={(e) => onPositionChange(Number(e.target.value))}
-          className="min-w-0 flex-1 accent-primary"
         />
         <span className="type-caption tabular-nums text-muted-foreground">
           {format.runningTime(position)} / {format.runningTime(duration)}
@@ -380,31 +399,22 @@ export function MultiTrackPlayer({
                   ["clean", tr.cleanSrc],
                   ["bleed", tr.bleedSrc],
                 ] as const
-              ).map(([part, src]) => {
-                const refKey = `${tr.id}:${part}`;
-                return (
-                  <audio
-                    key={`${refKey}:${tr.splitSig}`}
-                    src={src}
-                    preload="auto"
-                    ref={(el) => {
-                      if (el) audioRefs.current.set(refKey, el);
-                      else audioRefs.current.delete(refKey);
-                    }}
-                  >
-                    <track kind="captions" />
-                  </audio>
-                );
-              })
+              ).map(([part, src]) => (
+                <audio
+                  key={`split:${tr.id}:${part}:${tr.splitSig}`}
+                  src={src}
+                  preload="auto"
+                  ref={(el) => setTrackAudioRef(tr.id, part, el)}
+                >
+                  <track kind="captions" />
+                </audio>
+              ))
             : [
                 <audio
-                  key={tr.id}
+                  key={`single:${tr.id}`}
                   src={tr.src}
                   preload="auto"
-                  ref={(el) => {
-                    if (el) audioRefs.current.set(tr.id, el);
-                    else audioRefs.current.delete(tr.id);
-                  }}
+                  ref={(el) => setTrackAudioRef(tr.id, "single", el)}
                 >
                   <track kind="captions" />
                 </audio>,

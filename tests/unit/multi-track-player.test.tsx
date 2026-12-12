@@ -87,11 +87,16 @@ describe("MultiTrackPlayer", () => {
     expect(el.currentTime).toBe(2.0);
     expect(play).toHaveBeenCalledTimes(1);
 
-    // Stop playing -> pause() called once; calling again while paused does not call pause() again
-    syncMediaElement(el, 2.05, false);
+    // Explicit exact seek while playing updates currentTime even for a 0.05 s step
+    syncMediaElement(el, 2.05, true, undefined, 1, true);
+    expect(el.currentTime).toBe(2.05);
+
+    // Stop playing -> pause() called once and paused small step (0.05 s) seeks immediately
+    syncMediaElement(el, 2.1, false);
+    expect(el.currentTime).toBe(2.1);
     expect(pause).toHaveBeenCalledTimes(1);
     (el as unknown as { paused: boolean }).paused = true;
-    syncMediaElement(el, 2.05, false);
+    syncMediaElement(el, 2.1, false);
     expect(pause).toHaveBeenCalledTimes(1);
   });
 
@@ -174,8 +179,9 @@ describe("MultiTrackPlayer", () => {
     );
     expect(screen.getByText("Video 1: Cam 1")).toBeInTheDocument();
 
-    // Scrub timeline position
-    fireEvent.change(screen.getByLabelText("Preview timeline position"), { target: { value: "4" } });
+    // Scrub timeline position via SeekBar slider
+    const slider = screen.getByRole("slider", { name: "Preview timeline position" });
+    fireEvent.change(slider, { target: { value: "4" } });
     expect(onPositionChange).toHaveBeenCalledWith(4);
 
     // Play and step two RAF frames: mid-timeline (t=5.5, gap with no video), then past duration (stops at 8)
@@ -346,5 +352,76 @@ describe("MultiTrackPlayer", () => {
       />,
     );
     expect(screen.getByText("No video enabled at 0:05")).toBeInTheDocument();
+  });
+
+  it("keeps audio refs isolated when a single track id matches a split track's :clean suffix", () => {
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+
+    const tracks: MultiTrackAudioTrack[] = [
+      {
+        id: "voice",
+        label: "Voice (split)",
+        src: "/voice.wav",
+        at: 0,
+        srcStart: 0,
+        length: 5,
+        gainDb: 0,
+        splitSig: "sig1",
+        cleanSrc: "/voice-clean.wav",
+        bleedSrc: "/voice-bleed.wav",
+      },
+      {
+        id: "voice:clean",
+        label: "Voice clean stem",
+        src: "/voice-clean-single.wav",
+        at: 0,
+        srcStart: 1,
+        length: 5,
+        gainDb: -6,
+      },
+    ];
+
+    const { rerender, unmount } = renderWithStrata(
+      <MultiTrackPlayer
+        videos={[baseVideos[0]]}
+        audioTracks={tracks}
+        duration={5}
+        position={1.25}
+        onPositionChange={vi.fn()}
+        subtractAmount={0.5}
+      />,
+    );
+
+    const audios = Array.from(document.querySelectorAll("audio"));
+    const splitClean = audios.find((a) => a.src.includes("voice-clean.wav"));
+    const splitBleed = audios.find((a) => a.src.includes("voice-bleed.wav"));
+    const singleTrack = audios.find((a) => a.src.includes("voice-clean-single.wav"));
+    expect(splitClean).toBeTruthy();
+    expect(splitBleed).toBeTruthy();
+    expect(singleTrack).toBeTruthy();
+
+    expect(splitClean?.volume).toBeCloseTo(1, 2);
+    expect(splitBleed?.volume).toBeCloseTo(0.5, 2);
+    expect(singleTrack?.volume).toBeCloseTo(0.501, 2);
+    expect(splitClean?.currentTime).toBeCloseTo(1.25, 3);
+    expect(splitBleed?.currentTime).toBeCloseTo(1.25, 3);
+    expect(singleTrack?.currentTime).toBeCloseTo(2.25, 3);
+
+    // Small 0.05 s paused scrub updates all elements immediately without collision
+    rerender(
+      <MultiTrackPlayer
+        videos={[baseVideos[0]]}
+        audioTracks={tracks}
+        duration={5}
+        position={1.3}
+        onPositionChange={vi.fn()}
+        subtractAmount={0.5}
+      />,
+    );
+    expect(splitClean?.currentTime).toBeCloseTo(1.3, 3);
+    expect(splitBleed?.currentTime).toBeCloseTo(1.3, 3);
+    expect(singleTrack?.currentTime).toBeCloseTo(2.3, 3);
+
+    unmount();
   });
 });
