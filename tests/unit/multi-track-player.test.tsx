@@ -56,7 +56,13 @@ describe("MultiTrackPlayer", () => {
     syncMediaElement(undefined, 1, false);
 
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const play = vi.fn().mockRejectedValue(new Error("autoplay"));
+    let rejectPlay!: (err: Error) => void;
+    const play = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectPlay = reject;
+        }),
+    );
     const pause = vi.fn();
     const el = {
       volume: 1,
@@ -72,20 +78,39 @@ describe("MultiTrackPlayer", () => {
     expect(el.playbackRate).toBe(0.998);
     expect(el.currentTime).toBe(2.0);
     expect(play).toHaveBeenCalledTimes(1);
+
+    // While play() is still in-flight, subsequent frames do not call play() again
+    syncMediaElement(el, 2.05, true, 0.5, 0.998);
+    expect(play).toHaveBeenCalledTimes(1);
+
+    // Reject play() -> warns once, and subsequent frames do not retry or spam warnings
+    rejectPlay(new Error("autoplay"));
     await Promise.resolve();
     await Promise.resolve();
     expect(warnSpy).toHaveBeenCalledTimes(1);
 
-    // Negative targetTime clamps to 0
+    syncMediaElement(el, 2.5, true, 0.5, 0.998);
+    syncMediaElement(el, 2.6, true, 0.5, 0.998);
+    await Promise.resolve();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+
+    // Pausing clears the failure so pressing Play again retries
     syncMediaElement(el, -1, false, undefined, 0.998);
     expect(el.currentTime).toBe(0);
 
-    // Within 0.15 s and already playing -> no seek, no second play
+    play.mockResolvedValueOnce(undefined);
+    syncMediaElement(el, 2.0, true, 0.5, 1);
+    expect(play).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Within 0.15 s and already playing -> no seek, no third play
     el.currentTime = 2.0;
     (el as unknown as { paused: boolean }).paused = false;
     syncMediaElement(el, 2.05, true);
     expect(el.currentTime).toBe(2.0);
-    expect(play).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledTimes(2);
 
     // Explicit exact seek while playing updates currentTime even for a 0.05 s step
     syncMediaElement(el, 2.05, true, undefined, 1, true);
@@ -131,13 +156,16 @@ describe("MultiTrackPlayer", () => {
     expect(screen.getByRole("group", { name: "Multi-track preview" })).toBeInTheDocument();
     expect(screen.getByText("Video 1: Cam 1")).toBeInTheDocument();
     expect(screen.getByText("Audio mix (3): Cam 1, Cam 1 · Speech, Cam 4")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cam 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Cam 2" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Cam 3" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Cam 3" })).toBeDisabled();
 
     // Switch camera to lane 1
     fireEvent.click(screen.getByRole("button", { name: "Cam 2" }));
     expect(onActiveVideoLaneChange).toHaveBeenCalledWith(1);
 
-    // Controlled activeVideoLane selects lane 1
+    // Controlled activeVideoLane selects lane 1; non-1 speed audio track (speed 1.02) computes localT = 1 + (1 - 0) * 1.02 = 2.02
     rerender(
       <MultiTrackPlayer
         videos={baseVideos}
@@ -150,8 +178,14 @@ describe("MultiTrackPlayer", () => {
       />,
     );
     expect(screen.getByText("Video 2: Cam 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cam 1" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Cam 2" })).toHaveAttribute("aria-pressed", "true");
+    const speechAudio = Array.from(document.querySelectorAll("audio")).find((a) => a.src.includes("a1-speech.wav"));
+    expect(speechAudio?.playbackRate).toBe(1.02);
+    expect(speechAudio?.currentTime).toBeCloseTo(2.02, 3);
 
-    // When preferred lane does not cover position (t=6.5), falls back to first covering lane and uses clip label override
+    // When preferred lane does not cover position (t=6.5), falls back to first covering lane and uses clip label override;
+    // non-1 speed video clip (speed 1.5, at=6, srcStart=6) computes localT = 6 + (6.5 - 6) * 1.5 = 6.75
     rerender(
       <MultiTrackPlayer
         videos={baseVideos}
@@ -164,6 +198,9 @@ describe("MultiTrackPlayer", () => {
       />,
     );
     expect(screen.getByText("Video 1: Cam 1 close-up")).toBeInTheDocument();
+    const videoEl = document.querySelector("video");
+    expect(videoEl?.playbackRate).toBe(1.5);
+    expect(videoEl?.currentTime).toBeCloseTo(6.75, 3);
 
     // Unknown preferred lane falls back cleanly
     rerender(
@@ -423,5 +460,59 @@ describe("MultiTrackPlayer", () => {
     expect(singleTrack?.currentTime).toBeCloseTo(2.3, 3);
 
     unmount();
+  });
+
+  it("hides backing badge when no split tracks exist and stops playback when duration is 0", () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const onPositionChange = vi.fn();
+    const { rerender } = renderWithStrata(
+      <MultiTrackPlayer
+        videos={[baseVideos[0]]}
+        audioTracks={baseAudio}
+        duration={0}
+        position={0}
+        onPositionChange={onPositionChange}
+        subtractAmount={0.75}
+      />,
+    );
+
+    // subtractAmount > 0 with no split tracks does not render the backing-subtraction badge
+    expect(screen.queryByText(/-75% backing/)).not.toBeInTheDocument();
+
+    // Play button is disabled when duration <= 0 and no RAF loop starts
+    expect(screen.getByRole("button", { name: "Play preview" })).toBeDisabled();
+    expect(rafSpy).not.toHaveBeenCalled();
+
+    // Start playing with positive duration, then drop duration to 0 -> stops immediately without scheduling RAF
+    rerender(
+      <MultiTrackPlayer
+        videos={[baseVideos[0]]}
+        audioTracks={baseAudio}
+        duration={8}
+        position={1}
+        onPositionChange={onPositionChange}
+        subtractAmount={0.75}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Play preview" }));
+    expect(screen.getByRole("button", { name: "Pause preview" })).toBeInTheDocument();
+    const rafCallsBeforeZero = rafSpy.mock.calls.length;
+
+    rerender(
+      <MultiTrackPlayer
+        videos={[baseVideos[0]]}
+        audioTracks={baseAudio}
+        duration={0}
+        position={1}
+        onPositionChange={onPositionChange}
+        subtractAmount={0.75}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Play preview" })).toBeDisabled();
+    expect(rafSpy).toHaveBeenCalledTimes(rafCallsBeforeZero);
   });
 });

@@ -147,6 +147,9 @@ type AudioTrackRefs = {
   bleed?: HTMLAudioElement;
 };
 
+const pendingPlay = new WeakSet<HTMLMediaElement>();
+const failedPlay = new WeakSet<HTMLMediaElement>();
+
 /** Sync a single HTMLMediaElement to `targetTime`, `shouldPlay`, `volume`, and `rate` without thrashing seeks within 0.15 s during playback. */
 export function syncMediaElement(
   el: HTMLMediaElement | null | undefined,
@@ -164,13 +167,23 @@ export function syncMediaElement(
     el.currentTime = Math.max(0, targetTime);
   }
   if (shouldPlay) {
-    if (el.paused) {
-      void Promise.resolve(el.play()).catch((err) => {
-        console.warn("MultiTrackPlayer playback failed:", err);
-      });
+    if (el.paused && !pendingPlay.has(el) && !failedPlay.has(el)) {
+      pendingPlay.add(el);
+      void Promise.resolve(el.play())
+        .then(() => {
+          pendingPlay.delete(el);
+        })
+        .catch((err) => {
+          pendingPlay.delete(el);
+          failedPlay.add(el);
+          console.warn("MultiTrackPlayer playback failed:", err);
+        });
     }
-  } else if (!el.paused) {
-    el.pause();
+  } else {
+    failedPlay.delete(el);
+    if (!el.paused) {
+      el.pause();
+    }
   }
 }
 
@@ -195,7 +208,9 @@ export function MultiTrackPlayer({
   const resolvedLane = activeVideoLane !== undefined ? activeVideoLane : internalLane;
 
   const posRef = React.useRef(position);
-  posRef.current = position;
+  React.useEffect(() => {
+    posRef.current = position;
+  }, [position]);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const audioRefs = React.useRef(new Map<string, AudioTrackRefs>());
 
@@ -268,13 +283,17 @@ export function MultiTrackPlayer({
 
   React.useEffect(() => {
     if (!playing) return;
+    if (duration <= 0) {
+      setPlaying(false);
+      return;
+    }
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
       const dt = (now - last) / 1000;
       last = now;
       const next = posRef.current + dt;
-      if (duration > 0 && next >= duration) {
+      if (next >= duration) {
         posRef.current = duration;
         onPositionChange(duration);
         setPlaying(false);
@@ -291,7 +310,8 @@ export function MultiTrackPlayer({
   }, [playing, duration, onPositionChange, syncAll]);
 
   const audioLabels = React.useMemo(() => [...new Set(audioTracks.map((t) => t.label))], [audioTracks]);
-  const subPct = subAmt > 0 ? Math.round(subAmt * 100) : 0;
+  const hasSplitTrack = audioTracks.some((t) => Boolean(t.splitSig && t.cleanSrc && t.bleedSrc));
+  const subPct = subAmt > 0 && hasSplitTrack ? Math.round(subAmt * 100) : 0;
   const safeDuration = Math.max(duration, 0.1);
 
   const handleSelectLane = (laneId: string | number) => {
@@ -329,8 +349,9 @@ export function MultiTrackPlayer({
         <Button
           size="sm"
           variant="outline"
+          disabled={duration <= 0}
           onPress={() => {
-            if (!playing && duration > 0 && posRef.current >= duration) {
+            if (!playing && posRef.current >= duration) {
               posRef.current = 0;
               onPositionChange(0);
             }
@@ -372,6 +393,7 @@ export function MultiTrackPlayer({
                 key={lane.id}
                 size="sm"
                 variant={isShown ? "default" : "outline"}
+                aria-pressed={isShown}
                 disabled={isDisabled}
                 onPress={() => handleSelectLane(lane.id)}
               >
@@ -400,24 +422,22 @@ export function MultiTrackPlayer({
                   ["bleed", tr.bleedSrc],
                 ] as const
               ).map(([part, src]) => (
+                // oxlint-disable-next-line jsx_a11y/media-has-caption -- hidden synchronized audio tracks have no captions
                 <audio
                   key={`split:${tr.id}:${part}:${tr.splitSig}`}
                   src={src}
                   preload="auto"
                   ref={(el) => setTrackAudioRef(tr.id, part, el)}
-                >
-                  <track kind="captions" />
-                </audio>
+                />
               ))
             : [
+                // oxlint-disable-next-line jsx_a11y/media-has-caption -- hidden synchronized audio tracks have no captions
                 <audio
                   key={`single:${tr.id}`}
                   src={tr.src}
                   preload="auto"
                   ref={(el) => setTrackAudioRef(tr.id, "single", el)}
-                >
-                  <track kind="captions" />
-                </audio>,
+                />,
               ],
         )}
       </div>
