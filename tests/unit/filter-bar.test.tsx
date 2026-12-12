@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { FilterBar, chosenFilters, type FilterSelect } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
@@ -80,5 +80,68 @@ describe("FilterBar", () => {
   it("draws no panel button when it has nothing for one", () => {
     renderWithStrata(<FilterBar label="Narrow" fields={fields.slice(0, 2)} className="mb-4" />);
     expect(screen.queryByRole("button", { name: /More filters/ })).toBeNull();
+  });
+});
+
+describe("FilterBar search", () => {
+  const search = { param: "q", label: "Search", delay: 50, placeholder: "repository or reason" };
+
+  it("holds what is typed in the URL after a pause, leaves the other params and drops it when emptied", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(
+      <>
+        <FilterBar label="Narrow" fields={fields} search={search} />
+        <Where />
+      </>,
+      { route: "/?channel=c1" },
+    );
+    const box = screen.getByRole("searchbox", { name: "Search" });
+    await user.type(box, "moon");
+    expect(url()).toBe("?channel=c1"); // not yet: the URL follows after the pause
+    await waitFor(() => expect(url()).toBe("?channel=c1&q=moon"));
+    await user.clear(box);
+    await waitFor(() => expect(url()).toBe("?channel=c1"));
+  });
+
+  it("commits at once on Enter, and does not write a text of only spaces", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(
+      <>
+        <FilterBar label="Narrow" fields={fields} search={{ ...search, delay: 10_000 }} />
+        <Where />
+      </>,
+    );
+    const box = screen.getByRole("searchbox", { name: "Search" });
+    await user.type(box, "  {Enter}");
+    expect(url()).toBe("");
+    await user.type(box, "bird{Enter}");
+    expect(url()).toBe("?q=bird");
+  });
+
+  it("shows a search that the URL already holds, and follows a change made from outside", async () => {
+    const user = userEvent.setup();
+    function Jump() {
+      const [, set] = useSearchParams();
+      return <button onClick={() => set({ q: "owl" })}>jump</button>;
+    }
+    renderWithStrata(
+      <>
+        <FilterBar label="Narrow" fields={fields} search={search} />
+        <Jump />
+      </>,
+      { route: "/?q=%20moon%20" },
+    );
+    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveValue("moon");
+    await user.click(screen.getByRole("button", { name: "jump" }));
+    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveValue("owl");
+  });
+
+  it("is one of the choices chosenFilters reports", () => {
+    expect(chosenFilters(new URLSearchParams("q=%20owl%20&channel=c1"), fields, [], search)).toEqual({
+      q: "owl",
+      channel: "c1",
+    });
+    expect(chosenFilters(new URLSearchParams("q=owl"), fields)).toEqual({}); // without the search option the param is not the bar's
+    expect(chosenFilters(new URLSearchParams("q=%20%20"), fields, [], search)).toEqual({});
   });
 });

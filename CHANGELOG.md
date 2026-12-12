@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-12
+
+**`FilterBar` takes a text search (`search`), held in the URL (`claude/filterbar-search`).** Jonathan: a Reviews page on strata-agent needs the common list controls, and a free-text box beside the selects was the one piece each app wrote for itself (Tubes, strata-agent). `search={{ param, label, delay?, placeholder? }}` puts a search box first in the row. What is typed stays in the box; the URL (`?q=…`) follows `delay` ms (300) after the last keystroke or at once on Enter; an empty or all-space text removes the param; a change of the URL from outside (a link, Back) shows in the box. `chosenFilters(params, fields, switches, search?)` reports it with the other choices (trimmed), so the screen's query reads one place.
+- **`src/components/filter-bar.tsx`:** `FilterSearch`, `SearchBox` (internal), `search` on `FilterBarProps`, the fourth argument of `chosenFilters`. `src/index.ts` exports `FilterSearch`.
+- **Tests:** `tests/unit/filter-bar.test.tsx`: debounced write and removal with other params kept, Enter at once, spaces not written, an URL-held value shown and an outside change followed, `chosenFilters` with and without the option. **Story:** `WithSearch` (baselines `forms-filter-bar--with-search--light/dark`).
+
 ## 2026-12-11
 
 **Long text fits: `ChoiceGrid` `fitText`, `StoryReader` wraps (`claude/project-thread-bdlcvn`, PR #556, issue #554).** Jonathan: for Flashtap's story rounds, answers and questions with more text must size to their components and the viewport, with unit and visual tests. A choice tile cut a long answer with an ellipsis; `fitLine` shrinks one line but never wraps.
