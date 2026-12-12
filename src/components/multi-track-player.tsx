@@ -148,7 +148,10 @@ type AudioTrackRefs = {
 };
 
 const pendingPlay = new WeakSet<HTMLMediaElement>();
-const failedPlay = new WeakSet<HTMLMediaElement>();
+const failedPlaySrc = new WeakMap<HTMLMediaElement, string>();
+
+const isAbortError = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && (err as { name?: unknown }).name === "AbortError";
 
 /** Sync a single HTMLMediaElement to `targetTime`, `shouldPlay`, `volume`, and `rate` without thrashing seeks within 0.15 s during playback. */
 export function syncMediaElement(
@@ -166,8 +169,9 @@ export function syncMediaElement(
   if (Math.abs(el.currentTime - targetTime) > threshold) {
     el.currentTime = Math.max(0, targetTime);
   }
+  const srcKey = el.currentSrc || el.src || "";
   if (shouldPlay) {
-    if (el.paused && !pendingPlay.has(el) && !failedPlay.has(el)) {
+    if (el.paused && !pendingPlay.has(el) && failedPlaySrc.get(el) !== srcKey) {
       pendingPlay.add(el);
       void Promise.resolve(el.play())
         .then(() => {
@@ -175,12 +179,13 @@ export function syncMediaElement(
         })
         .catch((err) => {
           pendingPlay.delete(el);
-          failedPlay.add(el);
+          if (isAbortError(err)) return;
+          failedPlaySrc.set(el, srcKey);
           console.warn("MultiTrackPlayer playback failed:", err);
         });
     }
   } else {
-    failedPlay.delete(el);
+    failedPlaySrc.delete(el);
     if (!el.paused) {
       el.pause();
     }

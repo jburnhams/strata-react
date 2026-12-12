@@ -123,6 +123,48 @@ describe("MultiTrackPlayer", () => {
     (el as unknown as { paused: boolean }).paused = true;
     syncMediaElement(el, 2.1, false);
     expect(pause).toHaveBeenCalledTimes(1);
+
+    // AbortError (from pause/src-change interrupting play) does not warn or block subsequent play() calls
+    const abortErr = new DOMException("aborted", "AbortError");
+    const abortPlay = vi.fn().mockRejectedValueOnce(abortErr).mockResolvedValueOnce(undefined);
+    const abortEl = {
+      currentTime: 0,
+      volume: 1,
+      playbackRate: 1,
+      paused: true,
+      src: "/media/a.flac",
+      currentSrc: "",
+      play: abortPlay,
+      pause: vi.fn(),
+    } as unknown as HTMLMediaElement;
+    warnSpy.mockClear();
+    syncMediaElement(abortEl, 0, true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(warnSpy).not.toHaveBeenCalled();
+    syncMediaElement(abortEl, 0, true);
+    expect(abortPlay).toHaveBeenCalledTimes(2);
+
+    // Changing src clears a prior non-AbortError play failure
+    const failThenNewSrc = vi.fn().mockRejectedValueOnce(new Error("decode")).mockResolvedValueOnce(undefined);
+    const srcEl = {
+      currentTime: 0,
+      volume: 1,
+      playbackRate: 1,
+      paused: true,
+      src: "/media/bad.flac",
+      currentSrc: "/media/bad.flac",
+      play: failThenNewSrc,
+      pause: vi.fn(),
+    } as unknown as HTMLMediaElement;
+    syncMediaElement(srcEl, 0, true);
+    await Promise.resolve();
+    await Promise.resolve();
+    syncMediaElement(srcEl, 0, true);
+    expect(failThenNewSrc).toHaveBeenCalledTimes(1);
+    (srcEl as unknown as { currentSrc: string }).currentSrc = "/media/good.flac";
+    syncMediaElement(srcEl, 0, true);
+    expect(failThenNewSrc).toHaveBeenCalledTimes(2);
   });
 
   it("switches cameras, scrubs, plays through RAF ticks to end of timeline, and restarts from 0", () => {
