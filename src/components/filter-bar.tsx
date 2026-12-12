@@ -1,8 +1,9 @@
+import * as React from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
-import { Field, NativeSelect } from "./field";
+import { Field, Input, NativeSelect } from "./field";
 import { Popover } from "./popover";
 import { Switch } from "./switch";
 
@@ -36,6 +37,18 @@ export type FilterSelect = {
   more?: boolean;
 };
 
+/** A free-text search held in the URL (`?q=…`), in the row before the selects. The URL follows the typing `delay` ms after the last keystroke (or at once on Enter), so a list is not asked for on every key. */
+export type FilterSearch = {
+  /** The search parameter that holds the text (`?q=…`). */
+  param: string;
+  /** The visible label above the box. */
+  label: string;
+  /** Milliseconds after the last keystroke before the URL changes. Default 300. */
+  delay?: number;
+  /** Placeholder or hint inside the box ("repository, reason or commit"). */
+  placeholder?: string;
+};
+
 /** One filter that is on or off (`?hd=1`). Always in the panel. */
 export type FilterSwitch = { param: string; label: string };
 
@@ -45,6 +58,8 @@ export type FilterBarProps = {
   label: string;
   fields: FilterSelect[];
   switches?: FilterSwitch[];
+  /** A text search in the row, held in the URL like the choices. */
+  search?: FilterSearch;
   /** The panel's name and its button's words. Default "More filters". */
   moreLabel?: string;
   className?: string;
@@ -58,6 +73,7 @@ export function chosenFilters(
   params: URLSearchParams,
   fields: FilterSelect[],
   switches: FilterSwitch[] = [],
+  search?: FilterSearch,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of fields) {
@@ -65,13 +81,61 @@ export function chosenFilters(
     if (v && (f.options.length === 0 || f.options.some((o) => o.value === v))) out[f.param] = v;
   }
   for (const s of switches) if (params.get(s.param) === "1") out[s.param] = "1";
+  const text = search ? params.get(search.param)?.trim() : "";
+  if (search && text) out[search.param] = text;
   return out;
 }
 
+/** The search box: what is typed stays in the box, and the URL follows `delay` ms after the last keystroke (Enter does not wait). A change of the URL from outside (a link, Back, Clear) is shown in the box. */
+function SearchBox({
+  search,
+  value,
+  onCommit,
+}: {
+  search: FilterSearch;
+  value: string;
+  onCommit: (text: string) => void;
+}) {
+  const [typed, setTyped] = React.useState(value);
+  const commit = React.useRef(onCommit); // the latest one, so a parent that re-renders does not restart the wait
+  commit.current = onCommit;
+  React.useEffect(() => setTyped(value), [value]);
+  React.useEffect(() => {
+    if (typed.trim() === value) return;
+    const t = setTimeout(() => commit.current(typed.trim()), search.delay ?? 300);
+    return () => clearTimeout(t);
+  }, [typed, value, search.delay]);
+  return (
+    <Field label={search.label} className="min-w-48">
+      <Input
+        type="search"
+        size="sm"
+        value={typed}
+        placeholder={search.placeholder}
+        onChange={(e) => setTyped(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            // an IME's Enter picks a candidate: it is not this box's
+            e.preventDefault();
+            onCommit(typed.trim());
+          }
+        }}
+      />
+    </Field>
+  );
+}
+
 /** A row of filters held in the URL: the main ones as selects, the rest (and every switch) in a "More filters" panel that counts how many are on. */
-export function FilterBar({ label, fields, switches = [], moreLabel = "More filters", className }: FilterBarProps) {
+export function FilterBar({
+  label,
+  fields,
+  switches = [],
+  search,
+  moreLabel = "More filters",
+  className,
+}: FilterBarProps) {
   const [params, setParams] = useSearchParams();
-  const now = chosenFilters(params, fields, switches);
+  const now = chosenFilters(params, fields, switches, search);
   const change = (changes: Record<string, string | null>) =>
     setParams(
       (prev) => {
@@ -106,6 +170,13 @@ export function FilterBar({ label, fields, switches = [], moreLabel = "More filt
   const active = panelParams.filter((p) => now[p]).length;
   return (
     <div role="group" aria-label={label} className={cn("flex flex-wrap items-end gap-3", className)}>
+      {search && (
+        <SearchBox
+          search={search}
+          value={now[search.param] ?? ""}
+          onCommit={(text) => change({ [search.param]: text || null })}
+        />
+      )}
       {row.map((f) => select(f, false))}
       {panelParams.length > 0 && (
         <Popover

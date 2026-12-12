@@ -61,6 +61,7 @@ export {
   FilterBar,
   chosenFilters,
   type FilterBarProps,
+  type FilterSearch,
   type FilterSelect,
   type FilterSwitch,
 } from "./components/filter-bar";

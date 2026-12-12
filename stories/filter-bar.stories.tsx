@@ -77,3 +77,9 @@ export const PanelOpen: Story = {
     await expect(await within(document.body).findByRole("button", { name: "Clear these" })).toBeVisible();
   },
 };
+
+/** A free-text search in the row, held in the URL with the choices (`?q=…`); the URL follows the typing a moment after the last key. */
+export const WithSearch: Story = {
+  args: { search: { param: "q", label: "Search", placeholder: "title or channel" } },
+  parameters: { route: "/?q=moon&channel=b" },
+};
