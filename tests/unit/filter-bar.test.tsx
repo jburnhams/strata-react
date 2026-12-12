@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
-import { screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation, useSearchParams } from "react-router";
 import { FilterBar, chosenFilters, type FilterSelect } from "../../src";
@@ -143,5 +143,58 @@ describe("FilterBar search", () => {
     });
     expect(chosenFilters(new URLSearchParams("q=owl"), fields)).toEqual({}); // without the search option the param is not the bar's
     expect(chosenFilters(new URLSearchParams("q=%20%20"), fields, [], search)).toEqual({});
+  });
+});
+
+describe("FilterBar search timing and input methods", () => {
+  it("waits 300 ms by default before the URL follows the typing", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderWithStrata(
+        <>
+          <FilterBar label="Narrow" fields={fields} search={{ param: "q", label: "Search" }} />
+          <Where />
+        </>,
+      );
+      await user.type(screen.getByRole("searchbox", { name: "Search" }), "owl");
+      await act(async () => vi.advanceTimersByTime(250));
+      expect(url()).toBe("");
+      await act(async () => vi.advanceTimersByTime(100));
+      expect(url()).toBe("?q=owl");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears a search the URL holds when the box is left with only spaces, after the pause", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(
+      <>
+        <FilterBar label="Narrow" fields={fields} search={{ param: "q", label: "Search", delay: 20 }} />
+        <Where />
+      </>,
+      { route: "/?q=moon&channel=c1" },
+    );
+    const box = screen.getByRole("searchbox", { name: "Search" });
+    await user.clear(box);
+    await user.type(box, "   ");
+    await waitFor(() => expect(url()).toBe("?channel=c1"));
+  });
+
+  it("leaves an Enter that picks an IME candidate alone", () => {
+    renderWithStrata(
+      <>
+        <FilterBar label="Narrow" fields={fields} search={{ param: "q", label: "Search", delay: 10_000 }} />
+        <Where />
+      </>,
+    );
+    const box = screen.getByRole("searchbox", { name: "Search" });
+    fireEvent.change(box, { target: { value: "にほん" } });
+    const composing = fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(composing).toBe(true); // not default-prevented: the IME takes it
+    expect(url()).toBe("");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(url()).toBe("?q=%E3%81%AB%E3%81%BB%E3%82%93");
   });
 });

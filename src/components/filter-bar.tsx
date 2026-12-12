@@ -114,7 +114,8 @@ function SearchBox({
         placeholder={search.placeholder}
         onChange={(e) => setTyped(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            // an IME's Enter picks a candidate: it is not this box's
             e.preventDefault();
             onCommit(typed.trim());
           }
