@@ -1,14 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  MomentRatingTrack,
-  buildRatingSegments,
-  cutsOf,
-  isEditableTarget,
-  ratingAt,
-  type CutRange,
-  type RatingPoint,
-} from "../../src";
+import { MomentRatingTrack, buildRatingSegments, cutsOf, ratingAt, type CutRange, type RatingPoint } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
 describe("rating-curve helpers", () => {
@@ -44,6 +36,30 @@ describe("rating-curve helpers", () => {
 
     // When the final cut already reaches duration, no trailing gap is appended
     expect(cutsOf([{ cuts: [{ start: 0, end: 20 }] }], 20)).toEqual([{ start: 0, end: 20 }]);
+
+    // Clips cuts to [0, dur], skipping cuts that start at or past dur
+    expect(
+      cutsOf(
+        [
+          {
+            cuts: [
+              { start: -5, end: 10 },
+              { start: 15, end: 30 },
+              { start: 20, end: 40 },
+              { start: 25, end: 35 },
+            ],
+          },
+        ],
+        20,
+      ),
+    ).toEqual([
+      { start: 0, end: 10 },
+      { start: 10, end: 15 },
+      { start: 15, end: 20 },
+    ]);
+
+    // When duration is 0/null, positive cuts are preserved without clipping
+    expect(cutsOf([{ cuts: [{ start: 0, end: 10 }] }], null)).toEqual([{ start: 0, end: 10 }]);
   });
 
   it("builds flat-extended and linearly-interpolated rating segments strictly per cut", () => {
@@ -116,27 +132,6 @@ describe("rating-curve helpers", () => {
     expect(ratingAt(4, points, cuts)).toBe(3);
     expect(ratingAt(7, points, cuts)).toBe(4);
     expect(ratingAt(9, points, cuts)).toBe(3);
-  });
-});
-
-describe("isEditableTarget", () => {
-  it("recognises inputs, textareas, selects, and contentEditable elements", () => {
-    expect(isEditableTarget(null)).toBe(false);
-    expect(isEditableTarget(window)).toBe(false);
-
-    const div = document.createElement("div");
-    expect(isEditableTarget(div)).toBe(false);
-
-    const input = document.createElement("input");
-    const textarea = document.createElement("textarea");
-    const select = document.createElement("select");
-    expect(isEditableTarget(input)).toBe(true);
-    expect(isEditableTarget(textarea)).toBe(true);
-    expect(isEditableTarget(select)).toBe(true);
-
-    const editable = document.createElement("div");
-    Object.defineProperty(editable, "isContentEditable", { value: true });
-    expect(isEditableTarget(editable)).toBe(true);
   });
 });
 
@@ -472,7 +467,7 @@ describe("MomentRatingTrack", () => {
     fireEvent.keyDown(window, { key: "Backspace" });
     expect(onDelete).toHaveBeenCalledWith(2);
 
-    // Busy ignores 1-5 and Delete shortcuts
+    // Busy ignores 1-5 and Delete shortcuts without calling preventDefault
     onAdd.mockClear();
     onUpdate.mockClear();
     onDelete.mockClear();
@@ -490,10 +485,35 @@ describe("MomentRatingTrack", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Rating 2 at 0:10" }));
-    fireEvent.keyDown(window, { key: "5" });
-    fireEvent.keyDown(window, { key: "Delete" });
+    const busyNumEvent = new KeyboardEvent("keydown", { key: "5", cancelable: true });
+    window.dispatchEvent(busyNumEvent);
+    expect(busyNumEvent.defaultPrevented).toBe(false);
+    const busyDelEvent = new KeyboardEvent("keydown", { key: "Delete", cancelable: true });
+    window.dispatchEvent(busyDelEvent);
+    expect(busyDelEvent.defaultPrevented).toBe(false);
     expect(onUpdate).not.toHaveBeenCalled();
     expect(onDelete).not.toHaveBeenCalled();
+
+    // Already defaultPrevented or IME composing events are ignored
+    rerender(
+      <MomentRatingTrack
+        duration={60}
+        time={15}
+        cuts={cuts}
+        ratings={ratings}
+        onAdd={onAdd}
+        onUpdate={onUpdate}
+        onDelete={onDelete}
+        onSeek={vi.fn()}
+      />,
+    );
+    const preventedEvent = new KeyboardEvent("keydown", { key: "2", cancelable: true });
+    preventedEvent.preventDefault();
+    window.dispatchEvent(preventedEvent);
+    const composingEvent = new KeyboardEvent("keydown", { key: "2", isComposing: true });
+    window.dispatchEvent(composingEvent);
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(onUpdate).not.toHaveBeenCalled();
 
     // shortcuts={false} disables window listener completely
     rerender(
@@ -511,5 +531,40 @@ describe("MomentRatingTrack", () => {
     );
     fireEvent.keyDown(window, { key: "2" });
     expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it("swallows rejected async onAdd, onUpdate, and onDelete promises and preserves selection on failed delete", async () => {
+    const onAdd = vi.fn(() => Promise.reject(new Error("add failed")));
+    const onUpdate = vi.fn(() => Promise.reject(new Error("update failed")));
+    const onDelete = vi.fn(() => Promise.reject(new Error("delete failed")));
+
+    renderWithStrata(
+      <MomentRatingTrack
+        duration={60}
+        time={15}
+        cuts={cuts}
+        ratings={ratings}
+        onAdd={onAdd}
+        onUpdate={onUpdate}
+        onDelete={onDelete}
+        onSeek={vi.fn()}
+      />,
+    );
+
+    // Rejected async add
+    fireEvent.click(screen.getByRole("button", { name: "Rate 3" }));
+    expect(onAdd).toHaveBeenCalledWith(15, 3);
+
+    // Select dot 1, then trigger rejected async update and rejected async delete
+    const dot1 = screen.getByRole("button", { name: "Rating 2 at 0:10" });
+    fireEvent.click(dot1);
+    fireEvent.click(screen.getByRole("button", { name: "Change rating to 5 (best)" }));
+    expect(onUpdate).toHaveBeenCalledWith(1, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Delete rating" }));
+    expect(onDelete).toHaveBeenCalledWith(1);
+
+    // Let promise rejections settle; selection must remain intact because delete failed
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(dot1).toHaveAttribute("aria-pressed", "true");
   });
 });

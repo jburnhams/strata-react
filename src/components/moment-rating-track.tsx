@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { format } from "../lib/format";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { isTypingTarget } from "./hotkeys";
 import { buildRatingSegments, ratingAt, type CutRange, type RatingPoint } from "./rating-curve";
 
 const SCORES = [1, 2, 3, 4, 5] as const;
@@ -15,13 +16,6 @@ const PAD_T = 10;
 const PAD_B = 14;
 const PLOT_W = SVG_W - PAD_L - PAD_R;
 const PLOT_H = SVG_H - PAD_T - PAD_B;
-
-/** Whether a keyboard event originated inside a text-entry or form control where number/delete keys belong to typing. */
-export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(target.isContentEditable);
-}
 
 function xOf(at: number, duration: number): number {
   const frac = duration > 0 ? Math.max(0, Math.min(1, at / duration)) : 0;
@@ -110,15 +104,28 @@ export function MomentRatingTrack({
   const segments = React.useMemo(() => buildRatingSegments(ratings, cuts), [ratings, cuts]);
   const current = React.useMemo(() => ratingAt(time, ratings, cuts), [time, ratings, cuts]);
 
+  const runAdd = React.useCallback(
+    (at: number, rating: number) => {
+      const result = onAdd(at, rating);
+      if (result && typeof (result as PromiseLike<unknown>).then === "function") {
+        void Promise.resolve(result).catch(() => undefined);
+      }
+    },
+    [onAdd],
+  );
+
   const runUpdate = React.useCallback(
     (id: number, rating: number) => {
       const result = onUpdate(id, rating);
       if (result && typeof (result as PromiseLike<unknown>).then === "function") {
-        void (result as PromiseLike<void | { id: number } | undefined>).then((updated) => {
-          if (updated && typeof updated === "object" && "id" in updated) {
-            setSelectedId(updated.id);
-          }
-        });
+        void Promise.resolve(result).then(
+          (updated) => {
+            if (updated && typeof updated === "object" && "id" in updated) {
+              setSelectedId(updated.id);
+            }
+          },
+          () => undefined,
+        );
       } else if (result && typeof result === "object" && "id" in result) {
         setSelectedId(result.id);
       }
@@ -130,9 +137,12 @@ export function MomentRatingTrack({
     (id: number) => {
       const result = onDelete(id);
       if (result && typeof (result as PromiseLike<unknown>).then === "function") {
-        void (result as PromiseLike<unknown>).then(() => {
-          setSelectedId((prev) => (prev === id ? null : prev));
-        });
+        void Promise.resolve(result).then(
+          () => {
+            setSelectedId((prev) => (prev === id ? null : prev));
+          },
+          () => undefined,
+        );
       } else {
         setSelectedId(null);
       }
@@ -142,27 +152,38 @@ export function MomentRatingTrack({
 
   const recordOrUpdate = React.useCallback(
     (score: number) => {
-      if (busy) return;
       if (selected) {
         runUpdate(selected.id, score);
       } else {
         const at = getPlayheadTime ? getPlayheadTime() : time;
-        void onAdd(at, score);
+        runAdd(at, score);
       }
     },
-    [busy, selected, runUpdate, getPlayheadTime, time, onAdd],
+    [selected, runUpdate, getPlayheadTime, time, runAdd],
   );
 
   React.useEffect(() => {
     if (!shortcuts) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.repeat ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        isTypingTarget(e.target)
+      ) {
+        return;
+      }
       if (e.key >= "1" && e.key <= "5") {
+        if (busy) return;
         e.preventDefault();
         recordOrUpdate(Number(e.key));
       } else if (selected && (e.key === "Delete" || e.key === "Backspace")) {
+        if (busy) return;
         e.preventDefault();
-        if (!busy) runDelete(selected.id);
+        runDelete(selected.id);
       } else if (selected && e.key === "Escape") {
         setSelectedId(null);
       }

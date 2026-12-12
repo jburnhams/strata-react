@@ -30,7 +30,9 @@ export function cutsOf(
   const raw: CutRange[] = [];
   for (const scene of scenes) {
     for (const c of scene.cuts) {
-      if (c.end > c.start) raw.push({ start: c.start, end: c.end });
+      const start = Math.max(0, c.start);
+      const end = dur > 0 ? Math.min(c.end, dur) : c.end;
+      if (end > start) raw.push({ start, end });
     }
   }
   raw.sort((a, b) => a.start - b.start);

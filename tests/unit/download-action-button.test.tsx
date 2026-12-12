@@ -6,8 +6,16 @@ import { renderWithStrata } from "../../src/testing";
 import { server } from "../utils/server";
 
 describe("download-action-button helpers", () => {
-  it("parses filename from Content-Disposition or falls back", () => {
+  it("parses RFC 5987 filename*=, quoted filename, and unquoted filename or falls back", () => {
+    expect(filenameFromDisposition("attachment; filename*=UTF-8''caf%C3%A9%20still.png", "still.png")).toBe(
+      "café still.png",
+    );
+    expect(
+      filenameFromDisposition(`attachment; filename*=UTF-8''%E0%A4%A; filename="fallback-quoted.png"`, "still.png"),
+    ).toBe("fallback-quoted.png");
+    expect(filenameFromDisposition("attachment; filename*=UTF-8''%E0%A4%A", "still.png")).toBe("still.png");
     expect(filenameFromDisposition('attachment; filename="clip-001.png"', "still.png")).toBe("clip-001.png");
+    expect(filenameFromDisposition("attachment; filename=clip-002.png; size=123", "still.png")).toBe("clip-002.png");
     expect(filenameFromDisposition('attachment; filename=""', "still.png")).toBe("still.png");
     expect(filenameFromDisposition("inline", "still.png")).toBe("still.png");
     expect(filenameFromDisposition(null, "still.png")).toBe("still.png");
@@ -99,45 +107,62 @@ describe("DownloadActionButton", () => {
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:file-1");
   });
 
-  it("surfaces JSON detail errors from failed responses", async () => {
+  it("surfaces JSON detail, FastAPI 422 array detail, message, and plain-text errors via readErrorBody", async () => {
     server.use(
       http.get("http://localhost:3000/api/fail-json", () =>
         HttpResponse.json({ detail: "Frame timestamp out of range." }, { status: 400 }),
       ),
-    );
-
-    renderWithStrata(<DownloadActionButton getUrl={() => "http://localhost:3000/api/fail-json"} />);
-
-    const btn = screen.getByRole("button");
-    fireEvent.click(btn);
-
-    await waitFor(() => {
-      expect(btn).toHaveAttribute("data-phase", "error");
-    });
-    expect(screen.getByRole("status")).toHaveTextContent("Frame timestamp out of range. Try again");
-  });
-
-  it("falls back to status message on non-JSON or detail-less error bodies", async () => {
-    server.use(
-      http.get("http://localhost:3000/api/fail-text", () => new HttpResponse("Internal Server Error", { status: 500 })),
+      http.get("http://localhost:3000/api/fail-422", () =>
+        HttpResponse.json({ detail: [{ loc: ["query", "at"], msg: "must be >= 0" }] }, { status: 422 }),
+      ),
+      http.get("http://localhost:3000/api/fail-message", () =>
+        HttpResponse.json({ message: "Clip not rendered yet." }, { status: 409 }),
+      ),
+      http.get("http://localhost:3000/api/fail-text", () => new HttpResponse("Disk full", { status: 507 })),
+      http.get(
+        "http://localhost:3000/api/fail-html",
+        () => new HttpResponse("<html><body>502</body></html>", { status: 502 }),
+      ),
       http.get("http://localhost:3000/api/fail-empty-json", () => HttpResponse.json({}, { status: 503 })),
     );
 
     const { rerender } = renderWithStrata(
-      <DownloadActionButton getUrl={() => "http://localhost:3000/api/fail-text"} />,
+      <DownloadActionButton getUrl={() => "http://localhost:3000/api/fail-json"} />,
     );
 
     const btn = screen.getByRole("button");
     fireEvent.click(btn);
-
     await waitFor(() => {
       expect(btn).toHaveAttribute("data-phase", "error");
+      expect(screen.getByRole("status")).toHaveTextContent("Frame timestamp out of range. Try again");
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Download failed (500) Try again");
+
+    rerender(<DownloadActionButton getUrl={() => "http://localhost:3000/api/fail-422"} />);
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("must be >= 0 Try again");
+    });
+
+    rerender(<DownloadActionButton getUrl={() => "http://localhost:3000/api/fail-message"} />);
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Clip not rendered yet. Try again");
+    });
+
+    rerender(<DownloadActionButton getUrl={() => "http://localhost:3000/api/fail-text"} />);
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Disk full Try again");
+    });
+
+    rerender(<DownloadActionButton getUrl={() => "http://localhost:3000/api/fail-html"} />);
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Download failed (502) Try again");
+    });
 
     rerender(<DownloadActionButton getUrl={() => "http://localhost:3000/api/fail-empty-json"} />);
     fireEvent.click(btn);
-
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("Download failed (503) Try again");
     });

@@ -1304,7 +1304,7 @@ export {
 } from "./components/pipeline-diagram";
 
 /** 1–5 moment rating buttons (with keyboard shortcuts) and cut-aware rating line graph over a media timeline. */
-export { MomentRatingTrack, isEditableTarget, type MomentRatingTrackProps } from "./components/moment-rating-track";
+export { MomentRatingTrack, type MomentRatingTrackProps } from "./components/moment-rating-track";
 export {
   cutsOf,
   buildRatingSegments,

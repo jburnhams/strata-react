@@ -1,10 +1,23 @@
+import { readErrorBody } from "../lib/errors";
 import { AsyncButton, useAsyncAction, type AsyncLabels } from "./async-button";
 import type { ButtonProps } from "./button";
 
-/** Parse the `filename="..."` parameter from a Content-Disposition header, if present. */
+/** Parse the filename from a Content-Disposition header (RFC 5987 `filename*=`, quoted `filename="..."`, or unquoted `filename=...`). */
 export function filenameFromDisposition(header: string | null, fallback: string): string {
-  const match = header?.match(/filename="([^"]+)"/);
-  return match?.[1] || fallback;
+  if (!header) return fallback;
+  const star = header.match(/filename\*\s*=\s*[^']*'(?:[^']*)'([^;]+)/i);
+  if (star?.[1]) {
+    try {
+      const decoded = decodeURIComponent(star[1].trim());
+      if (decoded) return decoded;
+    } catch {
+      // Malformed percent-encoding; fall through to standard filename parameter or fallback
+    }
+  }
+  const quoted = header.match(/filename\s*=\s*"([^"]+)"/i);
+  if (quoted?.[1]) return quoted[1];
+  const unquoted = header.match(/filename\s*=\s*([^;\s"]+)/i);
+  return unquoted?.[1] || fallback;
 }
 
 /** Read the live playback time from a player ref, falling back to `fallback` when unmounted. */
@@ -45,12 +58,16 @@ export function DownloadActionButton({
     const res = await fetch(getUrl());
     if (!res.ok) {
       let detail = `Download failed (${res.status})`;
+      const text = await res.text();
+      let body: unknown = text;
       try {
-        const body = (await res.json()) as { detail?: string };
-        if (body.detail) detail = body.detail;
+        body = JSON.parse(text);
       } catch {
-        // Non-JSON error body
+        // Non-JSON error body; pass raw text to readErrorBody
       }
+      const parsed = readErrorBody(body);
+      const message = parsed.reason ?? (parsed.fields ? Object.values(parsed.fields)[0] : undefined);
+      if (message) detail = message;
       throw new Error(detail);
     }
     const blob = await res.blob();
