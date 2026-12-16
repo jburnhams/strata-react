@@ -3,7 +3,7 @@
 ## 2026-12-16
 
 **`EventLog` plays audio attached to an event (`claude/project-thread-ndfzy7`, issue #565).** strata-agent's transcript showed an event's `images` but not what the agent heard (a speech model's clips, MCP audio blocks), and kept a hand-written `<audio controls>` in `detail`. An entry now takes `audio: { src, label }[]`. No dependency added.
-- **`src/components/event-log.tsx`:** `EventLogAudio`, `audio` on `EventLogEntry`; each clip is a `MediaPlayer kind="audio" controls="native"` under its label rather than a bare `<audio>`, so a failed load is shown and retried and several clips share the media keys. Opening comment updated.
+- **`src/components/event-log.tsx`:** `EventLogAudio`, `audio` on `EventLogEntry`; each clip is a `MediaPlayer kind="audio" controls="native"` under its label rather than a bare `<audio>`, so a failed load is shown and retried (the shared media keys are off under native controls). Opening comment updated.
 - **`src/index.ts`:** exports `EventLogAudio`.
 - **`stories/event-log.stories.tsx`:** `WithAudio` story, tagged `no-visual` because the native audio bar is system-font text. **`tests/unit/event-log.test.tsx`:** a test that each clip gets a named player with its `src`.
 

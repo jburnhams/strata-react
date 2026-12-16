@@ -19,8 +19,8 @@ import { Thumbnail, type AspectRatio } from "./thumbnail";
 //   link to the full-size image in a new tab).
 // - `audio` (what the agent heard: a speech model's clips, MCP audio blocks) plays in place through
 //   `MediaPlayer` with `controls="native"` (the browser's own bar, as the media rule says for a file): a
-//   named player per clip, a failed load shown and retried, and the last-played-owns-the-keys rule
-//   when a run has many clips (strata-react issue #565).
+//   named player per clip and a failed load shown and retried (the shared media keys are off under
+//   native controls, so the browser's bar is the only control; strata-react issue #565).
 // - When `collapsible` is true, each entry's `payload` and `detail` live inside `Disclosure` (mounted
 //   only while open), optionally coordinated by `useExpanded`.
 

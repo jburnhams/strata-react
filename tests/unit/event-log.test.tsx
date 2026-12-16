@@ -80,22 +80,6 @@ describe("EventLog", () => {
     render(<EventLog entries={[]} empty={<p>No events recorded.</p>} />);
     expect(screen.getByText("No events recorded.")).toBeInTheDocument();
   });
-});
-
-describe("format.currency", () => {
-  it("formats USD and GBP with narrow symbols and optional fixed decimals", () => {
-    expect(format.currency(0.0042, { decimals: 4 })).toBe("$0.0042");
-    expect(format.currency(12.5, { currency: "GBP" })).toBe("£12.50");
-    const us = createFormat("en-US");
-    expect(us.currency(1234.5)).toBe("$1,234.50");
-  });
-
-  it("prints the missing placeholder for null, undefined, or non-finite values", () => {
-    expect(format.currency(null)).toBe("–");
-    expect(format.currency(undefined)).toBe("–");
-    expect(format.currency(Number.NaN)).toBe("–");
-    expect(format.currency(Number.POSITIVE_INFINITY)).toBe("–");
-  });
 
   it("plays audio attached to an event with a named player per clip", () => {
     render(
@@ -114,5 +98,21 @@ describe("format.currency", () => {
     );
     expect(screen.getByLabelText("Heard: knock, audio")).toHaveAttribute("src", "/clips/a.wav");
     expect(screen.getByLabelText("Heard: voice, audio")).toHaveAttribute("src", "/clips/b.wav");
+  });
+});
+
+describe("format.currency", () => {
+  it("formats USD and GBP with narrow symbols and optional fixed decimals", () => {
+    expect(format.currency(0.0042, { decimals: 4 })).toBe("$0.0042");
+    expect(format.currency(12.5, { currency: "GBP" })).toBe("£12.50");
+    const us = createFormat("en-US");
+    expect(us.currency(1234.5)).toBe("$1,234.50");
+  });
+
+  it("prints the missing placeholder for null, undefined, or non-finite values", () => {
+    expect(format.currency(null)).toBe("–");
+    expect(format.currency(undefined)).toBe("–");
+    expect(format.currency(Number.NaN)).toBe("–");
+    expect(format.currency(Number.POSITIVE_INFINITY)).toBe("–");
   });
 });
