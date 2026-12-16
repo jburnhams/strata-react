@@ -2,6 +2,7 @@ import * as React from "react";
 import { format as defaultFormat, type DateInput, type Format } from "../lib/format";
 import { cn } from "../lib/utils";
 import { Disclosure, type Expanded } from "./disclosure";
+import { MediaPlayer } from "./media-player";
 import { Status, type Tone } from "./status";
 import { Thumbnail, type AspectRatio } from "./thumbnail";
 
@@ -16,6 +17,10 @@ import { Thumbnail, type AspectRatio } from "./thumbnail";
 // - `status` is always a word with a `Tone` via `Status`, never colour alone.
 // - `images` render through `Thumbnail` (lazy, shaped box before load, explicit missing copy, optional
 //   link to the full-size image in a new tab).
+// - `audio` (what the agent heard: a speech model's clips, MCP audio blocks) plays in place through
+//   `MediaPlayer` with `controls="native"` (the browser's own bar, as the media rule says for a file): a
+//   named player per clip, a failed load shown and retried, and the last-played-owns-the-keys rule
+//   when a run has many clips (strata-react issue #565).
 // - When `collapsible` is true, each entry's `payload` and `detail` live inside `Disclosure` (mounted
 //   only while open), optionally coordinated by `useExpanded`.
 
@@ -29,6 +34,13 @@ export type EventLogImage = {
   missing?: string;
   /** Thumbnail aspect ratio. Default `"4/3"`. */
   aspect?: AspectRatio;
+};
+
+/** One audio clip attached to an event row (e.g. what the agent heard). */
+export type EventLogAudio = {
+  src: string;
+  /** Names the player, so a row with several clips says which is which. */
+  label: string;
 };
 
 /** One row in an `EventLog`. */
@@ -51,6 +63,8 @@ export type EventLogEntry = {
   payload?: unknown;
   /** Optional images attached to the event. */
   images?: readonly EventLogImage[];
+  /** Optional audio clips attached to the event, played in place. */
+  audio?: readonly EventLogAudio[];
   /** Optional custom detail content rendered below the payload. */
   detail?: React.ReactNode;
 };
@@ -122,6 +136,19 @@ function EventImages({ images }: { images: readonly EventLogImage[] }) {
   );
 }
 
+function EventAudio({ audio }: { audio: readonly EventLogAudio[] }) {
+  return (
+    <div className="grid min-w-0 gap-2">
+      {audio.map((clip) => (
+        <div key={`${clip.src}-${clip.label}`} className="grid min-w-0 gap-1">
+          <span className="text-muted-foreground type-label">{clip.label}</span>
+          <MediaPlayer kind="audio" controls="native" label={clip.label} src={clip.src} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Ordered, structured event ledger for run histories, agent traces, and audit logs. */
 export function EventLog({
   entries,
@@ -178,6 +205,7 @@ export function EventLog({
               </>
             )}
             {entry.images && entry.images.length > 0 && <EventImages images={entry.images} />}
+            {entry.audio && entry.audio.length > 0 && <EventAudio audio={entry.audio} />}
           </li>
         );
       })}

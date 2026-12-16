@@ -51,6 +51,32 @@ export const Default: Story = {
   },
 };
 
+// no-visual: the browser's own audio bar is drawn in a system font, which strata-visual rejects.
+export const WithAudio: Story = {
+  tags: ["no-visual"],
+  args: {
+    label: "Run events",
+    format: fmt,
+    entries: [
+      {
+        id: 1,
+        seq: 1,
+        kind: "tool_result",
+        at: "2026-11-29T10:00:04Z",
+        status: "ok",
+        tone: "success",
+        summary: "transcribe@1",
+        audio: [
+          {
+            src: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=",
+            label: "Heard: door knock",
+          },
+        ],
+      },
+    ],
+  },
+};
+
 export const Collapsible: Story = {
   args: {
     label: "Run events",

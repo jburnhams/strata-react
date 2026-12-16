@@ -96,4 +96,23 @@ describe("format.currency", () => {
     expect(format.currency(Number.NaN)).toBe("–");
     expect(format.currency(Number.POSITIVE_INFINITY)).toBe("–");
   });
+
+  it("plays audio attached to an event with a named player per clip", () => {
+    render(
+      <EventLog
+        entries={[
+          {
+            id: 1,
+            kind: "tool_result",
+            audio: [
+              { src: "/clips/a.wav", label: "Heard: knock" },
+              { src: "/clips/b.wav", label: "Heard: voice" },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByLabelText("Heard: knock, audio")).toHaveAttribute("src", "/clips/a.wav");
+    expect(screen.getByLabelText("Heard: voice, audio")).toHaveAttribute("src", "/clips/b.wav");
+  });
 });
