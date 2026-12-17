@@ -120,4 +120,39 @@ describe("MediaPlayer next", () => {
     act(() => media.end(videoOf(container)));
     expect(screen.queryByRole("group", { name: "Up next" })).toBeNull();
   });
+
+  it("is drawn only when the last source ends, not for an earlier one that moved on", () => {
+    const sources = [
+      { src: "/1.mp4", title: "One", duration: 10 },
+      { src: "/2.mp4", title: "Two", duration: 10 },
+    ];
+    const { container } = render(
+      <MediaPlayer
+        label="Tour"
+        kind="video"
+        sources={sources}
+        controls="strata"
+        next={{ choices, onChoose: () => {} }}
+      />,
+    );
+    act(() => media.loaded(videoOf(container), 10));
+    act(() => media.end(videoOf(container)));
+    expect(screen.queryByRole("group", { name: "Up next" })).toBeNull();
+    act(() => media.loaded(videoOf(container), 10));
+    act(() => media.end(videoOf(container)));
+    expect(screen.getByRole("group", { name: "Up next" })).toBeInTheDocument();
+  });
+
+  it("keeps the title of a single choice in a very small player", () => {
+    unshim();
+    unshim = installLayoutShims({ width: 320, height: 180 });
+    const { container } = render(
+      <MediaPlayer label="Tour" kind="video" src="/a.mp4" controls="strata" next={{ choices, onChoose: () => {} }} />,
+    );
+    act(() => media.loaded(videoOf(container), 60));
+    act(() => media.end(videoOf(container)));
+    const tiles = screen.getByRole("group", { name: "Up next" }).querySelectorAll("li");
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0].querySelector("button")).toHaveClass("flex");
+  });
 });

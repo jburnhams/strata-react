@@ -1015,6 +1015,7 @@ export function MediaPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.src]);
 
+  const [endedIndex, setEndedIndex] = React.useState<number | null>(null);
   const growingRef = React.useRef(growing !== undefined);
   growingRef.current = growing !== undefined;
   const onEnd = React.useCallback(() => {
@@ -1024,7 +1025,12 @@ export function MediaPlayer({
     if (k.autoAdvance && k.index < k.last) {
       resume.current = true;
       k.go(k.index + 1);
-    } else k.onEnded?.();
+    } else {
+      // The source that ended is the one the grid of what to play next belongs to; `media.ended` alone is still true for a render after a
+      // sequence moves on to its next source.
+      setEndedIndex(k.index);
+      k.onEnded?.();
+    }
   }, []);
   useElementListeners(ref, (el) => {
     el.addEventListener("ended", onEnd);
@@ -1375,7 +1381,8 @@ export function MediaPlayer({
         ? list.map((s, i) => ({ time: offsets[i], label: s.title })).slice(1)
         : (!bound && marks) || [];
   // The grid of what to play next, once the last source has ended (and until the person plays again).
-  const showNext = !!next && next.choices.length > 0 && !growing && media.ended && index >= list.length - 1;
+  const showNext =
+    !!next && next.choices.length > 0 && !growing && media.ended && endedIndex === index && index >= list.length - 1;
   // The picture sits in a box of its own shape (the app's `aspect`, else the video's, else 16:9 until it says), so the page does not jump
   // when the metadata arrives and an overlay has a place to be. The controls are outside the box.
   const element =

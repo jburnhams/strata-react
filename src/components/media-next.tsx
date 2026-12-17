@@ -86,6 +86,8 @@ export function MediaNextGrid({ next, onAgain }: { next: MediaNext; onAgain: () 
   // Before the first measure nothing is drawn but the frame, so a wrong count never flashes.
   const measured = size.width > 0;
   const shown = measured ? next.choices.slice(0, nextCount(size.width, size.height)) : [];
+  // A picture too small for a whole tile under the heading shows its one choice as a row (picture beside words), so the title is never cut off.
+  const compact = shown.length === 1;
   const first = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
     if (measured) first.current?.focus({ preventScroll: true });
@@ -101,7 +103,7 @@ export function MediaNextGrid({ next, onAgain }: { next: MediaNext; onAgain: () 
         <h3 className="type-heading">{next.title ?? "Up next"}</h3>
         <AriaButton
           onPress={onAgain}
-          className="press transition-state inline-flex items-center gap-1.5 rounded-control px-2 py-1 type-label text-muted-foreground hover:text-foreground"
+          className="press transition-state inline-flex min-h-(--control-h) items-center gap-1.5 rounded-control px-2 type-label text-muted-foreground hover:text-foreground"
         >
           <RotateCcw aria-hidden className="size-4" />
           {next.againLabel ?? "Watch again"}
@@ -117,17 +119,25 @@ export function MediaNextGrid({ next, onAgain }: { next: MediaNext; onAgain: () 
               ref={i === 0 ? first : undefined}
               onPress={() => next.onChoose(c)}
               className={cn(
-                "press transition-state grid w-full gap-1.5 rounded-control text-left outline-offset-2",
+                "press transition-state w-full rounded-control text-left outline-offset-2",
+                compact ? "flex items-center gap-3" : "grid gap-1.5",
                 "hover:bg-muted",
               )}
             >
-              <span className="relative block aspect-video w-full overflow-hidden rounded-control bg-muted">
+              <span
+                className={cn(
+                  "relative block aspect-video overflow-hidden rounded-control bg-muted",
+                  compact ? "w-2/5 shrink-0" : "w-full",
+                )}
+              >
                 {c.image && (
                   <img src={c.image} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
                 )}
               </span>
-              <span className="type-body-sm line-clamp-2 font-medium">{c.title}</span>
-              {c.subtitle && <span className="type-caption line-clamp-1 text-muted-foreground">{c.subtitle}</span>}
+              <span className="grid min-w-0 gap-1">
+                <span className="type-body-sm line-clamp-2 font-medium">{c.title}</span>
+                {c.subtitle && <span className="type-caption line-clamp-1 text-muted-foreground">{c.subtitle}</span>}
+              </span>
             </AriaButton>
           </li>
         ))}
