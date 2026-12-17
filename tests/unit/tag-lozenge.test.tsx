@@ -7,15 +7,10 @@ import { renderWithStrata } from "../../src/testing";
 
 describe("TagLozenge", () => {
   it("draws the value in the colour of its slot, as plain text without a route", () => {
-    const { container } = renderWithStrata(
-      <TagLozenge name="Christmas" slot={2} />,
-    );
+    const { container } = renderWithStrata(<TagLozenge name="Christmas" slot={2} />);
     expect(screen.getByText("Christmas")).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
-    expect(container.firstElementChild).toHaveClass(
-      "bg-tag-2-subtle",
-      "text-tag-2",
-    );
+    expect(container.firstElementChild).toHaveClass("bg-tag-2-subtle", "text-tag-2");
   });
 
   it("says the type before the value to assistive technology when it is not a link", () => {
@@ -24,14 +19,7 @@ describe("TagLozenge", () => {
   });
 
   it("is a link to the tag's page named by its type and value", () => {
-    renderWithStrata(
-      <TagLozenge
-        name="Christmas"
-        slot={1}
-        type="Occasion"
-        to="/tags/occasion/christmas"
-      />,
-    );
+    renderWithStrata(<TagLozenge name="Christmas" slot={1} type="Occasion" to="/tags/occasion/christmas" />);
     const link = screen.getByRole("link", { name: "Occasion: Christmas" });
     expect(link).toHaveAttribute("href", "/tags/occasion/christmas");
   });
@@ -41,8 +29,6 @@ describe("TagLozenge", () => {
     expect(tagColour(Number.NaN)).toBe(tagColour(0));
     expect(tagColour(Number.POSITIVE_INFINITY)).toBe(tagColour(0));
     expect(tagColour(-1)).toBe(tagColour(TAG_SLOTS - 1));
-    expect(
-      new Set(Array.from({ length: TAG_SLOTS }, (_, i) => tagColour(i))).size,
-    ).toBe(TAG_SLOTS);
+    expect(new Set(Array.from({ length: TAG_SLOTS }, (_, i) => tagColour(i))).size).toBe(TAG_SLOTS);
   });
 });

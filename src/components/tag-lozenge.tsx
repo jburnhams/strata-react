@@ -25,9 +25,7 @@ const slots = [
 
 /** The classes for a type's colour slot; a slot out of range wraps and one that is not a number is the first, so a type never has no colour. */
 export function tagColour(slot: number): string {
-  const i = Number.isFinite(slot)
-    ? ((Math.trunc(slot) % TAG_SLOTS) + TAG_SLOTS) % TAG_SLOTS
-    : 0; // a missing or miscounted slot is the first colour, never none
+  const i = Number.isFinite(slot) ? ((Math.trunc(slot) % TAG_SLOTS) + TAG_SLOTS) % TAG_SLOTS : 0; // a missing or miscounted slot is the first colour, never none
   return slots[i];
 }
 
