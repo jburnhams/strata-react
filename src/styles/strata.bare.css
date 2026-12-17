@@ -62,6 +62,24 @@
   --color-info: var(--info);
   --color-info-subtle: var(--info-subtle);
   --color-surface-sunken: var(--surface-sunken);
+
+  /* Tag colours (TagLozenge): eight slots a tag type takes, a pale tint and an ink of one hue each. Set in the theme. */
+  --color-tag-0: var(--tag-0);
+  --color-tag-0-subtle: var(--tag-0-subtle);
+  --color-tag-1: var(--tag-1);
+  --color-tag-1-subtle: var(--tag-1-subtle);
+  --color-tag-2: var(--tag-2);
+  --color-tag-2-subtle: var(--tag-2-subtle);
+  --color-tag-3: var(--tag-3);
+  --color-tag-3-subtle: var(--tag-3-subtle);
+  --color-tag-4: var(--tag-4);
+  --color-tag-4-subtle: var(--tag-4-subtle);
+  --color-tag-5: var(--tag-5);
+  --color-tag-5-subtle: var(--tag-5-subtle);
+  --color-tag-6: var(--tag-6);
+  --color-tag-6-subtle: var(--tag-6-subtle);
+  --color-tag-7: var(--tag-7);
+  --color-tag-7-subtle: var(--tag-7-subtle);
 }
 
 /* Coin metals (Money): a fact of the subject, like the status roles named here and set in the theme. A learner tells
