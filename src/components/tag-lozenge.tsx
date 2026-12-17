@@ -23,9 +23,12 @@ const slots = [
   "bg-tag-7-subtle text-tag-7",
 ];
 
-/** The classes for a type's colour slot; a slot out of range wraps, so a new type never has no colour. */
+/** The classes for a type's colour slot; a slot out of range wraps and one that is not a number is the first, so a type never has no colour. */
 export function tagColour(slot: number): string {
-  return slots[((Math.trunc(slot) % TAG_SLOTS) + TAG_SLOTS) % TAG_SLOTS];
+  const i = Number.isFinite(slot)
+    ? ((Math.trunc(slot) % TAG_SLOTS) + TAG_SLOTS) % TAG_SLOTS
+    : 0; // a missing or miscounted slot is the first colour, never none
+  return slots[i];
 }
 
 /** A tag's value as a coloured lozenge, coloured by its type's `slot`; with `to` it links to the tag's page, and `type` names it for assistive technology ("Occasion: Christmas"). */
@@ -60,7 +63,7 @@ export function TagLozenge({
     </Link>
   ) : (
     <span className={look}>
-      {type && <span className="sr-only">{type}, </span>}
+      {type && <span className="sr-only">{type}: </span>}
       {words}
     </span>
   );
