@@ -93,6 +93,7 @@ export {
   type ChoiceGroupProps,
 } from "./components/field";
 export { Status, type Tone } from "./components/status";
+export { TAG_SLOTS, TagLozenge, tagColour } from "./components/tag-lozenge";
 export { Metric, MetricStrip, type MetricProps } from "./components/metric";
 export { Meter, crossedThreshold, type MeterProps, type MeterThreshold } from "./components/meter";
 export {

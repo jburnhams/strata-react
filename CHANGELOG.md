@@ -8,6 +8,8 @@
 - **Review round:** "Watch again" takes the control height; a picture too small for a whole tile shows its one choice as a row, so the title is never cut off; the grid belongs to the source that ended (`endedIndex`), so a sequence that moves on to its last source does not show it early.
 - **Tests and story:** `tests/unit/media-next.test.tsx` (count grows with size, appears at the end only, choice reported, Watch again, no choices or audio, last source of a sequence); story `UpNextAtTheEnd` (`no-visual`, as it needs the video's end).
 
+**`TagLozenge`: a tag as a coloured lozenge (`claude/tag-lozenge`, from Tubes' tags).** A tag has a curated type and a free-form value (strata-python's new `tags`); the colour belongs to the type, so a person learns it once. `TagLozenge name slot type? to?` draws the value on a pale tint with dark ink from the type's colour slot (0 to 7, `TAG_SLOTS`; `tagColour` gives the classes), a router link to the tag's page with `to`, named "type: value" for assistive technology. Eight new roles, `--color-tag-0` to `--color-tag-7` and `-subtle`, are in the contract (`strata.bare.css`, an app without the theme sets `--tag-N` and `--tag-N-subtle`) and have light and dark values in the theme. The values of a type are drawn with the existing `TileGrid`. No dependency added.
+
 ## 2026-12-16
 
 **`EventLog` plays audio attached to an event (`claude/project-thread-ndfzy7`, issue #565).** strata-agent's transcript showed an event's `images` but not what the agent heard (a speech model's clips, MCP audio blocks), and kept a hand-written `<audio controls>` in `detail`. An entry now takes `audio: { src, label }[]`. No dependency added.

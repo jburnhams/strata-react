@@ -227,6 +227,24 @@
   --info-subtle: oklch(95.5% 0.023 246);
   --info: oklch(46.5% 0.11 244.6);
 
+  /* Tag colours: eight hues spaced round the wheel (a tag names a thing; the status tones state a condition), pale tint with dark ink. */
+  --tag-0-subtle: oklch(95.5% 0.03 25);
+  --tag-0: oklch(46% 0.11 25);
+  --tag-1-subtle: oklch(95.5% 0.03 60);
+  --tag-1: oklch(46% 0.11 60);
+  --tag-2-subtle: oklch(95.5% 0.03 100);
+  --tag-2: oklch(46% 0.11 100);
+  --tag-3-subtle: oklch(95.5% 0.03 150);
+  --tag-3: oklch(46% 0.11 150);
+  --tag-4-subtle: oklch(95.5% 0.03 195);
+  --tag-4: oklch(46% 0.11 195);
+  --tag-5-subtle: oklch(95.5% 0.03 245);
+  --tag-5: oklch(46% 0.11 245);
+  --tag-6-subtle: oklch(95.5% 0.03 295);
+  --tag-6: oklch(46% 0.11 295);
+  --tag-7-subtle: oklch(95.5% 0.03 340);
+  --tag-7: oklch(46% 0.11 340);
+
   /* Coin metals (Money): copper, silver and gold as they look in the hand, the value in a dark ink on each. */
   --coin-copper: oklch(70% 0.1 50);
   --coin-silver: oklch(87% 0.008 250);
@@ -258,6 +276,22 @@
   --danger: oklch(71.7% 0.089 27.3);
   --info-subtle: oklch(26% 0.045 244.4);
   --info: oklch(70.8% 0.09 245.3);
+  --tag-0-subtle: oklch(26% 0.05 25);
+  --tag-0: oklch(76% 0.1 25);
+  --tag-1-subtle: oklch(26% 0.05 60);
+  --tag-1: oklch(76% 0.1 60);
+  --tag-2-subtle: oklch(26% 0.05 100);
+  --tag-2: oklch(76% 0.1 100);
+  --tag-3-subtle: oklch(26% 0.05 150);
+  --tag-3: oklch(76% 0.1 150);
+  --tag-4-subtle: oklch(26% 0.05 195);
+  --tag-4: oklch(76% 0.1 195);
+  --tag-5-subtle: oklch(26% 0.05 245);
+  --tag-5: oklch(76% 0.1 245);
+  --tag-6-subtle: oklch(26% 0.05 295);
+  --tag-6: oklch(76% 0.1 295);
+  --tag-7-subtle: oklch(26% 0.05 340);
+  --tag-7: oklch(76% 0.1 340);
   /* Coins dimmed a step on the dark ground, still light enough for their dark ink. */
   --coin-copper: oklch(64% 0.09 50);
   --coin-silver: oklch(78% 0.008 250);
