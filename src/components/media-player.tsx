@@ -20,6 +20,7 @@ import { Alert } from "./alert";
 import { PlayerWarningToast, type PlayerWarningEvent } from "./player-warning";
 import { Button, IconButton } from "./button";
 import { overlaySurface } from "../lib/overlay";
+import { MediaNextGrid, type MediaNext } from "./media-next";
 import { FullscreenFrame, canFullscreen } from "./fullscreen-frame";
 import { useHotkeys, type Shortcut } from "./hotkeys";
 import { RateChoice, SeekBar, SpanStrip, TimeReadout, VolumeControl } from "./media";
@@ -827,6 +828,8 @@ export type MediaPlayerProps = {
   mediaRef?: React.Ref<MediaElementState>;
   /** What is playing, across the top of a video: shown while it is paused, and for a few seconds after the pointer moves on it, a key is pressed or playing starts; hidden with the controls (strata-react issue #329). Video only. */
   heading?: MediaHeading;
+  /** What to offer when the last source ends: a grid of the videos to play next, drawn over the picture, as many as fit its size (one or two in a small window, a page of them in full screen). Press one and `onChoose` is told; "Watch again" plays this one again. Video only, and never for a growing stream. */
+  next?: MediaNext;
   /** Drawn over the picture only (never the controls) in a box that fills it; the app's classes choose the corner (`absolute bottom-3 right-3`). Anything interactive in it is clickable and focusable. A video's box keeps its shape before the metadata loads, so the overlay has a stable place. */
   overlay?: (media: MediaElementState) => React.ReactNode;
   /** Content below the controls for playback-related messages and actions. Hides with the controls during idle fullscreen playback. */
@@ -914,6 +917,7 @@ export function MediaPlayer({
   mediaRef,
   heading,
   overlay,
+  next,
   status,
   warning,
   gain,
@@ -1011,6 +1015,7 @@ export function MediaPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.src]);
 
+  const [endedIndex, setEndedIndex] = React.useState<number | null>(null);
   const growingRef = React.useRef(growing !== undefined);
   growingRef.current = growing !== undefined;
   const onEnd = React.useCallback(() => {
@@ -1020,7 +1025,12 @@ export function MediaPlayer({
     if (k.autoAdvance && k.index < k.last) {
       resume.current = true;
       k.go(k.index + 1);
-    } else k.onEnded?.();
+    } else {
+      // The source that ended is the one the grid of what to play next belongs to; `media.ended` alone is still true for a render after a
+      // sequence moves on to its next source.
+      setEndedIndex(k.index);
+      k.onEnded?.();
+    }
   }, []);
   useElementListeners(ref, (el) => {
     el.addEventListener("ended", onEnd);
@@ -1370,6 +1380,9 @@ export function MediaPlayer({
       : offsets
         ? list.map((s, i) => ({ time: offsets[i], label: s.title })).slice(1)
         : (!bound && marks) || [];
+  // The grid of what to play next, once the last source has ended (and until the person plays again).
+  const showNext =
+    !!next && next.choices.length > 0 && !growing && media.ended && endedIndex === index && index >= list.length - 1;
   // The picture sits in a box of its own shape (the app's `aspect`, else the video's, else 16:9 until it says), so the page does not jump
   // when the metadata arrives and an overlay has a place to be. The controls are outside the box.
   const element =
@@ -1401,6 +1414,15 @@ export function MediaPlayer({
             shown={!idle}
             // Only on a picture at least 32rem wide: on a phone-sized one it would cover most of it and be cut off at the bottom.
             className={cn("absolute right-3 hidden @lg:grid", heading ? "top-16" : "top-3")}
+          />
+        )}
+        {showNext && next && (
+          <MediaNextGrid
+            next={next}
+            onAgain={() => {
+              media.seek(0);
+              void media.play();
+            }}
           />
         )}
         {(overlay || showActions) && (
