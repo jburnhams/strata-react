@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-17
+
+**`MediaPlayer next`: a grid of what to play next when a video ends (`claude/player-up-next`).** Jonathan, for Tubes: when a video finishes, a grid of choices takes the picture's place, and how many are shown grows with the player (a window shows a few, full screen a page). Every app that offers "up next" would write the same ended check, tile grid and sizing, so it is the player's. No dependency added.
+- **`src/components/media-next.tsx` (new):** `MediaNextGrid` (internal), `nextCount(width, height)` (whole tiles at least 9rem wide with a 16:9 picture and words, under a heading; 1 to 12), types `MediaNext` (`choices`, `onChoose`, `title`, `againLabel`) and `MediaNextChoice` (`id`, `title`, `subtitle`, `image`). The first tile takes focus when the grid appears; "Watch again" plays the video again and removes the grid. The app supplies and orders the choices and is told which was chosen; the player does not fetch or navigate.
+- **`src/components/media-player.tsx`:** `next` prop; drawn over a video (not audio, not a growing stream) once the last source has ended. **`src/index.ts`:** exports `nextCount`, `MediaNext`, `MediaNextChoice`.
+- **Tests and story:** `tests/unit/media-next.test.tsx` (count grows with size, appears at the end only, choice reported, Watch again, no choices or audio, last source of a sequence); story `UpNextAtTheEnd` (`no-visual`, as it needs the video's end).
+
 ## 2026-12-16
 
 **`EventLog` plays audio attached to an event (`claude/project-thread-ndfzy7`, issue #565).** strata-agent's transcript showed an event's `images` but not what the agent heard (a speech model's clips, MCP audio blocks), and kept a hand-written `<audio controls>` in `detail`. An entry now takes `audio: { src, label }[]`. No dependency added.

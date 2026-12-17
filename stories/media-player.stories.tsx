@@ -349,3 +349,34 @@ export const Heading: Story = {
     </div>
   ),
 };
+
+const upNext = Array.from({ length: 12 }, (_, i) => ({
+  id: `firing-${i}`,
+  title: [
+    "Loading the kiln",
+    "Reading the cones",
+    "Cooling down",
+    "Glazing a celadon bowl",
+    "Wedging clay",
+    "Throwing a tall jug",
+  ][i % 6],
+  subtitle: `Kiln room · ${3 + i} min`,
+}));
+
+/** The video has ended (it is a few seconds long and starts at its end): the grid of what to play next takes the picture's place, as many choices as fit. Resize the frame to see the count change. */
+export const UpNextAtTheEnd: Story = {
+  tags: ["no-visual"],
+  args: { label: "x" },
+  render: () => (
+    <div className="max-w-3xl">
+      <MediaPlayer
+        kind="video"
+        label="Firing the kiln"
+        src={clipSrc}
+        controls="strata"
+        start={9999}
+        next={{ choices: upNext, onChoose: () => {} }}
+      />
+    </div>
+  ),
+};

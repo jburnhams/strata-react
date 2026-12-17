@@ -1327,3 +1327,5 @@ export {
   currentTimeOf,
   type DownloadActionButtonProps,
 } from "./components/download-action-button";
+
+export { nextCount, type MediaNext, type MediaNextChoice } from "./components/media-next";
