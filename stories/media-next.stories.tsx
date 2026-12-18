@@ -38,8 +38,8 @@ type Story = StoryObj<typeof meta>;
 /** A very small player (320 by 180): one choice, as a row, with its title. */
 export const Tiny: Story = { render: () => <Stage width={320} height={180} /> };
 
-/** A phone-sized picture (358 by 201): the tiles that fit, two across. */
-export const Phone: Story = { tags: ["visual-phone"], render: () => <Stage width={358} height={201} /> };
+/** A phone-sized picture (380 by 214): two tiles across. */
+export const Phone: Story = { tags: ["visual-phone"], render: () => <Stage width={380} height={214} /> };
 
 /** A window-sized picture (640 by 360): two rows of three. */
 export const Window: Story = { render: () => <Stage width={640} height={360} /> };
@@ -47,5 +47,5 @@ export const Window: Story = { render: () => <Stage width={640} height={360} /> 
 /** A wide page's player (960 by 540): a grid of three rows that fills the picture. */
 export const Wide: Story = { tags: ["visual-wide"], render: () => <Stage width={960} height={540} /> };
 
-/** Full screen on a laptop (1440 by 810): a page of choices, capped at twenty-four (these fourteen all fit). */
+/** Full screen on a laptop (1440 by 810): a page of choices, capped at fifteen (these fourteen all fit). */
 export const FullScreen: Story = { tags: ["visual-wide"], render: () => <Stage width={1440} height={810} /> };

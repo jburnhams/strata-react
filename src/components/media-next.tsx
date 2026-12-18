@@ -44,23 +44,24 @@ export type MediaNext = {
 };
 
 const TILE_MIN = 160;
-const TILE_MIN_HEIGHT = 134;
+const TILE_MIN_HEIGHT = 128;
 const GAP = 12;
 const PAD = 16;
-const HEAD = 40;
+/** The heading's height (2.5rem) and the gap under it. */
+const HEAD = 52;
 /** Height of a tile's words under its picture. */
 const WORDS = 44;
 /** Most tiles the grid ever draws, whatever the size. */
-const MOST = 24;
+const MOST = 15;
 
-/** The most columns and rows whole tiles (at least 10rem wide and 134 px tall: a 16:9 picture's worth and two lines of words) fit in a box. */
+/** The most columns and rows whole tiles (at least 10rem wide and 128 px tall: a 16:9 picture's worth and two lines of words) fit in a box. */
 function room(width: number, height: number) {
   const cols = Math.max(1, Math.floor((width - 2 * PAD + GAP) / (TILE_MIN + GAP)));
   const rows = Math.max(1, Math.floor((height - 2 * PAD - HEAD + GAP) / (TILE_MIN_HEIGHT + GAP)));
   return { cols, rows };
 }
 
-/** How many choices fit a picture of this size, in pixels: never fewer than one or more than twenty-four. */
+/** How many choices fit a picture of this size, in pixels: never fewer than one or more than fifteen. */
 export function nextCount(width: number, height: number): number {
   const { cols, rows } = room(width, height);
   return Math.min(MOST, cols * rows);
@@ -70,7 +71,7 @@ export function nextCount(width: number, height: number): number {
  * The columns for `count` choices in a box: of the layouts that fit them in whole tiles, the one whose pictures come nearest 16:9 once the
  * tiles stretch to fill the box, so a few choices in a big box are a few big tiles and a page of them is not a wall of tall slivers.
  */
-function columnsFor(count: number, width: number, height: number): number {
+export function columnsFor(count: number, width: number, height: number): number {
   const { cols: widest } = room(width, height);
   let best = 1;
   let off = Infinity;
@@ -78,8 +79,8 @@ function columnsFor(count: number, width: number, height: number): number {
     const rows = Math.ceil(count / cols);
     const tileW = (width - 2 * PAD - (cols - 1) * GAP) / cols;
     const tileH = (height - 2 * PAD - HEAD - (rows - 1) * GAP) / rows;
-    if (tileH < TILE_MIN_HEIGHT && cols < widest) continue;
-    const miss = Math.abs(Math.log(tileW / Math.max(tileH - WORDS, 1) / (16 / 9)));
+    // A layout whose tiles come out too short loses to any that fits, but is still ranked, so a short wide box takes the least short.
+    const miss = Math.abs(Math.log(tileW / Math.max(tileH - WORDS, 1) / (16 / 9))) + (tileH < TILE_MIN_HEIGHT ? 10 : 0);
     if (miss < off) {
       off = miss;
       best = cols;
@@ -154,7 +155,7 @@ export function MediaNextGrid({ next, onAgain }: { next: MediaNext; onAgain: () 
               <span
                 className={cn(
                   "relative block overflow-hidden rounded-control bg-muted",
-                  compact ? "aspect-video w-2/5 shrink-0" : "min-h-0 w-full flex-1",
+                  compact ? "aspect-video h-24 shrink-0" : "min-h-0 w-full flex-1",
                 )}
               >
                 {c.image && (
