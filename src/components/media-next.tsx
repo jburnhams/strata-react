@@ -10,8 +10,10 @@ import { cn } from "../lib/utils";
 // - The app supplies the choices, in the order it wants them (its recommender's), and is told which was chosen; the player does
 //   not fetch, rank or navigate, so it works for a recommender, a playlist or the next episodes alike.
 // - How many are shown follows the size of the picture, not the screen: a small window shows a couple, the same player in
-//   full screen shows a page of them. The count is `nextCount`, a pure function of the box (tiles a fixed minimum width,
-//   16:9 pictures and two lines of words), so a person sees whole tiles and never a scrolling grid on top of a video.
+//   full screen shows a page of them. The count is `nextCount`, a pure function of the box (tiles of a minimum width and height),
+//   and the tiles then stretch to fill the picture (a picture cropped to its tile), so a person sees whole tiles, large ones in a small player,
+//   and never a scrolling grid on top of a video. (First version kept every tile 16:9 and counted rows too strictly: a window showed one row
+//   of three small tiles and a wide picture left a third of itself empty, Jonathan, 2026-12-18.)
 // - It appears only when the last source has ended, and goes away when the video plays again ("Watch again" is in the grid, since
 //   the controls under the picture are the only other way back and the end of a video is where a person looks for it).
 // - The first tile takes focus when the grid appears, so the keyboard goes straight to the choice; every tile is a real button
@@ -41,29 +43,49 @@ export type MediaNext = {
   againLabel?: string;
 };
 
-const TILE_MIN = 144;
+const TILE_MIN = 160;
+const TILE_MIN_HEIGHT = 134;
 const GAP = 12;
 const PAD = 16;
 const HEAD = 40;
-const WORDS = 64;
+/** Height of a tile's words under its picture. */
+const WORDS = 44;
 /** Most tiles the grid ever draws, whatever the size. */
-const MOST = 12;
+const MOST = 24;
 
-/**
- * How many choices fit a picture of this size, in pixels: whole tiles at least 9rem wide with a 16:9 picture and two
- * lines of words, under a heading. Always at least 1 and never more than 12.
- */
-export function nextCount(width: number, height: number): number {
+/** The most columns and rows whole tiles (at least 10rem wide and 134 px tall: a 16:9 picture's worth and two lines of words) fit in a box. */
+function room(width: number, height: number) {
   const cols = Math.max(1, Math.floor((width - 2 * PAD + GAP) / (TILE_MIN + GAP)));
-  const tileWidth = (width - 2 * PAD - (cols - 1) * GAP) / cols;
-  const tileHeight = (tileWidth * 9) / 16 + WORDS;
-  const rows = Math.max(1, Math.floor((height - 2 * PAD - HEAD + GAP) / (tileHeight + GAP)));
+  const rows = Math.max(1, Math.floor((height - 2 * PAD - HEAD + GAP) / (TILE_MIN_HEIGHT + GAP)));
+  return { cols, rows };
+}
+
+/** How many choices fit a picture of this size, in pixels: never fewer than one or more than twenty-four. */
+export function nextCount(width: number, height: number): number {
+  const { cols, rows } = room(width, height);
   return Math.min(MOST, cols * rows);
 }
 
-/** The columns that go with `nextCount`. */
-function nextColumns(width: number): number {
-  return Math.max(1, Math.floor((width - 2 * PAD + GAP) / (TILE_MIN + GAP)));
+/**
+ * The columns for `count` choices in a box: of the layouts that fit them in whole tiles, the one whose pictures come nearest 16:9 once the
+ * tiles stretch to fill the box, so a few choices in a big box are a few big tiles and a page of them is not a wall of tall slivers.
+ */
+function columnsFor(count: number, width: number, height: number): number {
+  const { cols: widest } = room(width, height);
+  let best = 1;
+  let off = Infinity;
+  for (let cols = 1; cols <= Math.min(widest, count); cols++) {
+    const rows = Math.ceil(count / cols);
+    const tileW = (width - 2 * PAD - (cols - 1) * GAP) / cols;
+    const tileH = (height - 2 * PAD - HEAD - (rows - 1) * GAP) / rows;
+    if (tileH < TILE_MIN_HEIGHT && cols < widest) continue;
+    const miss = Math.abs(Math.log(tileW / Math.max(tileH - WORDS, 1) / (16 / 9)));
+    if (miss < off) {
+      off = miss;
+      best = cols;
+    }
+  }
+  return best;
 }
 
 /** The grid of choices drawn over a video that has ended. Not exported: `MediaPlayer`'s `next` draws it. */
@@ -86,6 +108,8 @@ export function MediaNextGrid({ next, onAgain }: { next: MediaNext; onAgain: () 
   // Before the first measure nothing is drawn but the frame, so a wrong count never flashes.
   const measured = size.width > 0;
   const shown = measured ? next.choices.slice(0, nextCount(size.width, size.height)) : [];
+  const cols = columnsFor(Math.max(shown.length, 1), size.width, size.height);
+  const rows = Math.max(1, Math.ceil(shown.length / cols)); // the rows the choices need: the tiles stretch to fill the picture
   // A picture too small for a whole tile under the heading shows its one choice as a row (picture beside words), so the title is never cut off.
   const compact = shown.length === 1;
   const first = React.useRef<HTMLButtonElement>(null);
@@ -110,31 +134,34 @@ export function MediaNextGrid({ next, onAgain }: { next: MediaNext; onAgain: () 
         </AriaButton>
       </div>
       <ul
-        className="grid min-h-0 flex-1 content-start gap-3"
-        style={{ gridTemplateColumns: `repeat(${nextColumns(size.width)}, minmax(0, 1fr))` }}
+        className="grid min-h-0 flex-1 gap-3"
+        style={{
+          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+        }}
       >
         {shown.map((c, i) => (
-          <li key={c.id} className="min-w-0">
+          <li key={c.id} className="min-h-0 min-w-0">
             <AriaButton
               ref={i === 0 ? first : undefined}
               onPress={() => next.onChoose(c)}
               className={cn(
                 "press transition-state w-full rounded-control text-left outline-offset-2",
-                compact ? "flex items-center gap-3" : "grid gap-1.5",
+                compact ? "flex items-center gap-3" : "flex h-full min-h-0 flex-col gap-1.5",
                 "hover:bg-muted",
               )}
             >
               <span
                 className={cn(
-                  "relative block aspect-video overflow-hidden rounded-control bg-muted",
-                  compact ? "w-2/5 shrink-0" : "w-full",
+                  "relative block overflow-hidden rounded-control bg-muted",
+                  compact ? "aspect-video w-2/5 shrink-0" : "min-h-0 w-full flex-1",
                 )}
               >
                 {c.image && (
                   <img src={c.image} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
                 )}
               </span>
-              <span className="grid min-w-0 gap-1">
+              <span className="grid min-w-0 shrink-0 gap-0.5">
                 <span className="type-body-sm line-clamp-2 font-medium">{c.title}</span>
                 {c.subtitle && <span className="type-caption line-clamp-1 text-muted-foreground">{c.subtitle}</span>}
               </span>

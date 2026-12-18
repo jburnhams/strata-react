@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18
+
+**`MediaPlayer next` fills the picture as a grid, with visual tests (`claude/up-next-grid-visuals`).** Jonathan, on Tubes: the grid was one row of small tiles, and had no visual test. The first version kept every tile 16:9 and counted rows by that, so a 640 by 360 window showed one row of three small tiles and a wide picture left a third of itself empty. Tiles now have a minimum size (10rem wide, 134 px tall), the count is as many as fit (up to 24), and `columnsFor` picks the columns whose stretched pictures come nearest 16:9, so a window is two rows of three and full screen a page of large tiles.
+- **`src/components/media-next.tsx`:** `nextCount` (new sizes, cap 24), `columnsFor` (internal), tiles stretch to fill rows and columns (picture cropped to its tile); a picture with room for one tile still shows it as a row. Opening comment gives the reason.
+- **`stories/media-next.stories.tsx` (new):** `Tiny`, `Phone`, `Window`, `Wide`, `FullScreen`, drawing `MediaNextGrid` in a box of the picture's size (a video that has ended cannot be had in a screenshot); ten baselines (**new**), looked at before committing.
+- **`tests/unit/media-next.test.tsx`:** the count test follows the new cap and says a window is more than one row.
+
 ## 2026-12-17
 
 **`MediaPlayer next`: a grid of what to play next when a video ends (`claude/player-up-next`).** Jonathan, for Tubes: when a video finishes, a grid of choices takes the picture's place, and how many are shown grows with the player (a window shows a few, full screen a page). Every app that offers "up next" would write the same ended check, tile grid and sizing, so it is the player's. No dependency added.

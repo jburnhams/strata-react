@@ -27,14 +27,15 @@ const choices: MediaNextChoice[] = Array.from({ length: 20 }, (_, i) => ({
 const videoOf = (c: HTMLElement) => c.querySelector("video") as HTMLVideoElement;
 
 describe("nextCount", () => {
-  it("shows more choices as the picture grows, never fewer than one or more than twelve", () => {
+  it("shows more choices as the picture grows, never fewer than one or more than twenty-four", () => {
     expect(nextCount(0, 0)).toBe(1);
     expect(nextCount(300, 170)).toBe(1);
     const window = nextCount(640, 360);
     const full = nextCount(1920, 1080);
     expect(window).toBeGreaterThan(1);
     expect(full).toBeGreaterThan(window);
-    expect(nextCount(5000, 5000)).toBe(12);
+    expect(nextCount(5000, 5000)).toBe(24);
+    expect(nextCount(640, 360)).toBeGreaterThanOrEqual(6); // a window is a grid of rows, not one row
   });
 });
 
