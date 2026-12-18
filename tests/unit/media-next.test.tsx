@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MediaPlayer, nextCount, type MediaNextChoice } from "../../src";
+import { columnsFor } from "../../src/components/media-next";
 import { installFakeMedia, type FakeMedia } from "../utils/media";
 import { installLayoutShims } from "../../src/testing";
 
@@ -27,14 +28,27 @@ const choices: MediaNextChoice[] = Array.from({ length: 20 }, (_, i) => ({
 const videoOf = (c: HTMLElement) => c.querySelector("video") as HTMLVideoElement;
 
 describe("nextCount", () => {
-  it("shows more choices as the picture grows, never fewer than one or more than twelve", () => {
+  it("shows more choices as the picture grows, never fewer than one or more than fifteen", () => {
     expect(nextCount(0, 0)).toBe(1);
     expect(nextCount(300, 170)).toBe(1);
     const window = nextCount(640, 360);
     const full = nextCount(1920, 1080);
     expect(window).toBeGreaterThan(1);
     expect(full).toBeGreaterThan(window);
-    expect(nextCount(5000, 5000)).toBe(12);
+    expect(nextCount(5000, 5000)).toBe(15);
+    expect(nextCount(640, 360)).toBeGreaterThanOrEqual(6); // a window is a grid of rows, not one row
+  });
+});
+
+describe("columnsFor", () => {
+  it("picks the columns whose stretched pictures come nearest 16:9", () => {
+    expect(columnsFor(1, 640, 360)).toBe(1);
+    expect(columnsFor(6, 640, 360)).toBe(3);
+    expect(columnsFor(14, 1440, 810)).toBe(5);
+  });
+
+  it("takes the least short layout when none gives whole tiles, rather than stacking the choices", () => {
+    expect(columnsFor(2, 640, 180)).toBe(2);
   });
 });
 
