@@ -580,7 +580,7 @@ function StrokeView({
         />
       ) : shape.segments ? (
         shape.segments.map((g, i) => (
-          <path key={i} d={g.d} fill="none" stroke={g.colour} strokeWidth={g.width} strokeLinecap="round" />
+          <path key={i} d={g.d} fill="none" stroke={g.colour} strokeWidth={g.width} strokeLinecap={shape.cap} />
         ))
       ) : shape.kind === "line" ? (
         <path

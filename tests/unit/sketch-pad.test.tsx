@@ -156,6 +156,11 @@ describe("stamps, rainbows and times in the drawing model", () => {
     expect(svg).toContain("hsl(");
   });
 
+  it("ends a rainbow's pieces as the nib does", () => {
+    const square = { ...rainbow, brush: { ...rainbow.brush, nib: "square" as const } };
+    expect(drawingToSvg({ width: 300, height: 100, strokes: [square] })).not.toContain('stroke-linecap="round"');
+  });
+
   it("keeps each point's time when a stroke is moved", () => {
     expect(movePoints(rainbow.points, 1, 2)[1]).toEqual([101, 2, 0.5, 40]);
   });

@@ -49,7 +49,7 @@ export type Brush = {
   pressure: boolean;
   /** `multiply` darkens what it lies over, as a highlighter does. Default `normal`. */
   blend?: "normal" | "multiply";
-  /** The colour turns through the rainbow along the stroke, starting at the hue of `colour`'s turn; `colour` is kept for a tool that switches it off. */
+  /** The colour turns through the rainbow along the stroke, always starting at red; `colour` is not used while this is on, and is kept for a tool that switches it off. */
   rainbow?: boolean;
 };
 
@@ -503,7 +503,7 @@ export function drawingToSvg(d: Drawing, { idPrefix = "s" }: { idPrefix?: string
         ? shape.segments
             .map(
               (g) =>
-                `<path d="${g.d}" fill="none" stroke="${g.colour}" stroke-width="${g.width}" stroke-linecap="round"/>`,
+                `<path d="${g.d}" fill="none" stroke="${g.colour}" stroke-width="${g.width}" stroke-linecap="${shape.cap}"/>`,
             )
             .join("")
         : shape.kind === "line"
