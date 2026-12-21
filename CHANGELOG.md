@@ -2,7 +2,7 @@
 
 ## 2026-12-21
 
-**`NumberPyramid`: brick pyramid manipulative for sum-of-children puzzles (`track-b-number-pyramid`).** Supports the `number-pyramid` maths exercise family with centered rows of bricks (2 to 6 rows), given vs dashed hidden cells, filled learner values, active focus ring, `correct` and `wrong` feedback states, accessible row-by-row summary (`numberPyramidWords`), and optional interactive brick selection (`onSelectCell`). No dependency added.
+**`NumberPyramid`: brick pyramid manipulative for sum-of-children puzzles (`track-b-number-pyramid`, PR #575).** Supports the `number-pyramid` maths exercise family with centered rows of bricks (2 to 6 rows), given vs dashed hidden cells, filled learner values, active focus ring, `correct` and `wrong` feedback states, accessible row-by-row summary (`numberPyramidWords`), and optional interactive brick selection (`onSelectCell`). No dependency added.
 - **`src/components/number-pyramid.tsx` (new):** `NumberPyramid`, `numberPyramidWords`, `NumberPyramidProps`, `NumberPyramidCellState`. Token-only roles; native `<button type="button">` for selectable hidden bricks matching `StampGrid` and `TileGrid`.
 - **`src/index.ts`:** exports `NumberPyramid`, `numberPyramidWords`, `NumberPyramidProps`, `NumberPyramidCellState`.
 - **`stories/number-pyramid.stories.tsx` (new):** `UpperBlank`, `MixedMissing`, `CheckedFeedback`, `Interactive`, with light and dark visual baselines visually inspected before commit.

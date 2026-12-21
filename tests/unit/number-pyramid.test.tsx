@@ -27,6 +27,10 @@ describe("NumberPyramid", () => {
     expect(container.querySelector('[data-cell="0,0"]')).toHaveAttribute("data-state", "filled");
     expect(container.querySelector('[data-cell="1,0"]')).toHaveAttribute("data-state", "correct");
     expect(container.querySelector('[data-cell="1,1"]')).toHaveAttribute("data-state", "wrong");
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "aria-label",
+      "Number pyramid with 3 rows, row 1: twelve; row 2: five, correct, six, wrong; row 3: two, three, four",
+    );
     expect(numberPyramidWords([[12], [5, 7]], { "0,0": 12 })).toContain("row 1: twelve");
   });
 

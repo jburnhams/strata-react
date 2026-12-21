@@ -47,13 +47,19 @@ function sayNumber(value: number | null | undefined): string {
   return numberWord(value) ?? String(value);
 }
 
-/** Accessible summary of the pyramid: rows top to bottom with blank bricks read aloud. */
+/** Accessible summary of the pyramid: rows top to bottom with blank bricks and optional feedback read aloud. */
 export function numberPyramidWords(
   rows: readonly (readonly (number | null)[])[],
   values?: Readonly<Record<string, number | null | undefined>>,
+  statuses?: Readonly<Record<string, "correct" | "wrong">>,
 ): string {
   const rowText = rows.map((row, r) => {
-    const bricks = row.map((given, c) => (given !== null ? sayNumber(given) : sayNumber(values?.[cellKey(r, c)])));
+    const bricks = row.map((given, c) => {
+      if (given !== null) return sayNumber(given);
+      const key = cellKey(r, c);
+      const status = statuses?.[key];
+      return `${sayNumber(values?.[key])}${status ? `, ${status}` : ""}`;
+    });
     return `row ${r + 1}: ${bricks.join(", ")}`;
   });
   return `Number pyramid with ${rows.length} rows, ${rowText.join("; ")}`;
@@ -89,7 +95,7 @@ export function NumberPyramid({
   return (
     <div
       role={onSelectCell ? "group" : "img"}
-      aria-label={label ?? numberPyramidWords(rows, values)}
+      aria-label={label ?? numberPyramidWords(rows, values, statuses)}
       className={cn("flex w-full flex-col items-center gap-2.5", className)}
     >
       {rows.map((row, r) => (
