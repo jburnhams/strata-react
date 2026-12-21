@@ -1127,6 +1127,65 @@ export {
   fractionShadingWords,
   type FractionShadingProps,
 } from "./components/fraction-shading";
+/** Typed dispatcher mapping `strata_python.maths` / `RoundTemplate` stimulus payloads onto interactive boards. */
+export {
+  BUILT_IN_STIMULUS_KINDS,
+  ExerciseBoard,
+  MepMathsBoard,
+  type BarModelResponse,
+  type BarModelStimulus,
+  type ColumnAdditionResponse,
+  type ColumnAdditionStimulus,
+  type ComparisonSignsResponse,
+  type ComparisonSignsStimulus,
+  type CustomExerciseStimulus,
+  type ExerciseBoardProps,
+  type ExerciseBoardRegistry,
+  type ExerciseBoardRenderer,
+  type ExerciseBoardRendererProps,
+  type ExerciseInputContext,
+  type ExerciseStimulus,
+  type ExerciseVerdict,
+  type FactFamilyResponse,
+  type FactFamilyStimulus,
+  type FractionShadingResponse,
+  type FractionShadingStimulus,
+  type MepMathsBoardProps,
+  type MepMathsResponse,
+  type MepMathsResponseMap,
+  type MepMathsStimulus,
+  type MissingEquationResponse,
+  type MissingEquationStimulus,
+  type NumberPyramidResponse,
+  type NumberPyramidStimulus,
+  type NumberSequenceResponse,
+  type NumberSequenceStimulus,
+  type OperationChainResponse,
+  type OperationChainStimulus,
+} from "./components/exercise-board";
+/** Renders `strata_python.templates.VerificationReport` JSON with summary metrics, step stats, and filterable issues. */
+export {
+  VerificationReportView,
+  type VerificationIssue,
+  type VerificationIssueSeverity,
+  type VerificationIssueStage,
+  type VerificationReport,
+  type VerificationReportViewProps,
+  type VerificationStepStats,
+  type VerifyMode,
+} from "./components/verification-report-view";
+/** Human-gated lifecycle review and publish panel (and immutable revision list) for `RoundTemplate` records. */
+export {
+  TemplatePublishPanel,
+  TemplateRevisionList,
+  type TemplateAuthor,
+  type TemplatePublishPanelProps,
+  type TemplateReviewSummary,
+  type TemplateRevision,
+  type TemplateRevisionListProps,
+  type TemplateStatus,
+  type TemplateSummary,
+} from "./components/template-publish-panel";
 /** A thermometer, a measuring jug and a scale's dial: marked scales read between their marks, or set by the learner. */
 export {
   MeasuringJug,
