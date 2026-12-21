@@ -139,6 +139,11 @@ describe("VerificationReportView", () => {
     );
     expect(screen.getByText("Passed with warnings")).toBeInTheDocument();
     expect(screen.getByText("ASSETS_CLIP_MISSING")).toBeInTheDocument();
+
+    rerender(<VerificationReportView report={{ ok: false, mode: "publish", issues: [] }} />);
+    expect(screen.getByText("Failed")).toBeInTheDocument();
+    expect(screen.getByText("No issue details")).toBeInTheDocument();
+    expect(screen.getByText("Verification failed, but no issue details were reported.")).toBeInTheDocument();
   });
 
   it("treats ok: true with an error issue as failed and supports copying content_hash", async () => {

@@ -216,23 +216,28 @@ export type ExerciseBoardProps = {
   registry?: ExerciseBoardRegistry;
   /** Custom fallback rendered when `stimulus.kind` is not in the registry or built-ins. */
   fallback?: (stimulus: ExerciseStimulus) => React.ReactNode;
+  /** Optional explicit reset key for uncontrolled draft state (e.g. round seed or attempt id). */
+  resetKey?: string | number;
   /** Optional accessible label forwarded to the active board. */
   label?: string;
   /** Layout classes at the call site. */
   className?: string;
 };
 
-/** Type-narrowed props for `MepMathsBoard`. */
-export type MepMathsBoardProps<K extends keyof MepMathsResponseMap = keyof MepMathsResponseMap> = Omit<
-  ExerciseBoardProps,
-  "stimulus" | "value" | "defaultValue" | "onChange" | "onSubmit"
-> & {
+type MepMathsBoardVariant<K extends keyof MepMathsResponseMap> = {
   stimulus: Extract<MepMathsStimulus, { kind: K }>;
   value?: MepMathsResponseMap[K];
   defaultValue?: MepMathsResponseMap[K];
   onChange?: (next: MepMathsResponseMap[K]) => void;
   onSubmit?: (response: MepMathsResponseMap[K]) => void;
 };
+
+/** Type-narrowed props for `MepMathsBoard`. */
+export type MepMathsBoardProps<K extends keyof MepMathsResponseMap = keyof MepMathsResponseMap> = Omit<
+  ExerciseBoardProps,
+  "stimulus" | "value" | "defaultValue" | "onChange" | "onSubmit"
+> &
+  { [P in K]: MepMathsBoardVariant<P> }[K];
 
 const EMPTY_FACT_ROW: FactFamilyEquation = { left: null, op: null, right: null, result: null };
 const NUMBER_SLOTS: readonly ("left" | "right" | "result")[] = ["left", "right", "result"];
@@ -302,50 +307,92 @@ function formatReason(reason: string): string {
   return reason.replaceAll("_", " ");
 }
 
+function lookupRegistry(registry: ExerciseBoardRegistry | undefined, kind: string): ExerciseBoardRenderer | undefined {
+  if (!registry || !Object.hasOwn(registry, kind)) return undefined;
+  const entry = registry[kind];
+  return typeof entry === "function" ? entry : undefined;
+}
+
+function stableStimulusKey(stimulus: ExerciseStimulus, resetKey?: string | number): string | ExerciseStimulus {
+  if (resetKey !== undefined) return `reset:${String(resetKey)}:${stimulus.kind}`;
+  try {
+    return `${stimulus.kind}:${JSON.stringify(stimulus)}`;
+  } catch {
+    return stimulus;
+  }
+}
+
 function NumericSlotInput({
   label,
   value,
   allowDecimal,
   disabled,
   onValue,
+  onValidChange,
 }: {
   label: string;
   value: number | string | null;
   allowDecimal: boolean;
   disabled: boolean;
   onValue: (next: number | string | null) => void;
+  onValidChange?: (valid: boolean) => void;
 }) {
   const [text, setText] = React.useState(value === null || value === undefined ? "" : String(value));
+  const [invalidMessage, setInvalidMessage] = React.useState<string | undefined>();
   const lastCommittedRef = React.useRef<number | string | null>(value);
 
   React.useEffect(() => {
     if (value !== lastCommittedRef.current) {
       lastCommittedRef.current = value;
       setText(value === null || value === undefined ? "" : String(value));
+      setInvalidMessage(undefined);
+      onValidChange?.(true);
     }
-  }, [value]);
+  }, [value, onValidChange]);
+
+  React.useEffect(() => () => onValidChange?.(true), [onValidChange]);
 
   const handleChange = (raw: string) => {
     setText(raw);
     const trimmed = raw.trim();
     if (trimmed === "") {
+      setInvalidMessage(undefined);
+      onValidChange?.(true);
       lastCommittedRef.current = null;
       onValue(null);
       return;
     }
     if (allowDecimal) {
       if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+        setInvalidMessage(undefined);
+        onValidChange?.(true);
         lastCommittedRef.current = trimmed;
         onValue(trimmed);
+      } else {
+        setInvalidMessage("Enter a valid number.");
+        onValidChange?.(false);
+        if (lastCommittedRef.current !== null) {
+          lastCommittedRef.current = null;
+          onValue(null);
+        }
       }
       return;
     }
     if (/^-?\d+$/.test(trimmed)) {
       const parsed = Number.parseInt(trimmed, 10);
       if (Number.isSafeInteger(parsed)) {
+        setInvalidMessage(undefined);
+        onValidChange?.(true);
         lastCommittedRef.current = parsed;
         onValue(parsed);
+        return;
       }
+    }
+    setInvalidMessage("Enter a whole number.");
+    onValidChange?.(false);
+    if (lastCommittedRef.current !== null) {
+      lastCommittedRef.current = null;
+      onValue(null);
     }
   };
 
@@ -353,6 +400,7 @@ function NumericSlotInput({
     <div className="flex justify-center">
       <Field
         label={label}
+        error={invalidMessage}
         className="w-64"
         action={
           <Button
@@ -360,6 +408,8 @@ function NumericSlotInput({
             disabled={disabled || text === ""}
             onPress={() => {
               setText("");
+              setInvalidMessage(undefined);
+              onValidChange?.(true);
               lastCommittedRef.current = null;
               onValue(null);
             }}
@@ -438,6 +488,7 @@ function BarModelBoard({
   stimulus,
   value,
   onChange,
+  onValidChange,
   verdict,
   disabled,
   showInput,
@@ -447,6 +498,7 @@ function BarModelBoard({
   stimulus: BarModelStimulus;
   value: BarModelResponse;
   onChange: (next: BarModelResponse) => void;
+  onValidChange?: (valid: boolean) => void;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -488,6 +540,7 @@ function BarModelBoard({
             allowDecimal={false}
             disabled={disabled}
             onValue={handleValue}
+            onValidChange={onValidChange}
           />
         ))}
     </div>
@@ -519,6 +572,10 @@ function ColumnAdditionBoard({
     row: "answer",
     col: cols - 1,
   });
+  const safeTarget: { row: "answer" | "carry"; col: number } = {
+    row: target.row === "carry" && !checkCarries ? "answer" : target.row,
+    col: Math.min(Math.max(target.col, 0), Math.max(0, cols - 1)),
+  };
 
   const answer = Array.from({ length: cols }, (_, i) => value.digits[i] ?? null);
   const carries = checkCarries ? Array.from({ length: cols }, (_, i) => value.carries?.[i] ?? null) : undefined;
@@ -535,17 +592,17 @@ function ColumnAdditionBoard({
 
   const interactive = !disabled;
   const currentCellValue =
-    target.row === "carry" && carries ? (carries[target.col] ?? null) : (answer[target.col] ?? null);
+    safeTarget.row === "carry" && carries ? (carries[safeTarget.col] ?? null) : (answer[safeTarget.col] ?? null);
   const setDigit = (next: number | string | null) => {
     const digit = typeof next === "number" && Number.isInteger(next) && next >= 0 && next <= 9 ? next : null;
-    if (target.row === "carry" && carries) {
+    if (safeTarget.row === "carry" && carries) {
       const nextCarries = [...carries];
-      nextCarries[target.col] = digit;
+      nextCarries[safeTarget.col] = digit;
       onChange({ digits: answer, carries: nextCarries });
       return;
     }
     const nextDigits = [...answer];
-    nextDigits[target.col] = digit;
+    nextDigits[safeTarget.col] = digit;
     onChange({
       digits: nextDigits,
       ...(checkCarries ? { carries } : {}),
@@ -560,8 +617,8 @@ function ColumnAdditionBoard({
         carries={carries}
         answerStatuses={answerStatuses}
         carryStatuses={carryStatuses}
-        active={interactive && target.row === "answer" ? target.col : undefined}
-        activeCarry={interactive && checkCarries && target.row === "carry" ? target.col : undefined}
+        active={interactive && safeTarget.row === "answer" ? safeTarget.col : undefined}
+        activeCarry={interactive && checkCarries && safeTarget.row === "carry" ? safeTarget.col : undefined}
         onSelectAnswer={interactive ? (col) => setTarget({ row: "answer", col }) : undefined}
         onSelectCarry={interactive && checkCarries ? (col) => setTarget({ row: "carry", col }) : undefined}
         disabled={disabled}
@@ -571,7 +628,7 @@ function ColumnAdditionBoard({
         showInput &&
         (renderInput ? (
           renderInput({
-            label: `${target.row === "carry" ? "Carry" : "Answer"} column ${target.col + 1}`,
+            label: `${safeTarget.row === "carry" ? "Carry" : "Answer"} column ${safeTarget.col + 1}`,
             value: currentCellValue,
             allowDecimal: false,
             singleDigit: true,
@@ -579,7 +636,7 @@ function ColumnAdditionBoard({
           })
         ) : (
           <DigitPad
-            label={`Digits for ${target.row === "carry" ? "carry" : "answer"} column ${target.col + 1}`}
+            label={`Digits for ${safeTarget.row === "carry" ? "carry" : "answer"} column ${safeTarget.col + 1}`}
             value={currentCellValue}
             disabled={disabled}
             onValue={setDigit}
@@ -593,6 +650,7 @@ function MissingEquationBoard({
   stimulus,
   value,
   onChange,
+  onValidChange,
   verdict,
   disabled,
   showInput,
@@ -602,6 +660,7 @@ function MissingEquationBoard({
   stimulus: MissingEquationStimulus;
   value: MissingEquationResponse;
   onChange: (next: MissingEquationResponse) => void;
+  onValidChange?: (valid: boolean) => void;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -643,6 +702,7 @@ function MissingEquationBoard({
             allowDecimal={false}
             disabled={disabled}
             onValue={handleValue}
+            onValidChange={onValidChange}
           />
         ))}
     </div>
@@ -667,6 +727,8 @@ function FactFamilyBoard({
   const count = stimulus.expected_count ?? defaultFactCount(stimulus.numbers);
   const equations = Array.from({ length: count }, (_, i) => value.equations[i] ?? { ...EMPTY_FACT_ROW });
   const [active, setActive] = React.useState<[number, FactFamilySlot] | null>([0, "left"]);
+  const safeActive: [number, FactFamilySlot] | null =
+    active !== null ? [Math.min(Math.max(active[0], 0), Math.max(0, count - 1)), active[1]] : null;
   const interactive = !disabled;
 
   const updateRow = (row: number, patch: Partial<FactFamilyEquation>) => {
@@ -675,8 +737,8 @@ function FactFamilyBoard({
   };
 
   const handlePickNumber = (num: number) => {
-    let targetRow = active?.[0] ?? 0;
-    let targetSlot: "left" | "right" | "result" = active && active[1] !== "op" ? active[1] : "left";
+    const targetRow = safeActive?.[0] ?? 0;
+    const targetSlot: "left" | "right" | "result" = safeActive && safeActive[1] !== "op" ? safeActive[1] : "left";
     const updated = equations.map((eq, i) => (i === targetRow ? { ...eq, [targetSlot]: num } : eq));
     onChange({ equations: updated });
 
@@ -703,7 +765,7 @@ function FactFamilyBoard({
       equations={equations}
       statuses={verdict?.item_statuses}
       messages={verdict?.item_messages}
-      active={interactive ? active : null}
+      active={interactive ? safeActive : null}
       disabled={disabled}
       onSelectSlot={interactive ? (row, slot) => setActive([row, slot]) : undefined}
       onOpChange={interactive ? (row, op: FactFamilyOp) => updateRow(row, { op }) : undefined}
@@ -717,6 +779,7 @@ function NumberPyramidBoard({
   stimulus,
   value,
   onChange,
+  onValidChange,
   verdict,
   disabled,
   showInput,
@@ -726,6 +789,7 @@ function NumberPyramidBoard({
   stimulus: NumberPyramidStimulus;
   value: NumberPyramidResponse;
   onChange: (next: NumberPyramidResponse) => void;
+  onValidChange?: (valid: boolean) => void;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -790,6 +854,7 @@ function NumberPyramidBoard({
             allowDecimal={false}
             disabled={disabled}
             onValue={handleValue}
+            onValidChange={onValidChange}
           />
         ))}
     </div>
@@ -800,6 +865,7 @@ function NumberSequenceBoard({
   stimulus,
   value,
   onChange,
+  onValidChange,
   verdict,
   disabled,
   showInput,
@@ -809,6 +875,7 @@ function NumberSequenceBoard({
   stimulus: NumberSequenceStimulus;
   value: NumberSequenceResponse;
   onChange: (next: NumberSequenceResponse) => void;
+  onValidChange?: (valid: boolean) => void;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -875,6 +942,7 @@ function NumberSequenceBoard({
             allowDecimal={useTenths}
             disabled={disabled}
             onValue={handleValue}
+            onValidChange={onValidChange}
           />
         ))}
     </div>
@@ -885,6 +953,7 @@ function OperationChainBoard({
   stimulus,
   value,
   onChange,
+  onValidChange,
   verdict,
   disabled,
   showInput,
@@ -894,6 +963,7 @@ function OperationChainBoard({
   stimulus: OperationChainStimulus;
   value: OperationChainResponse;
   onChange: (next: OperationChainResponse) => void;
+  onValidChange?: (valid: boolean) => void;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -959,6 +1029,7 @@ function OperationChainBoard({
             allowDecimal={false}
             disabled={disabled}
             onValue={handleValue}
+            onValidChange={onValidChange}
           />
         ))}
     </div>
@@ -979,21 +1050,28 @@ export function ExerciseBoard({
   renderInput,
   registry,
   fallback,
+  resetKey,
   label,
   className,
 }: ExerciseBoardProps) {
-  const [draftState, setDraftState] = React.useState<{ stimulus: ExerciseStimulus; draft: unknown }>(() => ({
-    stimulus,
-    draft: defaultValue ?? defaultResponse(stimulus),
+  const Custom = lookupRegistry(registry, stimulus.kind);
+  const key = stableStimulusKey(stimulus, resetKey);
+  const resolveDefault = () => defaultValue ?? (Custom ? undefined : defaultResponse(stimulus));
+
+  const [draftState, setDraftState] = React.useState<{ key: string | ExerciseStimulus; draft: unknown }>(() => ({
+    key,
+    draft: resolveDefault(),
   }));
-  const internal = draftState.stimulus === stimulus ? draftState.draft : (defaultValue ?? defaultResponse(stimulus));
+  const [inputValid, setInputValid] = React.useState(true);
+  const handleValidChange = React.useCallback((valid: boolean) => setInputValid(valid), []);
+
+  const internal = draftState.key === key ? draftState.draft : resolveDefault();
   const current = value !== undefined ? value : internal;
   const update = (next: unknown) => {
-    if (value === undefined) setDraftState({ stimulus, draft: next });
+    if (value === undefined) setDraftState({ key, draft: next });
     onChange?.(next);
   };
 
-  const Custom = registry?.[stimulus.kind];
   let board: React.ReactNode;
 
   if (Custom) {
@@ -1015,6 +1093,7 @@ export function ExerciseBoard({
             stimulus={stimulus as BarModelStimulus}
             value={(current as BarModelResponse | undefined) ?? (defaultResponse(stimulus) as BarModelResponse)}
             onChange={update}
+            onValidChange={handleValidChange}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1095,6 +1174,7 @@ export function ExerciseBoard({
               (current as MissingEquationResponse | undefined) ?? (defaultResponse(stimulus) as MissingEquationResponse)
             }
             onChange={update}
+            onValidChange={handleValidChange}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1111,6 +1191,7 @@ export function ExerciseBoard({
               (current as NumberPyramidResponse | undefined) ?? (defaultResponse(stimulus) as NumberPyramidResponse)
             }
             onChange={update}
+            onValidChange={handleValidChange}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1127,6 +1208,7 @@ export function ExerciseBoard({
               (current as NumberSequenceResponse | undefined) ?? (defaultResponse(stimulus) as NumberSequenceResponse)
             }
             onChange={update}
+            onValidChange={handleValidChange}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1143,6 +1225,7 @@ export function ExerciseBoard({
               (current as OperationChainResponse | undefined) ?? (defaultResponse(stimulus) as OperationChainResponse)
             }
             onChange={update}
+            onValidChange={handleValidChange}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1168,7 +1251,7 @@ export function ExerciseBoard({
       {verdict && <VerdictNotice verdict={verdict} />}
       {onSubmit && (Custom || BUILT_IN_STIMULUS_KINDS.includes(stimulus.kind as MepMathsStimulus["kind"])) && (
         <div className="flex justify-center">
-          <Button variant="default" size="lg" disabled={disabled} onPress={() => onSubmit(current)}>
+          <Button variant="default" size="lg" disabled={disabled || !inputValid} onPress={() => onSubmit(current)}>
             {submitLabel}
           </Button>
         </div>

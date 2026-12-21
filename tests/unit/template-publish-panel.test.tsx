@@ -239,4 +239,105 @@ describe("TemplatePublishPanel", () => {
     rerender(<TemplatePublishPanel template={TEMPLATE} revisions={REVISIONS} />);
     expect(screen.getByText("Initial draft note")).toBeInTheDocument();
   });
+
+  it("resets uncontrolled selection, errors, and open confirm when template/eligibility changes and binds reports by hash", async () => {
+    const user = userEvent.setup();
+    const onPublish = vi.fn().mockRejectedValue("unknown failure");
+    const matchingRevs: TemplateRevision[] = [
+      {
+        version: 3,
+        content_hash: "hash-v3",
+        author: "strata-agent",
+        created_at: "2026-12-21T14:20:00Z",
+      },
+      {
+        version: 2,
+        content_hash: "hash-v2",
+        author: "human",
+        created_at: "2026-12-21T11:05:00Z",
+      },
+    ];
+    const v3PassReport: VerificationReport = {
+      ok: true,
+      mode: "publish",
+      template_id: TEMPLATE.id,
+      content_hash: "hash-v3",
+      issues: [],
+    };
+
+    const { rerender } = renderWithStrata(
+      <TemplatePublishPanel
+        template={TEMPLATE}
+        revisions={matchingRevs}
+        report={v3PassReport}
+        requirePassingVerification
+        onVerify={() => undefined}
+        onPublish={onPublish}
+      />,
+    );
+
+    // Matching v3 report enables Publish.
+    expect(screen.getByRole("button", { name: "Publish v3" })).toBeEnabled();
+
+    // Selecting v2 invalidates v3's report and hides the mismatched report.
+    await user.click(screen.getByRole("button", { name: /v2/ }));
+    expect(screen.getByRole("button", { name: "Publish v2" })).toBeDisabled();
+    expect(screen.getByText(/belongs to a different template or revision/i)).toBeInTheDocument();
+
+    // Back on v3, open confirm and verify non-describable rejection omits "Nothing was promoted".
+    await user.click(screen.getByRole("button", { name: /v3/ }));
+    await user.click(screen.getByRole("button", { name: "Publish v3" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Publish number_pyramid v3?" });
+    await user.click(within(dialog).getByRole("button", { name: "Publish v3" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "Publish did not complete. Check the template status before trying again.",
+    );
+
+    // Switching to disabled closes the open confirm instead of allowing silent completion.
+    rerender(
+      <TemplatePublishPanel
+        template={TEMPLATE}
+        revisions={matchingRevs}
+        report={v3PassReport}
+        requirePassingVerification
+        disabled
+        onVerify={() => undefined}
+        onPublish={onPublish}
+      />,
+    );
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    // Non-confirm publish fallback also avoids claiming nothing was promoted, and resets on template.id change.
+    rerender(
+      <TemplatePublishPanel
+        template={TEMPLATE}
+        revisions={matchingRevs}
+        report={v3PassReport}
+        confirmPublish={false}
+        onPublish={onPublish}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Publish v3" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Publish did not complete. Check the template status before trying again.",
+    );
+
+    const otherRevs: TemplateRevision[] = [
+      {
+        version: 1,
+        content_hash: "hash-other-1",
+        author: "migration",
+        created_at: "2026-12-20T09:00:00Z",
+      },
+    ];
+    rerender(
+      <TemplatePublishPanel
+        template={{ ...TEMPLATE, id: "other_template", live_version: null, latest_version: 1 }}
+        revisions={otherRevs}
+        onPublish={() => undefined}
+      />,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish v1" })).toBeEnabled();
+  });
 });

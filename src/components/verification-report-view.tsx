@@ -331,7 +331,11 @@ export function VerificationReportView({
         </div>
 
         {issues.length === 0 ? (
-          <EmptyState title="No issues found">Every verification check passed without errors or warnings.</EmptyState>
+          passed ? (
+            <EmptyState title="No issues found">Every verification check passed without errors or warnings.</EmptyState>
+          ) : (
+            <EmptyState title="No issue details">Verification failed, but no issue details were reported.</EmptyState>
+          )
         ) : filteredIssues.length === 0 ? (
           <EmptyState
             title="No matching issues"

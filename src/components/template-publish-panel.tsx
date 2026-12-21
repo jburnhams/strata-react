@@ -284,16 +284,25 @@ export function TemplatePublishPanel({
   const [internalVerifying, setInternalVerifying] = React.useState(false);
   const [internalPublishing, setInternalPublishing] = React.useState(false);
   const [internalError, setInternalError] = React.useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [confirmTarget, setConfirmTarget] = React.useState<{ templateId: string; version: number } | null>(null);
 
   React.useEffect(() => {
     setNote(template.note ?? "");
   }, [template.id, template.note]);
 
+  React.useEffect(() => {
+    setInternalVersion(template.latest_version);
+    setInternalError(null);
+    setConfirmTarget(null);
+    // Reset only when the template identity changes, not when refetches update latest_version or note.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [template.id]);
+
   const activeVersion = selectedVersion ?? internalVersion;
   const activeRevision = revisions.find((r) => r.version === activeVersion) ?? null;
   const handleSelectVersion = (version: number) => {
     if (selectedVersion === undefined) setInternalVersion(version);
+    setConfirmTarget(null);
     onSelectVersion?.(version);
   };
 
@@ -305,8 +314,20 @@ export function TemplatePublishPanel({
   const statusMeta = STATUS_META[template.status];
   const isRetired = template.status === "retired";
   const isAlreadyLive = template.live_version !== null && activeVersion === template.live_version;
-  const reportFailed = report !== null && (!report.ok || (report.issues ?? []).some((i) => i.severity === "error"));
-  const missingRequiredPass = requirePassingVerification && (!report || !report.ok);
+
+  // Bind a supplied report strictly to the selected template and revision hash.
+  const reportTemplateMismatch = report !== null && report.template_id != null && report.template_id !== template.id;
+  const reportHashMismatch =
+    report !== null &&
+    report.content_hash != null &&
+    activeRevision !== null &&
+    report.content_hash !== activeRevision.content_hash;
+  const reportMismatch = reportTemplateMismatch || reportHashMismatch;
+  const activeReport = reportMismatch ? null : report;
+
+  const reportFailed =
+    activeReport !== null && (!activeReport.ok || (activeReport.issues ?? []).some((i) => i.severity === "error"));
+  const missingRequiredPass = requirePassingVerification && (!activeReport || !activeReport.ok);
 
   let publishBlockedReason: string | null = null;
   if (!activeRevision) publishBlockedReason = "No revision is selected to publish.";
@@ -317,6 +338,18 @@ export function TemplatePublishPanel({
 
   const verifyDisabled = disabled || busy || !activeRevision || !onVerify;
   const publishDisabled = disabled || busy || !onPublish || publishBlockedReason !== null;
+
+  const confirmOpen =
+    confirmTarget !== null &&
+    confirmTarget.templateId === template.id &&
+    confirmTarget.version === activeVersion &&
+    (publishing || !publishDisabled);
+
+  React.useEffect(() => {
+    if (confirmTarget !== null && !confirmOpen) {
+      setConfirmTarget(null);
+    }
+  }, [confirmTarget, confirmOpen]);
 
   const runVerify = async () => {
     if (!onVerify || !activeRevision || verifyDisabled) return;
@@ -331,17 +364,25 @@ export function TemplatePublishPanel({
     }
   };
 
+  const PUBLISH_UNKNOWN_ERROR = "Publish did not complete. Check the template status before trying again.";
+
   const runPublish = async (showInlineError: boolean) => {
-    if (!onPublish || !activeRevision || publishDisabled) return;
+    if (!onPublish || !activeRevision || publishDisabled) {
+      if (!showInlineError) {
+        throw new Error(publishBlockedReason ?? "Publishing is currently unavailable.");
+      }
+      return;
+    }
     setInternalError(null);
     setInternalPublishing(true);
     try {
       await onPublish(activeRevision.version, note);
     } catch (thrown) {
+      const message = describeActionError(thrown) ?? PUBLISH_UNKNOWN_ERROR;
       if (showInlineError) {
-        setInternalError(describeActionError(thrown) ?? "Publish failed. Nothing was promoted; try again.");
+        setInternalError(message);
       }
-      throw thrown;
+      throw new Error(message);
     } finally {
       setInternalPublishing(false);
     }
@@ -391,7 +432,7 @@ export function TemplatePublishPanel({
                     aria-busy={publishing || undefined}
                     onPress={() => {
                       setInternalError(null);
-                      setConfirmOpen(true);
+                      setConfirmTarget({ templateId: template.id, version: activeVersion });
                     }}
                   >
                     {publishing && <LoaderCircle aria-hidden className="motion-safe:animate-spin" />}
@@ -399,7 +440,9 @@ export function TemplatePublishPanel({
                   </Button>
                   <AlertDialog
                     open={confirmOpen}
-                    onOpenChange={setConfirmOpen}
+                    onOpenChange={(open) =>
+                      setConfirmTarget(open ? { templateId: template.id, version: activeVersion } : null)
+                    }
                     tone="default"
                     title={`Publish ${template.id} v${activeVersion}?`}
                     description={`Learners will receive revision v${activeVersion} once promoted${note.trim() ? ` with note: “${note.trim()}”` : ""}.`}
@@ -503,13 +546,17 @@ export function TemplatePublishPanel({
       </div>
 
       <div className="grid gap-3">
-        {report ? (
-          <VerificationReportView report={report} />
+        {activeReport ? (
+          <VerificationReportView report={activeReport} />
         ) : (
           <EmptyState title="No verification report">
-            {onVerify
-              ? `Run Verify (${verifyMode} mode) to check revision v${activeVersion} before publishing.`
-              : `No verification report has been recorded for revision v${activeVersion} yet.`}
+            {reportMismatch
+              ? `The available verification report belongs to a different template or revision. ${
+                  onVerify ? `Run Verify (${verifyMode} mode) to check revision v${activeVersion}.` : ""
+                }`.trim()
+              : onVerify
+                ? `Run Verify (${verifyMode} mode) to check revision v${activeVersion} before publishing.`
+                : `No verification report has been recorded for revision v${activeVersion} yet.`}
           </EmptyState>
         )}
       </div>

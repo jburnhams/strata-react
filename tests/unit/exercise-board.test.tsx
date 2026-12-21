@@ -222,4 +222,90 @@ describe("ExerciseBoard / MepMathsBoard", () => {
     );
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("invalidates incomplete/invalid input, preserves drafts across re-allocated stimuli, clamps dimensions, and guards registry lookups", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onSubmit = vi.fn();
+
+    // 1. Invalid text (lone "-") clears draft, shows Field error, and disables Check.
+    const { rerender } = renderWithStrata(
+      <MepMathsBoard
+        stimulus={{ kind: "bar_model", whole: 10, parts: [7, null] }}
+        onChange={onChange}
+        onSubmit={onSubmit}
+      />,
+    );
+    const input = screen.getByLabelText("Missing part");
+    await user.type(input, "-7");
+    expect(onChange).toHaveBeenLastCalledWith({ value: -7 });
+    await user.type(input, "{Backspace}");
+    expect(input).toHaveValue("-");
+    expect(onChange).toHaveBeenLastCalledWith({ value: null });
+    expect(screen.getByText("Enter a whole number.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+
+    // Equivalent re-allocated stimulus preserves valid draft.
+    await user.type(input, "3");
+    expect(onChange).toHaveBeenLastCalledWith({ value: -3 });
+    rerender(
+      <MepMathsBoard
+        stimulus={{ kind: "bar_model", whole: 10, parts: [7, null] }}
+        onChange={onChange}
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(screen.getByLabelText("Missing part")).toHaveValue("-3");
+
+    // Decimal validation clears invalid decimal draft and disables Check.
+    rerender(
+      <MepMathsBoard
+        stimulus={{ kind: "number_sequence", terms: ["0.5", null, "1.5"], hidden_indices: [1], use_tenths: true }}
+        onChange={onChange}
+        onSubmit={onSubmit}
+      />,
+    );
+    const decInput = screen.getByLabelText("Term 2");
+    await user.type(decInput, "1.0");
+    expect(onChange).toHaveBeenLastCalledWith({ values: ["1.0"] });
+    await user.type(decInput, "{Backspace}");
+    expect(decInput).toHaveValue("1.");
+    expect(onChange).toHaveBeenLastCalledWith({ values: [null] });
+    expect(screen.getByText("Enter a valid number.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+
+    // 2. Column addition clamps active column when width shrinks.
+    rerender(<MepMathsBoard stimulus={{ kind: "column_addition", terms: [100, 100], width: 3 }} onChange={onChange} />);
+    rerender(<MepMathsBoard stimulus={{ kind: "column_addition", terms: [1, 2], width: 1 }} onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: "3" }));
+    expect(onChange).toHaveBeenLastCalledWith({ digits: [3], carries: [null] });
+
+    // 3. Fact family clamps selected row when equation count shrinks from 4 to 2.
+    rerender(<MepMathsBoard stimulus={{ kind: "fact_family", numbers: [3, 4, 7] }} onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: "Fact 4, left, blank" }));
+    rerender(<MepMathsBoard stimulus={{ kind: "fact_family", numbers: [5, 5, 10] }} onChange={onChange} />);
+    await user.click(screen.getAllByRole("button", { name: "Use five" })[0]!);
+    expect(onChange).toHaveBeenLastCalledWith({
+      equations: [
+        { left: null, op: null, right: null, result: null },
+        { left: 5, op: null, right: null, result: null },
+      ],
+    });
+
+    // 4. Registry override runs before built-in defaultResponse; prototype properties fall back.
+    rerender(
+      <ExerciseBoard
+        stimulus={{ kind: "number_sequence", prompt: "Custom sequence" }}
+        registry={{
+          number_sequence: ({ stimulus }) => <div>{`Override: ${String(stimulus.prompt)}`}</div>,
+        }}
+      />,
+    );
+    expect(screen.getByText("Override: Custom sequence")).toBeInTheDocument();
+
+    rerender(<ExerciseBoard stimulus={{ kind: "__proto__" }} registry={{}} />);
+    expect(screen.getByText("Unsupported exercise")).toBeInTheDocument();
+    rerender(<ExerciseBoard stimulus={{ kind: "toString" }} registry={{}} />);
+    expect(screen.getByText("Unsupported exercise")).toBeInTheDocument();
+  });
 });
