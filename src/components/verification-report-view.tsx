@@ -92,7 +92,8 @@ export type VerificationReportViewProps = {
   className?: string;
 };
 
-function shortHash(hash: string): string {
+/** @internal Truncates a content/snapshot hash to 12 hex characters for compact display. */
+export function shortHash(hash: string): string {
   return hash.length > 12 ? hash.slice(0, 12) : hash;
 }
 

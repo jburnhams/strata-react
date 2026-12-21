@@ -489,6 +489,7 @@ function BarModelBoard({
   value,
   onChange,
   onValidChange,
+  resetToken,
   verdict,
   disabled,
   showInput,
@@ -499,6 +500,7 @@ function BarModelBoard({
   value: BarModelResponse;
   onChange: (next: BarModelResponse) => void;
   onValidChange?: (valid: boolean) => void;
+  resetToken?: string;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -535,6 +537,7 @@ function BarModelBoard({
           })
         ) : (
           <NumericSlotInput
+            key={resetToken}
             label={stimulus.whole === null ? "Missing whole" : "Missing part"}
             value={value.value}
             allowDecimal={false}
@@ -651,6 +654,7 @@ function MissingEquationBoard({
   value,
   onChange,
   onValidChange,
+  resetToken,
   verdict,
   disabled,
   showInput,
@@ -661,6 +665,7 @@ function MissingEquationBoard({
   value: MissingEquationResponse;
   onChange: (next: MissingEquationResponse) => void;
   onValidChange?: (valid: boolean) => void;
+  resetToken?: string;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -697,6 +702,7 @@ function MissingEquationBoard({
           })
         ) : (
           <NumericSlotInput
+            key={resetToken}
             label="Missing number"
             value={value.value}
             allowDecimal={false}
@@ -780,6 +786,7 @@ function NumberPyramidBoard({
   value,
   onChange,
   onValidChange,
+  resetToken,
   verdict,
   disabled,
   showInput,
@@ -790,6 +797,7 @@ function NumberPyramidBoard({
   value: NumberPyramidResponse;
   onChange: (next: NumberPyramidResponse) => void;
   onValidChange?: (valid: boolean) => void;
+  resetToken?: string;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -848,7 +856,7 @@ function NumberPyramidBoard({
           })
         ) : (
           <NumericSlotInput
-            key={`${activeCoord[0]},${activeCoord[1]}`}
+            key={`${resetToken ?? ""}:${activeCoord[0]},${activeCoord[1]}`}
             label={`Row ${activeCoord[0] + 1}, brick ${activeCoord[1] + 1}`}
             value={value.values[clampedIdx] ?? null}
             allowDecimal={false}
@@ -866,6 +874,7 @@ function NumberSequenceBoard({
   value,
   onChange,
   onValidChange,
+  resetToken,
   verdict,
   disabled,
   showInput,
@@ -876,6 +885,7 @@ function NumberSequenceBoard({
   value: NumberSequenceResponse;
   onChange: (next: NumberSequenceResponse) => void;
   onValidChange?: (valid: boolean) => void;
+  resetToken?: string;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -936,7 +946,7 @@ function NumberSequenceBoard({
           })
         ) : (
           <NumericSlotInput
-            key={activeTerm}
+            key={`${resetToken ?? ""}:${activeTerm}`}
             label={`Term ${activeTerm + 1}`}
             value={value.values[clampedIdx] ?? null}
             allowDecimal={useTenths}
@@ -954,6 +964,7 @@ function OperationChainBoard({
   value,
   onChange,
   onValidChange,
+  resetToken,
   verdict,
   disabled,
   showInput,
@@ -964,6 +975,7 @@ function OperationChainBoard({
   value: OperationChainResponse;
   onChange: (next: OperationChainResponse) => void;
   onValidChange?: (valid: boolean) => void;
+  resetToken?: string;
   verdict?: ExerciseVerdict | null;
   disabled: boolean;
   showInput: boolean;
@@ -1023,7 +1035,7 @@ function OperationChainBoard({
           })
         ) : (
           <NumericSlotInput
-            key={activeNode}
+            key={`${resetToken ?? ""}:${activeNode}`}
             label={`Box ${activeNode + 1}`}
             value={value.values[clampedIdx] ?? null}
             allowDecimal={false}
@@ -1056,6 +1068,7 @@ export function ExerciseBoard({
 }: ExerciseBoardProps) {
   const Custom = lookupRegistry(registry, stimulus.kind);
   const key = stableStimulusKey(stimulus, resetKey);
+  const resetToken = typeof key === "string" ? key : undefined;
   const resolveDefault = () => defaultValue ?? (Custom ? undefined : defaultResponse(stimulus));
 
   const [draftState, setDraftState] = React.useState<{ key: string | ExerciseStimulus; draft: unknown }>(() => ({
@@ -1094,6 +1107,7 @@ export function ExerciseBoard({
             value={(current as BarModelResponse | undefined) ?? (defaultResponse(stimulus) as BarModelResponse)}
             onChange={update}
             onValidChange={handleValidChange}
+            resetToken={resetToken}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1175,6 +1189,7 @@ export function ExerciseBoard({
             }
             onChange={update}
             onValidChange={handleValidChange}
+            resetToken={resetToken}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1192,6 +1207,7 @@ export function ExerciseBoard({
             }
             onChange={update}
             onValidChange={handleValidChange}
+            resetToken={resetToken}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1209,6 +1225,7 @@ export function ExerciseBoard({
             }
             onChange={update}
             onValidChange={handleValidChange}
+            resetToken={resetToken}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}
@@ -1226,6 +1243,7 @@ export function ExerciseBoard({
             }
             onChange={update}
             onValidChange={handleValidChange}
+            resetToken={resetToken}
             verdict={verdict}
             disabled={disabled}
             showInput={showInput}

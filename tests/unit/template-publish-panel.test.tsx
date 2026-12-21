@@ -339,5 +339,19 @@ describe("TemplatePublishPanel", () => {
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish v1" })).toBeEnabled();
+
+    // A report whose template_id differs from template.id is treated as missing verification even with matching hash.
+    rerender(
+      <TemplatePublishPanel
+        template={TEMPLATE}
+        revisions={matchingRevs}
+        report={{ ...v3PassReport, template_id: "other_template" }}
+        requirePassingVerification
+        onVerify={() => undefined}
+        onPublish={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Publish v3" })).toBeDisabled();
+    expect(screen.getByText(/belongs to a different template or revision/i)).toBeInTheDocument();
   });
 });

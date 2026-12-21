@@ -257,6 +257,21 @@ describe("ExerciseBoard / MepMathsBoard", () => {
     );
     expect(screen.getByLabelText("Missing part")).toHaveValue("-3");
 
+    // Switching to a new stimulus whose draft is also null clears stale invalid text and re-enables Check.
+    await user.clear(screen.getByLabelText("Missing part"));
+    await user.type(screen.getByLabelText("Missing part"), "-");
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+    rerender(
+      <MepMathsBoard
+        stimulus={{ kind: "bar_model", whole: 12, parts: [5, null] }}
+        onChange={onChange}
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(screen.getByLabelText("Missing part")).toHaveValue("");
+    expect(screen.queryByText("Enter a whole number.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
+
     // Decimal validation clears invalid decimal draft and disables Check.
     rerender(
       <MepMathsBoard

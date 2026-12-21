@@ -21,7 +21,12 @@ import { EmptyState } from "./data-view";
 import { Field, Input } from "./field";
 import { Metric, MetricStrip } from "./metric";
 import { Status, type Tone } from "./status";
-import { VerificationReportView, type VerificationReport, type VerifyMode } from "./verification-report-view";
+import {
+  VerificationReportView,
+  shortHash,
+  type VerificationReport,
+  type VerifyMode,
+} from "./verification-report-view";
 
 // Lifecycle review and publish panel for DB-backed `RoundTemplate` records (`round_templates` and
 // immutable `round_template_versions` in `strata_python.templates.store`). Shaped that way because:
@@ -136,10 +141,6 @@ const STATUS_META: Record<TemplateStatus, { label: string; tone: Tone; icon: Ico
   live: { label: "Live", tone: "success", icon: CircleCheck },
   retired: { label: "Retired", tone: "neutral", icon: Archive },
 };
-
-function shortHash(hash: string): string {
-  return hash.length > 12 ? hash.slice(0, 12) : hash;
-}
 
 function ReviewSummaryBadge({ summary }: { summary: TemplateReviewSummary | null | undefined }) {
   if (!summary) return <span className="type-caption text-muted-foreground">Not reviewed</span>;
