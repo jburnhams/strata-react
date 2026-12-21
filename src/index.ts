@@ -846,6 +846,8 @@ export {
 export {
   BRUSHES,
   feedbackMarker,
+  rainbowColour,
+  widthAt,
   emptyDrawing,
   applyOp,
   invertOp,
@@ -1435,3 +1437,9 @@ export {
 } from "./components/download-action-button";
 
 export { nextCount, type MediaNext, type MediaNextChoice } from "./components/media-next";
+
+/** A sheet to draw on with a pen, finger or mouse, painted on canvas so the ink keeps up with the hand. */
+export { SketchPad, eraserBrush, type SketchPadProps, type SketchStamp } from "./components/sketch-pad";
+export { drawingToPng, loadStamp, paintStroke } from "./lib/ink";
+/** The big colour, brush-size and picture-tile choosers of a painting toolbar. */
+export { SwatchPicker, SizePicker, TilePicker, type Swatch, type DotSize, type Tile } from "./components/paint-pickers";

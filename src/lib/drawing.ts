@@ -49,10 +49,12 @@ export type Brush = {
   pressure: boolean;
   /** `multiply` darkens what it lies over, as a highlighter does. Default `normal`. */
   blend?: "normal" | "multiply";
+  /** The colour turns through the rainbow along the stroke, starting at the hue of `colour`'s turn; `colour` is kept for a tool that switches it off. */
+  rainbow?: boolean;
 };
 
-/** A point a stroke passes through: x, y in the drawing's units, and pressure 0 to 1 where it was measured. */
-export type StrokePoint = readonly [x: number, y: number, pressure?: number];
+/** A point a stroke passes through: x, y in the drawing's units, pressure 0 to 1 where it was measured, and milliseconds since the stroke began where it was recorded. */
+export type StrokePoint = readonly [x: number, y: number, pressure?: number, time?: number];
 
 /** One drawn element. */
 export type Stroke = {
@@ -62,6 +64,10 @@ export type Stroke = {
   points: readonly StrokePoint[];
   /** What the person wrote about it. Absent (never empty) when there is none. */
   note?: string;
+  /** When the stroke began, in milliseconds since the epoch: with each point's time, a response can be played back. */
+  at?: number;
+  /** A picture stamped instead of a line: its URL. It is a square `brush.width` on a side, centred on the first point. */
+  stamp?: string;
 };
 
 /** A drawing: the size of its coordinate space and its strokes, bottom first. */
@@ -189,10 +195,14 @@ export function rescaleDrawing(d: Drawing, width: number, height: number): Drawi
   };
 }
 
+/** The point at a new place, keeping its pressure and time. */
+function movedTo(p: StrokePoint, x: number, y: number): StrokePoint {
+  if (p.length <= 2) return [x, y];
+  return p.length === 3 ? [x, y, p[2]] : [x, y, p[2], p[3]];
+}
+
 function scalePoint(p: StrokePoint, ox: number, oy: number, sx: number, sy: number): StrokePoint {
-  const x = ox + (p[0] - ox) * sx;
-  const y = oy + (p[1] - oy) * sy;
-  return p[2] === undefined ? [x, y] : [x, y, p[2]];
+  return movedTo(p, ox + (p[0] - ox) * sx, oy + (p[1] - oy) * sy);
 }
 
 /** The box a stroke's points span, not counting its width. */
@@ -219,7 +229,7 @@ export function strokeBox(s: Stroke): Box {
 
 /** The stroke's points moved by `dx`, `dy`. */
 export function movePoints(points: readonly StrokePoint[], dx: number, dy: number): StrokePoint[] {
-  return points.map((p) => (p[2] === undefined ? [p[0] + dx, p[1] + dy] : [p[0] + dx, p[1] + dy, p[2]]));
+  return points.map((p) => movedTo(p, p[0] + dx, p[1] + dy));
 }
 
 /** The stroke's points mapped from the box `from` onto the box `to` (a resize by a corner). A box with no width or height keeps that axis. */
@@ -233,7 +243,7 @@ export function fitPoints(points: readonly StrokePoint[], from: Box, to: Box): S
   return points.map((p) => {
     const x = from[0] + (p[0] - from[0]) * sx + dx;
     const y = from[1] + (p[1] - from[1]) * sy + dy;
-    return p[2] === undefined ? [x, y] : [x, y, p[2]];
+    return movedTo(p, x, y);
   });
 }
 
@@ -316,23 +326,30 @@ export function simplifyPoints(points: readonly StrokePoint[], tolerance: number
   return points.filter((_, i) => keep[i]);
 }
 
-/** The width of the stroke at each of its points: the brush's width, times its pressure where it follows it, times a chisel's angle against the stroke's direction. */
+/** The width of the stroke at point `i`: the brush's width, times its pressure where it follows it, times a chisel's angle against the stroke's direction. */
+export function widthAt(brush: Brush, points: readonly StrokePoint[], i: number): number {
+  const p = points[i];
+  let w = brush.width;
+  // A pressed stroke never vanishes: from a quarter of the width at no pressure to the whole at full.
+  if (brush.pressure) w *= 0.25 + 0.75 * (p[2] ?? 0.5);
+  if (brush.nib === "chisel" && points.length > 1) {
+    const a = points[Math.max(0, i - 1)];
+    const b = points[Math.min(points.length - 1, i + 1)];
+    const dir = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    // Across the nib the line is the nib's whole width; along it, a fifth.
+    w *= 0.2 + 0.8 * Math.abs(Math.sin(dir - ((brush.nibAngle ?? 45) * Math.PI) / 180));
+  }
+  return w;
+}
+
+/** The width of the stroke at each of its points (`widthAt`). */
 export function widthsOf(s: Stroke): number[] {
-  const { brush, points } = s;
-  const angle = ((brush.nibAngle ?? 45) * Math.PI) / 180;
-  return points.map((p, i) => {
-    let w = brush.width;
-    // A pressed stroke never vanishes: from a quarter of the width at no pressure to the whole at full.
-    if (brush.pressure) w *= 0.25 + 0.75 * (p[2] ?? 0.5);
-    if (brush.nib === "chisel" && points.length > 1) {
-      const a = points[Math.max(0, i - 1)];
-      const b = points[Math.min(points.length - 1, i + 1)];
-      const dir = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      // Across the nib the line is the nib's whole width; along it, a fifth.
-      w *= 0.2 + 0.8 * Math.abs(Math.sin(dir - angle));
-    }
-    return w;
-  });
+  return s.points.map((_, i) => widthAt(s.brush, s.points, i));
+}
+
+/** The colour of a rainbow stroke `distance` drawing units along it: a full turn every 24 widths. */
+export function rainbowColour(distance: number, width: number): string {
+  return `hsl(${Math.round((distance / (Math.max(1, width) * 24)) * 360) % 360} 90% 55%)`;
 }
 
 const fix = (n: number) => Math.round(n * 100) / 100;
@@ -402,6 +419,10 @@ export type StrokeShape = {
   soften: number;
   /** A pencil's grain: the noise's frequency per unit, 0 for none. */
   grain: number;
+  /** A rainbow stroke's pieces, drawn in place of `d` with `colour`. */
+  segments?: readonly { d: string; colour: string; width: number }[];
+  /** A stamp: the picture drawn in place of `d`. */
+  image?: { href: string; x: number; y: number; size: number };
 };
 
 /** How a stroke is drawn: the one rendering used on screen and in export. */
@@ -418,6 +439,22 @@ export function strokeShape(s: Stroke): StrokeShape {
     soften: fix(Math.max(0, 1 - brush.hardness) * brush.width * 0.25),
     grain: brush.kind === "pencil" ? fix(1.2 / Math.max(1, brush.width)) : 0,
   };
+  if (s.stamp && s.points.length) {
+    const size = fix(brush.width);
+    const [x, y] = s.points[0];
+    const image = { href: s.stamp, x: fix(x - size / 2), y: fix(y - size / 2), size };
+    return { ...base, kind: "line", d: "", soften: 0, grain: 0, image };
+  }
+  if (brush.rainbow && s.points.length > 1) {
+    let distance = 0;
+    const segments = s.points.slice(1).map((p, i) => {
+      const a = s.points[i];
+      const colour = rainbowColour(distance, brush.width);
+      distance += Math.hypot(p[0] - a[0], p[1] - a[1]);
+      return { d: `M${fix(a[0])} ${fix(a[1])}L${fix(p[0])} ${fix(p[1])}`, colour, width: fix(widths[i + 1]) };
+    });
+    return { ...base, kind: "line", d: smoothPath(s.points.map((p) => [p[0], p[1]])), segments };
+  }
   if (varies) return { ...base, kind: "fill", d: outlinePath(s, widths) };
   // A constant width: one stroked path, whose width is the nib's at its one width (a chisel drawn as a dot or a straight line).
   return {
@@ -460,10 +497,18 @@ export function drawingToSvg(d: Drawing, { idPrefix = "s" }: { idPrefix?: string
     const fid = `${idPrefix}-f${i}`;
     const filter = filterMarkup(shape, fid, strokeBox(s));
     if (filter) defs.push(filter);
-    const paint =
-      shape.kind === "line"
-        ? `<path d="${shape.d}" fill="none" stroke="${shape.colour}" stroke-width="${shape.width}" stroke-linecap="${shape.cap}" stroke-linejoin="round"/>`
-        : `<path d="${shape.d}" fill="${shape.colour}"/>`;
+    const paint = shape.image
+      ? `<image href="${escapeXml(shape.image.href)}" x="${shape.image.x}" y="${shape.image.y}" width="${shape.image.size}" height="${shape.image.size}"/>`
+      : shape.segments
+        ? shape.segments
+            .map(
+              (g) =>
+                `<path d="${g.d}" fill="none" stroke="${g.colour}" stroke-width="${g.width}" stroke-linecap="round"/>`,
+            )
+            .join("")
+        : shape.kind === "line"
+          ? `<path d="${shape.d}" fill="none" stroke="${shape.colour}" stroke-width="${shape.width}" stroke-linecap="${shape.cap}" stroke-linejoin="round"/>`
+          : `<path d="${shape.d}" fill="${shape.colour}"/>`;
     const title = s.note ? `<title>${escapeXml(s.note)}</title>` : "";
     const blend = shape.blend === "multiply" ? ` style="mix-blend-mode:multiply"` : "";
     return `<g id="${escapeXml(s.id)}" opacity="${shape.opacity}"${blend}${filter ? ` filter="url(#${fid})"` : ""}>${title}${paint}</g>`;
