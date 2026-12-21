@@ -570,7 +570,19 @@ function StrokeView({
     >
       {/* The filter is built by the same function the export uses; it is markup of our own making, never the user's. */}
       {filter && <defs dangerouslySetInnerHTML={{ __html: filter }} />}
-      {shape.kind === "line" ? (
+      {shape.image ? (
+        <image
+          href={shape.image.href}
+          x={shape.image.x}
+          y={shape.image.y}
+          width={shape.image.size}
+          height={shape.image.size}
+        />
+      ) : shape.segments ? (
+        shape.segments.map((g, i) => (
+          <path key={i} d={g.d} fill="none" stroke={g.colour} strokeWidth={g.width} strokeLinecap={shape.cap} />
+        ))
+      ) : shape.kind === "line" ? (
         <path
           d={shape.d}
           fill="none"
