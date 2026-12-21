@@ -1078,7 +1078,7 @@ export { NumberBond, numberBondWords, type NumberBondProps } from "./components/
 /** An array of dots, rows by columns, with a control that turns it on its side: multiplication as a rectangle. */
 export { ArrayGrid, arrayWords, type ArrayGridProps } from "./components/array-grid";
 /** A written addition or subtraction in place-value columns, with carries, borrows and an answer row to fill in. */
-export { ColumnSum, columnSumWords, type ColumnSumProps } from "./components/column-sum";
+export { ColumnSum, columnSumTermsWords, columnSumWords, type ColumnSumProps } from "./components/column-sum";
 /** A whole as one bar over its parts, widths in proportion, with one number hidden and the relational equals under it. */
 export { BarModel, barModelWords, type BarModelProps } from "./components/bar-model";
 /** A brick number pyramid where each brick equals the sum of the two directly beneath it. */
@@ -1088,6 +1088,45 @@ export {
   type NumberPyramidCellState,
   type NumberPyramidProps,
 } from "./components/number-pyramid";
+/** Directed sequence of numbers linked by arithmetic arrow operations (`+`, `-`, `*`, `/`) with hidden nodes. */
+export {
+  OperationChain,
+  operationChainWords,
+  type OperationChainOp,
+  type OperationChainProps,
+} from "./components/operation-chain";
+/** Row of arithmetic sequence terms separated by commas with interactive slots for whole numbers or tenths. */
+export { NumberSequence, numberSequenceWords, type NumberSequenceProps } from "./components/number-sequence";
+/** Single-unknown integer equation board with given operands, typographic operator, and interactive missing slot. */
+export {
+  MissingEquation,
+  missingEquationWords,
+  type MissingEquationOp,
+  type MissingEquationProps,
+} from "./components/missing-equation";
+/** Adjacent numbers separated by `<`, `=` or `>` sign pickers (React Aria `ToggleButtonGroup`) or read-only sign boxes. */
+export {
+  ComparisonSigns,
+  comparisonSignsWords,
+  type ComparisonSign,
+  type ComparisonSignsProps,
+} from "./components/comparison-signs";
+/** Addition/subtraction fact-family equation builder over three related numbers with inline operator toggles and number chips. */
+export {
+  FactFamily,
+  factFamilyWords,
+  type FactFamilyEquation,
+  type FactFamilyOp,
+  type FactFamilyProps,
+  type FactFamilySlot,
+} from "./components/fact-family";
+/** Equal-area subdivided fraction shading grid(s) supporting up to 36 cells and 3 distinct arrangements. */
+export {
+  FractionShading,
+  fractionShadingGrid,
+  fractionShadingWords,
+  type FractionShadingProps,
+} from "./components/fraction-shading";
 /** A thermometer, a measuring jug and a scale's dial: marked scales read between their marks, or set by the learner. */
 export {
   MeasuringJug,

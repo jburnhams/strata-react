@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
-import { screen } from "@testing-library/react";
-import { BarModel, ColumnSum, barModelWords, columnSumWords } from "../../src";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { fireEvent, screen } from "@testing-library/react";
+import { BarModel, ColumnSum, barModelWords, columnSumTermsWords, columnSumWords } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
 // A written sum in columns, and a bar model for a missing part (the written-algorithm and bar-model skills).
@@ -115,5 +115,46 @@ describe("review fixes", () => {
     expect(c2.querySelector('[data-answer="0"]')?.textContent).toBe("");
     expect(c2.querySelector('[data-answer="1"]')?.textContent).toBe("");
     expect(c2.querySelector('[data-answer="2"]')?.textContent).toBe("1");
+  });
+
+  it("supports multi-term ColumnSum with interactive carries, answer cells, and feedback states", () => {
+    const onSelectAnswer = vi.fn();
+    const onSelectCarry = vi.fn();
+    const { container } = renderWithStrata(
+      <ColumnSum
+        terms={[4500, 6200, 125]}
+        carries={[1, 0, null, null, null]}
+        carryStatuses={["correct", "wrong", undefined, undefined, undefined]}
+        answer={[1, 0, 8, 2, null]}
+        answerStatuses={["correct", "correct", "wrong", "correct", undefined]}
+        active={4}
+        activeCarry={1}
+        onSelectAnswer={onSelectAnswer}
+        onSelectCarry={onSelectCarry}
+      />,
+    );
+    expect(container.textContent).toContain("TTh");
+    expect(columnSumTermsWords([34, 28, 19], [8, null])).toBe("34 plus 28 plus nineteen, answer 8 a missing digit");
+    fireEvent.click(screen.getByRole("button", { name: "Carry Th, 0, wrong" }));
+    expect(onSelectCarry).toHaveBeenCalledWith(1);
+    fireEvent.click(screen.getByRole("button", { name: "Answer O, blank" }));
+    expect(onSelectAnswer).toHaveBeenCalledWith(4);
+    expect(() => renderWithStrata(<ColumnSum terms={[10]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<ColumnSum terms={[10, 20]} borrows={[null, null]} />)).toThrow(RangeError);
+  });
+
+  it("supports interactive selection, filled values, feedback, and disabled states on BarModel", () => {
+    const onSelect = vi.fn();
+    const { rerender } = renderWithStrata(
+      <BarModel whole={10} parts={[7, null]} value={3} status="correct" active onSelectMissing={onSelect} />,
+    );
+    expect(barModelWords(10, [7, null], 3, "correct")).toBe("Ten, made of seven and three, correct");
+    const btn = screen.getByRole("button", { name: "Missing part, three, correct" });
+    expect(btn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(btn);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+
+    rerender(<BarModel whole={null} parts={[3, 4]} value={8} status="wrong" disabled onSelectMissing={onSelect} />);
+    expect(screen.getByRole("button", { name: "Missing whole, eight, wrong" })).toBeDisabled();
   });
 });
