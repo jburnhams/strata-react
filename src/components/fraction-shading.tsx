@@ -134,6 +134,9 @@ export function FractionShading({
     <div
       role={onChange ? "group" : "img"}
       aria-label={label ?? fractionShadingWords(cells, numerator, denominator, arrangements, current, statuses)}
+      aria-describedby={
+        onChange ? undefined : messages?.flatMap((m, a) => (m ? [`${baseId}-msg-${a}`] : [])).join(" ") || undefined
+      }
       className={cn("flex w-full flex-col items-center gap-4", className)}
     >
       <div aria-hidden data-fraction className="inline-flex flex-col items-center leading-none type-title tabular-nums">

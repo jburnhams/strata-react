@@ -59,5 +59,7 @@ describe("NumberSequence", () => {
     expect(() => renderWithStrata(<NumberSequence terms={[1]} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<NumberSequence terms={[1, null, null]} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<NumberSequence terms={[1, Number.NaN, 3]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberSequence terms={["", "1.4", null]} />)).toThrow(RangeError);
+    expect(() => renderWithStrata(<NumberSequence terms={["   ", "1.4", null]} />)).toThrow(RangeError);
   });
 });

@@ -37,6 +37,7 @@ describe("FractionShading", () => {
       "Shade 1/2 in 2 different ways: way 1: 3 of 6 shaded, correct; way 2: 3 of 6 shaded, wrong",
     );
     expect(screen.getByText("Duplicate arrangement")).toBeInTheDocument();
+    expect(screen.getByRole("img")).toHaveAccessibleDescription("Duplicate arrangement");
     expect(container.querySelector('[data-arrangement="0"]')).toHaveAttribute("data-state", "correct");
     expect(container.querySelector('[data-arrangement="1"]')).toHaveAttribute("data-state", "wrong");
     expect(fractionShadingWords(8, 3, 4, 1, [[0, 1, 2, 3, 4, 5]])).toBe("Shade 3/4: 6 of 8 shaded");

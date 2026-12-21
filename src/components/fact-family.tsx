@@ -72,22 +72,24 @@ function sayOp(op: FactFamilyOp | null | undefined): string {
 }
 
 function defaultCount(numbers: readonly [number, number, number]): number {
-  return new Set(numbers).size <= 2 ? 2 : 4;
+  return numbers[0] === numbers[1] ? 2 : 4;
 }
 
-/** Accessible summary of the fact-family numbers, each equation row, and optional feedback status. */
+/** Accessible summary of the fact-family numbers, each equation row, and optional feedback status and message. */
 export function factFamilyWords(
   numbers: readonly [number, number, number],
   expectedCount?: number,
   equations?: readonly FactFamilyEquation[],
   statuses?: readonly ("correct" | "wrong" | undefined)[],
+  messages?: readonly (string | undefined)[],
 ): string {
   const count = expectedCount ?? defaultCount(numbers);
   const nums = numbers.map((n) => sayNum(n)).join(", ");
   const rows = Array.from({ length: count }, (_, i) => {
     const eq = equations?.[i] ?? EMPTY_ROW;
     const status = statuses?.[i];
-    return `fact ${i + 1}: ${sayNum(eq.left)} ${sayOp(eq.op)} ${sayNum(eq.right)} equals ${sayNum(eq.result)}${status ? `, ${status}` : ""}`;
+    const message = messages?.[i];
+    return `fact ${i + 1}: ${sayNum(eq.left)} ${sayOp(eq.op)} ${sayNum(eq.right)} equals ${sayNum(eq.result)}${status ? `, ${status}` : ""}${message ? `, ${message}` : ""}`;
   });
   return `Fact family for ${nums}, ${count} facts: ${rows.join("; ")}`;
 }
@@ -164,7 +166,7 @@ export function FactFamily({
   return (
     <div
       role={interactive ? "group" : "img"}
-      aria-label={label ?? factFamilyWords(numbers, count, equations, statuses)}
+      aria-label={label ?? factFamilyWords(numbers, count, equations, statuses, interactive ? undefined : messages)}
       className={cn("flex w-full flex-col items-center gap-4", className)}
     >
       <div data-family-numbers className="flex flex-wrap items-center justify-center gap-3">

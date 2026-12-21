@@ -157,9 +157,31 @@ export function ColumnSum(props: ColumnSumProps) {
   const carryRow = Array.from({ length: cols }, (_, i) => carries?.[i] ?? null);
   const interactive = Boolean((onSelectAnswer && answer) || onSelectCarry);
   const cell = "flex h-12 w-12 items-center justify-center tabular-nums type-title";
-  const defaultLabel = isMulti
-    ? columnSumTermsWords(termList, answer)
-    : columnSumWords(props.top, props.bottom, op, answer);
+  const baseLabel = isMulti
+    ? columnSumTermsWords(termList, !onSelectAnswer && answer && answerStatuses?.some(Boolean) ? undefined : answer)
+    : columnSumWords(
+        props.top,
+        props.bottom,
+        op,
+        !onSelectAnswer && answer && answerStatuses?.some(Boolean) ? undefined : answer,
+      );
+  const readOnlyAnswerNote =
+    !onSelectAnswer && answer && answerStatuses?.some(Boolean)
+      ? `, answer ${answer
+          .map(
+            (d, i) =>
+              `${d === null ? "a missing digit" : String(d)}${answerStatuses[i] ? `, ${answerStatuses[i]}` : ""}`,
+          )
+          .join(" ")}`
+      : "";
+  const readOnlyCarryNote =
+    !onSelectCarry && showCarries && carryStatuses?.some(Boolean)
+      ? `, carries ${carryRow
+          .map((c, i) => (carryStatuses[i] ? `${heads[i]} ${c ?? "blank"} ${carryStatuses[i]}` : null))
+          .filter(Boolean)
+          .join(", ")}`
+      : "";
+  const defaultLabel = `${baseLabel}${readOnlyAnswerNote}${readOnlyCarryNote}`;
 
   return (
     <div
@@ -199,7 +221,7 @@ export function ColumnSum(props: ColumnSumProps) {
                   aria-pressed={cActive}
                   onClick={() => onSelectCarry(i)}
                   className={cn(
-                    "mx-auto mb-1 flex h-6 w-8 items-center justify-center rounded-control type-caption tabular-nums",
+                    "mx-auto mb-1 flex h-(--control-h) w-(--control-h) items-center justify-center rounded-control type-caption tabular-nums",
                     cState === "correct"
                       ? "border border-success bg-success-subtle text-foreground"
                       : cState === "wrong"

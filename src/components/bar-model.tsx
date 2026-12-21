@@ -53,8 +53,8 @@ export function barModelWords(
 ): string {
   const describe = (n: number | null) => {
     if (n !== null) return say(n);
-    if (value === null || value === undefined) return "a missing number";
-    return `${say(value)}${status ? `, ${status}` : ""}`;
+    const text = value === null || value === undefined ? "a missing number" : say(value);
+    return `${text}${status ? `, ${status}` : ""}`;
   };
   const w = describe(whole);
   return `${w[0]!.toUpperCase()}${w.slice(1)}, made of ${parts.map(describe).join(" and ")}`;

@@ -21,6 +21,21 @@ describe("FactFamily", () => {
       "Fact family for five, five, ten, 2 facts: fact 1: five plus five equals ten, correct; fact 2: ten minus five equals five, correct",
     );
     expect(factFamilyWords([3, 4, 7])).toContain("4 facts");
+    expect(factFamilyWords([0, 5, 5])).toContain("4 facts");
+    renderWithStrata(
+      <FactFamily
+        numbers={[0, 5, 5]}
+        equations={[
+          { left: 0, op: "+", right: 5, result: 5 },
+          { left: 5, op: "+", right: 0, result: 5 },
+          { left: 5, op: "-", right: 0, result: 5 },
+          { left: 5, op: "-", right: 5, result: 0 },
+        ]}
+        statuses={[undefined, "wrong", undefined, undefined]}
+        messages={[undefined, "Duplicate fact", undefined, undefined]}
+      />,
+    );
+    expect(screen.getAllByRole("img")[1]).toHaveAttribute("aria-label", expect.stringContaining("Duplicate fact"));
   });
 
   it("supports clickable family chips, slot selection, inline operator toggle, and row messages", () => {

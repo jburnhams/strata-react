@@ -156,5 +156,20 @@ describe("review fixes", () => {
 
     rerender(<BarModel whole={null} parts={[3, 4]} value={8} status="wrong" disabled onSelectMissing={onSelect} />);
     expect(screen.getByRole("button", { name: "Missing whole, eight, wrong" })).toBeDisabled();
+    expect(barModelWords(10, [7, null], undefined, "wrong")).toBe("Ten, made of seven and a missing number, wrong");
+
+    rerender(
+      <ColumnSum
+        terms={[47, 38]}
+        carries={[1, 0]}
+        carryStatuses={["wrong", "correct"]}
+        answer={[7, 5]}
+        answerStatuses={["wrong", "correct"]}
+      />,
+    );
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "aria-label",
+      "47 plus 38, answer 7, wrong 5, correct, carries T 1 wrong, O 0 correct",
+    );
   });
 });

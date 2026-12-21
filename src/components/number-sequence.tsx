@@ -70,14 +70,17 @@ export function NumberSequence({
   if (terms.length < 2) {
     throw new RangeError(`a number sequence needs at least 2 terms, not ${terms.length}`);
   }
-  const visibleCount = terms.filter((t) => t !== null).length;
-  if (visibleCount < 2) {
-    throw new RangeError("a number sequence needs at least 2 visible terms to determine the step");
-  }
   for (const term of terms) {
     if (typeof term === "number" && !Number.isFinite(term)) {
       throw new RangeError(`sequence terms must be finite numbers, strings, or null, not ${term}`);
     }
+    if (typeof term === "string" && term.trim() === "") {
+      throw new RangeError("sequence terms must not be empty strings");
+    }
+  }
+  const visibleCount = terms.filter((t) => t !== null).length;
+  if (visibleCount < 2) {
+    throw new RangeError("a number sequence needs at least 2 visible terms to determine the step");
   }
 
   const baseTile =

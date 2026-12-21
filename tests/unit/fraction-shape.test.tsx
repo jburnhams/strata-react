@@ -94,7 +94,11 @@ describe("FractionShape", () => {
     const part2 = screen.getByRole("button", { name: "Part 2 of 4, unshaded" });
     fireEvent.click(part2);
     fireEvent.keyDown(part2, { key: "Enter" });
+    fireEvent.keyDown(part2, { key: "Enter", repeat: true });
     fireEvent.keyDown(part2, { key: " " });
+    fireEvent.keyDown(part2, { key: " ", repeat: true });
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    fireEvent.keyUp(part2, { key: " " });
     expect(onToggle).toHaveBeenCalledTimes(3);
     expect(onToggle).toHaveBeenCalledWith(1);
 
@@ -105,6 +109,7 @@ describe("FractionShape", () => {
     expect(disabledPart).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(disabledPart);
     fireEvent.keyDown(disabledPart, { key: "Enter" });
+    fireEvent.keyUp(disabledPart, { key: " " });
     expect(onToggle).toHaveBeenCalledTimes(3);
   });
 });

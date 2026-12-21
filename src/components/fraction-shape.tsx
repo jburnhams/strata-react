@@ -246,7 +246,15 @@ export function FractionShape({
                 }}
                 onKeyDown={(e) => {
                   if (disabled) return;
-                  if (e.key === "Enter" || e.key === " ") {
+                  if (e.key === "Enter" && !e.repeat) {
+                    onTogglePart(i);
+                  } else if (e.key === " ") {
+                    e.preventDefault();
+                  }
+                }}
+                onKeyUp={(e) => {
+                  if (disabled) return;
+                  if (e.key === " ") {
                     e.preventDefault();
                     onTogglePart(i);
                   }
