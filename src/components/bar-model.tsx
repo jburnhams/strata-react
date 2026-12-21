@@ -106,8 +106,9 @@ export function BarModel({
     "flex h-12 min-w-12 items-center justify-center rounded-control px-2 type-title tabular-nums",
     missingTone,
   );
+  const activeClass = active ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : undefined;
   const interactiveClasses = cn(
-    active && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+    activeClass,
     onSelectMissing && !disabled && "press cursor-pointer hover:bg-accent",
     onSelectMissing && disabled && "cursor-not-allowed opacity-70",
   );
@@ -134,7 +135,7 @@ export function BarModel({
               {shownMissing}
             </button>
           ) : (
-            <span data-hidden data-state={missingState} className={box}>
+            <span data-hidden data-state={missingState} className={cn(box, activeClass)}>
               {shownMissing}
             </span>
           )
@@ -174,7 +175,7 @@ export function BarModel({
                 data-hidden
                 data-state={missingState}
                 style={{ width: `${share(i)}%` }}
-                className={cn("flex items-center justify-center type-title tabular-nums", missingTone)}
+                className={cn("flex items-center justify-center type-title tabular-nums", missingTone, activeClass)}
               >
                 {shownMissing}
               </span>

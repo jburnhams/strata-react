@@ -153,7 +153,7 @@ export function ColumnSum(props: ColumnSumProps) {
 
   const digits = (n: number) => String(n).padStart(cols, " ").split("");
   const heads = HEADS.slice(HEADS.length - cols);
-  const showCarries = carries !== undefined || onSelectCarry !== undefined;
+  const showCarries = carries !== undefined || onSelectCarry !== undefined || activeCarry !== undefined;
   const carryRow = Array.from({ length: cols }, (_, i) => carries?.[i] ?? null);
   const interactive = Boolean((onSelectAnswer && answer) || onSelectCarry);
   const cell = "flex h-12 w-12 items-center justify-center tabular-nums type-title";
@@ -250,6 +250,7 @@ export function ColumnSum(props: ColumnSumProps) {
                     : cStatus === "wrong"
                       ? "rounded-control bg-danger-subtle text-danger tabular-nums"
                       : "text-info",
+                  cActive && "rounded-control ring-2 ring-primary ring-offset-1 ring-offset-background",
                 )}
               >
                 {c ? c : ""}

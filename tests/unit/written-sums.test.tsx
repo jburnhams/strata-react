@@ -171,5 +171,11 @@ describe("review fixes", () => {
       "aria-label",
       "47 plus 38, answer 7, wrong 5, correct, carries T 1 wrong, O 0 correct",
     );
+
+    const { container: barRo } = renderWithStrata(<BarModel whole={10} parts={[7, null]} active />);
+    expect(barRo.querySelector("[data-hidden]")?.className).toContain("ring-2");
+
+    const { container: sumRo } = renderWithStrata(<ColumnSum top={47} bottom={25} activeCarry={0} />);
+    expect(sumRo.querySelector("[data-carry]")?.className).toContain("ring-2");
   });
 });
