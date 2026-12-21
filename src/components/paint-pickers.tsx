@@ -44,7 +44,7 @@ export function SwatchPicker({ colours, ...props }: ChooserProps & { colours: re
     <Chooser {...props}>
       {colours.map((c) => (
         <Radio key={c.value} value={c.value} aria-label={c.label} className={cn(ring, "size-12 rounded-pill")}>
-          <span className="size-9 rounded-pill border border-border" style={{ backgroundColor: c.value }} />
+          <span className="size-9 rounded-pill border border-muted-foreground" style={{ backgroundColor: c.value }} />
         </Radio>
       ))}
     </Chooser>
