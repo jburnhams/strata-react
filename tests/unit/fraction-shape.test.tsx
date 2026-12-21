@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
-import { screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { fireEvent, screen } from "@testing-library/react";
 import { FRACTION_OUTLINES, FractionShape, fractionParts, fractionWords } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
@@ -81,5 +81,35 @@ describe("FractionShape", () => {
     expect(lit()).toEqual([true, true, true, false]);
     rerender(<FractionShape shape="circle" parts={4} shaded={[1, 3]} />);
     expect(lit()).toEqual([false, true, false, true]);
+  });
+
+  it("supports interactive toggling via click and keyboard, feedback status, and disabled", () => {
+    const onToggle = vi.fn();
+    const { rerender } = renderWithStrata(
+      <FractionShape shape="circle" parts={4} shaded={[0]} status="correct" onTogglePart={onToggle} />,
+    );
+    expect(
+      screen.getByRole("group", { name: "A circle cut into 4 equal parts, 1 shaded, correct" }),
+    ).toBeInTheDocument();
+    const part2 = screen.getByRole("button", { name: "Part 2 of 4, unshaded" });
+    fireEvent.click(part2);
+    fireEvent.keyDown(part2, { key: "Enter" });
+    fireEvent.keyDown(part2, { key: "Enter", repeat: true });
+    fireEvent.keyDown(part2, { key: " " });
+    fireEvent.keyDown(part2, { key: " ", repeat: true });
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    fireEvent.keyUp(part2, { key: " " });
+    expect(onToggle).toHaveBeenCalledTimes(3);
+    expect(onToggle).toHaveBeenCalledWith(1);
+
+    rerender(
+      <FractionShape shape="square" parts={4} shaded={[0, 1]} status="wrong" disabled onTogglePart={onToggle} />,
+    );
+    const disabledPart = screen.getByRole("button", { name: "Part 1 of 4, shaded" });
+    expect(disabledPart).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(disabledPart);
+    fireEvent.keyDown(disabledPart, { key: "Enter" });
+    fireEvent.keyUp(disabledPart, { key: " " });
+    expect(onToggle).toHaveBeenCalledTimes(3);
   });
 });

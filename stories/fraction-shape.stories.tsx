@@ -1,3 +1,4 @@
+import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FRACTION_OUTLINES, FractionShape } from "../src";
 
@@ -50,4 +51,24 @@ export const Gallery: Story = {
   ),
   parameters: { layout: "padded" },
   tags: ["visual-wide"],
+};
+
+/** Interactive circle where each quarter toggles on click or keyboard activation. */
+export const Interactive: Story = {
+  render: function InteractiveFraction() {
+    const [shaded, setShaded] = React.useState<number[]>([0]);
+    const toggle = (index: number) =>
+      setShaded((prev) => (prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index].sort()));
+    return <FractionShape shape="circle" parts={4} shaded={shaded} onTogglePart={toggle} className="w-40" />;
+  },
+};
+
+/** Feedback states outlining correct and wrong shaded shapes. */
+export const Feedback: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-6">
+      <FractionShape shape="square" parts={4} shaded={[0, 1]} cut="grid" status="correct" className="w-32" />
+      <FractionShape shape="square" parts={4} shaded={[0]} cut="grid" status="wrong" className="w-32" />
+    </div>
+  ),
 };

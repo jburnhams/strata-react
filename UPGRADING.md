@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-21
+
+- `ColumnSumProps`: now a discriminated union of classic `{ top, bottom, op? }` and multi-term `{ terms, op? }`; classic JSX works unchanged, while code extending `ColumnSumProps` as an interface or reading `top`/`bottom` directly should narrow to the classic branch first.
+
 ## 2026-12-11
 
 - `StoryReader`'s words are `max-w-full`: a word is never broken by the component (it wraps only where its own text has a space or hyphen).

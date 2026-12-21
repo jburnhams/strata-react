@@ -32,6 +32,12 @@ export type FractionShapeProps = {
   shaded: number | readonly number[];
   /** How it is cut; `strips` by default (slices for a circle, whatever is asked). */
   cut?: FractionCut;
+  /** Optional click/keyboard handler that turns each part into an interactive toggleable region. */
+  onTogglePart?: (index: number) => void;
+  /** Optional feedback status outlining the shape (`"correct"` or `"wrong"`). */
+  status?: "correct" | "wrong";
+  /** Disable interactive part toggling (for locked/review states). */
+  disabled?: boolean;
   /** What a screen reader hears; by default the shape, its parts and how many are shaded, in words. */
   label?: string;
   /** Layout at the call site (its width; the shape keeps its proportions). */
@@ -191,23 +197,86 @@ const OUTLINE_WORDS: Record<FractionOutline, string> = {
 };
 
 /** A shape cut into parts, some of them shaded: the picture of a fraction (a half, a quarter, and not a half). */
-export function FractionShape({ shape, parts, shaded, cut = "strips", label, className }: FractionShapeProps) {
+export function FractionShape({
+  shape,
+  parts,
+  shaded,
+  cut = "strips",
+  onTogglePart,
+  status,
+  disabled = false,
+  label,
+  className,
+}: FractionShapeProps) {
   const paths = fractionParts(shape, parts, cut);
   const lit = new Set(typeof shaded === "number" ? paths.map((_, i) => i).slice(0, shaded) : shaded);
   const equal = cut === "unequal" && parts > 1 ? "unequal" : "equal";
   const said =
-    label ?? `${OUTLINE_WORDS[shape]} cut into ${parts} ${equal} part${parts === 1 ? "" : "s"}, ${lit.size} shaded`;
+    label ??
+    `${OUTLINE_WORDS[shape]} cut into ${parts} ${equal} part${parts === 1 ? "" : "s"}, ${lit.size} shaded${status ? `, ${status}` : ""}`;
   return (
-    <svg viewBox="0 0 200 200" role="img" aria-label={said} className={cn("block aspect-square w-full", className)}>
-      <g strokeWidth={3} strokeLinejoin="round" className="stroke-foreground">
-        {paths.map((d, i) => (
-          <path
-            key={i}
-            d={d}
-            data-shaded={lit.has(i) || undefined}
-            className={lit.has(i) ? "fill-primary" : "fill-card"}
-          />
-        ))}
+    <svg
+      viewBox="0 0 200 200"
+      role={onTogglePart ? "group" : "img"}
+      aria-label={said}
+      data-status={status}
+      className={cn("block aspect-square w-full", className)}
+    >
+      <g
+        strokeWidth={status ? 5 : 3}
+        strokeLinejoin="round"
+        className={status === "correct" ? "stroke-success" : status === "wrong" ? "stroke-danger" : "stroke-foreground"}
+      >
+        {paths.map((d, i) => {
+          const isShaded = lit.has(i);
+          if (onTogglePart) {
+            return (
+              <path
+                key={i}
+                d={d}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-pressed={isShaded}
+                aria-disabled={disabled || undefined}
+                aria-label={`Part ${i + 1} of ${parts}, ${isShaded ? "shaded" : "unshaded"}`}
+                data-part={i}
+                data-shaded={isShaded || undefined}
+                onClick={() => {
+                  if (!disabled) onTogglePart(i);
+                }}
+                onKeyDown={(e) => {
+                  if (disabled) return;
+                  if (e.key === "Enter" && !e.repeat) {
+                    onTogglePart(i);
+                  } else if (e.key === " ") {
+                    e.preventDefault();
+                  }
+                }}
+                onKeyUp={(e) => {
+                  if (disabled) return;
+                  if (e.key === " ") {
+                    e.preventDefault();
+                    onTogglePart(i);
+                  }
+                }}
+                className={cn(
+                  isShaded ? "fill-primary" : "fill-card",
+                  !disabled
+                    ? "cursor-pointer hover:opacity-90 focus-visible:outline-2 focus-visible:outline-ring"
+                    : "cursor-not-allowed opacity-70",
+                )}
+              />
+            );
+          }
+          return (
+            <path
+              key={i}
+              d={d}
+              data-shaded={isShaded || undefined}
+              className={isShaded ? "fill-primary" : "fill-card"}
+            />
+          );
+        })}
       </g>
     </svg>
   );

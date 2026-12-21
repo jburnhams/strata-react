@@ -25,6 +25,16 @@ export type BarModelProps = {
   parts: readonly (number | null)[];
   /** Draw the line "7 + ? = 10" under the bar (default true). */
   equation?: boolean;
+  /** Optional learner-entered value displayed in the hidden slot instead of "?". */
+  value?: number | null;
+  /** Optional feedback status for the hidden slot. */
+  status?: "correct" | "wrong";
+  /** Highlights the hidden slot as active (e.g. awaiting keypad input). */
+  active?: boolean;
+  /** Called when the learner selects the hidden slot. Omit for a read-only diagram. */
+  onSelectMissing?: () => void;
+  /** Disable the interactive missing-slot button (for locked/review states). */
+  disabled?: boolean;
   /** What a screen reader hears; by default the bar in words, a hidden number as "a missing number". */
   label?: string;
   className?: string;
@@ -35,13 +45,34 @@ function say(n: number | null): string {
 }
 
 /** The bar in words: "Ten, made of seven and a missing number". */
-export function barModelWords(whole: number | null, parts: readonly (number | null)[]): string {
-  const w = say(whole);
-  return `${w[0]!.toUpperCase()}${w.slice(1)}, made of ${parts.map(say).join(" and ")}`;
+export function barModelWords(
+  whole: number | null,
+  parts: readonly (number | null)[],
+  value?: number | null,
+  status?: "correct" | "wrong",
+): string {
+  const describe = (n: number | null) => {
+    if (n !== null) return say(n);
+    const text = value === null || value === undefined ? "a missing number" : say(value);
+    return `${text}${status ? `, ${status}` : ""}`;
+  };
+  const w = describe(whole);
+  return `${w[0]!.toUpperCase()}${w.slice(1)}, made of ${parts.map(describe).join(" and ")}`;
 }
 
 /** A whole as one bar over its parts, widths in proportion, with one number hidden and the relational equals under it. */
-export function BarModel({ whole, parts, equation = true, label, className }: BarModelProps) {
+export function BarModel({
+  whole,
+  parts,
+  equation = true,
+  value = null,
+  status,
+  active = false,
+  onSelectMissing,
+  disabled = false,
+  label,
+  className,
+}: BarModelProps) {
   if (parts.length < 2) throw new RangeError("a bar model needs at least two parts");
   for (const n of [whole, ...parts])
     if (n !== null && (!Number.isInteger(n) || n < 0 || n > MAX))
@@ -59,37 +90,100 @@ export function BarModel({ whole, parts, equation = true, label, className }: Ba
     const v = parts[i] ?? missing;
     return total === 0 ? 100 / parts.length : (v / total) * 100;
   };
-  const box =
-    "flex h-12 min-w-12 items-center justify-center rounded-control border-2 border-dashed border-foreground bg-card px-2 type-title";
+  const hasValue = value !== null && value !== undefined;
+  const shownMissing = hasValue ? String(value) : "?";
+  const missingState = status === "correct" ? "correct" : status === "wrong" ? "wrong" : hasValue ? "filled" : "hidden";
+  const missingTone =
+    missingState === "correct"
+      ? "border-2 border-success bg-success-subtle text-foreground"
+      : missingState === "wrong"
+        ? "border-2 border-danger bg-danger-subtle text-foreground"
+        : missingState === "filled"
+          ? "border-2 border-primary bg-card text-foreground"
+          : "border-2 border-dashed border-foreground bg-card";
+  const hasHidden = whole === null || hiddenParts === 1;
+  const box = cn(
+    "flex h-12 min-w-12 items-center justify-center rounded-control px-2 type-title tabular-nums",
+    missingTone,
+  );
+  const activeClass = active ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : undefined;
+  const interactiveClasses = cn(
+    activeClass,
+    onSelectMissing && !disabled && "press cursor-pointer hover:bg-accent",
+    onSelectMissing && disabled && "cursor-not-allowed opacity-70",
+  );
+  const missingLabel = `${whole === null ? "Missing whole" : "Missing part"}, ${hasValue ? say(value) : "blank"}${status ? `, ${status}` : ""}`;
   return (
     <div
-      role="img"
-      aria-label={label ?? barModelWords(whole, parts)}
+      role={onSelectMissing && hasHidden ? "group" : "img"}
+      aria-label={label ?? barModelWords(whole, parts, value, status)}
       className={cn("flex w-full flex-col gap-2", className)}
     >
-      <div aria-hidden className="flex items-center justify-center">
+      <div aria-hidden={!onSelectMissing || whole !== null} className="flex items-center justify-center">
         {whole === null ? (
-          <span data-hidden className={box}>
-            ?
-          </span>
+          onSelectMissing ? (
+            <button
+              type="button"
+              disabled={disabled}
+              data-hidden
+              data-state={missingState}
+              aria-label={missingLabel}
+              aria-pressed={active}
+              onClick={onSelectMissing}
+              className={cn(box, interactiveClasses)}
+            >
+              {shownMissing}
+            </button>
+          ) : (
+            <span data-hidden data-state={missingState} className={cn(box, activeClass)}>
+              {shownMissing}
+            </span>
+          )
         ) : (
           <span className="type-title tabular-nums">{whole}</span>
         )}
       </div>
-      <div aria-hidden data-whole className="flex h-12 w-full overflow-hidden rounded-control bg-muted">
+      <div
+        aria-hidden={!onSelectMissing || hiddenParts === 0}
+        data-whole
+        className="flex h-12 w-full overflow-hidden rounded-control bg-muted"
+      >
         {parts.map((p, i) =>
           p === null ? (
-            <span
-              key={i}
-              data-hidden
-              style={{ width: `${share(i)}%` }}
-              className="flex items-center justify-center border-2 border-dashed border-foreground bg-card type-title"
-            >
-              ?
-            </span>
+            onSelectMissing ? (
+              <button
+                key={i}
+                type="button"
+                disabled={disabled}
+                data-hidden
+                data-state={missingState}
+                aria-label={missingLabel}
+                aria-pressed={active}
+                onClick={onSelectMissing}
+                style={{ width: `${share(i)}%` }}
+                className={cn(
+                  "flex items-center justify-center type-title tabular-nums",
+                  missingTone,
+                  interactiveClasses,
+                )}
+              >
+                {shownMissing}
+              </button>
+            ) : (
+              <span
+                key={i}
+                data-hidden
+                data-state={missingState}
+                style={{ width: `${share(i)}%` }}
+                className={cn("flex items-center justify-center type-title tabular-nums", missingTone, activeClass)}
+              >
+                {shownMissing}
+              </span>
+            )
           ) : (
             <span
               key={i}
+              aria-hidden={Boolean(onSelectMissing) || undefined}
               style={{ width: `${share(i)}%` }}
               className="flex items-center justify-center border-r-2 border-background bg-primary type-title text-primary-foreground tabular-nums last:border-r-0"
             >
@@ -107,11 +201,23 @@ export function BarModel({ whole, parts, equation = true, label, className }: Ba
           {parts.map((p, i) => (
             <span key={i} className="flex items-center gap-2">
               {i > 0 && <span>+</span>}
-              {p === null ? <span className={box}>?</span> : <span>{p}</span>}
+              {p === null ? (
+                <span data-state={missingState} className={box}>
+                  {shownMissing}
+                </span>
+              ) : (
+                <span>{p}</span>
+              )}
             </span>
           ))}
           <span>=</span>
-          {whole === null ? <span className={box}>?</span> : <span>{whole}</span>}
+          {whole === null ? (
+            <span data-state={missingState} className={box}>
+              {shownMissing}
+            </span>
+          ) : (
+            <span>{whole}</span>
+          )}
         </div>
       )}
     </div>
