@@ -1081,6 +1081,13 @@ export { ArrayGrid, arrayWords, type ArrayGridProps } from "./components/array-g
 export { ColumnSum, columnSumWords, type ColumnSumProps } from "./components/column-sum";
 /** A whole as one bar over its parts, widths in proportion, with one number hidden and the relational equals under it. */
 export { BarModel, barModelWords, type BarModelProps } from "./components/bar-model";
+/** A brick number pyramid where each brick equals the sum of the two directly beneath it. */
+export {
+  NumberPyramid,
+  numberPyramidWords,
+  type NumberPyramidCellState,
+  type NumberPyramidProps,
+} from "./components/number-pyramid";
 /** A thermometer, a measuring jug and a scale's dial: marked scales read between their marks, or set by the learner. */
 export {
   MeasuringJug,
