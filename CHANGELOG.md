@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-21
+
+**`NumberPyramid`: brick pyramid manipulative for sum-of-children puzzles (`track-b-number-pyramid`).** Supports the `number-pyramid` maths exercise family with centered rows of bricks (2 to 6 rows), given vs dashed hidden cells, filled learner values, active focus ring, `correct` and `wrong` feedback states, accessible row-by-row summary (`numberPyramidWords`), and optional interactive brick selection (`onSelectCell`). No dependency added.
+- **`src/components/number-pyramid.tsx` (new):** `NumberPyramid`, `numberPyramidWords`, `NumberPyramidProps`, `NumberPyramidCellState`. Token-only roles; native `<button type="button">` for selectable hidden bricks matching `StampGrid` and `TileGrid`.
+- **`src/index.ts`:** exports `NumberPyramid`, `numberPyramidWords`, `NumberPyramidProps`, `NumberPyramidCellState`.
+- **`stories/number-pyramid.stories.tsx` (new):** `UpperBlank`, `MixedMissing`, `CheckedFeedback`, `Interactive`, with light and dark visual baselines visually inspected before commit.
+- **`tests/unit/number-pyramid.test.tsx` (new):** covers rendering, accessible words, states, interactive selection, and range validation.
+
 ## 2026-12-18
 
 **`MediaPlayer next` fills the picture as a grid, with visual tests (`claude/up-next-grid-visuals`).** Jonathan, on Tubes: the grid was one row of small tiles, and had no visual test. The first version kept every tile 16:9 and counted rows by that, so a 640 by 360 window showed one row of three small tiles and a wide picture left a third of itself empty. Tiles now have a minimum size (10rem wide, 128 px tall), the count is as many as fit (up to 15), and `columnsFor` picks the columns whose stretched pictures come nearest 16:9, so a window is two rows of three and full screen a page of large tiles.
