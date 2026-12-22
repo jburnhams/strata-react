@@ -4,13 +4,18 @@ import { useSayOnShow } from "../query/clips";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { PictureScene } from "./picture-scene";
+import { DragGhost, usePenGuard, useSteps } from "./gesture";
+import { usePickPlace } from "./use-pick-place";
 import { CheckRow, DigitBox, statusClass } from "./rule-parts";
 import { SayAgain } from "./say-again";
 import { useAdopt } from "./use-draft";
 
 // A short read-aloud number story (`strata.maths.word_problem_story@1`). Shaped that way because:
 // - Every sentence has its own `SayAgain`, and the story is read once when it appears; nothing is printed that answers it.
-// - Counters are a thinking aid only: they are never part of the response.
+// - Counters are a thinking aid only: they are never part of the response. They are dragged onto the mat, or added with
+//   the buttons.
+// - After a wrong answer the story is acted out (`verdict.act_out`, from the server's `act_out`): the start, then what
+//   appears or leaves one at a time, then the count; a wrong operation hears the sentence with the change again.
 // - A part-filled answer is kept here and only finished steps and columns are reported, so blank stays different from 0.
 //   A `value` the board did not report itself replaces the draft.
 
@@ -54,6 +59,74 @@ type StepDraft = { answer: number | null; left: (number | null)[]; op: "+" | "âˆ
 type Draft = { steps: Record<string, StepDraft>; columns: Record<string, number | null>[]; choice: number | null };
 
 const MAX_COUNTERS = 30;
+const ACT_MS = 500;
+
+/** What `strata_python.maths.word_problem_story.act_out` sends for a wrong answer. */
+export type WordProblemActOut = {
+  unit: string;
+  acts: readonly { sentence: number; start: number; add: number; take: number; total: number }[];
+  replay: number | null;
+};
+
+function ActOut({ script }: { script: WordProblemActOut }) {
+  const moves = script.acts.reduce((n, a) => n + a.add + a.take, 0);
+  // One step for each thing that moves, and one for each count.
+  const step = useSteps(moves + script.acts.length, ACT_MS, JSON.stringify(script));
+  let left = step;
+  return (
+    <ol aria-label="Acting it out" className="flex flex-col gap-3">
+      {script.acts.map((act, i) => {
+        const moving = act.add + act.take;
+        const done = Math.max(0, Math.min(moving, left));
+        const counted = left > moving;
+        left -= moving + 1;
+        const added = Math.min(done, act.add);
+        const taken = Math.min(done, act.take);
+        const total = Math.min(MAX_COUNTERS, act.start + added);
+        return (
+          <li key={i} className="flex flex-col items-center gap-1">
+            <div aria-hidden className="flex max-w-xs flex-wrap justify-center gap-1">
+              {Array.from({ length: total }, (_, k) => {
+                const gone = k >= act.start - taken && k < act.start;
+                return (
+                  <span
+                    key={k}
+                    data-gone={gone || undefined}
+                    className={cn(
+                      "enter-moment size-6 rounded-pill border-2 border-primary bg-primary transition-state",
+                      gone && "border-dashed bg-transparent opacity-50",
+                      k >= act.start && "border-success bg-success",
+                    )}
+                  />
+                );
+              })}
+            </div>
+            <p role="status" className="type-body">
+              {[
+                `Start with ${act.start}.`,
+                act.add ? `${added} more come.` : "",
+                act.take ? `${taken} go away.` : "",
+                counted ? `Count them: ${act.total} ${script.unit}.` : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Replay({ text }: { text: string }) {
+  useSayOnShow(text);
+  return (
+    <p data-replay className="flex items-center gap-2 rounded-surface border-2 border-warning bg-warning-subtle p-2">
+      <SayAgain text={text} />
+      <span className="type-body">{`Listen again: ${text}`}</span>
+    </p>
+  );
+}
 
 function start(s: WordProblemStoryStimulus, value: WordProblemStoryResponse | undefined): Draft {
   return {
@@ -106,6 +179,13 @@ function Question({
 }: WordProblemStoryBoardProps) {
   const [draft, setDraft] = React.useState(() => start(s, value));
   const [counters, setCounters] = React.useState(0);
+  const guard = usePenGuard();
+  const pp = usePickPlace({
+    locked: disabled || !!verdict,
+    accepts: (source, target) => source !== target,
+    onDrop: (_, target) => setCounters((n) => (target === "mat" ? Math.min(MAX_COUNTERS, n + 1) : Math.max(0, n - 1))),
+  });
+  const script = verdict && !verdict.correct ? (verdict.act_out as WordProblemActOut | undefined) : undefined;
   const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   useSayOnShow(s.text.join(" "));
@@ -266,12 +346,40 @@ function Question({
       ) : null}
       {body}
       {s.choices ? null : (
-        <div role="group" aria-label="Counters" className="flex flex-col items-center gap-2">
-          <div aria-hidden className="flex max-w-xs flex-wrap justify-center gap-1">
+        <div role="group" aria-label="Counters" className="flex flex-col items-center gap-2" {...guard}>
+          <div
+            ref={pp.target("box").ref}
+            data-counter-box
+            className="flex items-center gap-2 rounded-surface border-2 border-border p-2"
+          >
+            <span
+              aria-hidden
+              data-counter-source
+              onPointerDown={pp.source("box").onPointerDown}
+              className="size-10 touch-none cursor-grab rounded-pill bg-primary"
+            />
+            <span className="type-caption">Drag a counter</span>
+          </div>
+          <div
+            ref={pp.target("mat").ref}
+            aria-hidden
+            data-counter-mat
+            className="flex min-h-16 w-full max-w-xs flex-wrap content-start justify-center gap-1 rounded-surface border-2 border-dashed border-input p-2 data-[over]:bg-info-subtle"
+            data-over={pp.target("mat")["data-over"]}
+          >
             {Array.from({ length: counters }, (_, i) => (
-              <span key={i} className="size-6 rounded-pill bg-primary" />
+              // A counter on the mat can be dragged back to the box.
+              <span
+                key={i}
+                data-counter
+                onPointerDown={pp.source("mat").onPointerDown}
+                className="size-6 touch-none cursor-grab rounded-pill bg-primary"
+              />
             ))}
           </div>
+          <DragGhost drag={pp.drag}>
+            <span className="block size-8 rounded-pill bg-primary" />
+          </DragGhost>
           <span className="type-body-sm" aria-live="polite">
             {counters === 1 ? "1 counter" : `${counters} counters`}
           </span>
@@ -295,6 +403,8 @@ function Question({
           </div>
         </div>
       )}
+      {script && script.replay !== null && s.text[script.replay] ? <Replay text={s.text[script.replay]!} /> : null}
+      {script ? <ActOut script={script} /> : null}
       <CheckRow value={report(s, draft)} onSubmit={onSubmit} disabled={off} />
     </div>
   );

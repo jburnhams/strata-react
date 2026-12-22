@@ -61,7 +61,7 @@ describe("OpenAnswerBoard", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: "four plates" }));
     fireEvent.click(check());
-    expect(onSubmit).toHaveBeenLastCalledWith({ input: "choice", selected: ["four plates"] });
+    expect(onSubmit).toHaveBeenLastCalledWith({ input: "choice", attempt: 2, selected: ["four plates"] });
   });
 
   it("fills rows of blanks, numbers as numbers and empty as null", () => {
