@@ -29,6 +29,9 @@ export type PickPlaceOptions = {
   locked?: boolean;
   /** A source was picked up (a tap, or the start of a drag), for an app that says its word then. Not called when it is put down. */
   onHold?: (source: string) => void;
+  /** A drag let go on nothing that takes it: where the pointer was and where the source sits, in client px, for a board
+   * that removes it or flies its copy home. */
+  onMiss?: (source: string, at: { x: number; y: number }, from: DOMRect) => void;
 };
 
 /** What `usePickPlace` returns. */
@@ -58,14 +61,14 @@ export type PickPlace = {
 };
 
 /** The tap-tap and drag gesture for moving one thing to a place: held source, the target under the pointer, and the props that wire a control to them. */
-export function usePickPlace({ onDrop, accepts, locked = false, onHold }: PickPlaceOptions): PickPlace {
+export function usePickPlace({ onDrop, accepts, locked = false, onHold, onMiss }: PickPlaceOptions): PickPlace {
   const [held, setHeld] = React.useState<string | null>(null);
   const [drag, setDrag] = React.useState<PickPlace["drag"]>(null);
   const targets = React.useRef(new Map<string, HTMLElement>());
   const ignoreClick = React.useRef(false);
   const stopDrag = React.useRef<(() => void) | null>(null);
-  const latest = React.useRef({ onDrop, accepts, locked, onHold });
-  latest.current = { onDrop, accepts, locked, onHold };
+  const latest = React.useRef({ onDrop, accepts, locked, onHold, onMiss });
+  latest.current = { onDrop, accepts, locked, onHold, onMiss };
 
   React.useEffect(() => () => stopDrag.current?.(), []);
   React.useEffect(() => {
@@ -119,7 +122,11 @@ export function usePickPlace({ onDrop, accepts, locked = false, onHold }: PickPl
       stop();
       if (!began) return;
       if (over !== null) put(id, over);
-      else setHeld(null);
+      else {
+        setHeld(null);
+        if (ev.type === "pointerup")
+          latest.current.onMiss?.(id, { x: ev.clientX, y: ev.clientY }, el.getBoundingClientRect());
+      }
       // The click that follows this pointerup comes before a timer does.
       setTimeout(() => (ignoreClick.current = false), 0);
     };

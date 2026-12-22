@@ -165,6 +165,9 @@ export type ExerciseVerdict = {
   carry_statuses?: readonly ("correct" | "wrong" | undefined)[];
   /** Optional human-readable feedback sentence shown inline. */
   feedback?: string | null;
+  /** `picture_scene`: node ids to ring, and node ids to number one after another (count along). */
+  highlight?: readonly string[];
+  numbered?: readonly string[];
 };
 
 /** Props passed to a custom board renderer inside `ExerciseBoard`'s `registry`. */

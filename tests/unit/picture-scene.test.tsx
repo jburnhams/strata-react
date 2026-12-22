@@ -123,7 +123,7 @@ describe("PictureScene drawing", () => {
     expect(screen.queryByRole("img", { name: /half past/i, hidden: true })).not.toBeInTheDocument();
   });
 
-  it("marks, numbers and highlights", () => {
+  it("marks, numbers and highlights", async () => {
     const { container } = renderWithStrata(
       <PictureScene
         scene={sharing}
@@ -134,7 +134,9 @@ describe("PictureScene drawing", () => {
       />,
     );
     expect(container.querySelector('[data-mark="c1"] [data-highlight]')).toBeInTheDocument();
-    expect(container.querySelector('[data-mark="c1"] [data-number="2"]')).toBeInTheDocument();
+    await vi.waitFor(() => expect(container.querySelector('[data-mark="c1"] [data-number="2"]')).toBeInTheDocument(), {
+      timeout: 3000,
+    });
     // A drawn cross, not a font glyph.
     expect(container.querySelector('[data-mark="apple"] [data-status="wrong"] path')).toBeInTheDocument();
   });

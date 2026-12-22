@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
+import { useCountAlong } from "../lib/count-along";
 import { cn } from "../lib/utils";
 import {
   applySceneState,
@@ -37,6 +38,8 @@ import { sceneNodeArt, scenePatterns } from "./picture-scene-art";
 //   thing up, moves it with the arrows or puts it in a drop node.
 // - A draggable ruler turns about its 0 by the handle at its other end (`[` and `]` on the keyboard), and snaps to a
 //   `line` segment it is nearly on.
+// - A dragged thing lifts. Feedback is shown, not only stated: ringed nodes swell once, and `numbered` nodes get their
+//   numbers one after another, as a person counts along (all at once under reduced motion).
 // - `drawingMode` gives the input to a layer above (pen-canvas), which asks `sceneHit` and `sceneBBox` of its own.
 
 const TAP_PX = 12;
@@ -184,6 +187,11 @@ export function PictureScene({
     : current;
   const interactive = current.nodes.filter((n) => n.interactive && n.interactive !== "none");
   const live = !disabled && !drawingMode && interactive.length > 0;
+
+  const counted = useCountAlong(numbered?.length ?? 0, numbered?.length ? numbered.join(" ") : null);
+
+  // Scales about the node's own middle.
+  const centred = { transformBox: "fill-box", transformOrigin: "center" } as const;
 
   const report = (event: SceneEvent) => {
     events.current = [...events.current, event];
@@ -388,7 +396,13 @@ export function PictureScene({
       <svg viewBox={`0 0 ${vw} ${vh}`} aria-hidden className="absolute inset-0 size-full">
         {scenePatterns(prefix)}
         {ordered.map((node) => (
-          <g key={node.id} data-node={node.id} data-type={node.type}>
+          <g
+            key={node.id}
+            data-node={node.id}
+            data-type={node.type}
+            data-lifted={preview?.id === node.id || undefined}
+            style={preview?.id === node.id ? { ...centred, scale: "1.08" } : undefined}
+          >
             {node.type === "line" ? (
               sceneNodeArt(drawn, node, prefix)
             ) : (
@@ -421,11 +435,16 @@ export function PictureScene({
           const n = numbered?.indexOf(node.id) ?? -1;
           const status = statuses?.[node.id];
           const lit = highlight?.includes(node.id);
-          if (n < 0 && !status && !lit && held !== node.id) return null;
+          const said = n >= 0 && n < counted;
+          if (!said && !status && !lit && held !== node.id) return null;
           const [x0, y0, x1] = sceneBBox(drawn, node.id)!;
           return (
             <g key={node.id} data-mark={node.id}>
-              {lit && <g data-highlight>{ring(node, "stroke-warning", "16 8")}</g>}
+              {lit && (
+                <g data-highlight className="beckon" style={centred}>
+                  {ring(node, "stroke-warning", "16 8")}
+                </g>
+              )}
               {held === node.id && <g data-held>{ring(node, "stroke-info")}</g>}
               {status && (
                 <g data-status={status}>
@@ -443,8 +462,8 @@ export function PictureScene({
                   />
                 </g>
               )}
-              {n >= 0 && (
-                <g data-number={n + 1}>
+              {said && (
+                <g data-number={n + 1} className="beckon" style={centred}>
                   <circle cx={x0} cy={y0} r={22} className="fill-primary" />
                   <text
                     x={x0}
@@ -508,7 +527,11 @@ export type PictureSceneBoardProps = {
   /** Accepted for the board dispatcher's shape; the consuming question has the Check button. */
   onSubmit?: (response: { events: SceneEvent[]; state: SceneState }) => void;
   /** Marks per node, from a verdict on the consuming question. */
-  verdict?: { statuses?: Readonly<Record<string, "correct" | "wrong">> } | null;
+  verdict?: {
+    statuses?: Readonly<Record<string, "correct" | "wrong">>;
+    highlight?: readonly string[];
+    numbered?: readonly string[];
+  } | null;
   disabled?: boolean;
   className?: string;
 };
@@ -523,6 +546,8 @@ function Question({ stimulus, value, onChange, verdict, disabled, className }: P
         response={value}
         onChange={onChange}
         statuses={verdict?.statuses}
+        highlight={verdict?.highlight}
+        numbered={verdict?.numbered}
         disabled={disabled || !!verdict}
       />
     </div>
