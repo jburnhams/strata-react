@@ -1454,6 +1454,26 @@ export { nextCount, type MediaNext, type MediaNextChoice } from "./components/me
 /** A sheet to draw on with a pen, finger or mouse, painted on canvas so the ink keeps up with the hand. */
 export { SketchPad, eraserBrush, type SketchPadProps, type SketchStamp } from "./components/sketch-pad";
 export { drawingToPng, loadStamp, paintStroke } from "./lib/ink";
+export {
+  /** Collects the raw samples and actions of something drawn. */
+  createInkRecorder,
+  /** A recording's ink as a `Drawing`. */
+  inkDrawing,
+  /** How long a recording takes to play. */
+  inkDuration,
+  /** A recording's ink as drawing strokes. */
+  inkStrokes,
+  /** A recording with the waits between events cut short. */
+  paceInk,
+  /** The contacts that are ink at a time in a recording. */
+  replayInk,
+  type InkContact,
+  type InkEvent,
+  type InkRecorder,
+  type InkRecording,
+  type InkSample,
+  type NewInkEvent,
+} from "./lib/ink-recording";
 /** The big colour, brush-size and picture-tile choosers of a painting toolbar. */
 export { SwatchPicker, SizePicker, TilePicker, type Swatch, type DotSize, type Tile } from "./components/paint-pickers";
 /** The picture, pen and game `stimulus.kind` values `ExerciseBoard` draws, their payload union, and how a `game_engine` round is played. */
