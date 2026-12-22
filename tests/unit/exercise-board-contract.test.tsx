@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ExerciseBoard, MEP_BOARD_KINDS, type ExerciseStimulus, type ExerciseVerdict } from "../../src";
@@ -65,16 +65,18 @@ describe("ExerciseBoard with real strata_python.maths rounds", () => {
         round.stimulus.kind === "game_engine" || (round.stimulus as { input?: string }).input === "completion";
       if (ownFlow) return;
       expect(button, "no Check button").toBeDefined();
-      expect(button).toBeEnabled();
+      // A sheet with writing to read waits for the reader to arrive.
+      await waitFor(() => expect(button).toBeEnabled(), { timeout: 10_000 });
       await userEvent.click(button!);
       if (round.stimulus.kind === "manipulatives") {
         // The generator's example names only the field it judges (zones or sticks); the board sends all of them.
         expect(onSubmit.mock.calls[0]![0]).toMatchObject(round.answer as object);
         return;
       }
-      if (round.stimulus.kind === "pen_canvas") {
-        const sent = onSubmit.mock.calls[0]![0] as { events: unknown };
-        expect(sent.events).toEqual((round.answer as { events: unknown }).events);
+      if (round.stimulus.kind === "pen_canvas" || round.stimulus.kind === "mirror_fold") {
+        // `submittedAt` is the time on the sheet, and `read` events are what this device made of the writing.
+        const marks = (r: unknown) => (r as { events: { type: string }[] }).events.filter((e) => e.type !== "read");
+        expect(marks(onSubmit.mock.calls[0]![0])).toEqual(marks(round.answer));
         return;
       }
       const sent = onSubmit.mock.calls[0]![0] as object;

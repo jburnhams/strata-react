@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useButton } from "react-aria";
 import { Button as AriaButton } from "react-aria-components";
 import {
   boxAt,
@@ -51,6 +52,11 @@ export type ShapeAttributesStimulus = {
   constraint: "squares" | "triangle" | "copies" | "house" | null;
   grid: readonly [number, number];
   positions: number;
+  /** What the unit triangles lie on: a lattice of rhombi (the default), or one triangle of side `side`. */
+  figure?: "rhombus" | "triangle";
+  side?: number;
+  /** Where the shapes to copy are: on the grid (the default), or beside it. */
+  reference?: "in_grid" | "outside";
   copies: Readonly<Record<string, readonly (readonly [number, number])[]>>;
   scene: SceneData | null;
   options: readonly AttributeShape[];
@@ -59,6 +65,9 @@ export type ShapeAttributesStimulus = {
 
 /** A coloured cell of a shape grid: column, row, colour. */
 export type ShapeCell = [number, number, string];
+
+/** A unit triangle of a triangle figure: its row, and its place along it (even places point up). */
+export type FigureCell = [number, number];
 
 /** `strata.maths.shape_attributes@1` response: which fields depends on `task` and `constraint`. */
 export type ShapeAttributesResponse = {
@@ -75,8 +84,8 @@ export type ShapeAttributesResponse = {
   fold?: Record<string, ScenePoint[]>;
   squares?: ScenePoint[][];
   areas?: (number | null)[];
-  cells?: ShapeCell[];
-  triangles?: ShapeCell[][];
+  cells?: (ShapeCell | FigureCell)[];
+  triangles?: (ShapeCell | FigureCell)[][];
   square?: ScenePoint[];
   triangle?: ScenePoint[];
   windows?: ScenePoint[][];
@@ -451,7 +460,7 @@ function Triangles({
       cells.push({ cell: [i, j, "down"], points: [at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)] });
     }
   const single = positions === 1;
-  const current = single ? (response.cells ?? []) : drawing;
+  const current = single ? ((response.cells ?? []) as ShapeCell[]) : drawing;
   const has = (c: ShapeCell) => current.some((x) => x[0] === c[0] && x[1] === c[1] && x[2] === c[2]);
   const press = (c: ShapeCell) => {
     if (off) return;
@@ -459,7 +468,7 @@ function Triangles({
     if (single) set({ cells: next });
     else setDrawing(next);
   };
-  const done = response.triangles ?? [];
+  const done = (response.triangles ?? []) as ShapeCell[][];
   const svg = React.useRef<SVGSVGElement>(null);
   const view = [-0.1, -0.1, cols + rows / 2 + 0.2, rows * h + 0.2] as const;
   const shade: StrokeEnd = (points, _, surface) => {
@@ -544,12 +553,51 @@ function Copies({
   response,
   set,
   off,
-}: Part & { grid: readonly [number, number]; copies: ShapeAttributesStimulus["copies"] }) {
+  reference,
+}: Part & {
+  grid: readonly [number, number];
+  copies: ShapeAttributesStimulus["copies"];
+  reference: ShapeAttributesStimulus["reference"];
+}) {
   const colours = Object.keys(copies);
   const [paint, setPaint] = React.useState(colours[0] ?? "");
-  const cells = response.cells ?? [];
+  const cells = (response.cells ?? []) as ShapeCell[];
+  const outside = reference === "outside";
+  const given = (c: number, r: number) =>
+    outside ? undefined : colours.find((k) => copies[k]!.some((p) => p[0] === c && p[1] === r));
   return (
     <>
+      {outside && (
+        <ul aria-label="Shapes to copy" className="flex flex-wrap justify-center gap-4">
+          {colours.map((k) => {
+            const xs = copies[k]!.map((p) => p[0]);
+            const ys = copies[k]!.map((p) => p[1]);
+            const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+            const w = Math.max(...xs) - x0 + 1;
+            return (
+              <li key={k} className="grid justify-items-center gap-1">
+                <div
+                  role="group"
+                  aria-label={`A ${k} shape of ${copies[k]!.length} squares`}
+                  className="grid"
+                  style={{ gridTemplateColumns: `repeat(${w}, 1.5rem)`, gridAutoRows: "1.5rem" }}
+                >
+                  {copies[k]!.map(([c, r], i) => (
+                    <span
+                      key={`${c}:${r}`}
+                      role="img"
+                      aria-label={`Square ${i + 1}, ${k}`}
+                      className={cn("border border-foreground", PAINT[k])}
+                      style={{ gridColumn: c - x0 + 1, gridRow: r - y0 + 1 }}
+                    />
+                  ))}
+                </div>
+                <span className="type-caption">{k}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <div role="group" aria-label="Colours" className="flex gap-1">
         {colours.map((c) => (
           <Chip key={c} on={paint === c} disabled={off} onPress={() => setPaint(c)}>
@@ -563,11 +611,7 @@ function Copies({
         onStroke={(points, _, surface) => {
           const added = passed(surface, points)
             .map((id) => id.split(":").map(Number) as [number, number])
-            .filter(
-              ([c, r]) =>
-                !cells.some((p) => p[0] === c && p[1] === r) &&
-                !colours.some((k) => copies[k]!.some((p) => p[0] === c && p[1] === r)),
-            );
+            .filter(([c, r]) => !cells.some((p) => p[0] === c && p[1] === r) && !given(c, r));
           if (added.length) set({ cells: [...cells, ...added.map(([c, r]): ShapeCell => [c, r, paint])] });
         }}
       >
@@ -580,7 +624,7 @@ function Copies({
           >
             {Array.from({ length: grid[0] * grid[1] }, (_, i) => {
               const [c, r] = [i % grid[0], Math.floor(i / grid[0])];
-              const original = colours.find((k) => copies[k]!.some((p) => p[0] === c && p[1] === r));
+              const original = given(c, r);
               const mine = cells.find((p) => p[0] === c && p[1] === r);
               const colour = original ?? mine?.[2];
               return (
@@ -602,6 +646,133 @@ function Copies({
         )}
       </Surface>
     </>
+  );
+}
+
+const UNIT_H = Math.sqrt(3) / 2;
+
+/** The corners of a unit triangle of a figure of side `side`, apex at the top. */
+function figureCorners(side: number, [row, i]: FigureCell): [number, number][] {
+  const at = (r: number, c: number): [number, number] => [c - r / 2 + side / 2, r * UNIT_H];
+  const c = Math.floor(i / 2);
+  return i % 2 === 0
+    ? [at(row, c), at(row + 1, c), at(row + 1, c + 1)]
+    : [at(row, c), at(row, c + 1), at(row + 1, c + 1)];
+}
+
+/** A unit triangle as a toggle: React Aria's `useButton`, since its `Button` cannot be drawn inside an SVG. */
+function FigureTriangle({
+  label,
+  corners,
+  pressed,
+  off,
+  onPress,
+}: {
+  label: string;
+  corners: readonly (readonly [number, number])[];
+  pressed: boolean;
+  off: boolean;
+  onPress: () => void;
+}) {
+  const ref = React.useRef<SVGPolygonElement>(null);
+  const { buttonProps } = useButton(
+    { elementType: "polygon", isDisabled: off, onPress, "aria-label": label, "aria-pressed": pressed },
+    ref as unknown as React.RefObject<Element>,
+  );
+  return (
+    <polygon
+      {...(buttonProps as React.SVGProps<SVGPolygonElement>)}
+      ref={ref}
+      points={corners.map((p) => p.join(",")).join(" ")}
+      strokeWidth={0.03}
+      className={cn("cursor-pointer stroke-foreground", pressed ? "fill-primary" : "fill-card")}
+    />
+  );
+}
+
+/** One picture of the triangle of unit triangles, shaded by tapping or by scribbling over it. */
+function FigurePicture({
+  side,
+  name,
+  shaded,
+  onShade,
+  off,
+}: {
+  side: number;
+  name: string;
+  shaded: readonly FigureCell[];
+  onShade: (next: FigureCell[]) => void;
+  off: boolean;
+}) {
+  const cells = Array.from({ length: side }, (_, r) =>
+    Array.from({ length: 2 * r + 1 }, (_, i): FigureCell => [r, i]),
+  ).flat();
+  const has = (cell: FigureCell) => shaded.some((s) => s[0] === cell[0] && s[1] === cell[1]);
+  const press = (cell: FigureCell) => {
+    if (!off) onShade(has(cell) ? shaded.filter((s) => s[0] !== cell[0] || s[1] !== cell[1]) : [...shaded, cell]);
+  };
+  const svg = React.useRef<SVGSVGElement>(null);
+  const view = [-0.1, -0.1, side + 0.2, side * UNIT_H + 0.2] as const;
+  const scribble: StrokeEnd = (points, _, surface) => {
+    const box = svg.current?.getBoundingClientRect();
+    const origin = surface.getBoundingClientRect();
+    if (!box?.width) return;
+    const inView = points.map(([x, y]): StrokeXY => [
+      view[0] + ((x + origin.left - box.left) / box.width) * view[2],
+      view[1] + ((y + origin.top - box.top) / box.height) * view[3],
+    ]);
+    const samples = inView.flatMap((b, i) => {
+      const a = inView[i - 1] ?? b;
+      return Array.from({ length: 8 }, (_, k): StrokeXY => [
+        a[0] + ((b[0] - a[0]) * (k + 1)) / 8,
+        a[1] + ((b[1] - a[1]) * (k + 1)) / 8,
+      ]);
+    });
+    const added = cells.filter((c) => !has(c) && samples.some((p) => insidePolygon(p, figureCorners(side, c))));
+    if (added.length) onShade([...shaded, ...added]);
+  };
+  return (
+    <Surface disabled={off} onStroke={scribble} className="w-44 touch-none">
+      {(dragged) => (
+        <svg ref={svg} viewBox={view.join(" ")} role="group" aria-label={name} className="w-full">
+          {cells.map((cell) => (
+            <FigureTriangle
+              key={cell.join("-")}
+              label={`${name}, row ${cell[0] + 1}, triangle ${cell[1] + 1}`}
+              corners={figureCorners(side, cell)}
+              pressed={has(cell)}
+              off={off}
+              onPress={() => {
+                if (!dragged()) press(cell);
+              }}
+            />
+          ))}
+        </svg>
+      )}
+    </Surface>
+  );
+}
+
+/** As many pictures as triangles are asked for, each to shade one in. */
+function Figures({ side, positions, response, set, off }: Part & { side: number; positions: number }) {
+  // A picture's place in the list is its name, so the draft keeps the empty ones; they are left out on submit.
+  const got = positions === 1 ? [response.cells ?? []] : (response.triangles ?? []);
+  const pictures = Array.from({ length: positions }, (_, k) => (got[k] ?? []) as FigureCell[]);
+  const shade = (k: number, cells: FigureCell[]) =>
+    set(positions === 1 ? { cells } : { triangles: pictures.map((p, j) => (j === k ? cells : p)) });
+  return (
+    <div className="flex flex-wrap justify-center gap-4">
+      {pictures.map((shaded, k) => (
+        <FigurePicture
+          key={k}
+          side={side}
+          name={positions === 1 ? "Triangle" : `Picture ${k + 1}`}
+          shaded={shaded}
+          onShade={(cells) => shade(k, cells)}
+          off={off}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -1017,10 +1188,15 @@ function Question({
     if (squares.length) out = { squares, areas };
     ready = squares.length > 0 && areas.every((a) => a !== null);
     body = <Squares grid={grid} {...part} />;
+  } else if (constraint === "triangle" && stimulus.figure === "triangle") {
+    const shaded = (response.triangles ?? []).filter((t) => t.length);
+    if (response.triangles) out = { triangles: shaded };
+    ready = stimulus.positions === 1 ? !!response.cells?.length : shaded.length >= stimulus.positions;
+    body = <Figures side={stimulus.side ?? 3} positions={stimulus.positions} {...part} />;
   } else if (constraint === "triangle") {
     body = <Triangles grid={grid} positions={stimulus.positions} {...part} />;
   } else if (constraint === "copies") {
-    body = <Copies grid={grid} copies={stimulus.copies} {...part} />;
+    body = <Copies grid={grid} copies={stimulus.copies} reference={stimulus.reference} {...part} />;
   } else {
     out = { windows: [], ...response };
     ready = !!(response.square && response.triangle && response.door);

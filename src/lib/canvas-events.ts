@@ -22,6 +22,8 @@ export type CanvasEvent = CanvasEventBase &
     | { type: "value"; node: string; value: number | null }
     /** One choice of cards, one from each slot. */
     | { type: "combo"; ids: string[] }
+    /** What the device read in the `strokes` (their `seq`s) of a `write` task's writing. */
+    | { type: "read"; task: string; text: string; strokes: number[] }
     | { type: "erase"; targets: number[] }
     | { type: "undo"; target: number }
     | { type: "clear" }
@@ -63,7 +65,7 @@ export function replayCanvas(events: readonly CanvasEvent[]): CanvasSheet {
   const skip = undone(events);
   const live = new Map<number, CanvasEventOf<"stroke" | "stamp" | "fill" | "value" | "combo">>();
   for (const e of events) {
-    if (e.type === "undo" || skip.has(e.seq)) continue;
+    if (e.type === "undo" || e.type === "read" || skip.has(e.seq)) continue;
     if (e.type === "clear") live.clear();
     else if (e.type === "erase") for (const seq of e.targets) live.delete(seq);
     else if (e.type === "unstamp") {
@@ -84,10 +86,10 @@ export function replayCanvas(events: readonly CanvasEvent[]): CanvasSheet {
   return sheet;
 }
 
-/** The event Undo would take back: the latest that is not an undo and not already undone. */
+/** The event Undo would take back: the latest mark that is not already undone. A reading is not a mark. */
 export function undoable(events: readonly CanvasEvent[]): number | undefined {
   const skip = undone(events);
-  return events.findLast((e) => e.type !== "undo" && !skip.has(e.seq))?.seq;
+  return events.findLast((e) => e.type !== "undo" && e.type !== "read" && !skip.has(e.seq))?.seq;
 }
 
 const one = (n: number, max: number) => Math.round(Math.max(0, Math.min(max, n)) * 10) / 10;

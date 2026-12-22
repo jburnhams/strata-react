@@ -1453,6 +1453,15 @@ export { nextCount, type MediaNext, type MediaNextChoice } from "./components/me
 
 /** A box to print a number or word in by hand, read on the device. */
 export { HandwritingBox, type HandwritingBoxProps } from "./components/handwriting-box";
+export {
+  GridWorkBoard,
+  type GridAt,
+  type GridPlacement,
+  type GridWorkBoardProps,
+  type GridWorkResponse,
+  type GridWorkStimulus,
+} from "./components/grid-work";
+export { MirrorFoldBoard, type MirrorFoldBoardProps, type MirrorFoldStimulus } from "./components/mirror-fold";
 /** A sheet to draw on with a pen, finger or mouse, painted on canvas so the ink keeps up with the hand. */
 export { SketchPad, eraserBrush, type SketchPadProps, type SketchStamp } from "./components/sketch-pad";
 export { drawingToPng, loadStamp, paintStroke } from "./lib/ink";
@@ -1638,6 +1647,25 @@ export {
   type PatternContinueBoardProps,
   PatternContinueBoard,
 } from "./components/pattern-continue";
+/** Keep different ways of sharing, picking, paying or splitting, or write take-away chains. */
+export {
+  type CombinationWay,
+  type CombinationsStimulus,
+  type CombinationsResponse,
+  type CombinationsBoardProps,
+  CombinationsBoard,
+} from "./components/combinations";
+export { type CombinationItem, combinationItemName } from "./components/combinations-art";
+export { type ChainRow } from "./components/combinations-chain";
+/** Patterns that grow, change one thing at a time, follow a rule or are one's own. */
+export {
+  type GrowingPatternStimulus,
+  type GrowingPatternResponse,
+  type GrowingPatternBoardProps,
+  GrowingPatternBoard,
+} from "./components/growing-pattern";
+export { type GrowingPiece, growingPieceName } from "./components/growing-pieces";
+export { type RuleStep } from "./components/growing-rule";
 /** A printed scene to draw, colour, stamp, ring and join on. */
 export {
   type PenCanvasObject,
@@ -1737,6 +1765,7 @@ export {
   ShapeAttributesBoard,
   type AttributeShape,
   type ShapeCell,
+  type FigureCell,
 } from "./components/shape-attributes";
 /** A story read aloud with boxes, sum choices or sharing columns. */
 export {

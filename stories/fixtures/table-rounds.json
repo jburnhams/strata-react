@@ -1,0 +1,530 @@
+{
+ "share": {
+  "kind": "combinations",
+  "way": "share",
+  "prompt": "Find 3 different ways to share the things.",
+  "items": [
+   {
+    "id": "red",
+    "colour": "red",
+    "art": "ball"
+   },
+   {
+    "id": "green",
+    "colour": "green",
+    "art": "ball"
+   },
+   {
+    "id": "blue",
+    "colour": "blue",
+    "art": "ball"
+   }
+  ],
+  "groups": [
+   {
+    "id": "A",
+    "label": "Ann"
+   },
+   {
+    "id": "B",
+    "label": "Bob"
+   }
+  ],
+  "allow_impossible": false,
+  "given": [],
+  "instruction": "Find 3 different ways to share the things."
+ },
+ "dominoes": {
+  "kind": "combinations",
+  "way": "pick",
+  "prompt": "Find a way to make 15.",
+  "items": [
+   {
+    "id": "d6-6",
+    "value": 12,
+    "art": "domino"
+   },
+   {
+    "id": "d6-3",
+    "value": 9,
+    "art": "domino"
+   },
+   {
+    "id": "d5-4",
+    "value": 9,
+    "art": "domino"
+   },
+   {
+    "id": "d2-1",
+    "value": 3,
+    "art": "domino"
+   },
+   {
+    "id": "d0-3",
+    "value": 3,
+    "art": "domino"
+   },
+   {
+    "id": "d4-4",
+    "value": 8,
+    "art": "domino"
+   }
+  ],
+  "target": 15,
+  "allow_impossible": false,
+  "given": [],
+  "instruction": "Find a way to make 15."
+ },
+ "coins": {
+  "kind": "combinations",
+  "way": "coins",
+  "prompt": "Find 3 different ways to pay 15p.",
+  "coins": [
+   1,
+   2,
+   5,
+   10
+  ],
+  "target": 15,
+  "allow_impossible": false,
+  "given": [],
+  "instruction": "Find 3 different ways to pay 15p."
+ },
+ "split": {
+  "kind": "combinations",
+  "way": "split",
+  "prompt": "Split the cards into groups with the same total.",
+  "items": [
+   {
+    "id": "c1",
+    "value": 1,
+    "art": "card"
+   },
+   {
+    "id": "c2",
+    "value": 2,
+    "art": "card"
+   },
+   {
+    "id": "c3",
+    "value": 3,
+    "art": "card"
+   },
+   {
+    "id": "c4",
+    "value": 4,
+    "art": "card"
+   },
+   {
+    "id": "c5",
+    "value": 5,
+    "art": "card"
+   }
+  ],
+  "groups": [
+   {
+    "id": "A",
+    "label": "Group 1"
+   },
+   {
+    "id": "B",
+    "label": "Group 2"
+   }
+  ],
+  "allow_impossible": true,
+  "given": [],
+  "instruction": "Split the cards into groups with the same total."
+ },
+ "chain": {
+  "kind": "combinations",
+  "way": "chain",
+  "prompt": "Take away 3 as many times as you can.",
+  "direction": "down",
+  "rows": [
+   {
+    "start": 3,
+    "sign": "−"
+   },
+   {
+    "start": 5,
+    "sign": "−"
+   },
+   {
+    "start": 9,
+    "sign": "−"
+   }
+  ],
+  "instruction": "Take away 3 as many times as you can."
+ },
+ "runs": {
+  "kind": "growing_pattern",
+  "mode": "runs",
+  "prompt": "Carry on the pattern.",
+  "rows": [
+   {
+    "shown": [
+     "|",
+     "0",
+     "0",
+     "|",
+     "|",
+     "|",
+     "0",
+     "0"
+    ],
+    "ask": 9
+   }
+  ],
+  "bank": [
+   "0",
+   "|"
+  ],
+  "instruction": "Carry on the pattern."
+ },
+ "differences": {
+  "kind": "growing_pattern",
+  "mode": "differences",
+  "prompt": "Carry on the numbers. Write the differences underneath.",
+  "rows": [
+   {
+    "shown": [
+     "2",
+     "3",
+     "6",
+     "11"
+    ],
+    "ask": 2
+   }
+  ],
+  "ask_diffs": true,
+  "instruction": "Carry on the numbers. Write the differences underneath."
+ },
+ "oneChange": {
+  "kind": "growing_pattern",
+  "mode": "one_change",
+  "prompt": "Make a row of 9 shapes. Change just one thing each time.",
+  "bank": [
+   {
+    "id": "triangle-blue-small",
+    "shape": "triangle",
+    "sides": 3,
+    "colour": "blue",
+    "size": "small"
+   },
+   {
+    "id": "triangle-blue-big",
+    "shape": "triangle",
+    "sides": 3,
+    "colour": "blue",
+    "size": "big"
+   },
+   {
+    "id": "triangle-yellow-small",
+    "shape": "triangle",
+    "sides": 3,
+    "colour": "yellow",
+    "size": "small"
+   },
+   {
+    "id": "triangle-yellow-big",
+    "shape": "triangle",
+    "sides": 3,
+    "colour": "yellow",
+    "size": "big"
+   },
+   {
+    "id": "square-blue-small",
+    "shape": "square",
+    "sides": 4,
+    "colour": "blue",
+    "size": "small"
+   },
+   {
+    "id": "square-blue-big",
+    "shape": "square",
+    "sides": 4,
+    "colour": "blue",
+    "size": "big"
+   },
+   {
+    "id": "square-yellow-small",
+    "shape": "square",
+    "sides": 4,
+    "colour": "yellow",
+    "size": "small"
+   },
+   {
+    "id": "square-yellow-big",
+    "shape": "square",
+    "sides": 4,
+    "colour": "yellow",
+    "size": "big"
+   },
+   {
+    "id": "pentagon-blue-small",
+    "shape": "pentagon",
+    "sides": 5,
+    "colour": "blue",
+    "size": "small"
+   },
+   {
+    "id": "pentagon-blue-big",
+    "shape": "pentagon",
+    "sides": 5,
+    "colour": "blue",
+    "size": "big"
+   },
+   {
+    "id": "pentagon-yellow-small",
+    "shape": "pentagon",
+    "sides": 5,
+    "colour": "yellow",
+    "size": "small"
+   },
+   {
+    "id": "pentagon-yellow-big",
+    "shape": "pentagon",
+    "sides": 5,
+    "colour": "yellow",
+    "size": "big"
+   },
+   {
+    "id": "hexagon-blue-small",
+    "shape": "hexagon",
+    "sides": 6,
+    "colour": "blue",
+    "size": "small"
+   },
+   {
+    "id": "hexagon-blue-big",
+    "shape": "hexagon",
+    "sides": 6,
+    "colour": "blue",
+    "size": "big"
+   },
+   {
+    "id": "hexagon-yellow-small",
+    "shape": "hexagon",
+    "sides": 6,
+    "colour": "yellow",
+    "size": "small"
+   },
+   {
+    "id": "hexagon-yellow-big",
+    "shape": "hexagon",
+    "sides": 6,
+    "colour": "yellow",
+    "size": "big"
+   },
+   {
+    "id": "heptagon-blue-small",
+    "shape": "heptagon",
+    "sides": 7,
+    "colour": "blue",
+    "size": "small"
+   },
+   {
+    "id": "heptagon-blue-big",
+    "shape": "heptagon",
+    "sides": 7,
+    "colour": "blue",
+    "size": "big"
+   },
+   {
+    "id": "heptagon-yellow-small",
+    "shape": "heptagon",
+    "sides": 7,
+    "colour": "yellow",
+    "size": "small"
+   },
+   {
+    "id": "heptagon-yellow-big",
+    "shape": "heptagon",
+    "sides": 7,
+    "colour": "yellow",
+    "size": "big"
+   },
+   {
+    "id": "octagon-blue-small",
+    "shape": "octagon",
+    "sides": 8,
+    "colour": "blue",
+    "size": "small"
+   },
+   {
+    "id": "octagon-blue-big",
+    "shape": "octagon",
+    "sides": 8,
+    "colour": "blue",
+    "size": "big"
+   },
+   {
+    "id": "octagon-yellow-small",
+    "shape": "octagon",
+    "sides": 8,
+    "colour": "yellow",
+    "size": "small"
+   },
+   {
+    "id": "octagon-yellow-big",
+    "shape": "octagon",
+    "sides": 8,
+    "colour": "yellow",
+    "size": "big"
+   }
+  ],
+  "rows": [
+   {
+    "shown": [],
+    "ask": 9
+   }
+  ],
+  "length": 9,
+  "instruction": "Make a row of 9 shapes. Change just one thing each time."
+ },
+ "rule": {
+  "kind": "growing_pattern",
+  "mode": "rule",
+  "prompt": "Carry on the numbers and give your rule.",
+  "rows": [
+   {
+    "shown": [
+     "3",
+     "6",
+     "9"
+    ],
+    "ask": 3
+   }
+  ],
+  "rule_entry": "steps",
+  "instruction": "Carry on the numbers and give your rule."
+ },
+ "shade": {
+  "kind": "growing_pattern",
+  "mode": "shade",
+  "prompt": "Carry on the shading.",
+  "cells": 9,
+  "shaded": [
+   0,
+   2
+  ],
+  "instruction": "Carry on the shading."
+ },
+ "askK": {
+  "kind": "rule_rewrite",
+  "vars": [
+   "a",
+   "b"
+  ],
+  "table": [
+   [
+    0,
+    null
+   ],
+   [
+    null,
+    19
+   ],
+   [
+    2,
+    18
+   ],
+   [
+    3,
+    null
+   ],
+   [
+    null,
+    16
+   ],
+   [
+    5,
+    15
+   ],
+   [
+    6,
+    null
+   ],
+   [
+    null,
+    13
+   ],
+   [
+    8,
+    12
+   ],
+   [
+    9,
+    null
+   ],
+   [
+    null,
+    10
+   ],
+   [
+    11,
+    9
+   ],
+   [
+    12,
+    null
+   ],
+   [
+    null,
+    7
+   ],
+   [
+    14,
+    6
+   ],
+   [
+    15,
+    null
+   ],
+   [
+    null,
+    4
+   ],
+   [
+    17,
+    3
+   ],
+   [
+    18,
+    null
+   ],
+   [
+    null,
+    1
+   ],
+   [
+    20,
+    0
+   ]
+  ],
+  "own_column": false,
+  "own_columns": 0,
+  "ask_k": true,
+  "forms": 2,
+  "given": null,
+  "tiles": {
+   "variables": [
+    "a",
+    "b"
+   ],
+   "numbers": [
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "24"
+   ],
+   "operators": [
+    "+",
+    "−",
+    "="
+   ]
+  }
+ }
+}

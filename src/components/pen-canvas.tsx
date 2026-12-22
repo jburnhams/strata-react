@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Eraser, PaintBucket, Pencil, Stamp as StampIcon, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eraser, PaintBucket, Pencil, Stamp as StampIcon, Undo2 } from "lucide-react";
 import {
   CANVAS_LIMITS,
   canvasFull,
@@ -8,8 +8,12 @@ import {
   undoable,
   type CanvasEvent,
   type CanvasResponse,
+  type CanvasSheet,
   type NewCanvasEvent,
 } from "../lib/canvas-events";
+import { useReader } from "../lib/handwriting/load";
+import { read, written } from "../lib/handwriting/letters";
+import type { Model } from "../lib/handwriting/model";
 import type { InkRecorder, NewInkEvent } from "../lib/ink-recording";
 import { BRUSHES, hitsStroke, type Stroke } from "../lib/drawing";
 import { cn } from "../lib/utils";
@@ -41,7 +45,11 @@ import { useAdopt } from "./use-draft";
 //   that the arrow keys move and Space puts down and lifts, recorded as any other stroke.
 // - After a Done, the server's `highlight` ids are marked and swell once, and the sentence can be heard.
 // - The sheet keeps the scene's 1000 by 700 shape at any width, so coordinates do not depend on the
-//   screen.
+//   screen. Where that would make a cell to copy into under 64px, or a line to write on under 96px,
+//   the sheet stays that big and is paged sideways with two buttons (a finger on it draws).
+// - Words and numbers to write are read on the device (`lib/handwriting`) and the reading goes with
+//   the answer as `read` events naming the strokes read. They are made from the log each time and
+//   never kept in it, so Undo and the rubber need not know them. The reading is shown, not marked.
 
 const INKS: Record<string, string> = {
   red: "#d92d20",
@@ -81,7 +89,19 @@ export type PenCanvasObject = {
 /** What the board must know to take one task's answer. Never which answer is right. */
 export type PenCanvasTask = {
   id: string;
-  type: "colour" | "place" | "join" | "select" | "trace" | "route" | "linesum";
+  type: "colour" | "place" | "join" | "select" | "trace" | "route" | "linesum" | "copyrow" | "write" | "shapes";
+  /** The region a `write` or `shapes` task is done in. */
+  region?: string;
+  /** What a `write` task's writing can be read as; absent when the reader cannot help (signs, a mixture). */
+  reads?: "numbers" | "letters";
+  /** The cells of a `copyrow`; one to go over carries its grey `paths`. */
+  cells?: readonly {
+    id: string;
+    region: string;
+    token: string;
+    traced: boolean;
+    paths?: readonly (readonly SheetPoint[])[];
+  }[];
   /** A join whose lines are arrows, from where the line starts to where it ends. */
   directed?: boolean;
   /** Arrows the sheet prints already, as pairs of object ids. */
@@ -118,6 +138,8 @@ export type PenCanvasStimulus = {
   allow_blank?: boolean;
   /** Things are crossed out on this sheet, so a tap of the pencil draws a cross. */
   tap_crosses?: boolean;
+  /** A tap is a mark (a dot asked for), so the keyboard's pencil makes one too. */
+  taps?: boolean;
 };
 
 /** The server's sentence about the first thing to mend, and the ids to mark (`strata_python.ink.feedback`). */
@@ -145,6 +167,10 @@ export type PenCanvasProps = {
   art?: (id: string) => string | undefined;
   /** Drawn under the scene's own shapes (a `PictureScene`); it should fill the 1000 by 700 sheet. */
   background?: React.ReactNode;
+  /** Drawn over the ink (a fold line, a ruler); take pointer events only where something is to be held. */
+  foreground?: React.ReactNode;
+  /** The sheet is never drawn narrower than this many CSS px; a narrower screen pages it sideways. */
+  minWidth?: number;
   /** Names the sheet. Default "Worksheet". */
   label?: string;
   className?: string;
@@ -164,6 +190,101 @@ const CROSS = [
 ] as const;
 
 const BLANK_QUESTION = "Nothing to colour?";
+/** The least a cell to copy into, and a line to write on, may be high in CSS px. */
+const CELL_PX = 64;
+const LINE_PX = 96;
+
+/** The least width the sheet may be drawn at, in CSS px, for its cells and writing lines to be big enough. */
+function leastWidth({ scene, tasks }: PenCanvasStimulus): number | undefined {
+  const high = (id: string) => bounds(scene.regions.find((r) => r.id === id)?.polygon ?? []).h;
+  const needed = tasks.flatMap((t) => [
+    ...(t.cells ?? []).map((c) => (CELL_PX * 1000) / high(c.region)),
+    ...(t.type === "write" && t.region ? [(LINE_PX * 1000) / high(t.region)] : []),
+  ]);
+  const width = Math.max(0, ...needed.filter(Number.isFinite));
+  return width ? Math.round(width) : undefined;
+}
+
+/** The writing lines of a region: the baseline, and the height of a small letter above it. */
+function ruled(polygon: readonly SheetPoint[]) {
+  const { x, y, w, h } = bounds(polygon);
+  return { x, w, base: y + h * 0.65, unit: h * 0.25 };
+}
+
+/** The strokes the server will count as written in a region: most of the line inside it, a resting hand left out. */
+function inRegion(sheet: CanvasSheet, polygon: readonly SheetPoint[]) {
+  return sheet.strokes.filter((e) => {
+    const xy = e.points.map(([x, y]) => [x, y] as const);
+    const length = xy.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - xy[i]![0], p[1] - xy[i]![1]), 0);
+    if (length < DOT && (e.points.at(-1)?.[2] ?? 0) >= TAP_MS) return false;
+    // Sampled along the line, as the server samples it, so a long straight stroke counts by length.
+    const samples = xy.flatMap((b, i) => {
+      const a = xy[i - 1] ?? b;
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5));
+      return Array.from({ length: n }, (_, k): SheetPoint => {
+        const t = (k + 1) / n;
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      });
+    });
+    return samples.filter((p) => inside(p, polygon)).length > samples.length / 2;
+  });
+}
+
+type Reading = { task: string; kind: "numbers" | "letters"; text: string; strokes: number[] };
+
+function readings(stimulus: PenCanvasStimulus, sheet: CanvasSheet, model: Model | null): Reading[] {
+  return stimulus.tasks.flatMap((t) => {
+    const region = stimulus.scene.regions.find((r) => r.id === t.region);
+    if (t.type !== "write" || !t.reads || !region) return [];
+    const strokes = inRegion(sheet, region.polygon);
+    if (!strokes.length) return [];
+    const ink = strokes.map((s) => s.points.map(([x, y]) => [x, y]));
+    const text = model ? written(read(model, ink, { kind: t.reads, lines: ruled(region.polygon) })) : "";
+    return [{ task: t.id, kind: t.reads, text: text.slice(0, 200), strokes: strokes.map((s) => s.seq) }];
+  });
+}
+
+/** The log without the readings, which are made again from what is on the sheet. */
+const marks = (events: readonly CanvasEvent[]) => events.filter((e) => e.type !== "read");
+
+/** A sheet wider than its place is paged sideways: a finger on the sheet draws, so it cannot also scroll it. */
+function Paged({ minWidth, children }: { minWidth: number | undefined; children: React.ReactNode }) {
+  const scroller = React.useRef<HTMLDivElement>(null);
+  const [over, setOver] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || !minWidth) return setOver(false);
+    const measure = () => setOver(el.clientWidth > 0 && el.clientWidth < minWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [minWidth]);
+  const page = (way: number) => {
+    const el = scroller.current;
+    el?.scrollBy?.({ left: way * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+  return (
+    <>
+      <div ref={scroller} className="overflow-x-auto">
+        <div style={{ minWidth }}>{children}</div>
+      </div>
+      {over && (
+        <div className="flex justify-center gap-3">
+          <Button variant="outline" onPress={() => page(-1)}>
+            <ArrowLeft aria-hidden />
+            Show the left
+          </Button>
+          <Button variant="outline" onPress={() => page(1)}>
+            Show the right
+            <ArrowRight aria-hidden />
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
 
 /** A pencil for the keyboard: arrows move it, Space or Enter puts it down and lifts it, Escape drops the line. */
 function KeyboardPencil({
@@ -181,6 +302,11 @@ function KeyboardPencil({
   const [at, setAt] = React.useState<SheetPoint>([500, 350]);
   const [line, setLine] = React.useState<readonly SheetPoint[] | null>(null);
   const [focused, setFocused] = React.useState(false);
+  const tip = React.useRef<SVGCircleElement>(null);
+  // On a paged sheet the pencil can be moved out of sight: the sheet follows it.
+  React.useEffect(() => {
+    if (focused) tip.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [at, focused]);
   const lift = () => {
     // A pencil put down and lifted in one place leaves nothing, unless a tap means something.
     if (line && (line.length > 1 || dots)) onLine(line);
@@ -225,6 +351,7 @@ function KeyboardPencil({
       {line && <polyline data-pencil-line points={points(line)} fill="none" stroke={colour} strokeWidth={LINE_WIDTH} />}
       {focused && (
         <circle
+          ref={tip}
           data-pencil={line ? "down" : "up"}
           cx={at[0]}
           cy={at[1]}
@@ -300,6 +427,8 @@ export function PenCanvas({
   values,
   art,
   background,
+  foreground,
+  minWidth,
   recorder,
   label = "Worksheet",
   className,
@@ -307,7 +436,9 @@ export function PenCanvas({
   const { scene, tools, inks, instruction, stamp, line_width: width = LINE_WIDTH } = stimulus;
   // The recorder numbers its own events; this is which of them each canvas event is.
   const recorded = React.useRef(new Map<number, number>());
-  const [events, setEvents] = React.useState<readonly CanvasEvent[]>((value ?? defaultValue)?.events ?? []);
+  const [events, setEvents] = React.useState<readonly CanvasEvent[]>(() =>
+    marks((value ?? defaultValue)?.events ?? []),
+  );
   const latest = React.useRef(events);
   const [tool, setTool] = React.useState<PenCanvasTool>(tools[0] ?? "pen");
   const [ink, setInk] = React.useState(inks[0] ?? "black");
@@ -324,15 +455,23 @@ export function PenCanvas({
   const diagram = stimulus.tasks.some((t) => t.type === "linesum");
   const labels = React.useMemo(() => names(scene.objects), [scene.objects]);
 
-  const respond = (next: readonly CanvasEvent[]): CanvasResponse => ({
-    kind: "canvas",
-    version: 1,
-    events: [...next],
-    submittedAt: Date.now() - shown.current,
-  });
+  const reads = stimulus.tasks.some((t) => t.type === "write" && !!t.reads);
+  const { model, failed } = useReader(reads);
+  const found = React.useMemo(() => readings(stimulus, sheet, model), [stimulus, sheet, model]);
+  const respond = (next: readonly CanvasEvent[]): CanvasResponse => {
+    const t = Date.now() - shown.current;
+    let seq = next.at(-1)?.seq ?? 0;
+    const events = [...next];
+    for (const { task, text, strokes } of readings(stimulus, replayCanvas(next), model)) {
+      const said = { type: "read" as const, task, text, strokes };
+      // A full log takes no more: the writing is then left unread rather than the whole answer refused.
+      if (text && !canvasFull(events, said)) events.push({ ...said, seq: ++seq, t });
+    }
+    return { kind: "canvas", version: 1, events, submittedAt: t };
+  };
   const adopted = useAdopt(value, (next) => {
-    latest.current = next.events;
-    setEvents(next.events);
+    latest.current = marks(next.events);
+    setEvents(latest.current);
     setFull(false);
     setAsked(false);
     join.clear();
@@ -346,6 +485,14 @@ export function PenCanvas({
     adopted(made);
     onChange?.(made);
   };
+  // The reader may arrive after the writing did: the answer is then reported again, now with what it says.
+  React.useEffect(() => {
+    if (!model || !found.some((r) => r.text)) return;
+    const made = respond(latest.current);
+    adopted(made);
+    onChange?.(made);
+    // Only the reader arriving: every change of the sheet reports for itself.
+  }, [model]);
   /** `contact` false: the line was not drawn by a pointer (two cards joined), so the recording has no stroke for it yet. */
   const record = (event: NewCanvasEvent, t = Date.now() - shown.current, contact = true) => {
     const now = latest.current;
@@ -386,6 +533,7 @@ export function PenCanvas({
         return erase(seqs(event.targets));
       case "value":
       case "combo":
+      case "read":
         // Not pen marks: the recording of the ink has nothing to hold for them.
         return 0;
       case "undo":
@@ -595,203 +743,247 @@ export function PenCanvas({
           <p className="type-heading">{instruction}</p>
         </div>
       )}
-      <div
-        className="relative w-full rounded-surface border border-border"
-        style={{ aspectRatio: "10 / 7" }}
-        onPointerUpCapture={join.press.onPointerUpCapture}
-        onPointerCancelCapture={join.press.onPointerCancelCapture}
-        onPointerDownCapture={(e) => {
-          join.press.onPointerDownCapture(e);
-          if (e.pointerType === "pen") penAt.current = e.timeStamp;
-          // A palm resting while the pen writes must not rename the pen's line.
-          else if (e.timeStamp - penAt.current < PEN_NEAR_MS) return;
-          pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
-        }}
-        onPointerMoveCapture={(e) => {
-          join.press.onPointerMoveCapture(e);
-          if (e.pointerType === "pen") penAt.current = e.timeStamp;
-        }}
-      >
-        <SketchPad
-          className="absolute inset-0"
-          state={pad}
-          label={label}
-          brush={{ ...BRUSHES.marker, colour: INKS[ink] ?? ink, width, opacity: 1 }}
-          multiply={width > LINE_WIDTH}
-          recorder={recorder}
-          rubber="strokes"
-          keepAllPoints
-          fixedSize
-          onePointer
-          penNearMs={PEN_NEAR_MS}
-          underlay={
-            <svg viewBox="0 0 1000 700" className="size-full" aria-hidden data-testid="pen-canvas-scene">
-              {background}
-              {scene.regions.map((r) => (
-                <polygon
-                  key={r.id}
-                  data-region={r.id}
-                  points={points(r.polygon)}
-                  fill="none"
-                  stroke="#8a8f98"
-                  strokeWidth={3}
-                  strokeDasharray="12 10"
-                  className={cn(marked.has(r.id) && "origin-center stroke-danger beckon")}
-                  style={{ transformBox: "fill-box" }}
-                />
-              ))}
-              <DiagramLines stimulus={stimulus} />
-              {scene.objects.map((o) => {
-                const filled = sheet.fills.get(o.id)?.ink ?? o.fill;
-                const Shape = o.line ? "polyline" : "polygon";
-                return (
-                  <Shape
-                    key={o.id}
-                    data-object={o.id}
-                    data-ink={sheet.fills.get(o.id)?.ink}
-                    data-marked={marked.has(o.id) || undefined}
-                    points={points(o.shape)}
-                    fill={
-                      o.line || !filled
-                        ? // A diagram's lines run behind its places.
-                          diagram && !o.line && o.kind !== "guide"
-                          ? "#fff"
-                          : "none"
-                        : (INKS[filled] ?? filled)
-                    }
-                    stroke={o.kind === "guide" ? "#b4b9c1" : "#1b1b1f"}
-                    strokeWidth={marked.has(o.id) ? 10 : o.kind === "guide" ? 12 : 4}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className={cn(marked.has(o.id) && "origin-center stroke-danger beckon")}
+      <Paged minWidth={minWidth ?? leastWidth(stimulus)}>
+        <div
+          className="relative w-full rounded-surface border border-border"
+          style={{ aspectRatio: "10 / 7" }}
+          onPointerUpCapture={join.press.onPointerUpCapture}
+          onPointerCancelCapture={join.press.onPointerCancelCapture}
+          onPointerDownCapture={(e) => {
+            join.press.onPointerDownCapture(e);
+            if (e.pointerType === "pen") penAt.current = e.timeStamp;
+            // A palm resting while the pen writes must not rename the pen's line.
+            else if (e.timeStamp - penAt.current < PEN_NEAR_MS) return;
+            pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
+          }}
+          onPointerMoveCapture={(e) => {
+            join.press.onPointerMoveCapture(e);
+            if (e.pointerType === "pen") penAt.current = e.timeStamp;
+          }}
+        >
+          <SketchPad
+            className="absolute inset-0"
+            state={pad}
+            label={label}
+            brush={{ ...BRUSHES.marker, colour: INKS[ink] ?? ink, width, opacity: 1 }}
+            multiply={width > LINE_WIDTH}
+            recorder={recorder}
+            rubber="strokes"
+            keepAllPoints
+            fixedSize
+            onePointer
+            penNearMs={PEN_NEAR_MS}
+            underlay={
+              <svg viewBox="0 0 1000 700" className="size-full" aria-hidden data-testid="pen-canvas-scene">
+                {background}
+                {scene.regions.map((r) => (
+                  <polygon
+                    key={r.id}
+                    data-region={r.id}
+                    points={points(r.polygon)}
+                    fill="none"
+                    stroke="#8a8f98"
+                    strokeWidth={3}
+                    strokeDasharray="12 10"
+                    className={cn(marked.has(r.id) && "origin-center stroke-danger beckon")}
                     style={{ transformBox: "fill-box" }}
                   />
-                );
-              })}
-              {art &&
-                scene.objects.map((o) => {
-                  const href = o.art && art(o.art);
-                  if (!href) return null;
-                  const { x, y, w, h } = bounds(o.shape);
+                ))}
+                {stimulus.tasks.map((t) => {
+                  const region = t.type === "write" && scene.regions.find((r) => r.id === t.region);
+                  if (!region) return null;
+                  const { x, w, base, unit } = ruled(region.polygon);
                   return (
-                    <image
+                    <g key={t.id} data-ruled={t.id} stroke="#8a8f98">
+                      <line x1={x} x2={x + w} y1={base - unit} y2={base - unit} strokeWidth={2} strokeDasharray="8 8" />
+                      <line x1={x} x2={x + w} y1={base} y2={base} strokeWidth={3} />
+                    </g>
+                  );
+                })}
+                {stimulus.tasks.flatMap((t) =>
+                  (t.cells ?? []).flatMap((c) =>
+                    (c.paths ?? []).map((path, i) => (
+                      <polyline
+                        key={`${c.id}-${i}`}
+                        data-traced={c.id}
+                        points={points(path)}
+                        fill="none"
+                        stroke="#b4b9c1"
+                        strokeWidth={12}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )),
+                  ),
+                )}
+                <DiagramLines stimulus={stimulus} />
+                {scene.objects.map((o) => {
+                  const filled = sheet.fills.get(o.id)?.ink ?? o.fill;
+                  const Shape = o.line ? "polyline" : "polygon";
+                  return (
+                    <Shape
                       key={o.id}
-                      data-art={o.id}
-                      href={href}
-                      x={x + w * 0.1}
-                      y={y + h * 0.1}
-                      width={w * 0.8}
-                      height={h * 0.8}
+                      data-object={o.id}
+                      data-ink={sheet.fills.get(o.id)?.ink}
+                      data-marked={marked.has(o.id) || undefined}
+                      points={points(o.shape)}
+                      fill={
+                        o.line || !filled
+                          ? // A diagram's lines run behind its places.
+                            diagram && !o.line && o.kind !== "guide"
+                            ? "#fff"
+                            : "none"
+                          : (INKS[filled] ?? filled)
+                      }
+                      stroke={o.kind === "guide" ? "#b4b9c1" : "#1b1b1f"}
+                      strokeWidth={marked.has(o.id) ? 10 : o.kind === "guide" ? 12 : 4}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={cn(marked.has(o.id) && "origin-center stroke-danger beckon")}
+                      style={{ transformBox: "fill-box" }}
                     />
                   );
                 })}
-              <DiagramValues stimulus={stimulus} sheet={sheet} />
-              {scene.objects.map((o) => {
-                const text = labelOf(o, values);
-                if (!text) return null;
-                const [x, y] = centre(o.shape);
-                return (
-                  <text
-                    key={o.id}
-                    data-label={o.id}
-                    x={x}
-                    y={y}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontSize={34}
-                    fill="#1b1b1f"
-                    stroke="#fff"
-                    strokeWidth={6}
-                    paintOrder="stroke"
-                  >
-                    {text}
-                  </text>
-                );
-              })}
-              {sheet.stamps.map((s) => (
-                <StampArt key={s.seq} id={s.id} kind={s.kind} at={s.at} fill={INKS[s.ink ?? "black"] ?? "#1b1b1f"} />
-              ))}
-            </svg>
-          }
-        />
-        {active && tool !== "pen" && (
-          <svg
-            viewBox="0 0 1000 700"
-            className="absolute inset-0 size-full touch-none select-none"
-            role="group"
-            aria-label={`${label}: ${toolTiles[tool].label}`}
-            data-testid="pen-canvas-overlay"
-            {...overlay}
-          >
-            {(tool === "fill" || tool === "eraser") &&
-              scene.objects.filter(colourable).map((o) => {
-                const fill = sheet.fills.get(o.id);
-                if (tool === "eraser" && !fill) return null;
-                const text = labelOf(o, values);
-                const name = text ? `${labels.get(o.id)!} (${text})` : labels.get(o.id)!;
-                const act =
-                  tool === "fill"
-                    ? button(`Colour ${name} ${ink}${fill ? `, now ${fill.ink}` : ""}`, () => colour(o.id))
-                    : button(`Rub out the colour of ${name}`, () => rubOut(fill!.seq));
-                return <polygon key={o.id} points={points(o.shape)} {...act} />;
-              })}
-            {tool === "stamp" &&
-              stamp &&
-              scene.regions.map((r, i) => (
-                <polygon
-                  key={r.id}
-                  points={points(r.polygon)}
-                  {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => addStamp(spot(r.polygon)))}
-                />
-              ))}
-            {(tool === "stamp" || tool === "eraser") &&
-              sheet.stamps.map((s, i) => (
-                <circle
-                  key={s.seq}
-                  cx={s.at[0]}
-                  cy={s.at[1]}
-                  r={30}
-                  {...button(`Remove ${s.kind} ${i + 1}`, () =>
-                    tool === "stamp" ? record({ type: "unstamp", id: s.id }) : rubOut(s.seq),
-                  )}
-                />
-              ))}
-            {tool === "eraser" &&
-              sheet.strokes.map((e, i) => (
-                <circle
-                  key={e.seq}
-                  cx={e.points[0]![0]}
-                  cy={e.points[0]![1]}
-                  r={24}
-                  {...button(`Rub out line ${i + 1}`, () => rubOut(e.seq))}
-                />
-              ))}
-          </svg>
-        )}
-        <JoinMarks join={join} active={active} label={label} />
-        {active && tool === "pen" && join.draws && (
-          <KeyboardPencil
-            dots={stimulus.tap_crosses}
-            label={label}
-            colour={INKS[ink] ?? ink}
-            onLine={(line) =>
-              // No pointer drew it, so the recording takes the stroke from here.
-              record(
-                {
-                  type: "stroke",
-                  pointer: "mouse",
-                  ink,
-                  points: recordPoints(crossed(line.map(([x, y], i) => [x, y, 0.5, i * 16] as const))),
-                },
-                undefined,
-                false,
-              )
+                {art &&
+                  scene.objects.map((o) => {
+                    const href = o.art && art(o.art);
+                    if (!href) return null;
+                    const { x, y, w, h } = bounds(o.shape);
+                    return (
+                      <image
+                        key={o.id}
+                        data-art={o.id}
+                        href={href}
+                        x={x + w * 0.1}
+                        y={y + h * 0.1}
+                        width={w * 0.8}
+                        height={h * 0.8}
+                      />
+                    );
+                  })}
+                <DiagramValues stimulus={stimulus} sheet={sheet} />
+                {scene.objects.map((o) => {
+                  const text = labelOf(o, values);
+                  if (!text) return null;
+                  const [x, y] = centre(o.shape);
+                  return (
+                    <text
+                      key={o.id}
+                      data-label={o.id}
+                      x={x}
+                      y={y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={34}
+                      fill="#1b1b1f"
+                      stroke="#fff"
+                      strokeWidth={6}
+                      paintOrder="stroke"
+                    >
+                      {text}
+                    </text>
+                  );
+                })}
+                {sheet.stamps.map((s) => (
+                  <StampArt key={s.seq} id={s.id} kind={s.kind} at={s.at} fill={INKS[s.ink ?? "black"] ?? "#1b1b1f"} />
+                ))}
+              </svg>
             }
           />
-        )}
-        {!active && <div className="absolute inset-0" data-testid="pen-canvas-locked" />}
-      </div>
+          {foreground}
+          {active && tool !== "pen" && (
+            <svg
+              viewBox="0 0 1000 700"
+              className="absolute inset-0 size-full touch-none select-none"
+              role="group"
+              aria-label={`${label}: ${toolTiles[tool].label}`}
+              data-testid="pen-canvas-overlay"
+              {...overlay}
+            >
+              {(tool === "fill" || tool === "eraser") &&
+                scene.objects.filter(colourable).map((o) => {
+                  const fill = sheet.fills.get(o.id);
+                  if (tool === "eraser" && !fill) return null;
+                  const text = labelOf(o, values);
+                  const name = text ? `${labels.get(o.id)!} (${text})` : labels.get(o.id)!;
+                  const act =
+                    tool === "fill"
+                      ? button(`Colour ${name} ${ink}${fill ? `, now ${fill.ink}` : ""}`, () => colour(o.id))
+                      : button(`Rub out the colour of ${name}`, () => rubOut(fill!.seq));
+                  return <polygon key={o.id} points={points(o.shape)} {...act} />;
+                })}
+              {tool === "stamp" &&
+                stamp &&
+                scene.regions.map((r, i) => (
+                  <polygon
+                    key={r.id}
+                    points={points(r.polygon)}
+                    {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => addStamp(spot(r.polygon)))}
+                  />
+                ))}
+              {(tool === "stamp" || tool === "eraser") &&
+                sheet.stamps.map((s, i) => (
+                  <circle
+                    key={s.seq}
+                    cx={s.at[0]}
+                    cy={s.at[1]}
+                    r={30}
+                    {...button(`Remove ${s.kind} ${i + 1}`, () =>
+                      tool === "stamp" ? record({ type: "unstamp", id: s.id }) : rubOut(s.seq),
+                    )}
+                  />
+                ))}
+              {tool === "eraser" &&
+                sheet.strokes.map((e, i) => (
+                  <circle
+                    key={e.seq}
+                    cx={e.points[0]![0]}
+                    cy={e.points[0]![1]}
+                    r={24}
+                    {...button(`Rub out line ${i + 1}`, () => rubOut(e.seq))}
+                  />
+                ))}
+            </svg>
+          )}
+          <JoinMarks join={join} active={active} label={label} />
+          {active && tool === "pen" && join.draws && (
+            <KeyboardPencil
+              dots={stimulus.tap_crosses || stimulus.taps}
+              label={label}
+              colour={INKS[ink] ?? ink}
+              onLine={(line) =>
+                // No pointer drew it, so the recording takes the stroke from here.
+                record(
+                  {
+                    type: "stroke",
+                    pointer: "mouse",
+                    ink,
+                    points: recordPoints(crossed(line.map(([x, y], i) => [x, y, 0.5, i * 16] as const))),
+                  },
+                  undefined,
+                  false,
+                )
+              }
+            />
+          )}
+          {!active && <div className="absolute inset-0" data-testid="pen-canvas-locked" />}
+        </div>
+      </Paged>
       {active && <JoinControls join={join} />}
+      {active &&
+        found.map((r) => (
+          <p key={r.task} role="status" className="type-body-sm text-center">
+            {failed
+              ? "Writing cannot be read here. It still counts as written."
+              : !model
+                ? "Getting ready to read…"
+                : !r.text
+                  ? "I cannot read that yet."
+                  : r.text.includes("?")
+                    ? `I cannot read all of that: ${r.text}.`
+                    : `I read ${r.text}.`}
+          </p>
+        ))}
       {active && (
         <div className="flex flex-wrap items-center justify-center gap-3">
           {tools.length > 1 && (
@@ -843,7 +1035,12 @@ export function PenCanvas({
               </Button>
             }
           />
-          {onSubmit && <Button onPress={done}>Done</Button>}
+          {onSubmit && (
+            // Writing handed in before the reader has arrived would go unread.
+            <Button disabled={!model && !failed && found.length > 0} onPress={done}>
+              Done
+            </Button>
+          )}
         </div>
       )}
       {asked && active && (
