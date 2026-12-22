@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { InkRecorder } from "../lib/ink-recording";
 import { cn } from "../lib/utils";
 import { isUnjudged, unjudgedMessage } from "../lib/verdict";
 import { Alert } from "./alert";
@@ -233,6 +234,8 @@ export type ExerciseBoardProps = {
   values?: Readonly<Record<string, string>>;
   /** Where the picture of a `pen_canvas` object's `art` id is. */
   art?: (id: string) => string | undefined;
+  /** Keeps the raw pen recording of a `pen_canvas` sheet (`createInkRecorder`); reset it for each new round. */
+  recorder?: InkRecorder;
   /** Optional custom board registry extending or overriding built-in `stimulus.kind` renderers. */
   registry?: ExerciseBoardRegistry;
   /** Custom fallback rendered when `stimulus.kind` is not in the registry or built-ins. */
@@ -1096,6 +1099,7 @@ export function ExerciseBoard({
   privacyGuaranteed,
   values,
   art,
+  recorder,
   className,
 }: ExerciseBoardProps) {
   const Custom = lookupRegistry(registry, stimulus.kind);
@@ -1142,6 +1146,7 @@ export function ExerciseBoard({
           privacyGuaranteed,
           values,
           art,
+          recorder,
         })}
       </React.Fragment>
     );
