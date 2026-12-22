@@ -3,15 +3,26 @@ import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { statusClass, type ItemStatus } from "./rule-parts";
+import { usePickPlace } from "./use-pick-place";
 
 // Rows of number sentence tiles, shared by the equation-from-picture and part-whole fact boards. Shaped that way because:
-// - Two taps and no drag, as `RuleRewriteBoard`: choose a row, tap tiles to fill it, "Remove last tile" to take one back.
-//   (Its row is not reused: it has a fixed five boxes and no printed tiles.)
+// - Choose a row, tap tiles to fill it, "Remove last tile" to take one back; or drag a tile onto a row, and drag one
+//   off the rows to take it out. (`RuleRewriteBoard`'s row is not reused: five fixed boxes, no printed tiles.)
 // - A template with a printed tile fixes the row's length and those tiles; a template of blanks grows as tiles are added;
 //   a template with no blank is a printed worked example and cannot be changed.
 // - A row that has nothing entered reports `[]`, and unfilled blanks report `"_"`, which the server rejects as unfinished.
 
-const TILE_WORD: Record<string, string> = { "+": "plus", "−": "take away", "=": "equals", _: "blank" };
+const TILE_WORD: Record<string, string> = {
+  "+": "plus",
+  "−": "take away",
+  "=": "equals",
+  "<": "is less than",
+  ">": "is more than",
+  "≤": "is at most",
+  "≥": "is at least",
+  "≠": "is not equal to",
+  _: "blank",
+};
 
 /** Says a tile for a screen reader. */
 export function tileWord(tile: string): string {
@@ -30,6 +41,8 @@ export type EquationRowsProps = {
   messages?: readonly (string | undefined)[];
   /** The most tiles a free row takes. */
   maxTiles?: number;
+  /** Printed after every row, such as `["=", "12"]`; not part of what the row reports. */
+  suffix?: readonly string[];
   disabled?: boolean;
   className?: string;
 };
@@ -89,6 +102,7 @@ export function EquationRows({
   statuses,
   messages,
   maxTiles = 9,
+  suffix = [],
   disabled = false,
   className,
 }: EquationRowsProps) {
@@ -102,6 +116,30 @@ export function EquationRows({
   const room = isFree(template) ? maxTiles : template.filter((t) => t === "_").length;
   const set = (tileRow: string[]) =>
     onChange(templates.map((_, i) => (i === active ? sentence(template, tileRow) : [...(values[i] ?? [])])));
+  const change = (i: number, tileRow: string[]) =>
+    onChange(templates.map((t, k) => (k === i ? sentence(t, tileRow) : [...(values[k] ?? [])])));
+  // Sources are `tile:<text>` in the tray and `at:<row>:<box>` in a row.
+  const drag = usePickPlace({
+    locked: disabled,
+    onDrop: (source, target) => {
+      const i = Number(target);
+      const row = templates[i];
+      if (!source.startsWith("tile:") || !row || isExample(row)) return;
+      const now = entered(row, values[i] ?? []);
+      setActive(i);
+      if (filled(now) < (isFree(row) ? maxTiles : row.filter((t) => t === "_").length))
+        change(i, withTile(row, now, source.slice(5)));
+    },
+    onMiss: (source) => {
+      const [kind, i, k] = source.split(":");
+      const row = templates[Number(i)];
+      if (kind !== "at" || !row) return;
+      const now = entered(row, values[Number(i)] ?? []);
+      // A box of a template row is counted among its blanks only.
+      const at = isFree(row) ? Number(k) : row.slice(0, Number(k)).filter((t) => t === "_").length;
+      change(Number(i), isFree(row) ? now.filter((_, j) => j !== at) : now.map((t, j) => (j === at ? "_" : t)));
+    },
+  });
 
   return (
     <div className={cn("flex w-full flex-col items-center gap-3", className)}>
@@ -111,14 +149,14 @@ export function EquationRows({
           const status = statuses?.[i];
           const message = messages?.[i];
           const shown = isExample(t) ? t.map((text) => ({ text, blank: false })) : boxes(t, value, maxTiles);
-          const words = shown.map((b) => (b.text ? tileWord(b.text) : "blank")).join(" ");
+          const words = [...shown.map((b) => (b.text ? tileWord(b.text) : "blank")), ...suffix.map(tileWord)].join(" ");
           return (
-            <li key={i} className="flex max-w-full flex-col items-center gap-1">
+            <li key={i} ref={drag.target(String(i)).ref} className="flex max-w-full flex-col items-center gap-1">
               <AriaButton
                 isDisabled={disabled || isExample(t)}
                 aria-pressed={active === i && !isExample(t)}
                 aria-label={`${isExample(t) ? "Example" : `Sentence ${i + 1}`}: ${words}${status ? `, ${status}` : ""}`}
-                onClick={() => setActive(i)}
+                onClick={() => !drag.dragged() && setActive(i)}
                 className={cn(
                   "flex min-h-12 max-w-full flex-wrap justify-center gap-1 rounded-surface border border-border p-2",
                   active === i && !disabled && !isExample(t) && "ring-2 ring-primary",
@@ -129,12 +167,23 @@ export function EquationRows({
                   <span
                     key={k}
                     aria-hidden
+                    onPointerDownCapture={b.blank && b.text ? drag.source(`at:${i}:${k}`).onPointerDown : undefined}
                     className={cn(
+                      b.blank && b.text && "touch-none",
                       "flex h-12 min-w-10 items-center justify-center rounded-control px-1 type-title tabular-nums",
                       b.blank ? "border-2 border-dashed border-foreground" : "bg-muted",
                     )}
                   >
                     {b.text}
+                  </span>
+                ))}
+                {suffix.map((text, k) => (
+                  <span
+                    key={`s${k}`}
+                    aria-hidden
+                    className="flex h-12 min-w-10 items-center justify-center rounded-control bg-muted px-1 type-title"
+                  >
+                    {text}
                   </span>
                 ))}
               </AriaButton>
@@ -145,16 +194,17 @@ export function EquationRows({
       </ol>
       <div role="group" aria-label="Tiles" className="flex flex-wrap justify-center gap-2">
         {tiles.map((tile) => (
-          <Button
-            key={tile}
-            variant="outline"
-            aria-label={`Tile ${tileWord(tile)}`}
-            className="h-12 min-w-12 type-title"
-            disabled={disabled || isExample(template) || filled(mine) >= room}
-            onPress={() => set(withTile(template, mine, tile))}
-          >
-            {tile}
-          </Button>
+          <span key={tile} onPointerDownCapture={drag.source(`tile:${tile}`).onPointerDown} className="flex touch-none">
+            <Button
+              variant="outline"
+              aria-label={`Tile ${tileWord(tile)}`}
+              className="h-12 min-w-12 type-title"
+              disabled={disabled || isExample(template) || filled(mine) >= room}
+              onPress={() => !drag.dragged() && set(withTile(template, mine, tile))}
+            >
+              {tile}
+            </Button>
+          </span>
         ))}
         <Button
           variant="outline"

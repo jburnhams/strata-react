@@ -2,6 +2,24 @@
 
 ## 2026-12-22
 
+**Composed number statements (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `equation-composer`; strata-python marks it.
+- **`src/components/equation-composer.tsx` (new), `equation-from-picture.tsx`:** a `compose` stimulus: several pictures or balances, a hidden number to choose, lines added as needed, signs between neighbouring groups, sentences in words.
+- **`src/components/equation-rows.tsx`:** tiles can be dragged onto a row and off it; comparison tiles are named; `suffix` prints an end on every row.
+- **`tests/unit/equation-composer.test.tsx` (new)**, story and baselines `composed`.
+
+**Mixed scenes on the counting board (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `mixed-scene`; strata-python lays the picture out.
+- **`src/components/comparison-mixed.tsx` (new), `comparison-count.tsx`:** a `picture` stimulus draws every thing in one scene with no groups or counts; tap to mark what is counted (`marks`); counts, comparisons and most/fewest.
+- **`src/components/picture-scene.tsx`, `picture-scene-art.tsx`:** an `art` prop draws the app's own picture for an object (never an address named by the scene data); a `pressed` prop tells a screen reader which tap nodes are on.
+- **`tests/unit/comparison-mixed.test.tsx` (new)**, story and baselines `mixed-scene`.
+- **Review fixes:** a saved composer answer may hold only some fields and lines of words alone stay open; the fixed side is read with its sentence; a tap on a card or line leaves no ink; a card is read and listed by the label it prints; the 32px card reach is converted to the drawn size.
+
+**Joining cards, choosing sets and line sums on the pen canvas (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `link-cards`; strata-python marks it.
+- **`src/components/pen-canvas-join.tsx` (new):** a line by drawing or by tapping two cards, arrows and printed arrows, tap a line then bin it, one card from each slot with the choices listed, numbers on a line-sum diagram, hold a card to hear it, cards as keyboard buttons.
+- **`src/components/pen-canvas-shapes.ts` (new):** the geometry moved out of `pen-canvas.tsx`.
+- **`src/components/pen-canvas.tsx`, `exercise-board.tsx`, `exercise-mep-boards.tsx`:** `art` (where an object's picture is), the `PenCanvasTask` type.
+- **`src/lib/canvas-events.ts`:** `value` and `combo` events.
+- **`tests/unit/pen-canvas-join.test.tsx` (new)**, stories and baselines `arrows`, `choices`, `line-sums`.
+
 **Labels, crossing out and blank answers on the pen canvas (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `colour-rules` (strata-python #306); the rules are judged there.
 - **`src/components/pen-canvas.tsx`:** objects print `label`, or what was typed (`labelFrom`, the `values` prop, also on `ExerciseBoard`); where `tap_crosses`, a tap of the pencil draws a cross; where `allow_blank`, Done on a blank sheet asks "Nothing to colour?" once.
 - **`tests/unit/pen-canvas-rules.test.tsx` (new)**, `stories/pen-canvas.stories.tsx` and baselines: `labelled`, `may-be-blank`.

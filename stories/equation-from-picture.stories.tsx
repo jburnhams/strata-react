@@ -540,3 +540,36 @@ export const Judged: Story = {
 
 /** Locked. */
 export const ReadOnly: Story = { args: { stimulus: change, disabled: true } };
+
+/** A sheet of the learner's own statements: a balance with a hidden number, a printed end and lines to add. */
+export const Composed: Story = {
+  args: {
+    stimulus: {
+      kind: "equation_from_picture",
+      mode: "compose",
+      panels: [
+        {
+          scene: {
+            viewBox: [1000, 700],
+            nodes: [
+              { id: "balance", type: "balance", at: [500, 360], size: 700, props: { tilt: "right" } },
+              { id: "l1", type: "label", at: [230, 265], size: 80, props: { text: "1" } },
+              { id: "l2", type: "label", at: [320, 265], size: 80, props: { text: "1" } },
+              { id: "r1", type: "label", at: [724, 405], size: 80, props: { text: "?" } },
+            ],
+          },
+          alt: "A balance with numbers in its pans",
+          choose: { name: "?", values: [1, 2, 5] },
+        },
+      ],
+      slots: [{ template: [] }, { template: [] }, { template: [] }],
+      tiles: ["1", "2", "3", "4", "5", "+", "−", "<", ">"],
+      fixed_side: [],
+      lines: 2,
+      annotate: 0,
+      words: false,
+      instruction: "Choose the hidden number, then write what the balance shows.",
+    },
+    value: { sentences: [["1", "+", "1", "<", "5"], [], []], choices: [5] },
+  },
+};

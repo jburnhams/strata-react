@@ -248,3 +248,99 @@ export const Labelled: Story = { args: { stimulus: sums } };
 
 /** Nothing to colour can be the answer: Done asks once, then hands the blank sheet in. */
 export const MayBeBlank: Story = { args: { stimulus: { ...sums, allow_blank: true }, onSubmit: () => {} } };
+
+const card = (id: string, label: string, cx: number, cy: number) => ({
+  id,
+  kind: "card",
+  label,
+  shape: square(cx, cy, 90),
+});
+
+const shorter: PenCanvasStimulus = {
+  kind: "pen_canvas",
+  scene: {
+    size: [1000, 700],
+    objects: [card("a", "3 cm", 180, 180), card("b", "5 cm", 500, 520), card("c", "8 cm", 820, 180)],
+    regions: [],
+  },
+  tools: ["pen"],
+  inks: ["black"],
+  instruction: "Draw the missing “shorter than” arrows.",
+  tasks: [{ id: "t1", type: "join", directed: true, given: [["a", "b"]] }],
+};
+
+/** Arrows between cards, one printed already. A line is drawn, or made by tapping one card then the other. */
+export const Arrows: Story = {
+  args: {
+    stimulus: shorter,
+    defaultValue: saved([
+      line(1, [
+        [590, 520],
+        [820, 270],
+      ]),
+    ]),
+  },
+};
+
+/** One card of each kind makes a choice; each choice kept is listed. */
+export const Choices: Story = {
+  args: {
+    stimulus: {
+      ...shorter,
+      scene: {
+        size: [1000, 700],
+        objects: [
+          card("fish", "fish", 250, 180),
+          card("pie", "pie", 750, 180),
+          card("peas", "peas", 250, 500),
+          card("chips", "chips", 750, 500),
+        ],
+        regions: [],
+      },
+      instruction: "Choose a meal in two different ways.",
+      tasks: [
+        {
+          id: "t1",
+          type: "join",
+          slots: [
+            ["fish", "pie"],
+            ["peas", "chips"],
+          ],
+        },
+      ],
+    },
+    defaultValue: saved([{ seq: 1, t: 0, type: "combo", ids: ["fish", "chips"] }]),
+  },
+};
+
+/** Numbers on the shapes so that every line adds to the total. */
+export const LineSums: Story = {
+  args: {
+    stimulus: {
+      ...shorter,
+      scene: {
+        size: [1000, 700],
+        objects: [
+          { id: "a", kind: "square", shape: square(200, 200, 80) },
+          { id: "b", kind: "triangle", shape: triangle(500, 500) },
+          { id: "c", kind: "square", shape: square(800, 200, 80) },
+        ],
+        regions: [],
+      },
+      instruction: "Make every line add up to 8.",
+      tasks: [
+        {
+          id: "t1",
+          type: "linesum",
+          nodes: [{ id: "a" }, { id: "b", given: 3 }, { id: "c" }],
+          lines: [
+            ["a", "b"],
+            ["b", "c"],
+          ],
+          total: 8,
+        },
+      ],
+    },
+    defaultValue: saved([{ seq: 1, t: 0, type: "value", node: "a", value: 5 }]),
+  },
+};

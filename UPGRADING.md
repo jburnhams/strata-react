@@ -13,6 +13,8 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-22
 
+- `EquationFromPictureStimulus` is one of two shapes of an `equation_from_picture` round (the other has `mode: "compose"`): narrow on `mode` before reading `scene`.
+- `CanvasEvent` has two new types, `value` and `combo`: an app that switches over every type must handle them.
 - MEP boards: feedback that counts aloud now waits for each word to be said before the next step (fake speech in a test must fire `onend`, or allow 5 s a step).
 - `ManipulativesBoard`: a zone with `paint` takes nothing new and gives nothing up, as its check requires. `CalendarDaysBoard` month ordinals are numbered from January. `MeasureCompareBoard`'s level drag now follows the water inside the glass, so the same pointer position can give another level.
 - `CalendarDaysBoard`, `PositionOrdinalBoard`: ordering is now card then numbered place ("Place 1: empty") or a drag, not tap-to-append; an `order` answer holds `""` for an empty place until all are filled. Update tests that tapped card names only.

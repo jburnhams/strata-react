@@ -231,6 +231,8 @@ export type ExerciseBoardProps = {
   privacyGuaranteed?: boolean;
   /** What the learner typed in other boxes on the screen, by id, for a `pen_canvas` object labelled `labelFrom`. */
   values?: Readonly<Record<string, string>>;
+  /** Where the picture of a `pen_canvas` object's `art` id is. */
+  art?: (id: string) => string | undefined;
   /** Optional custom board registry extending or overriding built-in `stimulus.kind` renderers. */
   registry?: ExerciseBoardRegistry;
   /** Custom fallback rendered when `stimulus.kind` is not in the registry or built-ins. */
@@ -1093,6 +1095,7 @@ export function ExerciseBoard({
   game,
   privacyGuaranteed,
   values,
+  art,
   className,
 }: ExerciseBoardProps) {
   const Custom = lookupRegistry(registry, stimulus.kind);
@@ -1138,6 +1141,7 @@ export function ExerciseBoard({
           label,
           privacyGuaranteed,
           values,
+          art,
         })}
       </React.Fragment>
     );
