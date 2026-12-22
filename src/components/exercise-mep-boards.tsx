@@ -17,6 +17,8 @@ import { OpenAnswerBoard, type RubricResponse, type RubricStimulus, type RubricV
 import { PartWholeBoard, type PartWholeStimulus } from "./part-whole";
 import { PathCountBoard, type PathCountStimulus } from "./path-count";
 import { PatternContinueBoard, type PatternContinueStimulus } from "./pattern-continue";
+import type { InkRecorder } from "../lib/ink-recording";
+import type { CanvasResponse } from "../lib/canvas-events";
 import { PenCanvasBoard, type PenCanvasStimulus } from "./pen-canvas";
 import type { SceneEvent, SceneState } from "../lib/scene";
 import { PictureSceneBoard, type PictureSceneStimulus } from "./picture-scene";
@@ -71,6 +73,7 @@ export type MepBoardProps = {
   privacyGuaranteed?: boolean;
   values?: Readonly<Record<string, string>>;
   art?: (id: string) => string | undefined;
+  recorder?: InkRecorder;
 };
 
 type Entry = {
@@ -206,7 +209,23 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   part_whole: plain(PartWholeBoard, false),
   path_count: plain(PathCountBoard, true),
   pattern_continue: plain(PatternContinueBoard, false),
-  pen_canvas: plain(PenCanvasBoard, true),
+  pen_canvas: {
+    saysVerdict: true,
+    render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, values, art, recorder }) => (
+      <PenCanvasBoard
+        stimulus={stimulus as PenCanvasStimulus}
+        value={value as CanvasResponse | undefined}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        verdict={verdict}
+        disabled={disabled}
+        label={label}
+        values={values}
+        art={art}
+        recorder={recorder}
+      />
+    ),
+  },
   picture_scene: { saysVerdict: false, render: (p) => <PictureSceneEntry {...p} /> },
   position_ordinal: plain(PositionOrdinalBoard, true),
   rubric: { saysVerdict: true, render: (p) => <RubricEntry {...p} /> },

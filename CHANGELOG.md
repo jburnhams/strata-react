@@ -2,6 +2,10 @@
 
 ## 2026-12-22
 
+**The exercise board passes a pen recorder on (branch `claude/project-thread-fmni22`).** Jonathan asked for pen recordings to be saved.
+- **`src/components/exercise-board.tsx`, `exercise-mep-boards.tsx`:** a `recorder` prop, handed to the `pen_canvas` sheet, so an app can keep what was drawn.
+- **`tests/unit/pen-canvas.test.tsx`:** the recorder sees what happens on the board's sheet.
+
 **Composed number statements (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `equation-composer`; strata-python marks it.
 - **`src/components/equation-composer.tsx` (new), `equation-from-picture.tsx`:** a `compose` stimulus: several pictures or balances, a hidden number to choose, lines added as needed, signs between neighbouring groups, sentences in words.
 - **`src/components/equation-rows.tsx`:** tiles can be dragged onto a row and off it; comparison tiles are named; `suffix` prints an end on every row.

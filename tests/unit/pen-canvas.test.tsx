@@ -7,6 +7,8 @@ import {
   type PenCanvasProps,
   type PenCanvasStimulus,
 } from "../../src/components/pen-canvas";
+import { ExerciseBoard } from "../../src/components/exercise-board";
+import { createInkRecorder } from "../../src/lib/ink-recording";
 import { canvasFull, recordPoints, replayCanvas, undoable, type CanvasEvent } from "../../src/lib/canvas-events";
 
 const square = (cx: number, cy: number, r = 60) =>
@@ -343,5 +345,15 @@ describe("PenCanvas keyboard pencil and feedback", () => {
   it("does not call a blank sheet wrong", () => {
     show({ verdict: { correct: false, score: 0, reason: "empty" } });
     expect(screen.getByText("There is nothing on the sheet yet.")).toBeInTheDocument();
+  });
+});
+
+describe("a sheet on the exercise board", () => {
+  it("hands its pen recording to the app", async () => {
+    const recorder = createInkRecorder();
+    render(<ExerciseBoard stimulus={stimulus} recorder={recorder} />);
+    await choose("Colour in");
+    tapAt(200, 200);
+    expect(recorder.take().events.map((e) => e.type)).toContain("fill");
   });
 });
