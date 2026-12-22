@@ -3,8 +3,10 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expectOneFilledButton, renderWithStrata } from "../../src/testing";
 import {
+  TemplateProvenanceBadge,
   TemplatePublishPanel,
   TemplateRevisionList,
+  templateReviewProvenance,
   type TemplateRevision,
   type TemplateSummary,
   type VerificationReport,
@@ -353,5 +355,199 @@ describe("TemplatePublishPanel", () => {
     );
     expect(screen.getByRole("button", { name: "Publish v3" })).toBeDisabled();
     expect(screen.getByText(/belongs to a different template or revision/i)).toBeInTheDocument();
+  });
+
+  it("derives review provenance fail-closed and renders TemplateProvenanceBadge", () => {
+    expect(templateReviewProvenance(null)).toBe("unreviewed_legacy");
+    expect(templateReviewProvenance({ ok: true, mode: "publish", errors: 0, warnings: 0 })).toBe("unreviewed_legacy");
+    expect(
+      templateReviewProvenance({
+        ok: true,
+        verify_errors: 0,
+        verify_warnings: 0,
+        render_defects: 0,
+        review_findings: [],
+        sanity_ok: true,
+        model_families: ["Claude", "Gemini"],
+      }),
+    ).toBe("verified_clean");
+    expect(
+      templateReviewProvenance({
+        ok: true,
+        errors: 0,
+        warnings: 0,
+        render_defects: [],
+        review_findings: 0,
+        sanity_ok: true,
+        model_families: ["anthropic", "  Anthropic  "],
+      }),
+    ).toBe("reviewed_with_findings");
+    expect(
+      templateReviewProvenance({
+        ok: true,
+        verify_errors: 0,
+        verify_warnings: 1,
+        render_defects: 0,
+        review_findings: 0,
+        sanity_ok: true,
+        model_families: ["anthropic", "openai"],
+      }),
+    ).toBe("reviewed_with_findings");
+    expect(
+      templateReviewProvenance({
+        ok: false,
+        sanity_ok: true,
+        model_families: ["anthropic", "openai"],
+      }),
+    ).toBe("reviewed_with_findings");
+    expect(
+      templateReviewProvenance({
+        ok: true,
+        triage_bucket: "template_curable",
+        verify_errors: 0,
+        verify_warnings: 0,
+        render_defects: 0,
+        review_findings: 0,
+        sanity_ok: true,
+        model_families: ["anthropic", "openai"],
+      }),
+    ).toBe("reviewed_with_findings");
+
+    const { rerender } = renderWithStrata(<TemplateProvenanceBadge provenance="unreviewed_legacy" />);
+    expect(screen.getByText("Unreviewed legacy")).toBeInTheDocument();
+    rerender(<TemplateProvenanceBadge provenance="reviewed_with_findings" />);
+    expect(screen.getByText("Reviewed with findings")).toBeInTheDocument();
+    rerender(<TemplateProvenanceBadge provenance="verified_clean" />);
+    expect(screen.getByText("Verified clean")).toBeInTheDocument();
+  });
+
+  it("renders trial badge, errors/warnings fallback, and accessible spacing in TemplateRevisionList", () => {
+    renderWithStrata(
+      <TemplateRevisionList
+        revisions={[
+          {
+            version: 2,
+            content_hash: "22222222222222222222",
+            author: "strata-agent",
+            created_at: "2026-12-21T12:00:00Z",
+            review_summary: { ok: true, mode: "publish", errors: 0, warnings: 0 },
+          },
+          {
+            version: 1,
+            content_hash: "11111111111111111111",
+            author: "migration",
+            created_at: "2026-12-20T09:00:00Z",
+            review_summary: null,
+          },
+        ]}
+        liveVersion={1}
+        trialVersion={2}
+        latestVersion={2}
+        onSelectVersion={() => undefined}
+      />,
+    );
+
+    const buttons = screen.getAllByRole("button");
+    expect(within(buttons[0]!).getByText("Trial")).toBeInTheDocument();
+    expect(within(buttons[0]!).getByText("0 errors, 0 warnings")).toBeInTheDocument();
+    expect(buttons[1]).toHaveTextContent(/v1\s+Live\s+111111111111/);
+    expect(buttons[1]?.textContent).not.toContain("v1111111111111");
+  });
+
+  it("handles canary trial status, start/promote/quarantine/rollback actions, and quarantined banner", async () => {
+    const user = userEvent.setup();
+    const onStartTrial = vi.fn().mockResolvedValue(undefined);
+    const onPromoteTrial = vi.fn().mockRejectedValueOnce(new Error("Promote refused")).mockResolvedValueOnce(undefined);
+    const onQuarantineTrial = vi.fn().mockResolvedValue(undefined);
+    const onRollbackLive = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender } = renderWithStrata(
+      <TemplatePublishPanel
+        template={{
+          ...TEMPLATE,
+          status: "live",
+          live_version: 2,
+          trial_version: 3,
+          latest_version: 3,
+          review_provenance: "verified_clean",
+          trial_meta: {
+            stage: "ramp",
+            t1_pass: 3,
+            t1_miss: 0,
+            t2_seen: 6,
+            t2_right: 5,
+            left_count: 0,
+            sad_count: 0,
+            runtime_errors: 0,
+            leak_flags: ["seed:1"],
+            prior_live_version: 1,
+            queue_reason: "live_refinement:B1",
+          },
+        }}
+        revisions={REVISIONS}
+        report={PASS_REPORT}
+        onPublish={() => undefined}
+        onStartTrial={onStartTrial}
+        onPromoteTrial={onPromoteTrial}
+        onQuarantineTrial={onQuarantineTrial}
+        onRollbackLive={onRollbackLive}
+      />,
+    );
+
+    expectOneFilledButton();
+    expect(screen.getByText("Trial v3")).toBeInTheDocument();
+    expect(screen.getByText("Verified clean")).toBeInTheDocument();
+    expect(screen.getByText("T2 ramp")).toBeInTheDocument();
+    expect(screen.getByText("Canary v3 (serving live v2)")).toBeInTheDocument();
+    expect(screen.getByText("T1 calibration: 3 pass / 0 miss")).toBeInTheDocument();
+    expect(screen.getByText("T2 ramp: 5 / 6 right")).toBeInTheDocument();
+    expect(screen.getByText("Leak flags: 1")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Promote trial v3" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Promote refused");
+    await user.click(screen.getByRole("button", { name: "Promote trial v3" }));
+    expect(onPromoteTrial).toHaveBeenCalledTimes(2);
+
+    await user.click(screen.getByRole("button", { name: "Quarantine trial" }));
+    expect(onQuarantineTrial).toHaveBeenCalledWith("manual_quarantine", "Initial draft note");
+
+    await user.click(screen.getByRole("button", { name: "Rollback to v1" }));
+    expect(onRollbackLive).toHaveBeenCalledWith(1, "Initial draft note");
+
+    // Unpublished template in trial exposes Start trial when inspecting another revision, plus quarantined banner.
+    rerender(
+      <TemplatePublishPanel
+        template={{
+          ...TEMPLATE,
+          status: "trial",
+          live_version: null,
+          trial_version: 2,
+          latest_version: 3,
+          trial_meta: { stage: "calibration", t1_pass: 1, t1_miss: 0 },
+        }}
+        revisions={REVISIONS}
+        selectedVersion={3}
+        onStartTrial={onStartTrial}
+        onPublish={() => undefined}
+      />,
+    );
+    expect(screen.getByText("T1 calibration")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Start trial v3" }));
+    expect(onStartTrial).toHaveBeenCalledWith(3, "Initial draft note");
+
+    rerender(
+      <TemplatePublishPanel
+        template={{
+          ...TEMPLATE,
+          status: "draft",
+          live_version: null,
+          trial_version: null,
+          trial_meta: { quarantine_reason: "mastered_misses", t1_pass: 0, t1_miss: 2 },
+        }}
+        revisions={REVISIONS}
+      />,
+    );
+    expect(screen.getByText("Quarantined")).toBeInTheDocument();
+    expect(screen.getByText("Last trial pulled back: mastered_misses")).toBeInTheDocument();
   });
 });

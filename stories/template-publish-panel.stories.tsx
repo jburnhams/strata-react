@@ -152,3 +152,101 @@ export const VerifyingWithError: Story = {
     />
   ),
 };
+
+/** Unpublished template in T1 calibration trial with verified clean provenance. */
+export const TrialCalibration: Story = {
+  render: () => (
+    <TemplatePublishPanel
+      template={{
+        ...DRAFT_TEMPLATE,
+        status: "trial",
+        live_version: null,
+        trial_version: 3,
+        review_provenance: "verified_clean",
+        trial_meta: {
+          stage: "calibration",
+          t1_pass: 2,
+          t1_miss: 0,
+          t2_seen: 0,
+          t2_right: 0,
+          left_count: 0,
+          sad_count: 0,
+          runtime_errors: 0,
+          leak_flags: 0,
+          queue_reason: "unpublished:B1",
+        },
+      }}
+      revisions={REVISIONS}
+      report={PASS_REPORT}
+      onVerify={noop}
+      onPublish={noop}
+      onPromoteTrial={noop}
+      onQuarantineTrial={noop}
+    />
+  ),
+};
+
+/** Live template serving v1 while canarying v3 in T2 ramp, with 1-click rollback to prior live v2. */
+export const LiveWithRampTrial: Story = {
+  render: () => (
+    <TemplatePublishPanel
+      template={{
+        ...DRAFT_TEMPLATE,
+        status: "live",
+        live_version: 1,
+        trial_version: 3,
+        review_provenance: "verified_clean",
+        trial_meta: {
+          stage: "ramp",
+          t1_pass: 3,
+          t1_miss: 0,
+          t2_seen: 6,
+          t2_right: 5,
+          left_count: 0,
+          sad_count: 0,
+          runtime_errors: 0,
+          leak_flags: 0,
+          prior_live_version: 2,
+          queue_reason: "live_refinement:B1",
+        },
+      }}
+      revisions={REVISIONS}
+      report={PASS_REPORT}
+      onVerify={noop}
+      onPublish={noop}
+      onPromoteTrial={noop}
+      onQuarantineTrial={noop}
+      onRollbackLive={noop}
+    />
+  ),
+};
+
+/** Draft template showing quarantine banner after an automatic canary rollback. */
+export const QuarantinedWithRollback: Story = {
+  render: () => (
+    <TemplatePublishPanel
+      template={{
+        ...DRAFT_TEMPLATE,
+        status: "draft",
+        live_version: null,
+        trial_version: null,
+        review_provenance: "reviewed_with_findings",
+        trial_meta: {
+          stage: "calibration",
+          t1_pass: 1,
+          t1_miss: 2,
+          left_count: 1,
+          sad_count: 1,
+          runtime_errors: 0,
+          leak_flags: 0,
+          quarantine_reason: "mastered_misses",
+        },
+      }}
+      revisions={REVISIONS}
+      report={null}
+      onVerify={noop}
+      onStartTrial={noop}
+      onPublish={noop}
+    />
+  ),
+};
