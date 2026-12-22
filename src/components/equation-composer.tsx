@@ -105,6 +105,7 @@ export function EquationComposer({
         </div>
       ))}
       <EquationRows
+        writing
         templates={s.slots.slice(0, shown).map((slot) => (slot.template.length ? slot.template : ["_"]))}
         values={response.sentences.slice(0, shown)}
         tiles={s.tiles}

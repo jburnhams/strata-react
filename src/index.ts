@@ -1452,6 +1452,7 @@ export {
 export { nextCount, type MediaNext, type MediaNextChoice } from "./components/media-next";
 
 /** A sheet to draw on with a pen, finger or mouse, painted on canvas so the ink keeps up with the hand. */
+export { HandwritingBox, type HandwritingBoxProps } from "./components/handwriting-box";
 export { SketchPad, eraserBrush, type SketchPadProps, type SketchStamp } from "./components/sketch-pad";
 export { drawingToPng, loadStamp, paintStroke } from "./lib/ink";
 export {

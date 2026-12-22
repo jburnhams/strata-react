@@ -2,6 +2,12 @@
 
 ## 2026-12-22
 
+**Numbers written by hand into answer cells (branch `claude/project-thread-zfows0`).** Jonathan asked for the gaps in the MEP boards to be closed, using the reader strata-pen added.
+- **`src/lib/handwriting/` (new):** strata-pen's printed letter and number reader (network, drawing and grouping code, weights), loaded as its own chunk on first use; attribution in **`NOTICE` (new)**, shipped in the package. Trained and measured on adults' writing only (87% of characters), not yet on a child's.
+- **`src/components/handwriting-box.tsx` (new):** `HandwritingBox`.
+- **`src/components/equation-rows.tsx`** and its three boards: a number tile can be written instead of tapped. Signs are still tiles: the reader has none.
+- **`tests/unit/handwriting.test.tsx` (new)**, story and baseline.
+
 **Composed number statements (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `equation-composer`; strata-python marks it.
 - **`src/components/equation-composer.tsx` (new), `equation-from-picture.tsx`:** a `compose` stimulus: several pictures or balances, a hidden number to choose, lines added as needed, signs between neighbouring groups, sentences in words.
 - **`src/components/equation-rows.tsx`:** tiles can be dragged onto a row and off it; comparison tiles are named; `suffix` prints an end on every row.

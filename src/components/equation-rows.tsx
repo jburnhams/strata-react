@@ -2,6 +2,7 @@ import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { HandwritingBox } from "./handwriting-box";
 import { statusClass, type ItemStatus } from "./rule-parts";
 import { usePickPlace } from "./use-pick-place";
 
@@ -10,6 +11,8 @@ import { usePickPlace } from "./use-pick-place";
 //   off the rows to take it out. (`RuleRewriteBoard`'s row is not reused: five fixed boxes, no printed tiles.)
 // - A template with a printed tile fixes the row's length and those tiles; a template of blanks grows as tiles are added;
 //   a template with no blank is a printed worked example and cannot be changed.
+// - Where tiles are numbers, a number can also be written by hand (`HandwritingBox`); what is read goes in the row
+//   as that tile would.
 // - A row that has nothing entered reports `[]`, and unfilled blanks report `"_"`, which the server rejects as unfinished.
 
 const TILE_WORD: Record<string, string> = {
@@ -44,6 +47,8 @@ export type EquationRowsProps = {
   /** Printed after every row, such as `["=", "12"]`; not part of what the row reports. */
   suffix?: readonly string[];
   disabled?: boolean;
+  /** Offer a box to write number tiles in by hand. */
+  writing?: boolean;
   className?: string;
 };
 
@@ -104,8 +109,11 @@ export function EquationRows({
   maxTiles = 9,
   suffix = [],
   disabled = false,
+  writing = false,
   className,
 }: EquationRowsProps) {
+  const [pad, setPad] = React.useState(false);
+  const numbers = tiles.filter((t) => /^\d+$/.test(t));
   const first = Math.max(
     0,
     templates.findIndex((t) => !isExample(t)),
@@ -214,7 +222,21 @@ export function EquationRows({
         >
           Remove last tile
         </Button>
+        {writing && numbers.length > 0 ? (
+          <Button variant="ghost" className="h-12" aria-expanded={pad} disabled={disabled} onPress={() => setPad(!pad)}>
+            Write a number
+          </Button>
+        ) : null}
       </div>
+      {writing && pad ? (
+        <HandwritingBox
+          kind="numbers"
+          label="Write a number"
+          disabled={disabled || isExample(template) || filled(mine) >= room}
+          accepts={(text) => numbers.includes(text)}
+          onUse={(text) => set(withTile(template, mine, text))}
+        />
+      ) : null}
     </div>
   );
 }
