@@ -498,7 +498,7 @@ describe("measuring gestures and feedback", () => {
     rectOf(bottle, 0, 0, 100, 200);
     fireEvent.pointerDown(bottle, at(50, 100));
     fireEvent.pointerMove(bottle, at(50, 70));
-    expect(change).toHaveBeenLastCalledWith({ level: 13 });
+    expect(change).toHaveBeenLastCalledWith({ level: 14 });
   });
 
   it("takes a drawing for the item to finish", () => {

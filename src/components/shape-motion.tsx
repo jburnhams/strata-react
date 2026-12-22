@@ -1,4 +1,4 @@
-import { polygonPoints, type SceneData, type ScenePoint } from "../lib/scene";
+import { polygonPoints, SCENE_VIEW, type SceneData, type ScenePoint } from "../lib/scene";
 
 // The demonstrations shown after a shape answer is marked (family-shape-attributes "Feedback"): each side traced in
 // turn and numbered from a marked corner, and a picture folded along a line to show the overlap. CSS only, so they
@@ -22,7 +22,7 @@ export function sideLines(scene: SceneData): [ScenePoint, ScenePoint][] {
 export function TraceSides({ scene }: { scene: SceneData }) {
   const sides = sideLines(scene);
   if (!sides.length) return null;
-  const [w, h] = scene.viewBox ?? [200, 200];
+  const [w, h] = scene.viewBox ?? SCENE_VIEW;
   return (
     <svg aria-hidden viewBox={`0 0 ${w} ${h}`} data-trace className="pointer-events-none absolute inset-0 size-full">
       {sides.map(([a, b], i) => (
@@ -103,11 +103,12 @@ export function MirrorOverlay({ source, choice }: { source: SceneData; choice: S
   const to = unit(chosen);
   if (!from.points.length || !to.points.length) return null;
   const copy = from.points.map(([x, y]) => [to.centre[0] + x / to.k, to.centre[1] + y / to.k] as const);
+  const [w, h] = choice.viewBox ?? SCENE_VIEW;
   return (
     <svg
       role="img"
       aria-label="The picture folded over onto your choice"
-      viewBox="0 0 200 200"
+      viewBox={`0 0 ${w} ${h}`}
       className="w-40 rounded-surface border border-border"
     >
       <polygon points={chosen.map((p) => p.join(",")).join(" ")} className="fill-muted stroke-foreground" />

@@ -71,9 +71,9 @@ export function patternItemName(item: PatternItem | null): string {
 const OBJECTS = new Set(["apple", "ball", "duck", "egg", "fish", "flower", "leaf", "star"]);
 const MARKS = new Set(Object.keys(STROKES));
 
-function ObjectArt({ kind, className }: { kind: string; className: string }) {
+function ObjectArt({ kind, colour, className }: { kind: string; colour?: string; className: string }) {
   const prefix = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const node = { id: "n", type: "object" as const, at: [0, 0] as const, size: 90, props: { kind } };
+  const node = { id: "n", type: "object" as const, at: [0, 0] as const, size: 90, props: { kind, colour } };
   return (
     <svg aria-hidden viewBox="-50 -50 100 100" className={className} data-object={kind}>
       {scenePatterns(prefix)}
@@ -98,7 +98,7 @@ function Face({ item, swatch = false, small = false }: { item: PatternItem; swat
       </span>
     );
   }
-  if (object) return <ObjectArt kind={item.token} className={size} />;
+  if (object) return <ObjectArt kind={item.token} colour={item.colour} className={size} />;
   const shape = item.shape ? SHAPE_PATHS[item.shape] : undefined;
   const stroke = STROKES[item.token];
   if (shape || stroke) {
@@ -158,6 +158,12 @@ function DrawSlot({
   const drawing = React.useRef<{ id: number; points: [number, number][]; moved: boolean } | null>(null);
   const pen = React.useRef(false);
   const swallow = React.useRef(false);
+  // A slot that locks mid-line takes nothing from it.
+  React.useEffect(() => {
+    if (!disabled) return;
+    drawing.current = null;
+    setLive([]);
+  }, [disabled]);
   // A value taken back or tapped in from the bank is no longer what was drawn.
   const size = React.useRef(56);
   const kept = value !== null && strokes.length > 0 && value === cellMark(strokes, size.current);
@@ -176,14 +182,17 @@ function DrawSlot({
         if (e.pointerType === "pen") pen.current = true;
         else if (e.pointerType === "touch" && pen.current) return;
         drawing.current = { id: e.pointerId, points: [at(e)], moved: false };
-        e.currentTarget.setPointerCapture?.(e.pointerId);
       }}
       onPointerMove={(e) => {
         const d = drawing.current;
         if (!d || d.id !== e.pointerId) return;
         d.points.push(at(e));
         const [x0, y0] = d.points[0]!;
-        if (d.points.some(([x, y]) => Math.hypot(x - x0, y - y0) > 6)) d.moved = true;
+        if (!d.moved && d.points.some(([x, y]) => Math.hypot(x - x0, y - y0) > 6)) {
+          d.moved = true;
+          // Only now: captured at the press, a tap's click would go to this wrapper, past the slot's button.
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }
         if (d.moved) setLive([...d.points]);
       }}
       onPointerUp={(e) => {
@@ -194,6 +203,7 @@ function DrawSlot({
         setLive([]);
         if (!d.moved) return;
         swallow.current = true;
+        if (disabled) return;
         const next = [...(kept ? strokes : []), d.points];
         setStrokes(next);
         onValue(cellMark(next, size.current));

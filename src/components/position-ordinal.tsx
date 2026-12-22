@@ -157,20 +157,21 @@ export function countingOrder(s: PositionOrdinalStimulus): string[] {
     );
   }
   const seat = (step: number) => items[(items.indexOf(ref) + step + items.length) % items.length]!.id;
+  const counted = (id: string) => pool.some((i) => i.id === id);
   if (op === "beside") {
-    if (layout === "seats") return [...new Set([seat(1), seat(-1)])].filter((i) => i !== ref.id);
+    if (layout === "seats") return [...new Set([seat(1), seat(-1)])].filter((i) => i !== ref.id && counted(i));
     return ids(pool.filter((i) => i.row === ref.row && Math.abs(i.col - ref.col) === 1).sort((a, b) => a.col - b.col));
   }
   if (op === "ahead" || op === "behind") {
     const order = countFrom("front", items);
     const at = order.indexOf(ref.id);
     const beyond = op === "ahead" ? order.slice(0, at).reverse() : order.slice(at + 1);
-    return beyond.filter((id) => pool.some((i) => i.id === id));
+    return beyond.filter(counted);
   }
   if (op === "relative") {
     const direction = ask.direction;
     if (!direction) return ids(ref ? [items.find((i) => i.id === ask.ref[1])!, ref] : []);
-    if (layout === "seats") return [seat(direction === "left" ? 1 : -1)];
+    if (layout === "seats") return [seat(direction === "left" ? 1 : -1)].filter(counted);
     const vertical = direction === "above" || direction === "below";
     let sign = direction === "left" || direction === "above" ? -1 : 1;
     if (!vertical && s.frame === "subject" && ref.facing === "front") sign = -sign;

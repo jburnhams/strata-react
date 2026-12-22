@@ -67,7 +67,8 @@ const SIGN_WORD: Record<StepSign, string> = { "+": "add", "âˆ’": "take away", "Ã
 const MAX_EXTRA = 10;
 const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-const withDigit = (n: number | null | undefined, digit: string) => Math.min(9999, Number(`${n ?? ""}${digit}`));
+// Four digits, as `DigitBox` keeps: a fifth is dropped.
+const withDigit = (n: number | null | undefined, digit: string) => Number(`${n ?? ""}${digit}`.slice(0, 4));
 
 /** What to compare when the answer is wrong, from terms already shown; none where there is nothing to compare. */
 function hopFor(s: SequenceRuleStimulus, r: SequenceRuleResponse, verdict: ExerciseVerdict | null): Hop | undefined {
@@ -75,6 +76,8 @@ function hopFor(s: SequenceRuleStimulus, r: SequenceRuleResponse, verdict: Exerc
   const shown = s.sentences ? s.sentences.map((x) => x[2]) : (s.terms ?? []);
   if (shown.length < 2) return undefined;
   if (s.mode === "terms" || s.mode === "until") {
+    // "Take the same step" is only true of a rule that adds the same each time, not of one that doubles.
+    if (shown.some((v, i) => i > 1 && v - shown[i - 1]! !== shown[1]! - shown[0]!)) return undefined;
     const at = Math.max(0, verdict.item_statuses?.indexOf("wrong") ?? 0);
     const next = at === 0 ? shown[shown.length - 1]! : (r.terms?.[at - 1] ?? undefined);
     return { from: shown[shown.length - 2]!, to: shown[shown.length - 1]!, next };

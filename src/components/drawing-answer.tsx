@@ -18,6 +18,26 @@ export type DrawnStroke = { points: number[][] };
 const SIZE = 500;
 const DOTS = 5;
 const at = (i: number) => 50 + i * 100;
+// Ink on the pad's white paper in either theme: a stroke's colour is part of the drawing, not a theme role.
+const BRUSH = {
+  kind: "pen",
+  colour: "#1b1b1f",
+  width: 6,
+  opacity: 1,
+  hardness: 1,
+  nib: "round",
+  pressure: false,
+} as const;
+
+/** The lines of a saved answer as a drawing to go on with. */
+const drawingOf = (lines: readonly DrawnStroke[]) => ({
+  ...emptyDrawing(SIZE, SIZE),
+  strokes: lines.map((s, i) => ({
+    id: `saved-${i}`,
+    brush: BRUSH,
+    points: s.points.map(([x, y]) => [x!, y!] as const),
+  })),
+});
 
 /** Free drawing and dot joining, reporting the lines drawn. */
 export function DrawingAnswer({
@@ -29,7 +49,8 @@ export function DrawingAnswer({
   onChange: (next: DrawnStroke[]) => void;
   disabled: boolean;
 }) {
-  const state = useDrawing({ initial: () => emptyDrawing(SIZE, SIZE) });
+  // `strokes` is read once: the board remounts this for a new question or an answer set from outside.
+  const state = useDrawing({ initial: () => drawingOf(strokes) });
   const [dots, setDots] = React.useState(false);
   const [path, setPath] = React.useState<number[][]>([]);
   const drawn = state.drawing.strokes;
@@ -58,12 +79,7 @@ export function DrawingAnswer({
     <div className="grid justify-items-center gap-2">
       <div className="relative aspect-square w-full max-w-sm overflow-hidden rounded-surface border border-border">
         {!dots && !disabled ? (
-          <SketchPad
-            state={state}
-            brush={{ kind: "pen", colour: "#1b1b1f", width: 6, opacity: 1, hardness: 1, nib: "round", pressure: false }}
-            label="Your drawing"
-            fixedSize
-          />
+          <SketchPad state={state} brush={BRUSH} label="Your drawing" fixedSize />
         ) : (
           <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden className="size-full bg-card">
             {strokes.map((s, i) => (

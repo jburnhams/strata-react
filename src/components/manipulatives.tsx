@@ -181,6 +181,13 @@ function Sticks({
   const [drag, setDrag] = React.useState<{ from: string; x: number; y: number; to: string | null } | null>(null);
   const stop = React.useRef<(() => void) | null>(null);
   React.useEffect(() => () => stop.current?.(), []);
+  // A board that locks mid-drag drops the stick where it was.
+  React.useEffect(() => {
+    if (locked) stop.current?.();
+  }, [locked]);
+  // Read at release: the arrangement can change while the pointer is down.
+  const taken = React.useRef(occupied);
+  taken.current = occupied;
   const xs = slots.flatMap((s) => [s.x1, s.x2]);
   const ys = slots.flatMap((s) => [s.y1, s.y2]);
   const pad = 14;
@@ -217,7 +224,7 @@ function Sticks({
     }
     return best;
   };
-  const free = () => slots.filter((s) => !occupied.includes(s.id));
+  const free = () => slots.filter((s) => !taken.current.includes(s.id));
   const begin = (from: string, e: React.PointerEvent) => {
     if (locked || e.button > 0) return;
     stop.current?.();
@@ -439,7 +446,7 @@ export function ManipulativesBoard({
   const zoneName = (z: ManipulativeZone) => z.label ?? `box ${stimulus.zones.indexOf(z) + 1}`;
   const held_ = (s: Arrangement, z: string, kind: string) => s.zones[z]?.[kind] ?? 0;
   const removable = (z: ManipulativeZone, kind: string) =>
-    z.locked ? 0 : held_(current.current, z.id, kind) - (z.preset?.[kind] ?? 0);
+    z.locked || z.paint?.length ? 0 : held_(current.current, z.id, kind) - (z.preset?.[kind] ?? 0);
   const left = (i: ManipulativeItem) =>
     typeof i.supply === "number"
       ? i.supply -
@@ -501,7 +508,8 @@ export function ManipulativesBoard({
     }
     if (target === "tray") return from !== "tray";
     const to = zone(target.slice(5));
-    if (!to || to.id === from || !room(to)) return false;
+    // A painted zone keeps the things it has: the check refuses any other count of them.
+    if (!to || to.id === from || to.paint?.length || !room(to)) return false;
     return from !== "tray" || left(i) > 0;
   };
   const move = (source: string, target: string) => {

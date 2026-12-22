@@ -1,4 +1,5 @@
 import { useCountAlong } from "../lib/count-along";
+import { format } from "../lib/format";
 import { cn } from "../lib/utils";
 import { Money, type MoneyValue } from "./money";
 
@@ -25,7 +26,7 @@ export function CountOn({ label, coins }: { label: string; coins: readonly numbe
               <span className="block w-14">
                 <Money pence={p as MoneyValue} />
               </span>
-              <span className="type-title tabular-nums">{total}p</span>
+              <span className="type-title tabular-nums">{format.integer(total)}p</span>
             </li>
           );
         })}

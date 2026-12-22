@@ -2,6 +2,7 @@ import * as React from "react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { CheckRow, DigitBox, statusClass, useBoardValue } from "./rule-parts";
+import { format } from "../lib/format";
 import { DragGhost, usePenGuard, useSteps } from "./gesture";
 import { usePickPlace } from "./use-pick-place";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -63,10 +64,12 @@ function TryIt({ stimulus: s, form }: { stimulus: RuleRewriteStimulus; form: rea
   const tried = column?.[0];
   const step = useSteps(form.length, 350, form.join(" "));
   if (tried === undefined || tried === null) return null;
-  const rest = s.vars.slice(1).flatMap((v, i) => (column![i + 1] === null ? [v] : [`${v} = ${column![i + 1]}`]));
+  const rest = s.vars
+    .slice(1)
+    .flatMap((v, i) => (column![i + 1] === null ? [v] : [`${v} = ${format.integer(column![i + 1]!)}`]));
   return (
     <div role="status" data-try className="grid justify-items-center gap-1">
-      <p className="type-body">{`Try ${name} = ${tried}: does it give ${rest.join(" and ")}?`}</p>
+      <p className="type-body">{`Try ${name} = ${format.integer(tried)}: does it give ${rest.join(" and ")}?`}</p>
       <p aria-hidden className="flex gap-2 type-title tabular-nums">
         {form.map((tile, i) => (
           <span key={i} className={cn(i < step && tile === name && "enter-moment rounded-control bg-info-subtle px-2")}>

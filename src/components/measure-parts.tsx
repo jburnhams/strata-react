@@ -24,6 +24,9 @@ function usePoint(onAt: (x: number, y: number, width: number, height: number) =>
     const box = e.currentTarget.getBoundingClientRect();
     onAt(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
   };
+  React.useEffect(() => {
+    if (disabled) down.current = null;
+  }, [disabled]);
   return {
     onPointerDown: (e: React.PointerEvent) => {
       if (disabled || e.button > 0 || e.isPrimary === false) return;
@@ -31,7 +34,7 @@ function usePoint(onAt: (x: number, y: number, width: number, height: number) =>
       e.currentTarget.setPointerCapture?.(e.pointerId);
       at(e);
     },
-    onPointerMove: (e: React.PointerEvent) => down.current === e.pointerId && at(e),
+    onPointerMove: (e: React.PointerEvent) => !disabled && down.current === e.pointerId && at(e),
     onPointerUp: () => (down.current = null),
     onPointerCancel: () => (down.current = null),
   };

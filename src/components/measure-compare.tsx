@@ -549,6 +549,10 @@ function Question({
   );
 }
 
+// Where `FillLevel` draws its water, as shares of its height.
+const WATER_TOP = 20 / 200;
+const WATER_BOTTOM = 185 / 200;
+
 /** The water drawn in a bottle: tap or drag on it to set the level. */
 function LevelDrag({
   divisions,
@@ -564,10 +568,15 @@ function LevelDrag({
   count: boolean;
 }) {
   const down = React.useRef(false);
+  React.useEffect(() => {
+    if (disabled) down.current = false;
+  }, [disabled]);
   const at = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (!box.height) return;
-    onValue(Math.round(Math.max(0, Math.min(1, (box.bottom - e.clientY) / box.height)) * divisions));
+    // The water's own bounds inside the glass, not the picture's: the rim is full and the bottom empty.
+    const share = (box.top + box.height * WATER_BOTTOM - e.clientY) / (box.height * (WATER_BOTTOM - WATER_TOP));
+    onValue(Math.round(Math.max(0, Math.min(1, share)) * divisions));
   };
   return (
     <div
@@ -579,13 +588,18 @@ function LevelDrag({
         e.currentTarget.setPointerCapture?.(e.pointerId);
         at(e);
       }}
-      onPointerMove={(e) => down.current && at(e)}
+      onPointerMove={(e) => !disabled && down.current && at(e)}
       onPointerUp={() => (down.current = false)}
       onPointerCancel={() => (down.current = false)}
     >
       <FillLevel level={(value ?? divisions) / divisions} label="Your new level" className="max-w-32" />
       {count && (
-        <div aria-hidden className="absolute inset-0 flex flex-col-reverse justify-between">
+        <div
+          aria-hidden
+          data-divisions
+          style={{ top: `${WATER_TOP * 100}%`, bottom: `${(1 - WATER_BOTTOM) * 100}%` }}
+          className="absolute inset-x-0 flex flex-col-reverse justify-between"
+        >
           {Array.from({ length: divisions + 1 }, (_, i) => (
             <span key={i} style={{ animationDelay: `${i * 0.2}s` }} className="appear h-0.5 w-4 bg-primary" />
           ))}

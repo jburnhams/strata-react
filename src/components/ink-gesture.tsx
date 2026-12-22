@@ -63,6 +63,20 @@ export function InkGesture({
   const pen = React.useRef(false);
   const swallow = React.useRef(false);
   const [line, setLine] = React.useState<string | null>(null);
+  const pressed = React.useRef<EventTarget | null>(null);
+  const cancelling = React.useRef(false);
+
+  // The press reaches the control under it, as a tap must; once it is a line, a `pointercancel` takes it back from the
+  // control (React Aria's press and `usePickPlace`'s drag both end on one).
+  const takeBack = (pointerId: number, pointerType: string) => {
+    const target = pressed.current;
+    pressed.current = null;
+    if (!target) return;
+    const Made = typeof PointerEvent === "function" ? PointerEvent : Event;
+    cancelling.current = true;
+    target.dispatchEvent(new Made("pointercancel", { bubbles: true, pointerId, pointerType } as PointerEventInit));
+    cancelling.current = false;
+  };
 
   const end = () => {
     stroke.current = null;
@@ -84,8 +98,7 @@ export function InkGesture({
           return;
         }
         if (!isPen && !active) return;
-        // The control under the pen must not start its own drag.
-        e.stopPropagation();
+        pressed.current = e.target;
         stroke.current = { pointer: e.pointerId, points: [[e.clientX, e.clientY]], drawn: false };
       }}
       onPointerMove={(e) => {
@@ -96,6 +109,7 @@ export function InkGesture({
           const [x0, y0] = s.points[0]!;
           if (Math.hypot(e.clientX - x0, e.clientY - y0) <= TAP) return;
           s.drawn = true;
+          takeBack(e.pointerId, e.pointerType);
           e.currentTarget.setPointerCapture?.(e.pointerId);
         }
         const r = root.current!.getBoundingClientRect();
@@ -110,12 +124,14 @@ export function InkGesture({
         s.points.push([e.clientX, e.clientY]);
         end();
         if (!s.drawn && !s.points.some(([x, y]) => Math.hypot(x - x0, y - y0) > TAP)) return;
+        takeBack(e.pointerId, e.pointerType);
         swallow.current = true;
         onStroke(s.points, root.current!);
       }}
       onPointerCancel={(e) => {
+        if (cancelling.current) return;
         if (e.pointerType === "pen") pen.current = false;
-        end();
+        if (stroke.current?.pointer === e.pointerId) end();
       }}
       onClickCapture={(e) => {
         // The click a browser sends after a drawn line is not a tap.

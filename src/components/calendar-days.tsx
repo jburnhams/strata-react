@@ -310,8 +310,10 @@ function walkOf(s: CalendarDaysStimulus): { path: number[]; dates: string[]; wor
   const n = names.length;
   const { from, by } = s.walk;
   const sign = by < 0 ? -1 : 1;
-  // The start is said but not numbered as a step: "one back" from Thursday is Wednesday.
-  const path = Array.from({ length: Math.abs(by) }, (_, i) => (((from + sign * (i + 1)) % n) + n) % n);
+  // A step from somewhere does not number the start ("one back" from Thursday is Wednesday); the fourth month is
+  // counted from January itself, so that one does.
+  const skip = s.op === "month_ordinal" ? 0 : 1;
+  const path = Array.from({ length: Math.abs(by) + 1 - skip }, (_, i) => (((from + sign * (i + skip)) % n) + n) % n);
   const wrapped = from + by < 0 || from + by >= n;
   const [a, b] = s.walk.unit === "day" ? ["Sunday", "Monday"] : ["December", "January"];
   const wrap = wrapped ? (sign > 0 ? `${a} goes round to ${b}.` : `${b} goes back round to ${a}.`) : null;

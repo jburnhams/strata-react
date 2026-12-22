@@ -32,6 +32,12 @@ export function useStroke(onEnd: StrokeEnd, disabled = false) {
     press.current = null;
     setLive(null);
   };
+  // The click a browser sends after a drag comes before a timer does; after that, a key press is a press again.
+  const settle = () => setTimeout(() => (moved.current = false), 0);
+  // A board that locks (a verdict, say) while a line is under way takes nothing from it.
+  React.useEffect(() => {
+    if (disabled) stop();
+  }, [disabled]);
   const handlers = {
     onPointerDownCapture: (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType === "pen") penAt.current = e.timeStamp;
@@ -60,10 +66,17 @@ export function useStroke(onEnd: StrokeEnd, disabled = false) {
       if (!p || p.id !== e.pointerId) return;
       stop();
       if (!p.drawing) return;
+      settle();
+      if (disabled) return;
       p.points.push(at(e));
       onEnd(p.points, kind(e), e.currentTarget);
     },
-    onPointerCancelCapture: stop,
+    // Only the pointer that owns the line: a refused palm's cancel is not the pen's.
+    onPointerCancelCapture: (e: React.PointerEvent) => {
+      if (press.current?.id !== e.pointerId) return;
+      stop();
+      settle();
+    },
   };
   return { handlers, live: disabled ? null : live, dragged: () => moved.current };
 }
@@ -142,7 +155,14 @@ export function Connectors({
     if (typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(measure);
     watch.observe(surface);
-    return () => watch.disconnect();
+    // The things joined move too: a late web font widens a card without resizing the surface around it.
+    for (const el of surface.querySelectorAll("[data-gesture]")) watch.observe(el);
+    let gone = false;
+    void document.fonts?.ready.then(() => !gone && measure());
+    return () => {
+      gone = true;
+      watch.disconnect();
+    };
   });
   return (
     <svg ref={ref} aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">

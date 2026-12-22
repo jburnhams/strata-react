@@ -133,6 +133,8 @@ export function OpenAnswerBoard({
   const [cells, setCells] = React.useState(() => cellsOf(start));
   const [said, setSaid] = React.useState(() => saidOf(start));
   const [strokes, setStrokes] = React.useState<DrawnStroke[]>(() => strokesOf(start));
+  // Counts the times the drawing was replaced from outside, so the pad starts again from the new lines.
+  const [sheet, setSheet] = React.useState(0);
   const checks = React.useRef(0);
   useSayOnShow(stimulus.instruction);
   const adopted = useAdopt(value, (next) => {
@@ -141,6 +143,7 @@ export function OpenAnswerBoard({
     setCells(cellsOf(next));
     setSaid(saidOf(next));
     setStrokes(strokesOf(next));
+    setSheet((n) => n + 1);
   });
   // A private answer leaves the board only when the pupil presses Check or "I did it": never as a draft.
   const report = (next: RubricResponse) => {
@@ -158,6 +161,7 @@ export function OpenAnswerBoard({
     setCells({});
     setSaid(null);
     setStrokes([]);
+    setSheet((n) => n + 1);
     attempts.current = 0;
     checks.current = 0;
   }, [signature]);
@@ -308,6 +312,7 @@ export function OpenAnswerBoard({
       )}
       {stimulus.input === "drawing" && (
         <DrawingAnswer
+          key={sheet}
           strokes={strokes}
           disabled={locked}
           onChange={(next) => {

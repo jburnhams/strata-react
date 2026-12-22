@@ -522,6 +522,8 @@ function Question({
       ...(target ? { target } : {}),
       ...(item === undefined ? {} : { item }),
     });
+  // What the last press was made with, for the log; the map's junctions say their own.
+  const via = React.useRef<PathCountEvent["pointer"]>("mouse");
   const nodeName = (id: string) => {
     const i = stimulus.nodes.findIndex((n) => n.id === id);
     return stimulus.nodes[i]?.label ?? `junction ${i + 1}`;
@@ -569,7 +571,7 @@ function Question({
       : stimulus.routes.map((r, i) => ({ id: r.id, text: `Route ${i + 1}` }));
   const chosen = answer.choice ?? [];
   const choose = (next: PathCountResponse, item: string) => {
-    report("select", "mouse", undefined, item);
+    report("select", via.current, undefined, item);
     setAnswer(next);
   };
   // Marked: walk the learner's own route, or the one the server shows after a second miss.
@@ -581,7 +583,14 @@ function Question({
   const same = task === "compare" && chosen.length === stimulus.routes.length;
 
   return (
-    <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-4", className)}>
+    <section
+      aria-label={label}
+      className={cn("grid min-w-0 justify-items-center gap-4", className)}
+      onPointerDownCapture={(e) =>
+        (via.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse")
+      }
+      onKeyDownCapture={() => (via.current = "key")}
+    >
       <div className="flex items-center gap-2">
         <p className="type-heading">{stimulus.prompt}</p>
         <SayAgain text={stimulus.prompt} />
@@ -610,11 +619,11 @@ function Question({
           <AriaButton
             className={CHIP}
             isDisabled={off || drawing.length === 0}
-            onClick={() => onPath(drawing.slice(0, -1), "mouse")}
+            onClick={() => onPath(drawing.slice(0, -1), via.current)}
           >
             Undo
           </AriaButton>
-          <AriaButton className={CHIP} isDisabled={off || drawing.length === 0} onClick={() => onPath([], "mouse")}>
+          <AriaButton className={CHIP} isDisabled={off || drawing.length === 0} onClick={() => onPath([], via.current)}>
             Clear
           </AriaButton>
         </div>
@@ -670,7 +679,7 @@ function Question({
           value={answer.count}
           disabled={off}
           onValue={(count) => {
-            report("input", "mouse", undefined, String(count));
+            report("input", via.current, undefined, String(count));
             setAnswer({ ...answer, count });
           }}
         />
@@ -689,7 +698,10 @@ function Question({
                 <AriaButton
                   className={CHIP}
                   isDisabled={off}
-                  onClick={() => setAnswer({ ...answer, paths: kept.filter((_, k) => k !== i) })}
+                  onClick={() => {
+                    report("clear", via.current, { grid: i });
+                    setAnswer({ ...answer, paths: kept.filter((_, k) => k !== i) });
+                  }}
                 >
                   Remove way {i + 1}
                 </AriaButton>
@@ -710,7 +722,7 @@ function Question({
             value={answer.total}
             disabled={off}
             onValue={(total) => {
-              report("input", "mouse", undefined, String(total));
+              report("input", via.current, undefined, String(total));
               setAnswer({ ...answer, total });
             }}
           />
@@ -723,7 +735,7 @@ function Question({
           size="lg"
           disabled={off || !complete}
           onPress={() => {
-            report("check");
+            report("check", via.current);
             onSubmit(answer);
           }}
         >

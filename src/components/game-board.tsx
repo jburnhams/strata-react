@@ -311,7 +311,10 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
         input.current = e.pointerType === "pen" ? "pen" : "touch";
         guard.onPointerDownCapture(e);
       }}
-      onKeyDownCapture={() => (input.current = "touch")}
+      onKeyDownCapture={() => {
+        input.current = "touch";
+        guard.onKeyDownCapture();
+      }}
     >
       <p role="status" className="type-heading">
         {view.over

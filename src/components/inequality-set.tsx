@@ -143,8 +143,9 @@ function asked(c: Statement, of: (v: string) => number | null): string | null {
 /** The numbers of a domain that make every statement about `name` true. */
 function solutions(s: InequalitySetStimulus, name: string): number[] {
   const v = s.vars?.find((x) => x.name === name);
-  const min = Math.max(s.domain?.min ?? 0, v?.min ?? 0);
-  const max = Math.min(s.domain?.max ?? 100, v?.max ?? 100);
+  // Without a domain the variable's own bounds are all there is: what the controls offer must be what is revealed.
+  const min = s.domain ? Math.max(s.domain.min, v?.min ?? s.domain.min) : (v?.min ?? 0);
+  const max = s.domain ? Math.min(s.domain.max, v?.max ?? s.domain.max) : (v?.max ?? 100);
   const mine = (s.constraints ?? []).filter((c) => JSON.stringify([c.left, c.right]).includes(JSON.stringify(name)));
   return Array.from({ length: Math.max(max - min + 1, 0) }, (_, i) => min + i).filter(
     (n) =>
@@ -177,6 +178,7 @@ function Counters({
   shape,
   disabled,
   max,
+  more,
   onCount,
   onColoured,
 }: {
@@ -187,6 +189,8 @@ function Counters({
   shape: "ovals" | "pots" | null;
   disabled: boolean;
   max: number;
+  /** The count after one more: the variable's least from blank, as the + button gives. */
+  more: number;
   onCount: (n: number) => void;
   onColoured: (n: number) => void;
 }) {
@@ -194,13 +198,15 @@ function Counters({
     locked: disabled,
     start: TAP_STROKE,
     accepts: (source, target) => (source === "supply") === (target === "box"),
-    onDrop: (_, target) => onCount(target === "box" ? count + 1 : count - 1),
+    onDrop: (_, target) => onCount(target === "box" ? more : count - 1),
   });
   const box = pp.target("box");
   const tray = pp.target("tray");
   // A stroke: colouring from the first counter touched, or rubbing out if it was already coloured.
   const stroke = React.useRef<{ rub: boolean; touched: boolean; level: number } | null>(null);
   const reach = (i: number) => {
+    // A stroke still open when the board locks colours nothing more.
+    if (disabled) return;
     const k = stroke.current!;
     k.level = k.rub ? Math.min(k.level, i) : Math.max(k.level, i + 1);
     onColoured(k.level);
@@ -231,8 +237,8 @@ function Counters({
         <AriaButton
           {...pp.source("supply")}
           // The + button is the tap and key way; this one is for dragging.
-          onClick={() => !pp.dragged() && count < max && onCount(count + 1)}
-          isDisabled={disabled || count >= max}
+          onClick={() => !pp.dragged() && more <= max && onCount(more)}
+          isDisabled={disabled || more > max}
           aria-label={`Drag a counter to ${name}`}
           className="press grid size-12 cursor-grab touch-none place-items-center rounded-control"
         >
@@ -375,6 +381,7 @@ function Question({
             shape={s.scene === "ovals" || s.scene === "pots" ? s.scene : null}
             disabled={off}
             max={v.max}
+            more={more}
             onCount={(n) => n >= v.min && n <= v.max && step(n)}
             onColoured={(n) => setColoured(v.name, n)}
           />

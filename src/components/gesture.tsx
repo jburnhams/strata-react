@@ -39,6 +39,9 @@ export function usePenGuard() {
       palm.current = e.pointerType === "touch" && penIsDown();
       if (palm.current) e.stopPropagation();
     },
+    // A cancelled touch sends no click, so nothing is left to drop; nor does a key press belong to it.
+    onPointerCancelCapture: () => (palm.current = false),
+    onKeyDownCapture: () => (palm.current = false),
     onClickCapture: (e: React.MouseEvent) => {
       if (!palm.current) return;
       palm.current = false;
@@ -72,7 +75,7 @@ export function DragGhost({
 }
 
 const TILE =
-  "flex size-12 touch-none cursor-grab items-center justify-center rounded-control border-2 border-border bg-card type-title tabular-nums text-card-foreground outline-offset-2 transition-state press disabled:cursor-default disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-info-subtle";
+  "flex size-(--control-h-touch) touch-none cursor-grab items-center justify-center rounded-control border-2 border-border bg-card type-title tabular-nums text-card-foreground outline-offset-2 transition-state press disabled:cursor-default disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-info-subtle";
 
 /**
  * Tiles to drag onto a box, or tap and then tap the box. Each is a source of `pp`; the boxes are its targets. Typing in

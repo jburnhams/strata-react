@@ -4,6 +4,7 @@ import { useSayOnShow } from "../query/clips";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { PictureScene } from "./picture-scene";
+import { format } from "../lib/format";
 import { DragGhost, usePenGuard, useSteps } from "./gesture";
 import { usePickPlace } from "./use-pick-place";
 import { CheckRow, DigitBox, statusClass } from "./rule-parts";
@@ -103,10 +104,10 @@ function ActOut({ script }: { script: WordProblemActOut }) {
             </div>
             <p role="status" className="type-body">
               {[
-                `Start with ${act.start}.`,
-                act.add ? `${added} more come.` : "",
-                act.take ? `${taken} go away.` : "",
-                counted ? `Count them: ${act.total} ${script.unit}.` : "",
+                `Start with ${format.integer(act.start)}.`,
+                act.add ? `${format.integer(added)} more come.` : "",
+                act.take ? `${format.integer(taken)} go away.` : "",
+                counted ? `Count them: ${format.integer(act.total)}\u00a0${script.unit}.` : "",
               ]
                 .filter(Boolean)
                 .join(" ")}

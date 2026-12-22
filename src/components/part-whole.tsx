@@ -183,15 +183,18 @@ function Question({
             >
               {open ? (
                 <div data-open-column className="flex flex-wrap items-center justify-center gap-2">
-                  {part(cells[0] ?? null, 0)}
-                  <span className="type-title">+</span>
-                  {part(cells[1] ?? null, 1)}
+                  {row.parts.map((_, j) => (
+                    <React.Fragment key={j}>
+                      {j > 0 && <span className="type-title">+</span>}
+                      {part(cells[j] ?? null, j)}
+                    </React.Fragment>
+                  ))}
                   <span className="type-title">=</span>
                   <DigitBox
                     label={`Split ${i + 1}, whole`}
-                    value={cells[2]}
+                    value={cells[row.parts.length]}
                     disabled={off}
-                    onValue={(n) => setCell(i, 2, n)}
+                    onValue={(n) => setCell(i, row.parts.length, n)}
                   />
                 </div>
               ) : (
@@ -212,7 +215,10 @@ function Question({
                 </div>
               )}
               {verdict ? (
-                <Bar whole={open ? (cells[2] ?? 0) : (row.whole ?? 0)} parts={open ? cells.slice(0, 2) : cells} />
+                <Bar
+                  whole={open ? (cells[row.parts.length] ?? 0) : (row.whole ?? 0)}
+                  parts={open ? cells.slice(0, row.parts.length) : cells}
+                />
               ) : null}
               {messages?.[i] ? <p className="type-body-sm">{messages[i]}</p> : null}
             </li>
