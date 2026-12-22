@@ -159,6 +159,8 @@ export type ExerciseVerdict = {
   reason?: string | null;
   /** Optional per-slot, per-row, or per-arrangement statuses (`"correct"` / `"wrong"`). */
   item_statuses?: readonly ("correct" | "wrong" | undefined)[];
+  /** A story to act out after a wrong answer (`word_problem_story.act_out`). */
+  act_out?: unknown;
   /** Optional per-row or per-arrangement messages (used by `FactFamily` and `FractionShading`). */
   item_messages?: readonly (string | undefined)[];
   /** Optional per-column carry statuses (used by `ColumnSum`). */

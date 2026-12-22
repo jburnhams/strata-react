@@ -34,7 +34,21 @@ export type PickPlaceOptions = {
   /** A drag let go on nothing that takes it: where the pointer was and where the source sits, in client px, for a board
    * that removes it or flies its copy home. */
   onMiss?: (source: string, at: { x: number; y: number }, from: DOMRect) => void;
+  /** How near, in px, a drop may be to a target's centre and still count, when it is on none (a board game's half a space). */
+  snap?: () => number;
 };
+
+// Palm rejection: while a pen is on the glass, a finger (the writer's own hand) starts nothing. Watched on the window so
+// it holds across boards; React Aria's controls still get their own events.
+const pens = new Set<number>();
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", (e) => e.pointerType === "pen" && pens.add(e.pointerId), true);
+  for (const type of ["pointerup", "pointercancel"] as const)
+    window.addEventListener(type, (e) => pens.delete(e.pointerId), true);
+}
+
+/** Whether a pen is down now, so a touch is a resting hand. */
+export const penIsDown = () => pens.size > 0;
 
 /** What `usePickPlace` returns. */
 export type PickPlace = {
@@ -69,6 +83,7 @@ export function usePickPlace({
   locked = false,
   onHold,
   onMiss,
+  snap,
   start = DRAG_START,
 }: PickPlaceOptions): PickPlace {
   const [held, setHeld] = React.useState<string | null>(null);
@@ -76,8 +91,8 @@ export function usePickPlace({
   const targets = React.useRef(new Map<string, HTMLElement>());
   const ignoreClick = React.useRef(false);
   const stopDrag = React.useRef<(() => void) | null>(null);
-  const latest = React.useRef({ onDrop, accepts, locked, onHold, onMiss });
-  latest.current = { onDrop, accepts, locked, onHold, onMiss };
+  const latest = React.useRef({ onDrop, accepts, locked, onHold, onMiss, snap });
+  latest.current = { onDrop, accepts, locked, onHold, onMiss, snap };
 
   React.useEffect(() => () => stopDrag.current?.(), []);
   React.useEffect(() => {
@@ -96,6 +111,7 @@ export function usePickPlace({
 
   const press = (id: string) => (e: React.PointerEvent<HTMLElement>) => {
     if (latest.current.locked || e.button !== 0 || !e.isPrimary) return;
+    if (e.pointerType === "touch" && penIsDown()) return;
     stopDrag.current?.();
     const el = e.currentTarget;
     const { clientX: x0, clientY: y0, pointerId } = e;
@@ -106,6 +122,15 @@ export function usePickPlace({
       for (const [key, el] of targets.current) {
         const r = el.getBoundingClientRect();
         if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) over = key;
+      }
+      const near = over === null ? (latest.current.snap?.() ?? 0) : 0;
+      if (near > 0) {
+        let best = near;
+        for (const [key, el] of targets.current) {
+          const r = el.getBoundingClientRect();
+          const d = Math.hypot(ev.clientX - (r.left + r.right) / 2, ev.clientY - (r.top + r.bottom) / 2);
+          if (d <= best) [best, over] = [d, key];
+        }
       }
       // The topmost target under the pointer decides: if it does not take the source, nothing does, so a drop never falls
       // through to a target beneath it (a piece let go over the region it is already in stays there).

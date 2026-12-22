@@ -11,7 +11,7 @@ describe("GameBoard", () => {
     const onAction = vi.fn();
     renderWithStrata(<GameBoard view={{ ...track, phase: "draw", drawn: null, turn_number: 3 }} onAction={onAction} />);
     fireEvent.click(screen.getByRole("button", { name: /throw|take a card/i }));
-    expect(onAction).toHaveBeenCalledWith({ type: "draw", player: track.turn, turn: 3 });
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: "draw", player: track.turn, turn: 3 }));
   });
 
   it("asks for a card before a move", () => {
@@ -19,7 +19,7 @@ describe("GameBoard", () => {
     renderWithStrata(<GameBoard view={{ ...track, phase: "draw", drawn: null }} onAction={onAction} />);
     expect(screen.getByRole("button", { name: "I can't go" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Take a card" }));
-    expect(onAction).toHaveBeenCalledWith({ type: "draw" });
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: "draw" }));
   });
 
   it("sends any space tried, legal or not, and lights the legal ones", () => {
@@ -29,9 +29,9 @@ describe("GameBoard", () => {
     );
     expect(container.querySelector('[data-space="r2"]')).toHaveAttribute("data-legal", "true");
     fireEvent.click(container.querySelector('[data-space="r7"]')!);
-    expect(onAction).toHaveBeenLastCalledWith({ type: "move", to: "r7" });
+    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ type: "move", to: "r7" }));
     fireEvent.click(screen.getByRole("button", { name: "I can't go" }));
-    expect(onAction).toHaveBeenLastCalledWith({ type: "pass" });
+    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ type: "pass" }));
   });
 
   it("names the counter moved when it was picked up", () => {
@@ -39,7 +39,7 @@ describe("GameBoard", () => {
     const { container } = renderWithStrata(<GameBoard view={track} onAction={onAction} />);
     fireEvent.click(screen.getByRole("button", { name: "Player 1 (red) counter" }));
     fireEvent.click(container.querySelector('[data-space="r2"]')!);
-    expect(onAction).toHaveBeenLastCalledWith({ type: "move", to: "r2", piece: "p1" });
+    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ type: "move", to: "r2", piece: "p1" }));
   });
 
   it("does nothing on the computer's turn, when over, or read-only", () => {

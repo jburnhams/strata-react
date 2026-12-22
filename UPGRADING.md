@@ -21,6 +21,10 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 - `PictureScene`: verdict numbering now appears one object at a time (at once under reduced motion); await the last number in tests.
 - `ManipulativesBoard`: the event log now includes `pick` and `colour`, so sequence numbers move; update tests that count events.
 - `PartWholeBoard` is drawn as a bar diagram, `CoinModelBoard` has extra controls (a ring/join by pen toggle, "coin to add" buttons), and `PatternContinueBoard` takes drawn marks in the slot and speaks its instruction; update tests and screenshots that depend on the old layout.
+- `GameBoard` actions now carry `input` (`touch` or `pen`) and `t`; forward them to `games.engine.play` and match them loosely in tests. It also has a "Stop the game" button (`quit`).
+- `OpenAnswerBoard`: from the second Check the response has `attempt`; a `value`-holding app should keep it out of equality tests.
+- `ExerciseBoard` for `word_problem_story`: pass `verdict.act_out` (`word_problem_story.act_out`) to show a wrong answer acted out.
+- Baselines to review: the boards of the game, sequence, arrow diagram, rule rewrite, story and open-answer kinds (new tiles, speaker buttons, counters).
 - `ExerciseBoard`: a verdict that is not correct with reason `answered`, `review`, `unsure` or `unscored` now shows as information ("Thank you.", "Finished. This one is not marked." and so on), not "Not quite"; update tests that looked for the old words. Built-in boards lock on such a verdict (`rubric` too); a `registry` renderer still gets the verdict and `onChange` and decides for itself.
 
 ## 2026-12-21

@@ -1509,6 +1509,7 @@ export {
   type GameSpace,
   type GameView,
   type GameAction,
+  type GameRecount,
   type StampedGameAction,
   type GameEngineStimulus,
   type GameEngineResponse,
@@ -1578,6 +1579,7 @@ export {
   type OpenAnswerBoardProps,
   OpenAnswerBoard,
 } from "./components/open-answer";
+export { type DrawnStroke } from "./components/drawing-answer";
 /** Split a whole into parts and write its facts. */
 export {
   type PartWholeStimulus,
@@ -1715,6 +1717,7 @@ export {
 /** A story read aloud with boxes, sum choices or sharing columns. */
 export {
   type WordProblemStoryStimulus,
+  type WordProblemActOut,
   type WordProblemStepAnswer,
   type WordProblemStoryResponse,
   type WordProblemStoryBoardProps,
