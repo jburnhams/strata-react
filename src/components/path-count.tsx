@@ -21,6 +21,11 @@ import { useAdopt, useDraft } from "./use-draft";
 //   question's `grids` (a fixed number for made-up questions), never the number of routes.
 // - While a pen is in use a finger is a resting palm. Each action is reported in the shared pointer event record
 //   (`onEvent`); the finger's raw line is not kept.
+// - "Where does each one come out?" (`exits`) gives each start a colour and a route of its own; touching a start takes
+//   up its route, and reaching a way out fills that start's choice, which can be changed. "Different ways" (`sum-route`
+//   with `min_routes`) keeps finished routes like "every way", without a total.
+// - Page art (`background`) lies under the map; with `draw_roads: false` its paths are the roads, and the map's own are
+//   not drawn though they still steer the trace.
 // - Once marked, the learner's route is walked junction by junction, counting aloud what the question counts, and
 //   the drawn routes are pulled straight side by side so their lengths can be seen.
 
@@ -32,7 +37,7 @@ export type PathEdge = { a: string; b: string; points?: readonly (readonly [numb
 /** `strata.maths.path_count@1` stimulus payload. */
 export type PathCountStimulus = {
   kind: "path_count";
-  task: "extreme" | "compare" | "reach" | "crossings" | "rank" | "all-routes" | "sum-route";
+  task: "extreme" | "compare" | "reach" | "crossings" | "rank" | "all-routes" | "sum-route" | "exits";
   prompt: string;
   monotone: boolean;
   trace: boolean;
@@ -44,6 +49,13 @@ export type PathCountStimulus = {
   target_sum?: number;
   /** How many small empty maps to offer for "find every way". */
   grids?: number;
+  /** `sum-route`: how many different ways are asked for, when more than one. */
+  min_routes?: number;
+  /** The app's `art` id of page art to draw under the map. */
+  background?: string;
+  draw_roads?: boolean;
+  /** One per route or start, for the learner's lines. */
+  colours?: readonly string[];
 };
 
 /** One action on a path map, in the shared pointer event record of the manipulatives spec. */
@@ -63,6 +75,8 @@ export type PathCountResponse = {
   count?: number | null;
   paths?: string[][];
   total?: number | null;
+  /** `exits`: the way out chosen for each start. */
+  exits?: Record<string, string>;
 };
 
 /** How near, in px, a dragging finger must be to a junction to join it. */
@@ -119,7 +133,18 @@ export function snapTrace(
 
 /** Props of `PathMap`. */
 export type PathMapProps = {
-  map: Pick<PathCountStimulus, "nodes" | "edges" | "monotone" | "starts" | "goals" | "routes">;
+  map: Pick<
+    PathCountStimulus,
+    "nodes" | "edges" | "monotone" | "starts" | "goals" | "routes" | "background" | "draw_roads"
+  >;
+  /** The app's picture for the map's `background`. */
+  art?: (id: string) => string | undefined;
+  /** The colour of the route being drawn. */
+  tone?: string;
+  /** Other routes to keep on the map, each in its colour. */
+  trails?: readonly { path: readonly string[]; tone: string }[];
+  /** A finger came down on a start: the route to carry on from there (`exits`, one route per start). */
+  onGrab?: (start: string) => readonly string[] | undefined;
   /** The route drawn so far. */
   path?: readonly string[];
   /** Called with the new route. Omit for a picture. */
@@ -146,10 +171,32 @@ function line(map: PathMapProps["map"], path: readonly string[]): string {
     .join(" ");
 }
 
+// A colour named by the question to its tag role.
+const COLOUR_TONES: Record<string, string> = {
+  red: "stroke-tag-0",
+  orange: "stroke-tag-1",
+  yellow: "stroke-tag-2",
+  green: "stroke-tag-3",
+  blue: "stroke-tag-5",
+  purple: "stroke-tag-6",
+  pink: "stroke-tag-7",
+};
+
 const ROUTE_TONES = ["stroke-tag-5", "stroke-tag-0", "stroke-tag-3", "stroke-tag-6", "stroke-tag-1", "stroke-tag-4"];
 
 /** A map of junctions and roads that can be traced by dragging or by tapping the next junction. */
-export function PathMap({ map, path = [], onPath, walk, label, className }: PathMapProps) {
+export function PathMap({
+  map,
+  path = [],
+  onPath,
+  walk,
+  label,
+  className,
+  art,
+  tone,
+  trails = [],
+  onGrab,
+}: PathMapProps) {
   const [refused, setRefused] = React.useState<string | null>(null);
   const [shaking, setShaking] = React.useState<string | null>(null);
   const pen = React.useRef(-Infinity);
@@ -212,7 +259,14 @@ export function PathMap({ map, path = [], onPath, walk, label, className }: Path
         else if (e.pointerType === "touch" && (penIsDown() || e.timeStamp - pen.current < 2000)) return;
         if (e.isPrimary === false) return; // a palm beside the pen is not a second trace
         pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
-        dragging.current = [...path];
+        const box = e.currentTarget.getBoundingClientRect();
+        const start = map.starts.find((id) => {
+          const n = map.nodes.find((x) => x.id === id)!;
+          return (
+            Math.hypot(n.x * box.width + box.left - e.clientX, n.y * box.height + box.top - e.clientY) <= SNAP_RADIUS
+          );
+        });
+        dragging.current = [...((start && onGrab?.(start)) || path)];
         moved.current = false;
       }}
       onPointerMoveCapture={follow}
@@ -220,7 +274,10 @@ export function PathMap({ map, path = [], onPath, walk, label, className }: Path
       onPointerCancelCapture={() => (dragging.current = null)}
     >
       <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible">
-        {map.edges.map((e, i) => (
+        {map.background && art?.(map.background) && (
+          <image data-background href={art(map.background)} width={100} height={100} preserveAspectRatio="none" />
+        )}
+        {(map.draw_roads === false && map.background && art?.(map.background) ? [] : map.edges).map((e, i) => (
           <polyline
             key={i}
             points={points(map, e.a, e.b)
@@ -243,12 +300,25 @@ export function PathMap({ map, path = [], onPath, walk, label, className }: Path
             strokeDasharray={i === 0 ? undefined : `${i * 2 + 2} 2`}
           />
         ))}
+        {trails.map((t, i) =>
+          t.path.length > 1 ? (
+            <polyline
+              key={i}
+              data-other-trail
+              points={line(map, t.path)}
+              fill="none"
+              className={t.tone}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+            />
+          ) : null,
+        )}
         {path.length > 1 && (
           <polyline
             data-trail
             points={line(map, path)}
             fill="none"
-            className="stroke-primary"
+            className={tone ?? "stroke-primary"}
             strokeWidth={3}
             strokeLinecap="round"
           />
@@ -379,6 +449,8 @@ export type PathCountBoardProps = {
   className?: string;
   /** Called with each action, for the event log. */
   onEvent?: (event: PathCountEvent) => void;
+  /** The app's picture for the map's `background`. */
+  art?: (id: string) => string | undefined;
 };
 
 /** What the walk counts at each junction: crossings passed, or the running total of the numbers. */
@@ -479,7 +551,7 @@ function Stepper({
 }
 
 function Question({
-  stimulus,
+  stimulus: given,
   value,
   onChange,
   onSubmit,
@@ -488,10 +560,32 @@ function Question({
   label = "Route question",
   className,
   onEvent,
+  art,
 }: PathCountBoardProps) {
+  // A maze's ends need names to be matched: starts are numbered and ways out lettered, unless the map names them.
+  const stimulus = React.useMemo(
+    () =>
+      given.task !== "exits"
+        ? given
+        : {
+            ...given,
+            nodes: given.nodes.map((n) => {
+              const s = given.starts.indexOf(n.id);
+              const g = given.goals.indexOf(n.id);
+              const mark = s >= 0 ? String(s + 1) : g >= 0 ? String.fromCharCode(65 + g) : undefined;
+              return n.label || !mark ? n : { ...n, label: mark };
+            }),
+          },
+    [given],
+  );
   // For one-route tasks the saved path is what is drawn on the map; kept routes are listed, not drawn.
+  const many = stimulus.task === "all-routes" || (stimulus.task === "sum-route" && (stimulus.min_routes ?? 1) > 1);
+  const [walker, setWalker] = React.useState(stimulus.starts[0] ?? "");
+  const routeOf = (r: PathCountResponse | undefined, start: string) => [
+    ...(r?.paths?.find((p) => p[0] === start) ?? []),
+  ];
   const drawnIn = (r: PathCountResponse | undefined) =>
-    stimulus.task === "all-routes" ? [] : [...(r?.paths?.[0] ?? [])];
+    many ? [] : stimulus.task === "exits" ? routeOf(r, walker) : [...(r?.paths?.[0] ?? [])];
   const [drawing, setDrawing] = React.useState<string[]>(() => drawnIn(value));
   const adopted = useAdopt(value, (next) => setDrawing(drawnIn(next)));
   const [answer, setAnswer] = useDraft<PathCountResponse>(
@@ -528,24 +622,56 @@ function Question({
   const via = React.useRef<PathCountEvent["pointer"]>("mouse");
   const nodeName = (id: string) => {
     const i = stimulus.nodes.findIndex((n) => n.id === id);
-    return stimulus.nodes[i]?.label ?? `junction ${i + 1}`;
+    const text = stimulus.nodes[i]?.label ?? `junction ${i + 1}`;
+    if (stimulus.task !== "exits" || given.nodes[i]?.label) return text;
+    return stimulus.starts.includes(id) ? `Start ${text}` : `Way out ${text}`;
   };
-  const tracing = task === "sum-route" || task === "all-routes" || task === "crossings" || stimulus.trace;
+  const exiting = task === "exits";
+  const tracing = exiting || task === "sum-route" || task === "all-routes" || task === "crossings" || stimulus.trace;
+  const toneOf = (i: number) => {
+    const named = stimulus.colours?.[i];
+    return (named && COLOUR_TONES[named]) || ROUTE_TONES[i % ROUTE_TONES.length]!;
+  };
+  const grab = (start: string) => {
+    setWalker(start);
+    const route = routeOf(answer, start);
+    const next = route.length ? route : [start];
+    setDrawing(next);
+    return next;
+  };
   const finished = (route: string[]) =>
     route.length > 1 && stimulus.starts.includes(route[0]!) && stimulus.goals.includes(route.at(-1)!);
   const kept = answer.paths ?? [];
   const onPath = (next: string[], pointer: PathCountEvent["pointer"] = "mouse") => {
+    if (exiting && next.length === 1 && stimulus.starts.includes(next[0]!) && next[0] !== walker) {
+      report("select", pointer, { node: next[0]! });
+      grab(next[0]!);
+      return;
+    }
     if (next.length === 1 && stimulus.starts.length && !stimulus.starts.includes(next[0]!)) {
       setNote("Begin at the start.");
       return;
     }
-    const grid = task === "all-routes" ? kept.length : 0;
+    const grid = many ? kept.length : 0;
     if (next.length === 0 && drawing.length) report("clear", pointer, { grid });
     else if (next.length < drawing.length) report("back", pointer, { node: drawing[next.length]!, grid });
     else next.slice(drawing.length).forEach((node) => report("visit", pointer, { node, grid }));
     setNote("");
-    if (task === "all-routes") {
-      if (finished(next)) {
+    if (exiting) {
+      setDrawing(next);
+      const from = next[0] ?? walker;
+      const paths = [...kept.filter((p) => p[0] !== from), ...(next.length > 1 ? [next] : [])];
+      const end = next.at(-1);
+      const out = next.length > 1 && end && stimulus.goals.includes(end) ? { ...answer.exits, [from]: end } : undefined;
+      setAnswer({ ...answer, paths, ...(out ? { exits: out } : {}) });
+      return;
+    }
+    if (many) {
+      const sumOk =
+        task === "all-routes" ||
+        next.reduce((t, id) => t + (stimulus.nodes.find((n) => n.id === id)?.value ?? 0), 0) === stimulus.target_sum;
+      // A sum-route way is kept only when it adds up, so reaching the flag with the wrong total stays on the map.
+      if (finished(next) && sumOk) {
         if (kept.some((k) => k.join() === next.join())) setNote("You drew that one already.");
         else if (kept.length < MAX_ROUTES) setAnswer({ ...answer, paths: [...kept, next] });
         setDrawing([]);
@@ -564,9 +690,13 @@ function Question({
         ? stimulus.starts.every((s) => answer.reach?.[s] !== undefined)
         : task === "crossings"
           ? answer.count !== undefined && answer.count !== null
-          : task === "sum-route"
-            ? finished(drawing)
-            : kept.length > 0 && answer.total !== undefined && answer.total !== null;
+          : exiting
+            ? stimulus.starts.every((s) => answer.exits?.[s] !== undefined)
+            : task === "sum-route"
+              ? many
+                ? kept.length > 0
+                : finished(drawing)
+              : kept.length > 0 && answer.total !== undefined && answer.total !== null;
   const choices =
     task === "rank"
       ? stimulus.goals.map((g) => ({ id: g, text: nodeName(g) }))
@@ -578,7 +708,7 @@ function Question({
   };
   // Marked: walk the learner's own route, or the one the server shows after a second miss.
   const demo = (verdict?.demo as { path?: string[] } | undefined)?.path;
-  const walked = verdict ? (demo ?? (drawing.length > 1 ? drawing : (answer.paths?.[0] ?? []))) : [];
+  const walked = verdict && !exiting ? (demo ?? (drawing.length > 1 ? drawing : (answer.paths?.[0] ?? []))) : [];
   const counts = walkCounts(task, stimulus.nodes, walked);
   const aloud = counts.filter((c) => c !== null).join(", ");
   const blanks = task === "all-routes" ? Math.max(0, (stimulus.grids ?? 0) - kept.length) : 0;
@@ -597,9 +727,43 @@ function Question({
         <p className="type-heading">{stimulus.prompt}</p>
         <SayAgain text={stimulus.prompt} />
       </div>
+      {exiting && (
+        <div role="group" aria-label="Who is walking" className="flex flex-wrap justify-center gap-2">
+          {stimulus.starts.map((s, i) => (
+            <AriaButton
+              key={s}
+              aria-pressed={walker === s}
+              isDisabled={off}
+              onClick={() => {
+                report("select", via.current, { node: s });
+                grab(s);
+              }}
+              className={cn(CHIP, "flex items-center gap-2", walker === s && ON)}
+            >
+              <svg aria-hidden viewBox="0 0 20 8" className="w-8">
+                <line x1={1} y1={4} x2={19} y2={4} strokeWidth={4} className={toneOf(i)} />
+              </svg>
+              {nodeName(s)}
+              {stimulus.colours?.[i] ? `, ${stimulus.colours[i]}` : ""}
+            </AriaButton>
+          ))}
+        </div>
+      )}
       <PathMap
         map={stimulus}
+        art={art}
         label="Map"
+        tone={exiting ? toneOf(stimulus.starts.indexOf(walker)) : many ? toneOf(kept.length) : undefined}
+        trails={
+          exiting
+            ? kept
+                .filter((p) => p[0] !== walker)
+                .map((p) => ({ path: p, tone: toneOf(stimulus.starts.indexOf(p[0]!)) }))
+            : many && task === "sum-route"
+              ? kept.map((p, i) => ({ path: p, tone: toneOf(i) }))
+              : undefined
+        }
+        onGrab={exiting && !off ? grab : undefined}
         path={walked.length > 1 ? walked : drawing}
         walk={walked.length > 1 ? counts : undefined}
         onPath={tracing && !off ? onPath : undefined}
@@ -675,6 +839,28 @@ function Question({
             ))}
           </div>
         ))}
+      {exiting &&
+        stimulus.starts.map((s) => (
+          <div
+            key={s}
+            role="group"
+            aria-label={`Where ${nodeName(s)} comes out`}
+            className="flex flex-wrap items-center justify-center gap-2"
+          >
+            <span className="type-label">{nodeName(s)}</span>
+            {stimulus.goals.map((g) => (
+              <AriaButton
+                key={g}
+                aria-pressed={answer.exits?.[s] === g}
+                isDisabled={off}
+                onClick={() => choose({ ...answer, exits: { ...answer.exits, [s]: g } }, `${s}:${g}`)}
+                className={cn(CHIP, answer.exits?.[s] === g && ON)}
+              >
+                {nodeName(g)}
+              </AriaButton>
+            ))}
+          </div>
+        ))}
       {task === "crossings" && (
         <Stepper
           label="Crossings"
@@ -686,7 +872,7 @@ function Question({
           }}
         />
       )}
-      {task === "all-routes" && (
+      {many && (
         <>
           <ul aria-label="Your ways" className="flex flex-wrap justify-center gap-2">
             {kept.map((route, i) => (
@@ -719,15 +905,17 @@ function Question({
               </li>
             ))}
           </ul>
-          <Stepper
-            label="Total ways"
-            value={answer.total}
-            disabled={off}
-            onValue={(total) => {
-              report("input", via.current, undefined, String(total));
-              setAnswer({ ...answer, total });
-            }}
-          />
+          {task === "all-routes" && (
+            <Stepper
+              label="Total ways"
+              value={answer.total}
+              disabled={off}
+              onValue={(total) => {
+                report("input", via.current, undefined, String(total));
+                setAnswer({ ...answer, total });
+              }}
+            />
+          )}
         </>
       )}
       {verdict && <p role="status">{verdictSentence(verdict)}</p>}

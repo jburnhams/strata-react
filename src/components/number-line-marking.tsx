@@ -22,11 +22,28 @@ import { Connectors, gestureBoxes, LiveStroke, useStroke } from "./use-stroke";
 //   line stays drawn). Tapping does each of them too, and is the keyboard's way.
 // - After a wrong mark the right lines and cards are kept; when the app clears the verdict for another go, the wrong
 //   ones are taken off (as recorded events). `verdict.demo` shows one correct item after a second miss.
+// - `ask` puts a dashed box only under the asked ticks; pictures stand on ticks (the app's `art`, else the asset's name).
+// - Unequal jumps are the same hops as equal ones, a backward one drawn below the line; each arc has a button at its top
+//   that takes it off. `join-pairs` drags (or taps) from one number to another and draws the pair, taller the further
+//   apart, because pairs that make 10 are nested and would otherwise hide each other.
+// - A line that is drawn on keeps 32px between ticks and scrolls with its own buttons, because the surface takes the
+//   finger for drawing.
+// - `steps` has no line: each walker lays steps of its own length from one place to the other, and only the number typed
+//   is scored. Holding a laid step takes it off, as does its button.
 // - Colour names are the round's data; they are drawn in theme status roles and also lettered, so no one needs to
 //   see the difference between two hues.
 
 /** Which kind of number-line question it is. */
-export type NumberLineTask = "mark" | "label" | "colour" | "join-point" | "join-line" | "jumps" | "show";
+export type NumberLineTask =
+  | "mark"
+  | "label"
+  | "colour"
+  | "join-point"
+  | "join-line"
+  | "jumps"
+  | "show"
+  | "join-pairs"
+  | "steps";
 
 /** How a line is drawn. */
 export type NumberLineShape = "straight" | "vertical" | "zigzag" | "spiral";
@@ -41,6 +58,10 @@ export type NumberLineSpec = {
   labels: readonly number[];
   dots: readonly number[];
   spare?: boolean;
+  /** `label`: the only ticks that get a box. */
+  ask?: readonly number[];
+  /** Pictures standing on ticks, named for the app's `art`. */
+  pictures?: readonly { at: number; asset: string }[];
 };
 
 /** `strata.maths.number_line_marking@1` stimulus payload. */
@@ -53,6 +74,10 @@ export type NumberLineMarkingStimulus = {
   cards?: readonly { id: string; label: string; pupil?: boolean }[];
   starts?: readonly number[];
   arcs?: readonly (readonly (readonly [number, number])[])[];
+  /** `steps`: the two places, as distances along the way. */
+  places?: readonly [number, number];
+  /** `steps`: who walks, and how long one step of theirs is. */
+  walkers?: readonly { name: string; length: number }[];
 };
 
 /** One correct item shown after a second miss (`verdict.demo`). */
@@ -71,9 +96,15 @@ export type NumberLineJoin = { card: string; value?: number; line?: string };
 /** The response `check()` reads: only the fields of the task. */
 export type NumberLineMarkingResponse = {
   marks?: number[][];
-  labels?: (number | null)[][];
+  /** One row per line: every tick's box, or `{tick: number}` where the line asks only some. */
+  labels?: ((number | null)[] | Record<string, number>)[];
   colours?: Record<string, string>[];
-  joins?: NumberLineJoin[];
+  /** Cards joined to a point or line, or (`join-pairs`) pairs of numbers. */
+  joins?: (NumberLineJoin | [number, number])[];
+  /** `steps`: how many steps each walker has laid (working, not scored). */
+  steps?: Record<string, number>;
+  /** `steps`: how many steps the learner says each walker takes. */
+  answers?: Record<string, number>;
   results?: Record<string, number>;
   jumps?: [number, number][][];
 };
@@ -83,7 +114,20 @@ export type NumberLineEvent = {
   seq: number;
   t_ms: number;
   pointer: "touch" | "pen" | "mouse" | "key";
-  action: "mark" | "unmark" | "colour" | "label" | "join" | "hop" | "undo" | "input" | "check";
+  action:
+    | "mark"
+    | "unmark"
+    | "colour"
+    | "label"
+    | "join"
+    | "unjoin"
+    | "hop"
+    | "unhop"
+    | "undo"
+    | "step"
+    | "unstep"
+    | "input"
+    | "check";
   target?: { line?: number; value?: number; card?: string };
   item?: string;
 };
@@ -96,6 +140,8 @@ export type NumberLineMarkingBoardProps = {
   onSubmit?: (response: NumberLineMarkingResponse) => void;
   /** Called with each action, for the event log. */
   onEvent?: (event: NumberLineEvent) => void;
+  /** The app's picture for a `pictures` asset. */
+  art?: (id: string) => string | undefined;
   verdict?: ExerciseVerdict | null;
   disabled?: boolean;
   label?: string;
@@ -109,7 +155,15 @@ export function emptyNumberLineResponse(stimulus: NumberLineMarkingStimulus): Nu
     case "mark":
       return { marks: lines.map(() => []) };
     case "label":
-      return { labels: lines.map((l) => Array.from({ length: tickCount(l) + (l.spare ? 1 : 0) }, () => null)) };
+      return {
+        labels: lines.map((l) =>
+          l.ask ? {} : Array.from({ length: tickCount(l) + (l.spare ? 1 : 0) }, () => null as number | null),
+        ),
+      };
+    case "join-pairs":
+      return { joins: [] };
+    case "steps":
+      return { steps: {}, answers: {} };
     case "colour":
       return { colours: lines.map(() => ({})) };
     case "join-point":
@@ -151,13 +205,30 @@ export function applyNumberLineEvent(
       const row = response.labels?.[line ?? -1];
       const spec = stimulus.lines[line ?? -1];
       if (!row || !spec || value === undefined) return response;
+      const typed = event.item === undefined || event.item === "" ? null : Number(event.item);
+      if (!Array.isArray(row)) {
+        if (!spec.ask?.includes(value)) return response;
+        const next = { ...row };
+        if (typed === null) delete next[String(value)];
+        else next[String(value)] = typed;
+        return { ...response, labels: at(response.labels!, line!, next) };
+      }
       const i = (value - spec.start) / spec.step;
       if (!Number.isInteger(i) || i < 0 || i >= row.length) return response;
-      const typed = event.item === undefined || event.item === "" ? null : Number(event.item);
       return { ...response, labels: at(response.labels!, line!, at(row, i, typed)) };
     }
+    case "unjoin":
     case "join": {
+      if (stimulus.task === "join-pairs") {
+        const from = Number(event.item);
+        if (!response.joins || value === undefined || !event.item || from === value) return response;
+        const same = (j: NumberLineJoin | [number, number]) =>
+          Array.isArray(j) && ((j[0] === from && j[1] === value) || (j[0] === value && j[1] === from));
+        const without = response.joins.filter((j) => !same(j));
+        return { ...response, joins: event.action === "join" ? [...without, [from, value]] : without };
+      }
       if (!response.joins || !card) return response;
+      const others = response.joins.filter((j) => Array.isArray(j) || j.card !== card);
       const spec = line === undefined ? undefined : stimulus.lines[line];
       const join: NumberLineJoin | undefined =
         stimulus.task === "join-line"
@@ -166,13 +237,40 @@ export function applyNumberLineEvent(
             ? undefined
             : { card, value };
       // No target takes the card's join off.
-      if (!join && line === undefined && value === undefined)
-        return { ...response, joins: response.joins.filter((j) => j.card !== card) };
+      if (!join && line === undefined && value === undefined) return { ...response, joins: others };
       if (!join) return response;
-      return { ...response, joins: [...response.joins.filter((j) => j.card !== card), join] };
+      return { ...response, joins: [...others, join] };
+    }
+    case "unhop": {
+      const row = response.jumps?.[line ?? -1];
+      const i = Number(event.item);
+      if (!row || !event.item || !row[i]) return response;
+      return {
+        ...response,
+        jumps: at(
+          response.jumps!,
+          line!,
+          row.filter((_, k) => k !== i),
+        ),
+      };
+    }
+    case "step":
+    case "unstep": {
+      const walker = stimulus.walkers?.find((w) => w.name === event.item);
+      if (!walker || !stimulus.places) return response;
+      const laid = response.steps?.[walker.name] ?? 0;
+      const most = Math.floor((stimulus.places[1] - stimulus.places[0]) / walker.length);
+      const next = Math.min(most, Math.max(0, laid + (event.action === "step" ? 1 : -1)));
+      return next === laid ? response : { ...response, steps: { ...response.steps, [walker.name]: next } };
     }
     case "input": {
       if (!card) return response;
+      if (stimulus.task === "steps") {
+        const answers = { ...response.answers };
+        if (event.item) answers[card] = Number(event.item);
+        else delete answers[card];
+        return { ...response, answers };
+      }
       const results = { ...response.results };
       if (event.item) results[card] = Number(event.item);
       else delete results[card];
@@ -296,6 +394,10 @@ function LineSurface({
   onArc,
   pen,
   demo,
+  art,
+  lift = 0,
+  pairs = false,
+  onRemoveArc,
 }: {
   line: NumberLineSpec;
   index: number;
@@ -312,8 +414,16 @@ function LineSurface({
   /** Shared by every line: a pen is down somewhere. */
   pen: React.RefObject<boolean>;
   demo?: NumberLineDemo;
+  art?: (id: string) => string | undefined;
+  /** Extra room above the line. */
+  lift?: number;
+  /** The arcs are pairs: taller the further apart, and always above. */
+  pairs?: boolean;
+  onRemoveArc?: (index: number, pointer: NumberLineEvent["pointer"]) => void;
 }) {
-  const { height, points } = numberLineLayout(line);
+  const flat = numberLineLayout(line);
+  const height = flat.height + lift;
+  const points = flat.points.map(([x, y]) => [x, y + lift] as [number, number]);
   const ticks = points.map((_, i) => line.start + i * line.step);
   const [focus, setFocus] = React.useState(0);
   const [pressed, setPressed] = React.useState<number | null>(null);
@@ -322,6 +432,21 @@ function LineSurface({
   const drawing = React.useRef<{ from: number | null; points: [number, number][] } | null>(null);
   const last = React.useRef<number | null>(null);
   const buttons = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const scroller = React.useRef<HTMLDivElement>(null);
+  // A line drawn on needs 32px between ticks; past that width it scrolls rather than shrinking.
+  const wide = (!!onArc || !!line.ask) && line.shape === "straight" && ticks.length > 11 ? ticks.length * 32 : 0;
+  const [overflows, setOverflows] = React.useState(false);
+  React.useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const measure = () => setOverflows(box.scrollWidth > box.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [wide]);
+  const scroll = (by: number) => scroller.current?.scrollBy?.({ left: by * 160, behavior: "smooth" });
   const at = (value: number) => points[Math.round((value - line.start) / line.step)]!;
 
   const locate = (e: React.PointerEvent): number | null => {
@@ -354,17 +479,32 @@ function LineSurface({
     buttons.current[next]?.focus();
   };
 
-  return (
+  const bend = (from: number, to: number): [number, number] => {
+    if (pairs) return [0, -(20 + (170 * Math.abs(to - from)) / (line.end - line.start))];
+    // While jumping, a hop back goes under the line, deep enough to clear the numbers. A printed picture of jumps stays
+    // above.
+    return [0, to < from && onArc ? 72 : -45];
+  };
+  const arcPath = (from: number, to: number) => {
+    const [x1, y1] = at(from);
+    const [x2, y2] = at(to);
+    const [dx, dy] = bend(from, to);
+    return `M${x1} ${y1} Q${(x1 + x2) / 2 + dx} ${(y1 + y2) / 2 + dy} ${x2} ${y2}`;
+  };
+
+  const surface = (
     <div
       role="group"
+      style={wide ? { minWidth: wide } : undefined}
       aria-label={`Line ${index + 1}, ${say(line.start)} to ${say(line.end)}${status ? `, ${status}` : ""}`}
       data-gesture={`line:${index}`}
       data-line={index}
       data-shape={line.shape}
       className={cn(
-        "relative mx-auto w-full max-w-2xl touch-none select-none rounded-surface border border-border",
+        "relative mx-auto w-full touch-none select-none rounded-surface border border-border",
         line.shape === "vertical" && "max-w-xs",
         line.shape === "spiral" && "max-w-md",
+        !wide && line.shape !== "vertical" && line.shape !== "spiral" && "max-w-2xl",
         statusClass(status),
       )}
       onPointerDown={(e) => {
@@ -430,20 +570,16 @@ function LineSurface({
           strokeWidth={3}
           strokeLinejoin="round"
         />
-        {arcs.map(([from, to], i) => {
-          const [x1, y1] = at(from);
-          const [x2, y2] = at(to);
-          return (
-            <path
-              key={i}
-              data-arc={`${from}-${to}`}
-              d={`M${x1} ${y1} Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 45} ${x2} ${y2}`}
-              pathLength={1}
-              className="draw-on fill-none stroke-primary"
-              strokeWidth={3}
-            />
-          );
-        })}
+        {arcs.map(([from, to], i) => (
+          <path
+            key={i}
+            data-arc={`${from}-${to}`}
+            d={arcPath(from, to)}
+            pathLength={1}
+            className="draw-on fill-none stroke-primary"
+            strokeWidth={3}
+          />
+        ))}
         {arc && (
           <polyline
             data-live-arc
@@ -452,18 +588,49 @@ function LineSurface({
             strokeWidth={3}
           />
         )}
-        {demo?.jumps?.map(([from, to], i) => {
-          const [x1, y1] = at(from);
-          const [x2, y2] = at(to);
+        {demo?.jumps?.map(([from, to], i) => (
+          <path
+            key={`demo-${i}`}
+            data-demo-arc={`${from}-${to}`}
+            d={arcPath(from, to)}
+            pathLength={1}
+            style={{ animationDelay: `${i * 0.5}s` }}
+            className="draw-on fill-none stroke-ring"
+            strokeWidth={4}
+          />
+        ))}
+        {(line.pictures ?? []).map((picture) => {
+          const [x, y] = at(picture.at);
+          const src = art?.(picture.asset);
+          return src ? (
+            <image
+              key={picture.at}
+              data-picture={picture.asset}
+              href={src}
+              x={x - 15}
+              y={y - 40}
+              width={30}
+              height={30}
+            />
+          ) : (
+            <text key={picture.at} data-picture={picture.asset} x={x} y={y - 14} textAnchor="middle" fontSize={9}>
+              {picture.asset.replaceAll(/[-_]/g, " ")}
+            </text>
+          );
+        })}
+        {(line.ask ?? []).map((value) => {
+          const [x, y] = at(value);
           return (
-            <path
-              key={`demo-${i}`}
-              data-demo-arc={`${from}-${to}`}
-              d={`M${x1} ${y1} Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 45} ${x2} ${y2}`}
-              pathLength={1}
-              style={{ animationDelay: `${i * 0.5}s` }}
-              className="draw-on fill-none stroke-ring"
-              strokeWidth={4}
+            <rect
+              key={value}
+              data-box={value}
+              x={x - 9}
+              y={y + 10}
+              width={18}
+              height={18}
+              strokeDasharray="3 2"
+              className={cn("fill-none", selected === value ? "stroke-primary" : "stroke-foreground")}
+              strokeWidth={selected === value ? 2 : 1}
             />
           );
         })}
@@ -564,6 +731,29 @@ function LineSurface({
             />
           );
         })}
+      {onRemoveArc &&
+        live &&
+        arcs.map(([from, to], i) => {
+          const [x1, y1] = at(from);
+          const [x2, y2] = at(to);
+          const x = (x1 + x2) / 2;
+          const y = (y1 + y2) / 2 + bend(from, to)[1] / 2;
+          return (
+            <button
+              key={`off-${i}`}
+              type="button"
+              aria-label={`Remove ${pairs ? "pair" : "jump"} ${from} to ${to}`}
+              className="absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border border-border bg-card type-caption"
+              style={{ left: `${(x / WIDTH) * 100}%`, top: `${(y / height) * 100}%` }}
+              // The surface under it would take the press for a hop.
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+              onClick={() => onRemoveArc(i, "mouse")}
+            >
+              ×
+            </button>
+          );
+        })}
       {magnify && pressed !== null && (
         <output
           aria-live="polite"
@@ -574,6 +764,125 @@ function LineSurface({
           {ticks[pressed]}
         </output>
       )}
+    </div>
+  );
+  if (!wide) return surface;
+  return (
+    <div className="grid min-w-0 gap-1">
+      <div ref={scroller} className="min-w-0 overflow-x-auto pt-10">
+        {surface}
+      </div>
+      {overflows && (
+        <div className="flex justify-center gap-2">
+          <Button variant="outline" onPress={() => scroll(-1)}>
+            {`Move line ${index + 1} left`}
+          </Button>
+          <Button variant="outline" onPress={() => scroll(1)}>
+            {`Move line ${index + 1} right`}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** How long a press on a laid step is before it takes it off. */
+const HOLD_MS = 500;
+
+function Walker({
+  walker,
+  places,
+  laid,
+  answer,
+  status,
+  disabled,
+  onStep,
+  onUnstep,
+  onAnswer,
+}: {
+  walker: { name: string; length: number };
+  places: readonly [number, number];
+  laid: number;
+  answer: number | undefined;
+  status: ItemStatus;
+  disabled: boolean;
+  onStep: (pointer: NumberLineEvent["pointer"]) => void;
+  onUnstep: (pointer: NumberLineEvent["pointer"]) => void;
+  onAnswer: (value: number | null) => void;
+}) {
+  const span = places[1] - places[0];
+  const at = (steps: number) => 20 + (320 * steps * walker.length) / span;
+  const held = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const long = React.useRef(false);
+  const pointer = React.useRef<NumberLineEvent["pointer"]>("mouse");
+  React.useEffect(() => () => clearTimeout(held.current), []);
+  return (
+    <div
+      role="group"
+      aria-label={`${walker.name}${status ? `, ${status}` : ""}`}
+      className={cn("grid gap-2 rounded-surface border border-border p-2", statusClass(status))}
+    >
+      <p className="type-label">
+        {walker.name}: one step is this long
+        <svg aria-hidden viewBox="0 0 320 10" className="block w-full max-w-md">
+          <line x1={0} y1={5} x2={(320 * walker.length) / span} y2={5} strokeWidth={4} className="stroke-primary" />
+        </svg>
+      </p>
+      <svg
+        role="img"
+        aria-label={`${walker.name} has laid ${laid} steps`}
+        viewBox="0 0 360 50"
+        className="block w-full max-w-2xl touch-manipulation select-none"
+      >
+        <line x1={20} y1={35} x2={340} y2={35} className="stroke-foreground" strokeWidth={2} />
+        {[20, 340].map((x, i) => (
+          <circle key={x} cx={x} cy={35} r={6} data-place={places[i]} className="fill-foreground" />
+        ))}
+        {Array.from({ length: laid }, (_, i) => (
+          <path
+            key={i}
+            data-step={i + 1}
+            d={`M${at(i)} 35 Q${(at(i) + at(i + 1)) / 2} 5 ${at(i + 1)} 35`}
+            pathLength={1}
+            className="draw-on fill-none stroke-primary"
+            strokeWidth={3}
+          />
+        ))}
+      </svg>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="lg"
+          disabled={disabled}
+          aria-label={`Lay a step for ${walker.name}, hold to take one back`}
+          className="h-(--control-h-touch) select-none"
+          onPressStart={(e) => {
+            pointer.current = e.pointerType === "keyboard" ? "key" : e.pointerType === "pen" ? "pen" : "touch";
+            long.current = false;
+            held.current = setTimeout(() => {
+              long.current = true;
+              onUnstep(pointer.current);
+            }, HOLD_MS);
+          }}
+          onPressEnd={() => clearTimeout(held.current)}
+          onPress={() => {
+            if (!long.current) onStep(pointer.current);
+            long.current = false;
+          }}
+        >
+          Step
+        </Button>
+        <Button
+          variant="outline"
+          disabled={disabled || laid === 0}
+          aria-label={`Take a step back for ${walker.name}`}
+          onPress={() => onUnstep("mouse")}
+        >
+          Back
+        </Button>
+        <span className="type-label">Steps:</span>
+        <DigitBox label={`Steps for ${walker.name}`} value={answer} disabled={disabled} onValue={onAnswer} />
+      </div>
     </div>
   );
 }
@@ -588,6 +897,7 @@ function Question({
   disabled = false,
   label,
   className,
+  art,
 }: NumberLineMarkingBoardProps) {
   const { task, lines } = stimulus;
   const [response, setResponse] = useBoardValue(value, () => emptyNumberLineResponse(stimulus), onChange);
@@ -605,6 +915,8 @@ function Question({
   const statuses = verdict?.item_statuses;
   const joining = task === "join-point" || task === "join-line";
   const pen = React.useRef(false);
+  const cardJoins = (response.joins ?? []).filter((j): j is NumberLineJoin => !Array.isArray(j));
+  const pairs = (response.joins ?? []).filter((j): j is [number, number] => Array.isArray(j));
 
   const act = (
     action: NumberLineEvent["action"],
@@ -638,7 +950,14 @@ function Question({
     if (swiping) return;
     if (task === "mark") act(latest.current.marks?.[line]?.includes(v) ? "unmark" : "mark", pointer, target);
     else if (task === "label") {
-      if (!lines[line]!.labels.includes(v)) setSelected(target);
+      const spec = lines[line]!;
+      if (spec.ask ? spec.ask.includes(v) : !spec.labels.includes(v)) setSelected(target);
+    } else if (task === "join-pairs") {
+      if (selected === null || selected.value === v) setSelected(selected === null ? target : null);
+      else {
+        act("join", pointer, target, String(selected.value));
+        setSelected(null);
+      }
     } else if (joining && card) {
       act("join", pointer, { ...target, card });
       setCard(null);
@@ -682,17 +1001,24 @@ function Question({
         Object.keys(now.colours?.[n] ?? {}).forEach((v) =>
           act("colour", "key", { line: n, value: Number(v) }, "eraser"),
         );
-      else if (task === "label")
-        now.labels?.[n]?.forEach((v, k) => {
-          if (v !== null) act("label", "key", { line: n, value: lines[n]!.start + k * lines[n]!.step }, "");
-        });
-      else if (task === "jumps") now.jumps?.[n]?.forEach(() => act("undo", "key", { line: n }));
+      else if (task === "steps") {
+        const name = stimulus.walkers?.[n]?.name;
+        if (name) act("input", "key", { card: name }, "");
+      } else if (task === "label") {
+        const row = now.labels?.[n];
+        if (row && !Array.isArray(row))
+          Object.keys(row).forEach((v) => act("label", "key", { line: n, value: Number(v) }, ""));
+        else
+          row?.forEach((v, k) => {
+            if (v !== null) act("label", "key", { line: n, value: lines[n]!.start + k * lines[n]!.step }, "");
+          });
+      } else if (task === "jumps") now.jumps?.[n]?.forEach(() => act("undo", "key", { line: n }));
     });
     // Only the change of verdict matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verdict]);
   const demo = verdict && !verdict.correct ? (verdict.demo as NumberLineDemo | undefined) : undefined;
-  const connectors = [...(response.joins ?? []), ...(demo?.join ? [demo.join] : [])].flatMap((j) => {
+  const connectors = [...cardJoins, ...(demo?.join ? [demo.join] : [])].flatMap((j) => {
     const line =
       j.line !== undefined
         ? lines.findIndex((l) => l.id === j.line)
@@ -709,7 +1035,7 @@ function Question({
     for (const v of response.marks?.[i] ?? []) out.push({ value: v, kind: "mark" });
     for (const [v, colour] of Object.entries(response.colours?.[i] ?? {}))
       out.push({ value: Number(v), kind: "colour", colour });
-    for (const join of response.joins ?? []) {
+    for (const join of cardJoins) {
       const n = stimulus.cards?.findIndex((c) => c.id === join.card) ?? -1;
       if (task === "join-point" && join.value !== undefined && n >= 0)
         out.push({ value: join.value, kind: "badge", text: String.fromCharCode(65 + n) });
@@ -719,13 +1045,21 @@ function Question({
 
   const enteredFor = (i: number) => {
     const out: Record<number, number> = {};
-    response.labels?.[i]?.forEach((v, n) => {
-      if (v !== null) out[lines[i]!.start + n * lines[i]!.step] = v;
-    });
+    const row = response.labels?.[i];
+    if (row && !Array.isArray(row)) for (const [tick, v] of Object.entries(row)) out[Number(tick)] = v;
+    else
+      row?.forEach((v, n) => {
+        if (v !== null) out[lines[i]!.start + n * lines[i]!.step] = v;
+      });
     return out;
   };
 
-  const arcsFor = (i: number) => (task === "show" ? (stimulus.arcs?.[i] ?? []) : (response.jumps?.[i] ?? []));
+  const arcsFor = (i: number) =>
+    task === "show" || task === "join-line"
+      ? (stimulus.arcs?.[i] ?? [])
+      : task === "join-pairs"
+        ? pairs
+        : (response.jumps?.[i] ?? []);
 
   return (
     <div
@@ -753,7 +1087,7 @@ function Question({
       {joining && (
         <ul aria-label="Cards" className="flex flex-wrap justify-center gap-2">
           {(stimulus.cards ?? []).map((c, n) => {
-            const join = response.joins?.find((j) => j.card === c.id);
+            const join = cardJoins.find((j) => j.card === c.id);
             const where =
               join === undefined
                 ? "not joined"
@@ -801,20 +1135,36 @@ function Question({
             arcs={arcsFor(i)}
             interactive={task !== "show"}
             disabled={off}
-            status={joining ? undefined : statuses?.[i]}
+            status={joining || task === "join-pairs" ? undefined : statuses?.[i]}
             selected={selected?.line === i ? selected.value : null}
+            art={art}
+            lift={task === "join-pairs" ? 110 : line.pictures ? 10 : 0}
+            pairs={task === "join-pairs"}
+            onRemoveArc={
+              task === "jumps"
+                ? (k, pointer) => act("unhop", pointer, { line: i }, String(k))
+                : task === "join-pairs"
+                  ? (k, pointer) => act("unjoin", pointer, { line: i, value: pairs[k]![1] }, String(pairs[k]![0]))
+                  : undefined
+            }
             pen={pen}
             demo={demo?.line === i ? demo : undefined}
             onArc={
               task === "jumps"
                 ? (from, to, pointer) => act("hop", pointer, { line: i, value: to }, String(from))
-                : undefined
+                : task === "join-pairs"
+                  ? (from, to, pointer) => {
+                      act("join", pointer, { line: i, value: to }, String(from));
+                      setSelected(null);
+                    }
+                  : undefined
             }
             onCommit={(v, pointer, swiping) => commit(i, v, pointer, swiping)}
           />
           {task === "label" && selected?.line === i && (
             <div className="flex justify-center">
               <DigitBox
+                key={selected.value}
                 label={`Number for mark ${Math.round((selected.value - line.start) / line.step) + 1} on line ${i + 1}`}
                 value={enteredFor(i)[selected.value]}
                 disabled={off}
@@ -852,6 +1202,22 @@ function Question({
           )}
         </div>
       ))}
+      {task === "steps" &&
+        stimulus.places &&
+        (stimulus.walkers ?? []).map((w, i) => (
+          <Walker
+            key={w.name}
+            walker={w}
+            places={stimulus.places!}
+            laid={response.steps?.[w.name] ?? 0}
+            answer={response.answers?.[w.name]}
+            status={statuses?.[i]}
+            disabled={off}
+            onStep={(pointer) => act("step", pointer, undefined, w.name)}
+            onUnstep={(pointer) => act("unstep", pointer, undefined, w.name)}
+            onAnswer={(v) => act("input", "key", { card: w.name }, v === null ? "" : String(v))}
+          />
+        ))}
       {joining && (
         <>
           <Connectors pairs={connectors} />

@@ -68,6 +68,13 @@ describe("ExerciseBoard with real strata_python.maths rounds", () => {
       // A sheet with writing to read waits for the reader to arrive.
       await waitFor(() => expect(button).toBeEnabled(), { timeout: 10_000 });
       await userEvent.click(button!);
+      // These add the Done or Check to the log, which the generator's example does not carry.
+      const mode = (round.stimulus as { mode?: string }).mode;
+      if (round.stimulus.kind === "clock_set" || mode === "rods" || mode === "cubes") {
+        const { events: _, ...expected } = round.answer as Record<string, unknown>;
+        expect(onSubmit.mock.calls[0]![0]).toMatchObject(expected);
+        return;
+      }
       if (round.stimulus.kind === "manipulatives") {
         // The generator's example names only the field it judges (zones or sticks); the board sends all of them.
         expect(onSubmit.mock.calls[0]![0]).toMatchObject(round.answer as object);

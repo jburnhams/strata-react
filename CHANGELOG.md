@@ -2,6 +2,17 @@
 
 ## 2026-12-22
 
+**Boards for number-line drawing, the clock and calendar, guessing games, mazes and building (branch `agent/five-boards`).** The board side of the MEP specs `number-line-drawing`, `clock-and-calendar`, `board-games`, `routes-and-mazes` and `stick-and-build`; strata-python marks them.
+- **`src/components/number-line-marking.tsx`:** unequal and backward jumps with a remove button on each arc, `ask` boxes, pictures, arcs on `join-line`, `join-pairs`, `steps`; long drawn lines scroll.
+- **`src/components/clock-set.tsx` (new), `set-clock.tsx`:** `ClockSetBoard`; `SetClock` takes `moves="hour"`.
+- **`src/components/calendar-days.tsx`:** `weekday_of`, `today`, `needs_today`; a date that must not be marked shows its year.
+- **`src/components/guess-board.tsx` (new), `game-board.tsx`:** `GuessBoard` for the `guess` rules.
+- **`src/components/path-count.tsx`:** `exits`, `min_routes`, `background`, `draw_roads`, `colours`.
+- **`src/components/rod-build.tsx`, `cube-build.tsx` (new), `exercise-mep-boards.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** the rods and cubes boards and the new exports.
+- **`tests/unit/five-boards.test.tsx` (new)**, rounds built by strata-python in `fixtures/mep-rounds.json`; `exercise-board-contract.test.tsx` leaves out the Done or Check event these boards add to the log.
+- **`stories/five-boards.stories.tsx`, `stories/fixtures/five-rounds.json` (new)** and baselines `data-fiveboards`.
+- Not built: the Year 2 addendum of the number-line spec (values past 30, `snap`, `given`, `landings`), which strata-python does not mark yet.
+
 **Review of the grid, mirror and table boards (branch `claude/project-thread-zfows0`, PR #599).** CodeRabbit's findings, checked and fixed.
 - **`grid-work.tsx`:** removing a shape drops what was held; a placed piece keeps focus; a path with no `start` draws.
 - **`growing-pattern.tsx`, `growing-pieces.tsx`:** shapes told apart however they are described (sides or name, rectangles drawn); a stick drawn as `|` stays drawn.

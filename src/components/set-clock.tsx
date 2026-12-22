@@ -51,6 +51,8 @@ export type SetClockProps = Partial<ClockParts> & {
   step?: number;
   /** Carry the hour as the minute hand passes 12, as a real clock does; on by default. */
   geared?: boolean;
+  /** Which hands move; `"hour"` leaves the minute hand where it is, for whole hours. `"both"` by default. */
+  moves?: "both" | "hour";
   /** The face, as `ClockFace` draws it; `teaching` by default. */
   face?: ClockFaceStyle;
   /** The group's accessible name; "Set the clock" by default. */
@@ -160,6 +162,7 @@ export function SetClock({
   onChange,
   step = 5,
   geared = true,
+  moves = "both",
   face = "teaching",
   label = "Set the clock",
   handLabels = { hour: "Hour hand", minute: "Minute hand" },
@@ -226,7 +229,9 @@ export function SetClock({
     if (!p) return;
     // The nearer hand by angle; near the centre, where only the hour hand reaches, the hour hand wins a close call.
     const which =
-      apart(p.angle, angle.hour) - (p.radius < 50 ? 25 : 0) < apart(p.angle, angle.minute) ? "hour" : "minute";
+      moves === "hour" || apart(p.angle, angle.hour) - (p.radius < 50 ? 25 : 0) < apart(p.angle, angle.minute)
+        ? "hour"
+        : "minute";
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     drag.current = null;
@@ -277,7 +282,7 @@ export function SetClock({
           label={handLabels.minute}
           time={time}
           tip={tip("minute")}
-          isDisabled={isDisabled}
+          isDisabled={isDisabled || moves === "hour"}
           handRef={minuteRef}
           onStep={(d) => set(stepMinuteHand(time, d * step, geared))}
           onPage={(d) => set(stepMinuteHand(time, d * 15, geared))}
