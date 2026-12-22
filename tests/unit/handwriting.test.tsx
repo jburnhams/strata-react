@@ -47,3 +47,41 @@ test("a row offers a box to write a number in, which uses nothing until somethin
   expect(screen.getByRole("button", { name: "Use" })).toHaveProperty("disabled", true);
   await act(async () => {});
 });
+
+/** Draws a line on the writing box, in the box's own pixels (the test layout draws it 640 wide, the sheet 800). */
+function draw(name: string, ...points: [number, number][]) {
+  const sheet = screen.getByRole("img", { name: new RegExp(`^${name}, `) });
+  const send = (type: string, [x, y]: [number, number], buttons: number) =>
+    act(() => {
+      sheet.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          button: 0,
+          buttons,
+          clientX: x * 0.8,
+          clientY: y * 0.8,
+        }),
+      );
+    });
+  send("pointerdown", points[0]!, 1);
+  for (const p of points.slice(1)) send("pointermove", p, 1);
+  send("pointerup", points.at(-1)!, 0);
+}
+
+test("a number read from the box goes into the row, and one that is not a tile is refused", async () => {
+  const user = userEvent.setup();
+  render(<Rows />);
+  await user.click(screen.getByRole("button", { name: "Write a number" }));
+  await screen.findByText(/Write here/);
+  draw("Write a number", ...pen([100, 60], [100, 260]));
+  expect(await screen.findByText("I read 1.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Use 1" }));
+  expect(screen.getByRole("button", { name: /^Sentence 1: 1 blank/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Clear writing" })).toHaveProperty("disabled", true);
+  draw("Write a number", ...pen([100, 60], [100, 260]));
+  draw("Write a number", ...pen([300, 60], [300, 260]));
+  expect(await screen.findByText("I read 11, which does not go here.")).toBeTruthy();
+});

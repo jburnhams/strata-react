@@ -74,7 +74,6 @@ export function HandwritingBox({ kind, label, onUse, accepts, disabled = false, 
   const { base, unit } = LINES;
   const clear = () => state.clear("start again");
 
-  if (failed) return <p className="type-body-sm">Writing cannot be read here. Use the tiles instead.</p>;
   return (
     <div className={cn("flex w-full max-w-md flex-col items-center gap-2", className)}>
       <div className="h-40 w-full rounded-surface border border-border bg-muted">
@@ -84,6 +83,7 @@ export function HandwritingBox({ kind, label, onUse, accepts, disabled = false, 
           brush={{ ...BRUSHES.marker, colour: "#1b1b1f", width: 8 }}
           fixedSize
           keepAllPoints
+          rubber="strokes"
           underlay={
             <svg viewBox={`0 0 ${SHEET.width} ${SHEET.height}`} className="size-full text-muted-foreground" aria-hidden>
               <line
@@ -100,15 +100,17 @@ export function HandwritingBox({ kind, label, onUse, accepts, disabled = false, 
         />
       </div>
       <p role="status" className="type-body-sm min-h-6">
-        {text === ""
-          ? model
-            ? "Write here, with a small gap between characters."
-            : "Getting ready to read…"
-          : sure
-            ? fits
-              ? `I read ${text}.`
-              : `I read ${text}, which does not go here.`
-            : `I cannot read all of that: ${text}.`}
+        {failed
+          ? "Writing cannot be read here. Use the tiles instead."
+          : text === ""
+            ? model
+              ? "Write here, with a small gap between characters."
+              : "Getting ready to read…"
+            : sure
+              ? fits
+                ? `I read ${text}.`
+                : `I read ${text}, which does not go here.`
+              : `I cannot read all of that: ${text}.`}
       </p>
       <div className="flex gap-2">
         <Button

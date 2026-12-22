@@ -67,15 +67,19 @@ export function place(box: Box, { base, unit }: Lines): number[] {
 export function read(model: Model, ink: Ink, { kind, lines }: Read): Character[] {
   // The empty label is the model's "not a character".
   const allowed = (label: string) => label === "" || /\d/.test(label) === (kind === "numbers");
-  return characters(ink, lines.unit).map((strokes) => {
+  return characters(ink, lines.unit).flatMap((strokes) => {
     const box = bounds(strokes);
     const guesses = rank(model, logits(model, render(strokes), place(box, lines)), allowed);
     const best = guesses[0]!;
-    return {
-      text: best.label && best.chance >= SURE ? best.label : null,
-      guesses: guesses.filter((g) => g.label).slice(0, 3),
-      box,
-    };
+    // A speck or a stray dot is not a character at all, so it is left out rather than spoiling the reading.
+    if (!best.label && best.chance >= SURE) return [];
+    return [
+      {
+        text: best.label && best.chance >= SURE ? best.label : null,
+        guesses: guesses.filter((g) => g.label).slice(0, 3),
+        box,
+      },
+    ];
   });
 }
 
