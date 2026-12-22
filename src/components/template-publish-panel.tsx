@@ -4,8 +4,11 @@ import {
   CircleAlert,
   CircleCheck,
   Eye,
+  FlaskConical,
   LoaderCircle,
   PencilLine,
+  RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
@@ -42,7 +45,13 @@ import {
 //   verification report, or missing passing verification when `requirePassingVerification` is set).
 
 /** Lifecycle status of a `RoundTemplate` (`strata_python.templates.model.STATUSES`). */
-export type TemplateStatus = "draft" | "reviewed" | "live" | "retired";
+export type TemplateStatus = "draft" | "reviewed" | "trial" | "live" | "retired";
+
+/** Canary trial stage (`strata_python.templates.trial.TRIAL_STAGES`). */
+export type TemplateTrialStage = "calibration" | "ramp";
+
+/** Review provenance for a template revision (`review-and-trial.md`). */
+export type TemplateReviewProvenance = "unreviewed_legacy" | "reviewed_with_findings" | "verified_clean";
 
 /** Provenance author of an immutable revision (`strata_python.templates.model.AUTHORS`). */
 export type TemplateAuthor = "human" | "strata-agent" | "migration" | (string & {});
@@ -53,9 +62,45 @@ export type TemplateReviewSummary = {
   mode?: VerifyMode;
   error_count?: number;
   warning_count?: number;
+  errors?: number;
+  warnings?: number;
+  verify_errors?: number;
+  verify_warnings?: number;
+  render_defects?: number | readonly unknown[];
+  review_findings?: number | readonly unknown[];
+  sanity_ok?: boolean;
+  model_families?: readonly string[];
+  perfect_review?: boolean;
+  triage_bucket?: string;
   duration_ms?: number;
   summary?: string;
   findings_url?: string;
+  [key: string]: unknown;
+};
+
+/** Canary telemetry and rollback metadata stored on `round_templates.trial_meta`. */
+export type TemplateTrialMeta = {
+  stage?: TemplateTrialStage;
+  started_at?: string | null;
+  run_id?: string | null;
+  t1_pass?: number;
+  t1_miss?: number;
+  t2_seen?: number;
+  t2_right?: number;
+  t2_expected_right?: number | null;
+  left_count?: number;
+  sad_count?: number;
+  runtime_errors?: number;
+  leak_flags?: number | readonly unknown[];
+  prior_live_version?: number | null;
+  queue_reason?: string;
+  quarantine_reason?: string | null;
+  quarantined_version?: number | null;
+  quarantined_at?: string | null;
+  promoted_version?: number | null;
+  promoted_at?: string | null;
+  rolled_back_from?: number | null;
+  rolled_back_to?: number | null;
   [key: string]: unknown;
 };
 
@@ -65,6 +110,9 @@ export type TemplateSummary = {
   status: TemplateStatus;
   live_version: number | null;
   latest_version: number;
+  trial_version?: number | null;
+  trial_meta?: TemplateTrialMeta | null;
+  review_provenance?: TemplateReviewProvenance;
   note?: string;
   title?: string;
   description?: string;
@@ -89,6 +137,8 @@ export type TemplateRevisionListProps = {
   revisions: readonly TemplateRevision[];
   /** Currently live version pointer from `round_templates.live_version`. */
   liveVersion?: number | null;
+  /** Currently active trial version pointer from `round_templates.trial_version`. */
+  trialVersion?: number | null;
   /** Latest version number from `round_templates.latest_version`. */
   latestVersion?: number | null;
   /** Currently selected revision version being inspected. */
@@ -97,6 +147,14 @@ export type TemplateRevisionListProps = {
   onSelectVersion?: (version: number) => void;
   /** Accessible label for the revision list. */
   label?: string;
+  /** Layout classes at the call site. */
+  className?: string;
+};
+
+/** Props for `TemplateProvenanceBadge`. */
+export type TemplateProvenanceBadgeProps = {
+  /** Provenance verdict for a revision or template. */
+  provenance: TemplateReviewProvenance;
   /** Layout classes at the call site. */
   className?: string;
 };
@@ -119,13 +177,23 @@ export type TemplatePublishPanelProps = {
   onVerify?: (version: number, mode: VerifyMode) => void | Promise<unknown>;
   /** Promotes the selected version to `live`, optionally carrying an updated human note. */
   onPublish?: (version: number, note: string) => void | Promise<unknown>;
+  /** Starts a canary trial for the selected revision. */
+  onStartTrial?: (version: number, note: string) => void | Promise<unknown>;
+  /** Promotes the currently active `trial_version` to `live`. */
+  onPromoteTrial?: (note: string) => void | Promise<unknown>;
+  /** Quarantines the currently active trial back to `draft` (or clears `trial_version` on a live refinement). */
+  onQuarantineTrial?: (reason: string, note: string) => void | Promise<unknown>;
+  /** One-click rollback of `live_version` to `trial_meta.prior_live_version`. */
+  onRollbackLive?: (version: number, note: string) => void | Promise<unknown>;
   /** Controlled loading state for Verify (auto-tracked for async `onVerify` when omitted). */
   verifying?: boolean;
   /** Controlled loading state for Publish (auto-tracked for async `onPublish` when omitted). */
   publishing?: boolean;
+  /** Controlled loading state for trial actions (start/promote/quarantine/rollback). */
+  trialBusy?: boolean;
   /** External error sentence displayed in an inline `Alert`. */
   error?: string | null;
-  /** Disables Verify and Publish controls. */
+  /** Disables Verify, Publish, and trial controls. */
   disabled?: boolean;
   /** When `true`, blocks Publish until `report` exists and passed (`report.ok === true`). Default `false` (blocks only on a failing report). */
   requirePassingVerification?: boolean;
@@ -138,14 +206,80 @@ export type TemplatePublishPanelProps = {
 const STATUS_META: Record<TemplateStatus, { label: string; tone: Tone; icon: IconComponent }> = {
   draft: { label: "Draft", tone: "warning", icon: PencilLine },
   reviewed: { label: "Reviewed", tone: "info", icon: Eye },
+  trial: { label: "Trial", tone: "info", icon: FlaskConical },
   live: { label: "Live", tone: "success", icon: CircleCheck },
   retired: { label: "Retired", tone: "neutral", icon: Archive },
 };
 
+const PROVENANCE_META: Record<TemplateReviewProvenance, { label: string; tone: Tone; icon: IconComponent }> = {
+  unreviewed_legacy: { label: "Unreviewed legacy", tone: "neutral", icon: Archive },
+  reviewed_with_findings: { label: "Reviewed with findings", tone: "warning", icon: ShieldAlert },
+  verified_clean: { label: "Verified clean", tone: "success", icon: ShieldCheck },
+};
+
+/** Counts a numeric or array audit/flag field (`null` when missing or invalid). */
+export function countAuditItems(raw: number | readonly unknown[] | null | undefined): number | null {
+  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 0) return raw;
+  if (Array.isArray(raw)) return raw.length;
+  return null;
+}
+
+/** Derives review provenance (`unreviewed_legacy`, `reviewed_with_findings`, or `verified_clean`) from a revision's `review_summary`. */
+export function templateReviewProvenance(summary: TemplateReviewSummary | null | undefined): TemplateReviewProvenance {
+  if (!summary) return "unreviewed_legacy";
+  const hasAudit =
+    "sanity_ok" in summary ||
+    "review_findings" in summary ||
+    "model_families" in summary ||
+    "triage_bucket" in summary ||
+    "perfect_review" in summary;
+  if (!hasAudit) return "unreviewed_legacy";
+  if (summary.ok === false || summary.perfect_review === false) return "reviewed_with_findings";
+  if (summary.triage_bucket !== undefined && summary.triage_bucket !== "perfect_review") {
+    return "reviewed_with_findings";
+  }
+  const verifyErrors = summary.verify_errors ?? summary.errors ?? summary.error_count;
+  const verifyWarnings = summary.verify_warnings ?? summary.warnings ?? summary.warning_count;
+  const renderDefects = countAuditItems(summary.render_defects);
+  const reviewFindings = countAuditItems(summary.review_findings);
+  const families = new Set(
+    Array.isArray(summary.model_families)
+      ? summary.model_families
+          .filter((f): f is string => typeof f === "string")
+          .map((f) => f.trim().toLowerCase())
+          .filter(Boolean)
+      : [],
+  );
+  if (
+    summary.ok === true &&
+    verifyErrors === 0 &&
+    verifyWarnings === 0 &&
+    renderDefects === 0 &&
+    reviewFindings === 0 &&
+    summary.sanity_ok === true &&
+    families.size >= 2
+  ) {
+    return "verified_clean";
+  }
+  return "reviewed_with_findings";
+}
+
+/** Status badge displaying a template's review provenance (`unreviewed_legacy`, `reviewed_with_findings`, or `verified_clean`). */
+export function TemplateProvenanceBadge({ provenance, className }: TemplateProvenanceBadgeProps) {
+  const meta = PROVENANCE_META[provenance];
+  return (
+    <Status tone={meta.tone} icon={meta.icon} className={className}>
+      {meta.label}
+    </Status>
+  );
+}
+
 function ReviewSummaryBadge({ summary }: { summary: TemplateReviewSummary | null | undefined }) {
   if (!summary) return <span className="type-caption text-muted-foreground">Not reviewed</span>;
-  const errors = typeof summary.error_count === "number" ? summary.error_count : undefined;
-  const warnings = typeof summary.warning_count === "number" ? summary.warning_count : undefined;
+  const rawErrors = summary.error_count ?? summary.errors ?? summary.verify_errors;
+  const rawWarnings = summary.warning_count ?? summary.warnings ?? summary.verify_warnings;
+  const errors = typeof rawErrors === "number" ? rawErrors : undefined;
+  const warnings = typeof rawWarnings === "number" ? rawWarnings : undefined;
   const hasOk = typeof summary.ok === "boolean";
   const failed = hasOk && (!summary.ok || (errors ?? 0) > 0);
   const warned = hasOk && !failed && (warnings ?? 0) > 0;
@@ -173,6 +307,7 @@ function ReviewSummaryBadge({ summary }: { summary: TemplateReviewSummary | null
 export function TemplateRevisionList({
   revisions,
   liveVersion = null,
+  trialVersion = null,
   latestVersion = null,
   selectedVersion = null,
   onSelectVersion,
@@ -193,20 +328,26 @@ export function TemplateRevisionList({
     <ul aria-label={label} className={cn("grid gap-2", className)}>
       {ordered.map((rev) => {
         const isLive = liveVersion !== null && rev.version === liveVersion;
+        const isTrial = trialVersion !== null && rev.version === trialVersion;
         const isLatest = latestVersion !== null && rev.version === latestVersion;
         const isSelected = selectedVersion !== null && rev.version === selectedVersion;
         const content = (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono type-label text-foreground tabular-nums">{`v${rev.version}`}</span>
+                <span className="font-mono type-label text-foreground tabular-nums">{`v${rev.version}`}</span>{" "}
                 {isLive && (
                   <Status tone="success" icon={CircleCheck}>
                     Live
                   </Status>
                 )}
+                {isTrial && (
+                  <Status tone="info" icon={FlaskConical}>
+                    Trial
+                  </Status>
+                )}
                 {isLatest && !isLive && <Status tone="info">Latest</Status>}
-                {isLatest && isLive && <Status tone="neutral">Latest</Status>}
+                {isLatest && isLive && <Status tone="neutral">Latest</Status>}{" "}
                 <code className="font-mono type-caption text-muted-foreground">{shortHash(rev.content_hash)}</code>
               </div>
               <span className="type-caption text-muted-foreground">{format.dateTime(rev.created_at)}</span>
@@ -271,8 +412,13 @@ export function TemplatePublishPanel({
   verifyMode = "publish",
   onVerify,
   onPublish,
+  onStartTrial,
+  onPromoteTrial,
+  onQuarantineTrial,
+  onRollbackLive,
   verifying: verifyingProp,
   publishing: publishingProp,
+  trialBusy: trialBusyProp,
   error: errorProp = null,
   disabled = false,
   requirePassingVerification = false,
@@ -284,6 +430,7 @@ export function TemplatePublishPanel({
   const [note, setNote] = React.useState(template.note ?? "");
   const [internalVerifying, setInternalVerifying] = React.useState(false);
   const [internalPublishing, setInternalPublishing] = React.useState(false);
+  const [internalTrialBusy, setInternalTrialBusy] = React.useState(false);
   const [internalError, setInternalError] = React.useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = React.useState<{ templateId: string; version: number } | null>(null);
 
@@ -309,12 +456,42 @@ export function TemplatePublishPanel({
 
   const verifying = verifyingProp ?? internalVerifying;
   const publishing = publishingProp ?? internalPublishing;
-  const busy = verifying || publishing;
+  const trialBusy = trialBusyProp ?? internalTrialBusy;
+  const busy = verifying || publishing || trialBusy;
   const shownError = errorProp ?? internalError;
 
   const statusMeta = STATUS_META[template.status];
   const isRetired = template.status === "retired";
   const isAlreadyLive = template.live_version !== null && activeVersion === template.live_version;
+  const trialVersion = template.trial_version ?? null;
+  const trialMeta = template.trial_meta ?? null;
+  const priorLiveVersion =
+    typeof trialMeta?.prior_live_version === "number" &&
+    Number.isInteger(trialMeta.prior_live_version) &&
+    trialMeta.prior_live_version >= 1
+      ? trialMeta.prior_live_version
+      : null;
+  const canStartTrial =
+    Boolean(onStartTrial) && !isRetired && activeRevision !== null && !isAlreadyLive && activeVersion !== trialVersion;
+  const canRollback =
+    Boolean(onRollbackLive) &&
+    !isRetired &&
+    template.live_version !== null &&
+    priorLiveVersion !== null &&
+    priorLiveVersion !== template.live_version;
+  const leakCount = countAuditItems(trialMeta?.leak_flags) ?? 0;
+  const runTrialAction = async (fn: () => void | Promise<unknown>, fallback: string) => {
+    if (disabled || busy) return;
+    setInternalError(null);
+    setInternalTrialBusy(true);
+    try {
+      await fn();
+    } catch (thrown) {
+      setInternalError(describeActionError(thrown) ?? fallback);
+    } finally {
+      setInternalTrialBusy(false);
+    }
+  };
 
   // Bind a supplied report strictly to the selected template and revision hash.
   const reportTemplateMismatch = report !== null && report.template_id != null && report.template_id !== template.id;
@@ -401,6 +578,12 @@ export function TemplatePublishPanel({
               <Status tone={statusMeta.tone} icon={statusMeta.icon}>
                 {statusMeta.label}
               </Status>
+              {template.status === "live" && trialVersion !== null && (
+                <Status tone="info" icon={FlaskConical}>
+                  {`Trial v${trialVersion}`}
+                </Status>
+              )}
+              {template.review_provenance && <TemplateProvenanceBadge provenance={template.review_provenance} />}
             </div>
             {template.title && template.title !== template.id && (
               <code className="font-mono type-caption text-muted-foreground">{template.id}</code>
@@ -422,6 +605,38 @@ export function TemplatePublishPanel({
                   <ShieldCheck aria-hidden />
                 )}
                 {verifying ? "Verifying…" : "Verify"}
+              </Button>
+            )}
+            {canStartTrial && onStartTrial && (
+              <Button
+                variant="outline"
+                disabled={disabled || busy}
+                aria-busy={trialBusy || undefined}
+                onPress={() =>
+                  void runTrialAction(
+                    () => onStartTrial(activeVersion, note),
+                    "Could not start trial. Check template status and try again.",
+                  )
+                }
+              >
+                <FlaskConical aria-hidden />
+                {`Start trial v${activeVersion}`}
+              </Button>
+            )}
+            {canRollback && onRollbackLive && priorLiveVersion !== null && (
+              <Button
+                variant="outline"
+                disabled={disabled || busy}
+                aria-busy={trialBusy || undefined}
+                onPress={() =>
+                  void runTrialAction(
+                    () => onRollbackLive(priorLiveVersion, note),
+                    "Rollback did not complete. Check live version before retrying.",
+                  )
+                }
+              >
+                <RotateCcw aria-hidden />
+                {`Rollback to v${priorLiveVersion}`}
               </Button>
             )}
             {onPublish &&
@@ -482,10 +697,89 @@ export function TemplatePublishPanel({
 
       <MetricStrip label="Template metadata">
         <Metric label="Live version" value={template.live_version === null ? "None" : `v${template.live_version}`} />
+        {trialVersion !== null && <Metric label="Trial version" value={`v${trialVersion}`} />}
         <Metric label="Latest version" value={`v${template.latest_version}`} />
         <Metric label="Revisions" value={format.integer(revisions.length)} />
         <Metric label="Updated" value={template.updated_at ? format.date(template.updated_at) : format.missing} />
       </MetricStrip>
+
+      {(trialVersion !== null || trialMeta?.quarantine_reason) && (
+        <section
+          aria-label="Canary trial status"
+          className="grid gap-3 rounded-surface border border-border bg-muted p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {trialVersion !== null ? (
+                <>
+                  <Status tone="info" icon={FlaskConical}>
+                    {trialMeta?.stage === "ramp" ? "T2 ramp" : "T1 calibration"}
+                  </Status>
+                  <span className="type-label text-foreground">
+                    {`Canary v${trialVersion}${template.live_version !== null ? ` (serving live v${template.live_version})` : ""}`}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Status tone="warning" icon={TriangleAlert}>
+                    Quarantined
+                  </Status>
+                  <span className="type-body-sm text-foreground">
+                    {`Last trial pulled back: ${String(trialMeta?.quarantine_reason)}`}
+                  </span>
+                </>
+              )}
+              {trialMeta?.queue_reason && (
+                <span className="type-caption text-muted-foreground">{trialMeta.queue_reason}</span>
+              )}
+            </div>
+            {trialVersion !== null && !isRetired && (onPromoteTrial || onQuarantineTrial) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {onPromoteTrial && (
+                  <Button
+                    variant="outline"
+                    disabled={disabled || busy}
+                    aria-busy={trialBusy || undefined}
+                    onPress={() =>
+                      void runTrialAction(
+                        () => onPromoteTrial(note),
+                        "Could not promote trial. Check verification status and try again.",
+                      )
+                    }
+                  >
+                    {`Promote trial v${trialVersion}`}
+                  </Button>
+                )}
+                {onQuarantineTrial && (
+                  <Button
+                    variant="outline"
+                    disabled={disabled || busy}
+                    aria-busy={trialBusy || undefined}
+                    onPress={() =>
+                      void runTrialAction(
+                        () => onQuarantineTrial("manual_quarantine", note),
+                        "Could not quarantine trial. Try again.",
+                      )
+                    }
+                  >
+                    Quarantine trial
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          {trialMeta && (
+            <div className="flex flex-wrap gap-x-6 gap-y-1 type-caption text-muted-foreground tabular-nums">
+              <span>{`T1 calibration: ${format.integer(trialMeta.t1_pass ?? 0)} pass / ${format.integer(trialMeta.t1_miss ?? 0)} miss`}</span>
+              <span>{`T2 ramp: ${format.integer(trialMeta.t2_right ?? 0)} / ${format.integer(trialMeta.t2_seen ?? 0)} right`}</span>
+              <span>{`Abandoned: ${format.integer(trialMeta.left_count ?? 0)}`}</span>
+              <span>{`Sad ratings: ${format.integer(trialMeta.sad_count ?? 0)}`}</span>
+              <span>{`Errors: ${format.integer(trialMeta.runtime_errors ?? 0)}`}</span>
+              <span>{`Leak flags: ${format.integer(leakCount)}`}</span>
+            </div>
+          )}
+        </section>
+      )}
 
       {onPublish ? (
         <Field
@@ -540,6 +834,7 @@ export function TemplatePublishPanel({
         <TemplateRevisionList
           revisions={revisions}
           liveVersion={template.live_version}
+          trialVersion={trialVersion}
           latestVersion={template.latest_version}
           selectedVersion={activeVersion}
           onSelectVersion={handleSelectVersion}

@@ -1178,16 +1178,29 @@ export {
 } from "./components/verification-report-view";
 /** Human-gated lifecycle review and publish panel (and immutable revision list) for `RoundTemplate` records. */
 export {
+  TemplateProvenanceBadge,
   TemplatePublishPanel,
   TemplateRevisionList,
+  templateReviewProvenance,
   type TemplateAuthor,
+  type TemplateProvenanceBadgeProps,
   type TemplatePublishPanelProps,
+  type TemplateReviewProvenance,
   type TemplateReviewSummary,
   type TemplateRevision,
   type TemplateRevisionListProps,
   type TemplateStatus,
   type TemplateSummary,
+  type TemplateTrialMeta,
+  type TemplateTrialStage,
 } from "./components/template-publish-panel";
+/** WIP-capped, easiest-first canary trial queue overview and actions for `RoundTemplate` records. */
+export {
+  TemplateTrialQueue,
+  type TemplateTrialEntry,
+  type TemplateTrialQueueItem,
+  type TemplateTrialQueueProps,
+} from "./components/template-trial-queue";
 /** A thermometer, a measuring jug and a scale's dial: marked scales read between their marks, or set by the learner. */
 export {
   MeasuringJug,
