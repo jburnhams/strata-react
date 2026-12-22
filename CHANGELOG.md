@@ -11,7 +11,8 @@
 - **`src/components/rod-build.tsx`, `cube-build.tsx` (new), `exercise-mep-boards.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** the rods and cubes boards and the new exports.
 - **`tests/unit/five-boards.test.tsx` (new)**, rounds built by strata-python in `fixtures/mep-rounds.json`; `exercise-board-contract.test.tsx` leaves out the Done or Check event these boards add to the log.
 - **`stories/five-boards.stories.tsx`, `stories/fixtures/five-rounds.json` (new)** and baselines `data-fiveboards`.
-- Not built: the Year 2 addendum of the number-line spec (values past 30, `snap`, `given`, `landings`), which strata-python does not mark yet.
+- **The number-line spec's Year 2 addendum:** lines to 1000 drawn at a pixel a unit and scrolled (a finger below the line, a drag at an edge, or the buttons), `snap` places with an unnumbered magnifier, printed `given` arcs, `ask: "landings"` boxes.
+- **`calendar-days.tsx`:** draws `calendar.month` when the stimulus names it.
 
 **Review of the grid, mirror and table boards (branch `claude/project-thread-zfows0`, PR #599).** CodeRabbit's findings, checked and fixed.
 - **`grid-work.tsx`:** removing a shape drops what was held; a placed piece keeps focus; a path with no `start` draws.

@@ -28,6 +28,11 @@ import { Connectors, gestureBoxes, LiveStroke, useStroke } from "./use-stroke";
 //   apart, because pairs that make 10 are nested and would otherwise hide each other.
 // - A line that is drawn on keeps 32px between ticks and scrolls with its own buttons, because the surface takes the
 //   finger for drawing.
+// - A long line (to 1000, up to 81 ticks) is drawn at one view unit a pixel and scrolls: 8px at least for every `snap`
+//   position. Marks and joins land on a `snap` position, finer than the ticks; while choosing one the magnifier shows
+//   the ticks round it with no number, because reading the number off would answer the question. A finger dragged
+//   below the line moves it (the surface keeps the rest for drawing), and a drag held at an edge scrolls.
+// - `given` arcs are printed and cannot be taken off; `ask="landings"` puts a box under each arc the learner draws.
 // - `steps` has no line: each walker lays steps of its own length from one place to the other, and only the number typed
 //   is scored. Holding a laid step takes it off, as does its button.
 // - Colour names are the round's data; they are drawn in theme status roles and also lettered, so no one needs to
@@ -58,8 +63,10 @@ export type NumberLineSpec = {
   labels: readonly number[];
   dots: readonly number[];
   spare?: boolean;
-  /** `label`: the only ticks that get a box. */
-  ask?: readonly number[];
+  /** Where a mark or join may go, when that is finer than `step`. */
+  snap?: number;
+  /** `label`: the only ticks that get a box. `jumps`: `"landings"`, a box under each arc drawn. */
+  ask?: readonly number[] | "landings";
   /** Pictures standing on ticks, named for the app's `art`. */
   pictures?: readonly { at: number; asset: string }[];
 };
@@ -73,6 +80,8 @@ export type NumberLineMarkingStimulus = {
   palette?: readonly string[];
   cards?: readonly { id: string; label: string; pupil?: boolean }[];
   starts?: readonly number[];
+  /** `jumps`: the printed first arcs of each line, which the response leaves out. */
+  given?: readonly (readonly (readonly [number, number])[])[];
   arcs?: readonly (readonly (readonly [number, number])[])[];
   /** `steps`: the two places, as distances along the way. */
   places?: readonly [number, number];
@@ -96,7 +105,7 @@ export type NumberLineJoin = { card: string; value?: number; line?: string };
 /** The response `check()` reads: only the fields of the task. */
 export type NumberLineMarkingResponse = {
   marks?: number[][];
-  /** One row per line: every tick's box, or `{tick: number}` where the line asks only some. */
+  /** One row per line: every tick's box, or `{tick: number}` where the line asks only some (or its landings). */
   labels?: ((number | null)[] | Record<string, number>)[];
   colours?: Record<string, string>[];
   /** Cards joined to a point or line, or (`join-pairs`) pairs of numbers. */
@@ -169,11 +178,31 @@ export function emptyNumberLineResponse(stimulus: NumberLineMarkingStimulus): Nu
     case "join-point":
     case "join-line":
       return { joins: [] };
-    case "jumps":
-      return { jumps: lines.map(() => []) };
+    case "jumps": {
+      const jumps = lines.map(() => [] as [number, number][]);
+      return lines.some((l) => l.ask === "landings") ? { jumps, labels: lines.map(() => ({})) } : { jumps };
+    }
     default:
       return {};
   }
+}
+
+/** Where the next hop of a line starts: the last landing, the end of the printed arcs, or the question's start. */
+function hopsFrom(stimulus: NumberLineMarkingStimulus, line: number, row: readonly (readonly [number, number])[]) {
+  return row.at(-1)?.[1] ?? stimulus.given?.[line]?.at(-1)?.[1] ?? stimulus.starts?.[line];
+}
+
+/** A line's hops replaced; a box under an arc that has gone is emptied. */
+function withHops(
+  response: NumberLineMarkingResponse,
+  line: number,
+  row: [number, number][],
+): NumberLineMarkingResponse {
+  const jumps = response.jumps!.map((old, i) => (i === line ? row : old));
+  const boxes = response.labels?.[line];
+  if (!boxes || Array.isArray(boxes)) return { ...response, jumps };
+  const kept = Object.fromEntries(Object.entries(boxes).filter(([tick]) => row.some(([, to]) => String(to) === tick)));
+  return { ...response, jumps, labels: response.labels!.map((old, i) => (i === line ? kept : old)) };
 }
 
 /** The response after one event; unrelated or impossible events leave it as it was. */
@@ -207,7 +236,9 @@ export function applyNumberLineEvent(
       if (!row || !spec || value === undefined) return response;
       const typed = event.item === undefined || event.item === "" ? null : Number(event.item);
       if (!Array.isArray(row)) {
-        if (!spec.ask?.includes(value)) return response;
+        const asked =
+          spec.ask === "landings" ? response.jumps?.[line!]?.some(([, to]) => to === value) : spec.ask?.includes(value);
+        if (!asked) return response;
         const next = { ...row };
         if (typed === null) delete next[String(value)];
         else next[String(value)] = typed;
@@ -245,14 +276,11 @@ export function applyNumberLineEvent(
       const row = response.jumps?.[line ?? -1];
       const i = Number(event.item);
       if (!row || !event.item || !row[i]) return response;
-      return {
-        ...response,
-        jumps: at(
-          response.jumps!,
-          line!,
-          row.filter((_, k) => k !== i),
-        ),
-      };
+      return withHops(
+        response,
+        line!,
+        row.filter((_, k) => k !== i),
+      );
     }
     case "step":
     case "unstep": {
@@ -280,14 +308,14 @@ export function applyNumberLineEvent(
       const row = response.jumps?.[line ?? -1];
       if (!row || value === undefined) return response;
       // A drawn arc names where it began; a tap hops on from the last landing.
-      const from = event.item ? Number(event.item) : row.length ? row[row.length - 1]![1] : stimulus.starts?.[line!];
+      const from = event.item ? Number(event.item) : hopsFrom(stimulus, line!, row);
       if (from === undefined || from === value) return response;
       return { ...response, jumps: at(response.jumps!, line!, [...row, [from, value] as [number, number]]) };
     }
     case "undo": {
       const row = response.jumps?.[line ?? -1];
       if (!row) return response;
-      return { ...response, jumps: at(response.jumps!, line!, row.slice(0, -1)) };
+      return withHops(response, line!, row.slice(0, -1));
     }
     default:
       return response;
@@ -312,8 +340,32 @@ function tickCount(line: NumberLineSpec): number {
   return Math.round((line.end - line.start) / line.step) + 1;
 }
 
-/** Where each tick sits, in view units (360 wide), and the drawing's height. */
-export function numberLineLayout(line: NumberLineSpec): { height: number; points: [number, number][] } {
+/** Every value a mark or join may take on a line in this task. */
+function stopsOf(line: NumberLineSpec, task: NumberLineTask): number[] {
+  const step = task === "mark" || task === "join-point" ? (line.snap ?? line.step) : line.step;
+  return Array.from({ length: Math.round((line.end - line.start) / step) + 1 }, (_, i) => line.start + i * step);
+}
+
+/** How wide a line is drawn, in view units; past 360 it is a pixel a unit and scrolls. */
+function lineWidth(line: NumberLineSpec, task: NumberLineTask): number {
+  if (line.shape !== "straight") return WIDTH;
+  const ticks = tickCount(line);
+  const stops = stopsOf(line, task).length;
+  // A line drawn on needs 32px between ticks, a long or finely snapped one 8px between places.
+  const drawn = task === "jumps" || task === "join-pairs" || !!line.ask;
+  return Math.max(WIDTH, drawn && ticks > 11 ? ticks * 32 : 0, ticks > 31 || stops > ticks ? (stops - 1) * 8 + 40 : 0);
+}
+
+/** A value's place on the line, between the ticks either side of it. */
+function placeOf(line: NumberLineSpec, points: readonly [number, number][], value: number): [number, number] {
+  const i = (value - line.start) / line.step;
+  const [a, b] = [points[Math.floor(i)]!, points[Math.ceil(i)]!];
+  const t = i - Math.floor(i);
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+/** Where each tick sits, in view units (360 wide unless said), and the drawing's height. */
+export function numberLineLayout(line: NumberLineSpec, width = WIDTH): { height: number; points: [number, number][] } {
   const n = tickCount(line);
   const along = (i: number, from: number, to: number) => from + ((to - from) * i) / (n - 1);
   const index = Array.from({ length: n }, (_, i) => i);
@@ -342,7 +394,7 @@ export function numberLineLayout(line: NumberLineSpec): { height: number; points
       points: index.map((i) => samples[lengths.findIndex((l) => l >= along(i, 0, total) - 1e-6)]!),
     };
   }
-  return { height: 100, points: index.map((i) => [along(i, 20, 340), 55]) };
+  return { height: 100, points: index.map((i) => [along(i, 20, width - 20), 55]) };
 }
 
 // A label must not sit on its own line: below a straight one, beside an upright one, above the peaks of a zigzag and
@@ -380,6 +432,45 @@ const say = (n: number) => numberWord(n) ?? String(n);
 
 type Mark = { value: number; kind: "mark" | "colour" | "badge"; colour?: string; text?: string };
 
+const EDGE_PX = 32;
+
+/** Scrolls a line while a drag is held near either end of its box. */
+function useEdgeScroll() {
+  const timer = React.useRef<ReturnType<typeof setInterval>>(undefined);
+  const stop = React.useCallback(() => {
+    clearInterval(timer.current);
+    timer.current = undefined;
+  }, []);
+  React.useEffect(() => stop, [stop]);
+  const at = (box: HTMLElement | null | undefined, clientX: number) => {
+    stop();
+    if (!box) return;
+    const { left, right } = box.getBoundingClientRect();
+    const by = clientX > right - EDGE_PX ? 12 : clientX < left + EDGE_PX ? -12 : 0;
+    if (!by || right <= left) return;
+    box.scrollLeft += by;
+    timer.current = setInterval(() => (box.scrollLeft += by), 30);
+  };
+  return { at, stop };
+}
+
+/** The places round the one under the finger, with no numbers on them. */
+function Loupe({ stops, index, ticks }: { stops: readonly number[]; index: number; ticks: readonly number[] }) {
+  return (
+    <svg role="img" aria-label="Magnified line" viewBox="0 0 132 32" className="block h-8 w-33">
+      <line x1={0} y1={20} x2={132} y2={20} strokeWidth={2} className="stroke-foreground" />
+      {Array.from({ length: 11 }, (_, k) => {
+        const value = stops[index + k - 5];
+        if (value === undefined) return null;
+        const x = 6 + k * 12;
+        const tall = ticks.includes(value);
+        return <line key={k} x1={x} y1={tall ? 10 : 15} x2={x} y2={20} strokeWidth={2} className="stroke-foreground" />;
+      })}
+      <circle cx={66} cy={20} r={5} className="fill-primary" />
+    </svg>
+  );
+}
+
 function LineSurface({
   line,
   index,
@@ -398,7 +489,17 @@ function LineSurface({
   lift = 0,
   pairs = false,
   onRemoveArc,
+  task,
+  given = [],
+  hover = null,
+  onScrolled,
 }: {
+  task: NumberLineTask;
+  /** Printed arcs, which cannot be taken off. */
+  given?: readonly (readonly [number, number])[];
+  /** A value a card is being dragged over. */
+  hover?: number | null;
+  onScrolled?: () => void;
   line: NumberLineSpec;
   index: number;
   marks: readonly Mark[];
@@ -421,10 +522,23 @@ function LineSurface({
   pairs?: boolean;
   onRemoveArc?: (index: number, pointer: NumberLineEvent["pointer"]) => void;
 }) {
-  const flat = numberLineLayout(line);
+  const width = lineWidth(line, task);
+  const wide = width > WIDTH;
+  const flat = numberLineLayout(line, width);
   const height = flat.height + lift;
   const points = flat.points.map(([x, y]) => [x, y + lift] as [number, number]);
   const ticks = points.map((_, i) => line.start + i * line.step);
+  const stops = stopsOf(line, task);
+  const at = (value: number) => placeOf(line, points, value);
+  const places = stops.map(at);
+  const landings = line.ask === "landings";
+  const boxes = landings ? arcs.map(([, to]) => to) : ((line.ask as readonly number[] | undefined) ?? []);
+  // Labels that would run into each other are drawn small and staggered.
+  const dense = wide ? line.labels.length * 30 > width : points.length > 21;
+  // A finger below a long line moves it: the rest of the surface is taken for drawing and colouring.
+  const swipes = wide && (!!onArc || task === "colour");
+  const pan = React.useRef<{ x: number; moved: boolean } | null>(null);
+  const edge = useEdgeScroll();
   const [focus, setFocus] = React.useState(0);
   const [pressed, setPressed] = React.useState<number | null>(null);
   const [magnify, setMagnify] = React.useState(false);
@@ -433,8 +547,6 @@ function LineSurface({
   const last = React.useRef<number | null>(null);
   const buttons = React.useRef<(HTMLButtonElement | null)[]>([]);
   const scroller = React.useRef<HTMLDivElement>(null);
-  // A line drawn on needs 32px between ticks; past that width it scrolls rather than shrinking.
-  const wide = (!!onArc || !!line.ask) && line.shape === "straight" && ticks.length > 11 ? ticks.length * 32 : 0;
   const [overflows, setOverflows] = React.useState(false);
   React.useEffect(() => {
     const box = scroller.current;
@@ -447,21 +559,19 @@ function LineSurface({
     return () => watch.disconnect();
   }, [wide]);
   const scroll = (by: number) => scroller.current?.scrollBy?.({ left: by * 160, behavior: "smooth" });
-  const at = (value: number) => points[Math.round((value - line.start) / line.step)]!;
-
   const locate = (e: React.PointerEvent): number | null => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const scale = rect.width ? WIDTH / rect.width : 1;
-    const spacing = points.length > 1 ? Math.hypot(points[1]![0] - points[0]![0], points[1]![1] - points[0]![1]) : 100;
+    const scale = rect.width ? width / rect.width : 1;
+    const spacing = places.length > 1 ? Math.hypot(places[1]![0] - places[0]![0], places[1]![1] - places[0]![1]) : 100;
     setMagnify(spacing / scale < SMALL_PX);
-    return snapToTick(points, (e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale, scale);
+    return snapToTick(places, (e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale, scale);
   };
   const kind = (e: React.PointerEvent): NumberLineEvent["pointer"] =>
     e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
   const palm = (e: React.PointerEvent) => pen.current && e.pointerType === "touch";
   const view = (e: React.PointerEvent): [number, number] => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const scale = rect.width ? WIDTH / rect.width : 1;
+    const scale = rect.width ? width / rect.width : 1;
     return [(e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale];
   };
   /** The stroke drawn so far, if it has gone further than a tap. */
@@ -474,7 +584,7 @@ function LineSurface({
   const live = interactive && !disabled;
 
   const step = (from: number, delta: number) => {
-    const next = Math.min(ticks.length - 1, Math.max(0, from + delta));
+    const next = Math.min(stops.length - 1, Math.max(0, from + delta));
     setFocus(next);
     buttons.current[next]?.focus();
   };
@@ -492,16 +602,20 @@ function LineSurface({
     return `M${x1} ${y1} Q${(x1 + x2) / 2 + dx} ${(y1 + y2) / 2 + dy} ${x2} ${y2}`;
   };
 
+  // The place shown in the magnifier: under the finger on the line, or under a card dragged over it.
+  const shown = hover !== null ? stops.indexOf(hover) : magnify ? pressed : null;
+
   const surface = (
     <div
       role="group"
-      style={wide ? { minWidth: wide } : undefined}
+      style={wide ? { minWidth: width } : undefined}
       aria-label={`Line ${index + 1}, ${say(line.start)} to ${say(line.end)}${status ? `, ${status}` : ""}`}
       data-gesture={`line:${index}`}
       data-line={index}
       data-shape={line.shape}
       className={cn(
-        "relative mx-auto w-full touch-none select-none rounded-surface border border-border",
+        "relative mx-auto w-full select-none rounded-surface border border-border",
+        wide && !swipes ? "touch-pan-x" : "touch-none",
         line.shape === "vertical" && "max-w-xs",
         line.shape === "spiral" && "max-w-md",
         !wide && line.shape !== "vertical" && line.shape !== "spiral" && "max-w-2xl",
@@ -510,20 +624,35 @@ function LineSurface({
       onPointerDown={(e) => {
         if (!live || palm(e)) return;
         if (e.pointerType === "pen") pen.current = true;
+        if (swipes && e.pointerType === "touch" && view(e)[1] > points[0]![1] + 12) {
+          pan.current = { x: e.clientX, moved: false };
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          return;
+        }
         const i = locate(e);
         setPressed(i);
         last.current = i;
         if (onArc) {
-          drawing.current = { from: i === null ? null : ticks[i]!, points: [view(e)] };
+          drawing.current = { from: i === null ? null : stops[i]!, points: [view(e)] };
           e.currentTarget.setPointerCapture?.(e.pointerId);
         }
       }}
       onPointerMove={(e) => {
         if (!live || palm(e)) return;
+        if (pan.current) {
+          const by = pan.current.x - e.clientX;
+          if (!pan.current.moved && Math.abs(by) <= TAP_SLOP_PX) return;
+          if (scroller.current) scroller.current.scrollLeft += by;
+          pan.current = { x: e.clientX, moved: true };
+          return;
+        }
         if (drawing.current) {
           drawing.current.points.push(view(e));
           const p = drawn();
-          if (p) setArc([...p]);
+          if (p) {
+            setArc([...p]);
+            edge.at(scroller.current, e.clientX);
+          }
         }
         if (last.current === null) return;
         const i = locate(e);
@@ -533,7 +662,7 @@ function LineSurface({
           // A fast swipe skips ticks between two events: every one in between was passed over.
           const by = Math.sign(i - last.current);
           for (let k = last.current; ; k += by) {
-            onCommit(ticks[k]!, kind(e), true);
+            onCommit(stops[k]!, kind(e), true);
             if (k === i) break;
           }
           last.current = i;
@@ -541,8 +670,16 @@ function LineSurface({
       }}
       onPointerUp={(e) => {
         if (!live || palm(e)) return;
-        const i = locate(e);
+        edge.stop();
         if (e.pointerType === "pen") pen.current = false;
+        if (pan.current) {
+          const { moved } = pan.current;
+          pan.current = null;
+          const i = moved ? null : locate(e);
+          if (i !== null) onCommit(stops[i]!, kind(e), false);
+          return;
+        }
+        const i = locate(e);
         setPressed(null);
         last.current = null;
         const stroke = drawn();
@@ -550,12 +687,14 @@ function LineSurface({
         drawing.current = null;
         setArc(null);
         if (stroke && onArc) {
-          if (from !== null && i !== null && from !== ticks[i]) onArc(from, ticks[i]!, kind(e));
+          if (from !== null && i !== null && from !== stops[i]) onArc(from, stops[i]!, kind(e));
           return;
         }
-        if (i !== null) onCommit(ticks[i]!, kind(e), false);
+        if (i !== null) onCommit(stops[i]!, kind(e), false);
       }}
       onPointerCancel={() => {
+        edge.stop();
+        pan.current = null;
         pen.current = false;
         last.current = null;
         drawing.current = null;
@@ -563,13 +702,22 @@ function LineSurface({
         setPressed(null);
       }}
     >
-      <svg viewBox={`0 0 ${WIDTH} ${height}`} aria-hidden className="block w-full">
+      <svg viewBox={`0 0 ${width} ${height}`} aria-hidden className="block w-full">
         <polyline
           points={points.map((p) => p.join(",")).join(" ")}
           className="fill-none stroke-foreground"
           strokeWidth={3}
           strokeLinejoin="round"
         />
+        {given.map(([from, to]) => (
+          <path
+            key={`given-${from}-${to}`}
+            data-given-arc={`${from}-${to}`}
+            d={arcPath(from, to)}
+            className="fill-none stroke-foreground"
+            strokeWidth={2}
+          />
+        ))}
         {arcs.map(([from, to], i) => (
           <path
             key={i}
@@ -618,15 +766,16 @@ function LineSurface({
             </text>
           );
         })}
-        {(line.ask ?? []).map((value) => {
+        {boxes.map((value) => {
           const [x, y] = at(value);
+          if (line.labels.includes(value)) return null;
           return (
             <rect
               key={value}
               data-box={value}
-              x={x - 9}
+              x={x - (landings ? 14 : 9)}
               y={y + 10}
-              width={18}
+              width={landings ? 28 : 18}
               height={18}
               strokeDasharray="3 2"
               className={cn("fill-none", selected === value ? "stroke-primary" : "stroke-foreground")}
@@ -664,8 +813,8 @@ function LineSurface({
               <circle cx={x} cy={y} r={line.dots.includes(value) ? 6 : 3} className="fill-foreground" />
               {(printed || entered[value] !== undefined) && (
                 <text
-                  {...labelAt(line.shape, x, y, points.length > 21 && i % 2 === 1)}
-                  fontSize={points.length > 21 ? 10 : 14}
+                  {...labelAt(line.shape, x, y, dense && i % 2 === 1)}
+                  fontSize={dense ? 10 : 14}
                   className={printed ? "fill-foreground" : "fill-primary"}
                 >
                   {printed ? value : entered[value]}
@@ -703,8 +852,8 @@ function LineSurface({
         })}
       </svg>
       {interactive &&
-        ticks.map((value, i) => {
-          const [x, y] = points[i]!;
+        stops.map((value, i) => {
+          const [x, y] = places[i]!;
           const colour = marks.find((m) => m.value === value && m.kind === "colour")?.colour;
           const marked = marks.some((m) => m.value === value && m.kind === "mark");
           return (
@@ -719,7 +868,7 @@ function LineSurface({
               tabIndex={i === focus ? 0 : -1}
               aria-label={`Line ${index + 1}, number ${say(value)}${marked ? ", marked" : ""}${colour ? `, ${colour}` : ""}`}
               className="pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-pill opacity-0 focus-visible:opacity-100"
-              style={{ left: `${(x / WIDTH) * 100}%`, top: `${(y / height) * 100}%` }}
+              style={{ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` }}
               onFocus={() => setFocus(i)}
               onKeyDown={(e) => {
                 const delta = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, Home: -99, End: 99 }[e.key];
@@ -744,7 +893,7 @@ function LineSurface({
               type="button"
               aria-label={`Remove ${pairs ? "pair" : "jump"} ${from} to ${to}`}
               className="absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border border-border bg-card type-caption"
-              style={{ left: `${(x / WIDTH) * 100}%`, top: `${(y / height) * 100}%` }}
+              style={{ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` }}
               // The surface under it would take the press for a hop.
               onPointerDown={(e) => e.stopPropagation()}
               onPointerUp={(e) => e.stopPropagation()}
@@ -754,14 +903,14 @@ function LineSurface({
             </button>
           );
         })}
-      {magnify && pressed !== null && (
+      {shown !== null && (
         <output
           aria-live="polite"
           data-magnifier
           className="pointer-events-none absolute -top-10 -translate-x-1/2 rounded-control border border-border bg-card px-3 py-1 type-title"
-          style={{ left: `${(points[pressed]![0] / WIDTH) * 100}%` }}
+          style={{ left: `${(places[shown]![0] / width) * 100}%` }}
         >
-          {ticks[pressed]}
+          {line.snap || landings ? <Loupe stops={stops} index={shown} ticks={ticks} /> : stops[shown]}
         </output>
       )}
     </div>
@@ -769,7 +918,7 @@ function LineSurface({
   if (!wide) return surface;
   return (
     <div className="grid min-w-0 gap-1">
-      <div ref={scroller} className="min-w-0 overflow-x-auto pt-10">
+      <div ref={scroller} data-scroller={index} onScroll={onScrolled} className="min-w-0 overflow-x-auto pt-10">
         {surface}
       </div>
       {overflows && (
@@ -951,7 +1100,8 @@ function Question({
     if (task === "mark") act(latest.current.marks?.[line]?.includes(v) ? "unmark" : "mark", pointer, target);
     else if (task === "label") {
       const spec = lines[line]!;
-      if (spec.ask ? spec.ask.includes(v) : !spec.labels.includes(v)) setSelected(target);
+      const asked = typeof spec.ask === "object" ? spec.ask : null;
+      if (asked ? asked.includes(v) : !spec.labels.includes(v)) setSelected(target);
     } else if (task === "join-pairs") {
       if (selected === null || selected.value === v) setSelected(selected === null ? target : null);
       else {
@@ -965,21 +1115,41 @@ function Question({
   };
 
   // A drag from a card to a point or a line joins them.
+  const board = React.useRef<HTMLDivElement>(null);
+  const edge = useEdgeScroll();
+  /** The line and place under a point of the board. */
+  const placeAt = (surface: Element, [x, y]: readonly [number, number]) => {
+    const box = gestureBoxes(surface).find(
+      (b) => b.id.startsWith("line:") && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom,
+    );
+    if (!box) return null;
+    const line = Number(box.id.slice(5));
+    const spec = lines[line]!;
+    const width = lineWidth(spec, task);
+    const points = numberLineLayout(spec, width).points;
+    const stops = stopsOf(spec, task);
+    const places = stops.map((v) => placeOf(spec, points, v));
+    const scale = box.right > box.left ? width / (box.right - box.left) : 1;
+    const i = snapToTick(places, (x - box.left) * scale, (y - box.top) * scale, scale);
+    return { line, value: i === null ? null : stops[i]! };
+  };
   const cardDrag = useStroke((path, pointer, surface) => {
-    const boxes = gestureBoxes(surface);
-    const inBox = (b: (typeof boxes)[number], [x, y]: readonly [number, number]) =>
-      x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
-    const from = boxes.find((b) => b.id.startsWith("card:") && inBox(b, path[0]!));
-    const to = boxes.find((b) => b.id.startsWith("line:") && inBox(b, path[path.length - 1]!));
-    if (!from || !to) return;
-    const line = Number(to.id.slice(5));
-    const scale = to.right > to.left ? WIDTH / (to.right - to.left) : 1;
-    const [x, y] = path[path.length - 1]!;
-    const i = snapToTick(numberLineLayout(lines[line]!).points, (x - to.left) * scale, (y - to.top) * scale, scale);
-    if (task === "join-point" && i === null) return;
-    act("join", pointer, { card: from.id.slice(5), line, value: lines[line]!.start + (i ?? 0) * lines[line]!.step });
+    const [x0, y0] = path[0]!;
+    const from = gestureBoxes(surface).find(
+      (b) => b.id.startsWith("card:") && x0 >= b.left && x0 <= b.right && y0 >= b.top && y0 <= b.bottom,
+    );
+    const to = placeAt(surface, path[path.length - 1]!);
+    if (!from || !to || (task === "join-point" && to.value === null)) return;
+    act("join", pointer, { card: from.id.slice(5), line: to.line, value: to.value ?? lines[to.line]!.start });
     setCard(null);
   }, off || !joining);
+  const over = cardDrag.live && board.current ? placeAt(board.current, cardDrag.live.at(-1)!) : null;
+  const dragging = !!cardDrag.live;
+  React.useEffect(() => {
+    if (!dragging) edge.stop();
+  }, [dragging, edge]);
+  // Lines from cards to points are measured where they are now, so scrolling redraws them.
+  const [, setScrolls] = React.useState(0);
 
   // Another go after a wrong mark: what was right stays, what was wrong comes off.
   const marked = React.useRef<ExerciseVerdict | null>(null);
@@ -1018,15 +1188,20 @@ function Question({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verdict]);
   const demo = verdict && !verdict.correct ? (verdict.demo as NumberLineDemo | undefined) : undefined;
+  const scrolls = lines.map((l) => lineWidth(l, task) > WIDTH);
   const connectors = [...cardJoins, ...(demo?.join ? [demo.join] : [])].flatMap((j) => {
     const line =
       j.line !== undefined
         ? lines.findIndex((l) => l.id === j.line)
         : lines.findIndex(
             (l) =>
-              j.value !== undefined && j.value >= l.start && j.value <= l.end && (j.value - l.start) % l.step === 0,
+              j.value !== undefined &&
+              j.value >= l.start &&
+              j.value <= l.end &&
+              (j.value - l.start) % (l.snap ?? l.step) === 0,
           );
-    if (line < 0) return [];
+    // A line that scrolls takes its point out from under a drawn join; the card's letter on the point says it.
+    if (line < 0 || scrolls[line]) return [];
     return [[`card:${j.card}`, j.line !== undefined ? `line:${line}` : `tick:${line}:${j.value}`] as const];
   });
 
@@ -1066,7 +1241,18 @@ function Question({
       role="group"
       aria-label={label ?? stimulus.instruction}
       className={cn("relative grid gap-4", className)}
+      ref={board}
       {...(joining ? cardDrag.handlers : {})}
+      onPointerMove={(e) => {
+        if (!cardDrag.dragged() || !cardDrag.live) return;
+        edge.at(
+          [...e.currentTarget.querySelectorAll<HTMLElement>("[data-scroller]")].find((box) => {
+            const { top, bottom } = box.getBoundingClientRect();
+            return e.clientY >= top && e.clientY <= bottom;
+          }),
+          e.clientX,
+        );
+      }}
     >
       {task === "colour" && (
         <div role="group" aria-label="Colours" className="flex flex-wrap justify-center gap-2">
@@ -1133,6 +1319,10 @@ function Question({
             marks={marksFor(i)}
             entered={enteredFor(i)}
             arcs={arcsFor(i)}
+            task={task}
+            given={stimulus.given?.[i]}
+            hover={over?.line === i ? over.value : null}
+            onScrolled={() => setScrolls((n) => n + 1)}
             interactive={task !== "show"}
             disabled={off}
             status={joining || task === "join-pairs" ? undefined : statuses?.[i]}
@@ -1148,7 +1338,13 @@ function Question({
                   : undefined
             }
             pen={pen}
-            demo={demo?.line === i ? demo : undefined}
+            demo={
+              demo?.line !== i
+                ? undefined
+                : scrolls[i] && demo.join?.value !== undefined
+                  ? { ...demo, marks: [demo.join.value] }
+                  : demo
+            }
             onArc={
               task === "jumps"
                 ? (from, to, pointer) => act("hop", pointer, { line: i, value: to }, String(from))
@@ -1166,6 +1362,7 @@ function Question({
               <DigitBox
                 key={selected.value}
                 label={`Number for mark ${Math.round((selected.value - line.start) / line.step) + 1} on line ${i + 1}`}
+                className={line.end >= 100 ? "w-24" : undefined}
                 value={enteredFor(i)[selected.value]}
                 disabled={off}
                 onValue={(v) => act("label", "key", selected, v === null ? "" : String(v))}
@@ -1183,6 +1380,20 @@ function Question({
               </Button>
             </div>
           )}
+          {task === "jumps" && line.ask === "landings" && arcsFor(i).length > 0 && (
+            <div role="group" aria-label={`Boxes on line ${i + 1}`} className="flex flex-wrap justify-center gap-2">
+              {arcsFor(i).map(([, to], k) => (
+                <DigitBox
+                  key={`${k}-${to}`}
+                  label={`Number for jump ${k + 1} on line ${i + 1}`}
+                  className="w-24"
+                  value={enteredFor(i)[to]}
+                  disabled={off}
+                  onValue={(v) => act("label", "key", { line: i, value: to }, v === null ? "" : String(v))}
+                />
+              ))}
+            </div>
+          )}
           {task === "jumps" && (
             <div className="flex justify-center">
               <Button
@@ -1195,8 +1406,8 @@ function Question({
               </Button>
             </div>
           )}
-          {arcsFor(i).length > 0 && (
-            <p className="sr-only">{`Jumps: ${arcsFor(i)
+          {[...(stimulus.given?.[i] ?? []), ...arcsFor(i)].length > 0 && (
+            <p className="sr-only">{`Jumps: ${[...(stimulus.given?.[i] ?? []), ...arcsFor(i)]
               .map(([a, b]) => `${a} to ${b}`)
               .join(", ")}`}</p>
           )}

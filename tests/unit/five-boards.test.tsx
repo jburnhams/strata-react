@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { CalendarDaysBoard, type CalendarDaysStimulus } from "../../src/components/calendar-days";
 import { ClockSetBoard, type ClockSetStimulus } from "../../src/components/clock-set";
@@ -14,6 +14,7 @@ import {
 } from "../../src/components/number-line-marking";
 import { PathCountBoard, type PathCountStimulus } from "../../src/components/path-count";
 import { replayRodEvents, RodBuildBoard, type RodsStimulus } from "../../src/components/rod-build";
+import { numberWord } from "../../src/lib/number-words";
 import { renderWithStrata } from "../../src/testing";
 import rounds from "../../stories/fixtures/five-rounds.json";
 
@@ -277,5 +278,94 @@ describe("CubeBuildBoard", () => {
     type("Number of cubes", "5");
     tap("Check");
     expect(last(onSubmit)).toEqual({ total: 5 });
+  });
+});
+
+describe("long number lines", () => {
+  it("draws the printed jumps, takes the rest and a number for each landing", () => {
+    const onChange = vi.fn();
+    const stimulus = nl("number_line_printed_jumps_and_landings");
+    const { container } = renderWithStrata(<NumberLineMarkingBoard stimulus={stimulus} onChange={onChange} />);
+    expect(container.querySelectorAll("[data-given-arc]")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "Remove jump 0 to 50" })).toBeNull();
+    for (const n of [200, 250, 300]) tap(`Line 1, number ${numberWord(n) ?? n}`);
+    for (const [i, v] of ["200", "250", "300"].entries()) type(`Number for jump ${i + 1} on line 1`, v);
+    expect(last(onChange)).toEqual(rounds.number_line_printed_jumps_and_landings.answer);
+    // A jump taken off empties its box.
+    tap("Remove jump 250 to 300");
+    expect(last(onChange)).toEqual({
+      jumps: [
+        [
+          [150, 200],
+          [200, 250],
+        ],
+      ],
+      labels: [{ "200": 200, "250": 250 }],
+    });
+  });
+
+  it("joins cards to places between the ticks", () => {
+    const onChange = vi.fn();
+    renderWithStrata(<NumberLineMarkingBoard stimulus={nl("number_line_join_on_a_long_line")} onChange={onChange} />);
+    for (const [card, n] of [
+      ["1 ten + 9 units", 19],
+      ["10 tens + 3 units", 103],
+    ] as const) {
+      tap(new RegExp(card.replace("+", "\\+")));
+      tap(`Line 1, number ${numberWord(n) ?? n}`);
+    }
+    expect(last(onChange)).toEqual(rounds.number_line_join_on_a_long_line.answer);
+  });
+
+  it("magnifies without numbers, moves under a finger below the line and scrolls at an edge", () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    const { container } = renderWithStrata(
+      <NumberLineMarkingBoard stimulus={nl("number_line_printed_jumps_and_landings")} onChange={onChange} />,
+    );
+    const surface = container.querySelector<HTMLElement>("[data-line]")!;
+    const scroller = container.querySelector<HTMLElement>("[data-scroller]")!;
+    const box = (width: number) => () =>
+      ({ left: 0, top: 0, right: width, bottom: 100, width, height: 100 }) as DOMRect;
+    surface.getBoundingClientRect = box(992);
+    scroller.getBoundingClientRect = box(320);
+    const at = (type: "pointerDown" | "pointerMove" | "pointerUp", clientX: number, clientY: number) =>
+      fireEvent[type](surface, { clientX, clientY, pointerType: "touch", pointerId: 1 });
+    at("pointerDown", 200, 90);
+    at("pointerMove", 100, 90);
+    at("pointerUp", 100, 90);
+    expect(scroller.scrollLeft).toBe(100);
+    expect(onChange).not.toHaveBeenCalled();
+    // On the line a finger draws: the magnifier has no number, and the right-hand edge scrolls while held.
+    at("pointerDown", 496, 55);
+    expect(screen.getByRole("img", { name: "Magnified line" })).toBeDefined();
+    expect(container.querySelector("[data-magnifier]")!.textContent).toBe("");
+    at("pointerMove", 310, 40);
+    const before = scroller.scrollLeft;
+    act(() => vi.advanceTimersByTime(90));
+    expect(scroller.scrollLeft).toBeGreaterThan(before);
+    at("pointerUp", 310, 40);
+    const after = scroller.scrollLeft;
+    act(() => vi.advanceTimersByTime(90));
+    expect(scroller.scrollLeft).toBe(after);
+    vi.useRealTimers();
+  });
+});
+
+describe("a month with nothing marked", () => {
+  it("is drawn when the stimulus names it", () => {
+    const stimulus: CalendarDaysStimulus = {
+      kind: "calendar_days",
+      op: "weekday_of",
+      prompt: "What day is 3 June 2018?",
+      instruction: "What day is 3 June 2018?",
+      open: false,
+      calendar: { view: "month", year: 2018, month: 6, marks: [] },
+      ask: null,
+      unit: null,
+    };
+    renderWithStrata(<CalendarDaysBoard stimulus={stimulus} />);
+    expect(screen.getByRole("table", { name: "June 2018" })).toBeDefined();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
   });
 });

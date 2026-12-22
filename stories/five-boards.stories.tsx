@@ -162,3 +162,22 @@ export const CubesCopy: Story = {
 export const CubesFromTopView: Story = {
   render: () => <CubeBuildBoard stimulus={s<CubesStimulus>("cubes_from_top_view")} onSubmit={() => {}} />,
 };
+export const LandingBoxes: Story = {
+  render: () => (
+    <NumberLineMarkingBoard
+      stimulus={line("number_line_printed_jumps_and_landings")}
+      value={{ jumps: [[[150, 200]]], labels: [{ "200": 200 }] }}
+      onSubmit={() => {}}
+    />
+  ),
+};
+export const LongLineJoin: Story = {
+  tags: ["visual-phone"],
+  render: () => (
+    <NumberLineMarkingBoard
+      stimulus={line("number_line_join_on_a_long_line")}
+      value={{ joins: [{ card: "c1", value: 19 }] }}
+      onSubmit={() => {}}
+    />
+  ),
+};

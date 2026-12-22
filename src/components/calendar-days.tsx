@@ -51,6 +51,8 @@ export type CalendarDaysStimulus = {
     view: "week_strip" | "month" | "year" | "month_strip";
     year: number;
     marks: readonly string[];
+    /** The month to draw when no mark says which. */
+    month?: number;
     start?: string;
     weeks?: number;
   } | null;
@@ -496,7 +498,7 @@ function Question({
     input = dayButtons(answer as string, (d) => pick(d));
   } else if (op === "read_date" && calendar) {
     const date = map.date as { day: number; month: number; year: number } | undefined;
-    const month = Number((calendar.marks[0] ?? `${calendar.year}-01`).slice(5, 7));
+    const month = calendar.month ?? Number((calendar.marks[0] ?? `${calendar.year}-01`).slice(5, 7));
     input = (
       <>
         <Month
@@ -681,9 +683,10 @@ function Question({
         <p role="status">This question needs today’s date, which is not ready yet.</p>
       </section>
     );
-  // A date asked about is never marked, so a month or week view has nothing to point it at: the whole year shows.
+  // A date asked about is never marked, so unless the stimulus
+  // names the month, a month or week view has nothing to point it at and the whole year shows.
   const view =
-    calendar && calendar.marks.length === 0 && calendar.view !== "month_strip" && !calendar.start
+    calendar && calendar.marks.length === 0 && !calendar.month && calendar.view !== "month_strip" && !calendar.start
       ? "year"
       : calendar?.view;
   const wheelNames = stimulus.walk?.unit === "month" ? MONTHS : WEEKDAYS;
@@ -720,7 +723,7 @@ function Question({
       {calendar &&
         op !== "read_date" &&
         view === "month" &&
-        [...new Set(marks.map((m) => Number(m.slice(5, 7))))].map((m) => (
+        (calendar.month ? [calendar.month] : [...new Set(marks.map((m) => Number(m.slice(5, 7))))]).map((m) => (
           <Month
             key={m}
             year={calendar.year}

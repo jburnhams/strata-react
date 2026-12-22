@@ -16,6 +16,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 - `NumberLineMarkingResponse.labels` rows may be `{tick: value}` objects and `joins` may hold `[a, b]` pairs: narrow before reading them. `NumberLineTask` has `join-pairs` and `steps`, `PathCountStimulus["task"]` has `exits`, and the events of both boards have new actions.
 - `GameEngineStimulus.view` and `ExerciseGame.view` may be a `GuessView`, and `ExerciseGame.onAction` also receives `ask`, `mark` and `guess` actions, which go to `games.guess.play`.
 - `MEP_BOARD_KINDS` also has `clock_set`.
+- `NumberLineSpec.ask` may be `"landings"`: check it is an array before using it as one.
 - `NumberLineMarkingBoard`: each drawn jump has a "Remove jump a to b" button, and a long line that is drawn on scrolls; update tests that count buttons and baselines of the jumps state.
 - `CanvasEvent` has a new type, `read` (what the device read of a `write` task): an app that switches over every type must handle it. `replayCanvas` ignores it.
 - `ShapeAttributesResponse.cells` and `triangles` may hold `[row, place]` pairs (`FigureCell`) as well as `[column, row, colour]`.
