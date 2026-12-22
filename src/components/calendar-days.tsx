@@ -6,15 +6,21 @@ import { verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SayAgain } from "./say-again";
+import { OrderSlots } from "./order-slots";
+import { StepMark } from "./step-mark";
 import { useDraft } from "./use-draft";
 import { usePickPlace } from "./use-pick-place";
+import { useWalk } from "./use-walk";
+import { isUnjudged } from "../lib/verdict";
 
 // Days, months, seasons and dates against a date the question states (`strata.maths.calendar_days@1`). It draws the
 // calendar and reports what was chosen; it never judges and never reads the device's date. Shaped that way because:
 // - Weeks start on Monday and every calendar date is worked in UTC, so no time zone moves a day.
 // - Every answer is a tap on a day, a month or a number: nothing is typed, so a spelling is never marked wrong, and a
 //   birth date is never asked (the open questions take a month only).
-// - Seasons are two taps or a drag (`usePickPlace`), the gesture every board here uses.
+// - Seasons and order are two taps or a drag (`usePickPlace`), the gesture every board here uses.
+// - The wheel is round, so Sunday meets Monday and December meets January. Once judged, the count is walked round it
+//   (or along the calendar's days) one step at a time, each name said aloud (`useWalk`).
 // - Buttons are at least 48 px; a month's seven columns fit a 390 px screen.
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
@@ -52,6 +58,10 @@ export type CalendarDaysStimulus = {
   unit: "months" | "years" | null;
   wheel?: { highlight: string | null };
   items?: readonly string[];
+  /** What the feedback steps through: round a wheel, or over the days after one date (up to another). */
+  walk?:
+    | { unit: "day" | "month"; from: number; by: number }
+    | { unit: "date"; after: string; upto: string; inclusive: boolean };
 };
 
 /** One interaction with a calendar board. */
@@ -113,6 +123,8 @@ function Month({
   chosen,
   onDay,
   disabled,
+  steps,
+  shown = 0,
 }: {
   year: number;
   month: number;
@@ -120,6 +132,9 @@ function Month({
   chosen: number | null;
   onDay?: (day: number) => void;
   disabled: boolean;
+  /** The dates counted by the feedback, in order, and how many have been reached. */
+  steps?: readonly string[];
+  shown?: number;
 }) {
   const iso = (d: number) => `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   return (
@@ -146,13 +161,17 @@ function Month({
               if (day === null) return <td key={i} />;
               const marked = marks.includes(iso(day));
               const name = `${day} ${MONTHS[month - 1]}${marked ? ", marked" : ""}`;
+              const step = (steps?.indexOf(iso(day)) ?? -1) + 1;
+              const counted = step > 0 && step <= shown;
               const cls = cn(
                 "flex h-(--control-h-touch) w-full items-center justify-center rounded-control tabular-nums",
                 marked && "border-2 border-primary bg-info-subtle type-title",
                 chosen === day && "ring-2 ring-ring",
+                counted && "bg-warning-subtle",
               );
               return (
-                <td key={i}>
+                <td key={i} className="relative">
+                  {counted && <StepMark n={step} current={step === shown} />}
                   {onDay ? (
                     <AriaButton
                       aria-label={name}
@@ -178,7 +197,19 @@ function Month({
   );
 }
 
-function WeekStrip({ start, days, marks }: { start: string; days: number; marks: readonly string[] }) {
+function WeekStrip({
+  start,
+  days,
+  marks,
+  steps,
+  shown,
+}: {
+  start: string;
+  days: number;
+  marks: readonly string[];
+  steps: readonly string[];
+  shown: number;
+}) {
   const first = Date.parse(`${start}T00:00:00Z`);
   return (
     <ol aria-label="Days" className="grid w-full max-w-sm grid-cols-7 gap-0.5">
@@ -187,6 +218,8 @@ function WeekStrip({ start, days, marks }: { start: string; days: number; marks:
         const iso = date.toISOString().slice(0, 10);
         const weekday = WEEKDAYS[(date.getUTCDay() + 6) % 7]!;
         const marked = marks.includes(iso);
+        const step = steps.indexOf(iso) + 1;
+        const counted = step > 0 && step <= shown;
         return (
           <li
             key={iso}
@@ -194,8 +227,10 @@ function WeekStrip({ start, days, marks }: { start: string; days: number; marks:
             className={cn(
               "grid min-h-(--control-h-touch) justify-items-center rounded-control border border-border",
               marked && "border-2 border-primary bg-info-subtle",
+              counted && "relative bg-warning-subtle",
             )}
           >
+            {counted && <StepMark n={step} current={step === shown} />}
             <span className="type-caption">{weekday.slice(0, 2)}</span>
             <span className="tabular-nums">{date.getUTCDate()}</span>
           </li>
@@ -203,6 +238,84 @@ function WeekStrip({ start, days, marks }: { start: string; days: number; marks:
       })}
     </ol>
   );
+}
+
+/** The names round a circle, clockwise from the top, with today lit and the steps counted so far numbered. */
+function Ring({
+  names,
+  label,
+  today,
+  path,
+  shown,
+}: {
+  names: readonly string[];
+  label: string;
+  today?: string | null;
+  /** Indexes stepped to, in order. */
+  path: readonly number[];
+  shown: number;
+}) {
+  return (
+    <ul aria-label={label} className="relative aspect-square w-full max-w-xs">
+      {names.map((name, i) => {
+        const a = (2 * Math.PI * i) / names.length;
+        const step = path.slice(0, shown).lastIndexOf(i) + 1;
+        return (
+          <li
+            key={name}
+            aria-current={name === today ? "date" : undefined}
+            style={{ left: `${50 + 40 * Math.sin(a)}%`, top: `${50 - 40 * Math.cos(a)}%` }}
+            className={cn(
+              "absolute -translate-x-1/2 -translate-y-1/2 rounded-pill border border-border bg-card px-2 py-1 type-caption",
+              name === today && ON,
+              step > 0 && "bg-warning-subtle",
+            )}
+          >
+            {names.length > 7 ? name.slice(0, 3) : name}
+            {step > 0 && <StepMark n={step} current={step === shown} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const DAY_MS = 86_400_000;
+
+/** The dates after `after`, up to `upto` (itself only when `inclusive`). */
+function datesBetween(after: string, upto: string, inclusive: boolean): string[] {
+  const end = Date.parse(`${upto}T00:00:00Z`) - (inclusive ? 0 : DAY_MS);
+  const out: string[] = [];
+  for (let t = Date.parse(`${after}T00:00:00Z`) + DAY_MS; t <= end && out.length < 62; t += DAY_MS)
+    out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+}
+
+const dateWords = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+
+/** What the feedback counts: the wheel's path, or the calendar's dates, with the words said at each step. */
+function walkOf(s: CalendarDaysStimulus): { path: number[]; dates: string[]; words: string[]; wrap: string | null } {
+  const none = { path: [], dates: [], words: [], wrap: null };
+  if (s.op === "read_date" && s.calendar?.marks[0]) {
+    const day = (new Date(`${s.calendar.marks[0]}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const path = Array.from({ length: day + 1 }, (_, i) => i);
+    return { ...none, path, words: path.map((i) => WEEKDAYS[i]!) };
+  }
+  if (!s.walk) return none;
+  if (s.walk.unit === "date") {
+    const dates = datesBetween(s.walk.after, s.walk.upto, s.walk.inclusive);
+    return { ...none, dates, words: dates.map(dateWords) };
+  }
+  const names = s.walk.unit === "day" ? WEEKDAYS : MONTHS;
+  const n = names.length;
+  const { from, by } = s.walk;
+  const sign = by < 0 ? -1 : 1;
+  // The start is said but not numbered as a step: "one back" from Thursday is Wednesday.
+  const path = Array.from({ length: Math.abs(by) }, (_, i) => (((from + sign * (i + 1)) % n) + n) % n);
+  const wrapped = from + by < 0 || from + by >= n;
+  const [a, b] = s.walk.unit === "day" ? ["Sunday", "Monday"] : ["December", "January"];
+  const wrap = wrapped ? (sign > 0 ? `${a} goes round to ${b}.` : `${b} goes back round to ${a}.`) : null;
+  return { ...none, path, words: path.map((i) => names[i]!), wrap };
 }
 
 function NumberPad({
@@ -307,12 +420,17 @@ function Question({
   const pointer = React.useRef<"touch" | "pen">("touch");
   const answer = response.answer;
   const off = disabled || !!verdict;
+  const judged = !!verdict && !isUnjudged(verdict) && !stimulus.open;
+  const walk = walkOf(stimulus);
+  const shown = useWalk(judged, walk.words);
   const report = (next: unknown, type: CalendarEvent["type"], said: string, target?: string) => {
     const now = Date.now();
     started.current ??= now;
-    const event: CalendarEvent = { t: now - started.current, input: pointer.current, type, value: said };
+    // What was said to an open (personal) question is not kept in the log.
+    const value = stimulus.open ? "" : said;
+    const event: CalendarEvent = { t: now - started.current, input: pointer.current, type, value };
     if (target) event.target = target;
-    setResponse({ answer: next, events: [...response.events, event].slice(-200) });
+    setResponse({ answer: next, events: [...(response.events ?? []), event].slice(-200) });
   };
   const pick = (next: unknown, said: unknown = next) => report(next, "select", JSON.stringify(said));
   const set = (values: number[], n: number) =>
@@ -355,7 +473,22 @@ function Question({
     />
   );
 
-  if (op === "weekday_nth" || op === "relative") {
+  if (op === "weekday_nth" && ask === "weekend") {
+    input = (
+      <Toggles
+        label="Day"
+        names={WEEKDAYS}
+        values={WEEKDAYS}
+        chosen={(v) => list.includes(v)}
+        onPick={(i) => {
+          const day = WEEKDAYS[i]!;
+          const days = list as string[];
+          pick(days.includes(day) ? days.filter((d) => d !== day) : [...days, day], day);
+        }}
+        disabled={off}
+      />
+    );
+  } else if (op === "weekday_nth" || op === "relative") {
     input = dayButtons(answer as string, (d) => pick(d));
   } else if (op === "read_date" && calendar) {
     const date = map.date as { day: number; month: number; year: number } | undefined;
@@ -493,28 +626,21 @@ function Question({
     );
   } else if (op === "order") {
     const items = stimulus.items ?? [];
+    const slots = items.map((_, i) => (list[i] as string | undefined) || null);
     input = (
-      <>
-        <ol aria-label="Your order" className="flex min-h-(--control-h-touch) flex-wrap justify-center gap-1">
-          {(list as string[]).map((n) => (
-            <li key={n} className={cn(CHIP, "flex items-center")}>
-              {n}
-            </li>
-          ))}
-        </ol>
-        <div role="group" aria-label="Put next" className="flex flex-wrap justify-center gap-1">
-          {items
-            .filter((n) => !list.includes(n))
-            .map((n) => (
-              <Chip key={n} disabled={off} onClick={() => pick([...list, n], n)}>
-                {n}
-              </Chip>
-            ))}
-        </div>
-        <Chip disabled={off || list.length === 0} onClick={() => report(list.slice(0, -1), "clear", "last")}>
-          Undo
-        </Chip>
-      </>
+      <OrderSlots
+        cards={items.map((n) => ({ id: n, name: n }))}
+        slots={slots}
+        disabled={off}
+        onChange={(next, change) =>
+          report(
+            next.map((n) => n ?? ""),
+            change.type === "deselect" || change.type === "undo" ? "clear" : "place",
+            change.item ?? "undo",
+            change.slot === undefined ? undefined : String(change.slot),
+          )
+        }
+      />
     );
   } else {
     const word = op === "month_ordinal" ? "Month number" : "Number";
@@ -522,6 +648,9 @@ function Question({
   }
 
   const marks = calendar?.marks ?? [];
+  const complete = answer !== null && !(op === "order" && (list.length === 0 || list.includes("")));
+  const wheelNames = stimulus.walk?.unit === "month" ? MONTHS : WEEKDAYS;
+  const showWheel = !!stimulus.wheel?.highlight || (judged && walk.path.length > 0);
   return (
     <section
       aria-label={label}
@@ -532,36 +661,41 @@ function Question({
         <p className="type-heading">{stimulus.prompt}</p>
         <SayAgain text={stimulus.prompt} />
       </div>
-      {stimulus.wheel?.highlight && (
-        <ul aria-label="Days of the week" className="flex flex-wrap justify-center gap-1">
-          {WEEKDAYS.map((d) => (
-            <li
-              key={d}
-              aria-current={d === stimulus.wheel!.highlight ? "date" : undefined}
-              className={cn(
-                "rounded-pill border border-border px-2 py-1 type-caption",
-                d === stimulus.wheel!.highlight && ON,
-              )}
-            >
-              {d}
-            </li>
-          ))}
-        </ul>
+      {showWheel && (
+        <Ring
+          names={wheelNames}
+          label={wheelNames === MONTHS ? "Months of the year" : "Days of the week"}
+          today={stimulus.wheel?.highlight}
+          path={walk.path}
+          shown={shown}
+        />
       )}
+      {judged && walk.wrap && <p className="type-body-sm">{walk.wrap}</p>}
       {calendar && calendar.view === "week_strip" && (
         <WeekStrip
           start={calendar.start ?? marks[0] ?? `${calendar.year}-01-01`}
           days={7 * (calendar.weeks ?? 1)}
           marks={marks}
+          steps={walk.dates}
+          shown={shown}
         />
       )}
       {calendar &&
         op !== "read_date" &&
         calendar.view === "month" &&
         [...new Set(marks.map((m) => Number(m.slice(5, 7))))].map((m) => (
-          <Month key={m} year={calendar.year} month={m} marks={marks} chosen={null} disabled />
+          <Month
+            key={m}
+            year={calendar.year}
+            month={m}
+            marks={marks}
+            chosen={null}
+            disabled
+            steps={walk.dates}
+            shown={shown}
+          />
         ))}
-      {calendar && (calendar.view === "year" || calendar.view === "month_strip") && (
+      {calendar && calendar.view === "month_strip" && (
         <ol aria-label={`${calendar.year}`} className="flex flex-wrap justify-center gap-1">
           {MONTHS.map((m) => (
             <li key={m} className="rounded-control border border-border px-2 py-1 type-caption">
@@ -570,10 +704,53 @@ function Question({
           ))}
         </ol>
       )}
+      {calendar && calendar.view === "year" && (
+        <div role="group" aria-label={`${calendar.year}`} className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {MONTH_NUMBERS.map((m) => (
+            <Month
+              key={m}
+              year={calendar.year}
+              month={m}
+              marks={marks}
+              chosen={null}
+              disabled
+              steps={walk.dates}
+              shown={shown}
+            />
+          ))}
+        </div>
+      )}
+      {judged && !calendar && walk.dates.length > 0 && (
+        <ol aria-label="Days counted" className="flex flex-wrap justify-center gap-2">
+          {walk.dates.slice(0, shown).map((d, i) => (
+            <li
+              key={d}
+              className="relative rounded-control border border-border bg-warning-subtle px-2 py-1 type-caption"
+            >
+              {dateWords(d)}
+              <StepMark n={i + 1} current={i + 1 === shown} />
+            </li>
+          ))}
+        </ol>
+      )}
       {input}
       {verdict && <p role="status">{verdictSentence(verdict)}</p>}
       {onSubmit && (
-        <Button variant="default" size="lg" disabled={off || answer === null} onPress={() => onSubmit(response)}>
+        <Button
+          variant="default"
+          size="lg"
+          disabled={off || !complete}
+          onPress={() => {
+            const now = Date.now();
+            const event: CalendarEvent = {
+              t: now - (started.current ?? now),
+              input: pointer.current,
+              type: "submit",
+              value: "",
+            };
+            onSubmit({ answer, events: [...(response.events ?? []), event].slice(-200) });
+          }}
+        >
           <Check aria-hidden />
           Check
         </Button>

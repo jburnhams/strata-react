@@ -2,14 +2,22 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
+import { useClips } from "../query/clips";
+import { useSpeech } from "../lib/speech";
+import { isUnjudged } from "../lib/verdict";
+import { Chip, NumberKeys, toggled } from "./answer-chips";
+import { OrderSlots } from "./order-slots";
+import { StepMark } from "./step-mark";
+import { useWalk } from "./use-walk";
 import { PictureScene } from "./picture-scene";
 import { QuestionFrame, type QuestionBoardProps } from "./question-frame";
 import { useDraft } from "./use-draft";
 
 // Where things are and in what order (`strata.maths.position_ordinal@1`): a line, rows, a picture, a table or cards. It
 // draws the frame the question uses and reports a tap, a number, a side or an order with the events that led there.
-// Ordering is tap a card then a slot (a full slot swaps), so it works by key and finger alike. It never judges.
+// Ordering is a drag to a place or tap a card then a place (a full place swaps), so it works by key, finger and pen
+// alike. A figure says its name when tapped. In a question about someone's own side their hands are marked. Once
+// judged, the counting is walked from the end the question names, one thing at a time. It never judges.
 
 /** One thing in a position picture. */
 export type PositionOrdinalItem = {
@@ -20,6 +28,7 @@ export type PositionOrdinalItem = {
   col: number;
   region: string | null;
   facing: "left" | "right" | "front" | null;
+  tags?: readonly string[];
 };
 
 /** `strata.maths.position_ordinal@1` stimulus. */
@@ -38,6 +47,14 @@ export type PositionOrdinalStimulus = {
   frame: "viewer" | "subject";
   colours: readonly string[];
   hide_after_s: number | null;
+  /** What the question states, for the feedback's counting. */
+  ask?: {
+    from: string | null;
+    ref: readonly string[];
+    direction: string | null;
+    filter: string | null;
+    picks: readonly { colour: string; from: string }[];
+  };
 };
 
 /** One interaction with a position board. */
@@ -103,6 +120,107 @@ function place(layout: string, item: PositionOrdinalItem, index: number, count: 
   return { gridColumn: item.col + 1, gridRow: item.row + 1 };
 }
 
+const OTHER: Readonly<Record<string, string>> = { left: "right", right: "left" };
+
+/** Ids in the order the feedback counts them, from what the question states. */
+export function countingOrder(s: PositionOrdinalStimulus): string[] {
+  const { items, op, layout } = s;
+  const ask = s.ask;
+  if (!ask) return [];
+  const front = s.front ?? "left";
+  const pool = items.filter((i) => !ask.filter || i.tags?.includes(ask.filter));
+  const from = (end: string, list: readonly PositionOrdinalItem[] = pool) => {
+    const side = end === "front" ? front : end === "back" ? OTHER[front]! : end;
+    const vertical = side === "top" || side === "bottom";
+    const sorted = [...list].sort((a, b) =>
+      vertical ? a.row - b.row || a.col - b.col : a.col - b.col || a.row - b.row,
+    );
+    return (side === "right" || side === "bottom" ? sorted.reverse() : sorted).map((i) => i.id);
+  };
+  const ref = items.find((i) => i.id === ask.ref[0]);
+  const ids = (list: readonly PositionOrdinalItem[]) => list.map((i) => i.id);
+  if (ask.picks.length) return ask.picks.flatMap((p) => from(p.from));
+  if (op === "nth" || op === "ordinal_of" || op === "pick_by_position") return ask.from ? from(ask.from) : [];
+  if (op === "facing") return ids(pool.filter((i) => i.facing === ask.direction).sort((a, b) => a.col - b.col));
+  if (op === "region")
+    return ids(pool.filter((i) => i.region === (REGIONS.includes(ask.ref[0]!) ? ask.ref[0] : ref?.region)));
+  if (!ref) return [];
+  if (op === "between") {
+    const other = items.find((i) => i.id === ask.ref[1])!;
+    const row = ref.row === other.row;
+    const at = (i: PositionOrdinalItem) => (row ? i.col : i.row);
+    const [low, high] = [at(ref), at(other)].sort((a, b) => a - b);
+    return ids(
+      pool
+        .filter((i) => (row ? i.row === ref.row : i.col === ref.col) && at(i) > low! && at(i) < high!)
+        .sort((a, b) => at(a) - at(b)),
+    );
+  }
+  const seat = (step: number) => items[(items.indexOf(ref) + step + items.length) % items.length]!.id;
+  if (op === "beside") {
+    if (layout === "seats") return [...new Set([seat(1), seat(-1)])].filter((i) => i !== ref.id);
+    return ids(pool.filter((i) => i.row === ref.row && Math.abs(i.col - ref.col) === 1).sort((a, b) => a.col - b.col));
+  }
+  if (op === "ahead" || op === "behind") {
+    const order = from("front", items);
+    const at = order.indexOf(ref.id);
+    const beyond = op === "ahead" ? order.slice(0, at).reverse() : order.slice(at + 1);
+    return beyond.filter((id) => pool.some((i) => i.id === id));
+  }
+  if (op === "relative") {
+    const direction = ask.direction;
+    if (!direction) return ids(ref ? [items.find((i) => i.id === ask.ref[1])!, ref] : []);
+    if (layout === "seats") return [seat(direction === "left" ? 1 : -1)];
+    const vertical = direction === "above" || direction === "below";
+    let sign = direction === "left" || direction === "above" ? -1 : 1;
+    if (!vertical && s.frame === "subject" && ref.facing === "front") sign = -sign;
+    const gap = (i: PositionOrdinalItem) => (vertical ? i.row - ref.row : i.col - ref.col) * sign;
+    return ids(
+      pool
+        .filter((i) => (vertical ? i.col === ref.col : i.row === ref.row) && gap(i) > 0)
+        .sort((a, b) => gap(a) - gap(b)),
+    );
+  }
+  return [];
+}
+
+type Side = "left" | "right" | "top" | "bottom";
+const OPPOSITE: Readonly<Record<Side, Side>> = { left: "right", right: "left", top: "bottom", bottom: "top" };
+
+/** Where a figure's own left is on screen: mirrored when it faces the learner; round a table, toward the next seat
+ * clockwise (someone facing the middle has their left there). */
+function hands(s: PositionOrdinalStimulus, item: PositionOrdinalItem): Side | null {
+  if (s.layout === "seats") {
+    // The way round the table clockwise at this seat.
+    const angle = (s.items.indexOf(item) / s.items.length) * 2 * Math.PI;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    return Math.abs(dx) >= Math.abs(dy) - 1e-9 ? (dx > 0 ? "right" : "left") : dy > 0 ? "bottom" : "top";
+  }
+  if (s.frame !== "subject") return null;
+  return item.facing === "front" ? "right" : "left";
+}
+
+/** "L" and "R" on the edges of a figure's card where its own hands are. */
+function Hands({ left }: { left: Side }) {
+  const EDGE: Readonly<Record<Side, string>> = {
+    left: "bottom-0 left-1",
+    right: "right-1 bottom-0",
+    top: "inset-x-0 top-0 text-center",
+    bottom: "inset-x-0 bottom-0 text-center",
+  };
+  return (
+    <span role="img" aria-label={`own left hand on the ${left} of the picture`}>
+      <span aria-hidden data-hand="L" className={cn("absolute", EDGE[left])}>
+        L
+      </span>
+      <span aria-hidden data-hand="R" className={cn("absolute", EDGE[OPPOSITE[left]])}>
+        R
+      </span>
+    </span>
+  );
+}
+
 function Question({
   stimulus,
   value,
@@ -118,15 +236,31 @@ function Question({
     () => ({ answer: {}, events: [] }),
     onChange,
   );
-  const [held, setHeld] = React.useState<string | null>(null);
   const [paint, setPaint] = React.useState(stimulus.colours[0] ?? "");
   const [hidden, setHidden] = React.useState(false);
   const started = React.useRef<number | null>(null);
   const pointer = React.useRef<"touch" | "pen">("touch");
-  const past = React.useRef<(string | null)[][]>([]);
   const off = disabled || !!verdict;
   const { items, layout, op, hide_after_s } = stimulus;
   const answer = response.answer;
+  const clips = useClips();
+  const speech = useSpeech({ lang: clips.lang });
+  const speakName = (item: PositionOrdinalItem) => {
+    if (!item.name) return;
+    const parts = clips.parts(item.name);
+    speech.say(parts.length ? parts : item.name);
+  };
+
+  // Feedback, once judged: the counting, one thing at a time.
+  const judged = !!verdict && !isUnjudged(verdict);
+  const order = judged ? countingOrder(stimulus) : [];
+  const perPick = stimulus.ask?.picks.length ? order.length / stimulus.ask.picks.length : 0;
+  const stepWords = order.map((_, i) => String(perPick ? (i % perPick) + 1 : i + 1));
+  const shown = useWalk(order.length > 0, stepWords);
+  const stepOf = (id: string) => {
+    const at = order.slice(0, shown).lastIndexOf(id);
+    return at < 0 ? null : { n: Number(stepWords[at]), current: at === shown - 1 };
+  };
 
   const event = (type: PositionOrdinalEvent["type"], more: Partial<PositionOrdinalEvent> = {}) => {
     const now = Date.now();
@@ -134,7 +268,7 @@ function Question({
     return { t: now - started.current, input: pointer.current, type, ...more };
   };
   const report = (next: PositionOrdinalResponse["answer"], e: PositionOrdinalEvent) =>
-    setResponse({ answer: next, events: [...response.events, e].slice(-500) });
+    setResponse({ answer: next, events: [...(response.events ?? []), e].slice(-500) });
 
   // A memory task: the pictures go after the time, and that is recorded.
   const latest = React.useRef({ report, event, answer });
@@ -149,7 +283,6 @@ function Question({
   }, [hide_after_s]);
 
   const name = (item: PositionOrdinalItem) => item.name || `${item.kind} ${items.indexOf(item) + 1}`;
-  const byId = (id: string) => items.find((i) => i.id === id)!;
   const slots: (string | null)[] = items.map((_, i) => answer.order?.[i] || null);
   const setSlots = (next: (string | null)[], e: PositionOrdinalEvent) => {
     report({ order: next.map((s) => s ?? "") }, e);
@@ -168,24 +301,6 @@ function Question({
     report({ ids: next }, event(next.includes(id) ? "select" : "deselect", { item: id }));
   };
 
-  const tapSlot = (slot: number) => {
-    const next = [...slots];
-    if (held === null) {
-      const item = next[slot];
-      if (!item) return;
-      past.current.push(slots);
-      next[slot] = null;
-      return setSlots(next, event("deselect", { item }));
-    }
-    const from = next.indexOf(held);
-    const occupant = next[slot] ?? null;
-    if (from >= 0) next[from] = occupant;
-    next[slot] = held;
-    past.current.push(slots);
-    setHeld(null);
-    setSlots(next, event(occupant ? "swap" : "place", { item: held, slot }));
-  };
-
   const picking = stimulus.answer === "ids" || stimulus.answer === "colours";
   const colourOf = (id: string) => stimulus.colours.find((c) => answer.colours?.[c]?.includes(id));
 
@@ -193,17 +308,25 @@ function Question({
     const chosen = !!answer.ids?.includes(item.id);
     const colour = colourOf(item.id);
     const style = place(layout, item, index, items.length);
+    const step = stepOf(item.id);
+    const left = hands(stimulus, item);
     const cls = cn(
+      "relative",
+      step?.current && "ring-4 ring-warning",
       "grid min-h-(--control-h-touch) min-w-(--control-h-touch) justify-items-center gap-1 rounded-surface border border-border p-1 type-caption",
       layout === "seats" && "absolute w-20 -translate-x-1/2 -translate-y-1/2 bg-card",
       chosen && "border-2 border-primary bg-info-subtle",
       colour && PAINT[colour],
+      left && "pb-5",
+      (left === "top" || left === "bottom") && "pt-5",
     );
     const inner = (
       <>
-        <Art item={item} hidden={hidden} />
+        <Art item={item} hidden={hidden && !judged} />
         {item.name && <span>{item.name}</span>}
         {colour && <span>{colour}</span>}
+        {left && <Hands left={left} />}
+        {step && <StepMark n={step.n} current={step.current} />}
       </>
     );
     return picking ? (
@@ -213,7 +336,20 @@ function Question({
         isDisabled={off}
         aria-pressed={chosen || !!colour}
         aria-label={`${name(item)}${colour ? `, ${colour}` : ""}`}
-        onClick={() => choose(item.id)}
+        onClick={() => {
+          speakName(item);
+          choose(item.id);
+        }}
+        className={cn(cls, "press cursor-pointer")}
+      >
+        {inner}
+      </AriaButton>
+    ) : item.name ? (
+      <AriaButton
+        key={item.id}
+        style={style}
+        aria-label={name(item)}
+        onClick={() => speakName(item)}
         className={cn(cls, "press cursor-pointer")}
       >
         {inner}
@@ -267,20 +403,17 @@ function Question({
   } else {
     ready = slots.every(Boolean);
     input = (
-      <>
-        <ol aria-label="Your order" className="flex flex-wrap justify-center gap-1">
-          {slots.map((id, i) => (
-            <li key={i}>
-              <Act disabled={off} label={`Place ${i + 1}: ${id ? name(byId(id)) : "empty"}`} onPress={() => tapSlot(i)}>
-                {i + 1}. {id ? name(byId(id)) : "…"}
-              </Act>
-            </li>
-          ))}
-        </ol>
-        <Act disabled={off || past.current.length === 0} onPress={() => setSlots(past.current.pop()!, event("undo"))}>
-          Undo
-        </Act>
-      </>
+      <OrderSlots
+        cards={items.map((item) => ({
+          id: item.id,
+          name: name(item),
+          art: <Art item={item} hidden={hidden && !judged} />,
+        }))}
+        slots={slots}
+        disabled={off}
+        mark={(i) => (judged ? <StepMark n={i + 1} current={false} /> : null)}
+        onChange={(next, change) => setSlots(next, event(change.type, { item: change.item, slot: change.slot }))}
+      />
     );
   }
 
@@ -295,7 +428,9 @@ function Question({
         verdict={verdict}
         ready={ready}
         disabled={off}
-        submit={onSubmit && (() => onSubmit({ answer, events: [...response.events, event("submit")].slice(-500) }))}
+        submit={
+          onSubmit && (() => onSubmit({ answer, events: [...(response.events ?? []), event("submit")].slice(-500) }))
+        }
       >
         {stimulus.front && (
           <p className="flex items-center gap-1 type-label">
@@ -305,28 +440,7 @@ function Question({
             {stimulus.front === "left" ? " (on the left)" : " (on the right)"}
           </p>
         )}
-        {ordering ? (
-          <div role="group" aria-label="Cards" className="flex flex-wrap justify-center gap-2">
-            {items
-              .filter((i) => !slots.includes(i.id) || held === i.id)
-              .map((item) => (
-                <AriaButton
-                  key={item.id}
-                  isDisabled={off}
-                  aria-pressed={held === item.id}
-                  aria-label={name(item)}
-                  onClick={() => setHeld(held === item.id ? null : item.id)}
-                  className={cn(
-                    "press grid w-20 cursor-pointer justify-items-center rounded-surface border border-border p-1 type-caption",
-                    held === item.id && "border-2 border-primary bg-info-subtle",
-                  )}
-                >
-                  <Art item={item} hidden={hidden} />
-                  {item.name}
-                </AriaButton>
-              ))}
-          </div>
-        ) : layout === "seats" ? (
+        {ordering ? null : layout === "seats" ? (
           <div role="group" aria-label="Seats round a table" className="relative aspect-square w-full max-w-sm">
             <span
               aria-hidden
@@ -336,7 +450,7 @@ function Question({
             {items.map(picture)}
           </div>
         ) : (
-          <div className="max-w-full overflow-x-auto">
+          <div className="max-w-full overflow-x-auto p-2">
             <div
               role="group"
               aria-label="Picture"

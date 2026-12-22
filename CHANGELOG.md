@@ -2,6 +2,17 @@
 
 ## 2026-12-22
 
+**Feedback and drag gestures on five MEP boards (branch `gaps-a`).** An audit against the calendar-days, comparison-count, position-ordinal, inequality-set and equation-from-picture specs found the feedback animations missing and several gestures built as taps only. No dependency added.
+- **`src/components/use-walk.ts`, `step-mark.tsx` (new):** counting one step at a time, each said aloud; all at once under reduced motion.
+- **`src/components/order-slots.tsx` (new):** drag or tap cards into numbered places, swap, undo; a stroke under 3 mm is a tap. `use-pick-place.ts` gains `start` for that.
+- **`src/components/comparison-feedback.tsx` (new):** sides paired off, and each sign's wide opening.
+- **`src/components/calendar-days.tsx`:** round wheel, walked after a verdict (wrap said), counted days, whole-year view, weekend days, ordering into places, a `submit` event, no chosen value logged for open questions.
+- **`src/components/comparison-count.tsx`:** one-by-one counting, pairing, start line, colours, make a set by dragging or tapping (or choose one), join groups by drag with a drawn line.
+- **`src/components/position-ordinal.tsx`:** drag ordering, counting from the named end, hand marks for own left and right, names said on tap.
+- **`src/components/inequality-set.tsx`:** false statements asked back, the balance weighs the typed numbers, missing or extra said (set shown on the third wrong try), drag counters, colour with a stroke, ovals and pots.
+- **`src/components/balance.tsx`:** the beam and pans swing when the tilt changes (motion-safe).
+- **`tests/unit/mep-audit.test.tsx`, `stories/mep-audit.stories.tsx`, `stories/fixtures/mep-audit.ts` (new)**, `tests/unit/calendar-days.test.tsx`, and the baselines of those boards.
+
 **Template `trial` canary lifecycle, review provenance, rollback, and queue UI (`claude/template-trial-ui`).** Extends the shared `RoundTemplate` review components to support the five-state lifecycle (`draft`, `reviewed`, `trial`, `live`, `retired`) shipped in `strata-python` 1.0.20 so Flashtap and future learning apps share one canary UI. No dependency added.
 - **`src/components/template-publish-panel.tsx`:** added `"trial"` to `TemplateStatus`; added `TemplateTrialStage`, `TemplateTrialMeta`, `TemplateReviewProvenance`, `TemplateProvenanceBadge`, and `templateReviewProvenance()` (fail-closed 2-model-family zero-defect check); extended `TemplateReviewSummary` with `errors`/`warnings`/`verify_*`/`render_defects`/`review_findings`/`sanity_ok`/`model_families`/`perfect_review`/`triage_bucket` and `ReviewSummaryBadge` with `errors`/`warnings` fallback; added `trialVersion` badge and explicit spacing between `vN` and content hash in `TemplateRevisionList`; added optional `trial_version`/`trial_meta`/`review_provenance` on `TemplateSummary`, canary T1/T2 status card with telemetry counters and quarantined banner, and `outline` `onStartTrial`/`onPromoteTrial`/`onQuarantineTrial`/1-click `onRollbackLive` actions on `TemplatePublishPanel` (keeping `Publish vN` the sole filled button).
 - **`src/components/template-trial-queue.tsx` (new):** `TemplateTrialQueue`, `TemplateTrialEntry`, `TemplateTrialQueueItem`, `TemplateTrialQueueProps` showing WIP capacity `MetricStrip` (active/cap, per-band cap, queued, open slots), active trials `DataTable` (refinement vs new, band, version arrow, T1/T2 stage and progress, safety tripwire status, provenance, and `outline` Promote/Quarantine/Rollback actions), and easiest-first queued revisions table.
