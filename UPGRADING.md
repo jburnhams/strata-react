@@ -18,6 +18,9 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 - MEP boards (`ShapeAttributesBoard`, `NumberLineMarkingBoard`, `PathCountBoard`, `MeasureCompareBoard`, `PenCanvas`): new hints, pictures (cut strip, ruler, blank maps) and a say button beside the verdict sentence; update visual baselines and tests that match the old hint text.
 - `PenCanvas`: the pencil tool has a focusable keyboard pencil (role `application`), and a verdict with reason `empty` shows as information, not as wrong.
 - `NumberLineMarkingBoard`: clearing a wrong verdict that has `item_statuses` removes the wrong items and reports it through `onChange`.
+- `PictureScene`: verdict numbering now appears one object at a time (at once under reduced motion); await the last number in tests.
+- `ManipulativesBoard`: the event log now includes `pick` and `colour`, so sequence numbers move; update tests that count events.
+- `PartWholeBoard` is drawn as a bar diagram, `CoinModelBoard` has extra controls (a ring/join by pen toggle, "coin to add" buttons), and `PatternContinueBoard` takes drawn marks in the slot and speaks its instruction; update tests and screenshots that depend on the old layout.
 - `ExerciseBoard`: a verdict that is not correct with reason `answered`, `review`, `unsure` or `unscored` now shows as information ("Thank you.", "Finished. This one is not marked." and so on), not "Not quite"; update tests that looked for the old words. Built-in boards lock on such a verdict (`rubric` too); a `registry` renderer still gets the verdict and `onChange` and decides for itself.
 
 ## 2026-12-21

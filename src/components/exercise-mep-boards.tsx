@@ -127,13 +127,22 @@ function RubricEntry({ stimulus, value, onChange, onSubmit, verdict, disabled, p
 }
 
 function ManipulativesEntry({ stimulus, value, onChange, onSubmit, verdict, disabled }: MepBoardProps) {
+  const s = stimulus as ManipulativesStimulus;
   return (
     <ManipulativesBoard
-      stimulus={stimulus as ManipulativesStimulus}
+      stimulus={s}
       value={value as ManipulativesResponse | undefined}
       onChange={onChange}
       onSubmit={onSubmit}
-      verdict={verdict && { correct: verdict.correct, ...(verdict.feedback ? { message: verdict.feedback } : {}) }}
+      verdict={
+        verdict && {
+          correct: verdict.correct,
+          ...(verdict.feedback ? { message: verdict.feedback } : {}),
+          // `strata_python.manipulatives.feedback`: a status per box, then the statement and failing rules.
+          rules: verdict.item_messages?.flatMap((message) => (message ? [{ passed: false, message }] : [])),
+          zones: Object.fromEntries(s.zones.map((z, i) => [z.id, verdict.item_statuses?.[i] ?? undefined])),
+        }
+      }
       disabled={disabled}
     />
   );
@@ -146,6 +155,7 @@ function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, v
         stimulus={stimulus as PictureSceneStimulus}
         value={value as { events: SceneEvent[]; state: SceneState } | undefined}
         onChange={onChange}
+        verdict={verdict}
         disabled={disabled || !!verdict}
       />
       {onSubmit && (
@@ -213,5 +223,6 @@ export function mepBoard(kind: string): Entry | undefined {
 /** True when a board's own words would call an unjudged answer wrong, so the dispatcher hides the verdict from it. */
 export function hidesVerdict(kind: string, verdict: ExerciseVerdict | null): boolean {
   // The open-answer board has words of its own for each unjudged status, so it keeps the verdict.
-  return kind !== "rubric" && isUnjudged(verdict);
+  // An open pattern asks "What is your rule?" of an unjudged answer.
+  return kind !== "rubric" && kind !== "pattern_continue" && isUnjudged(verdict);
 }

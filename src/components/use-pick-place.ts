@@ -31,6 +31,9 @@ export type PickPlaceOptions = {
   onHold?: (source: string) => void;
   /** How far a press moves, in px, before it is a drag; `DRAG_START` by default. A shorter stroke is a tap. */
   start?: number;
+  /** A drag let go on nothing that takes it: where the pointer was and where the source sits, in client px, for a board
+   * that removes it or flies its copy home. */
+  onMiss?: (source: string, at: { x: number; y: number }, from: DOMRect) => void;
 };
 
 /** What `usePickPlace` returns. */
@@ -65,6 +68,7 @@ export function usePickPlace({
   accepts,
   locked = false,
   onHold,
+  onMiss,
   start = DRAG_START,
 }: PickPlaceOptions): PickPlace {
   const [held, setHeld] = React.useState<string | null>(null);
@@ -72,8 +76,8 @@ export function usePickPlace({
   const targets = React.useRef(new Map<string, HTMLElement>());
   const ignoreClick = React.useRef(false);
   const stopDrag = React.useRef<(() => void) | null>(null);
-  const latest = React.useRef({ onDrop, accepts, locked, onHold });
-  latest.current = { onDrop, accepts, locked, onHold };
+  const latest = React.useRef({ onDrop, accepts, locked, onHold, onMiss });
+  latest.current = { onDrop, accepts, locked, onHold, onMiss };
 
   React.useEffect(() => () => stopDrag.current?.(), []);
   React.useEffect(() => {
@@ -127,7 +131,11 @@ export function usePickPlace({
       stop();
       if (!began) return;
       if (over !== null) put(id, over);
-      else setHeld(null);
+      else {
+        setHeld(null);
+        if (ev.type === "pointerup")
+          latest.current.onMiss?.(id, { x: ev.clientX, y: ev.clientY }, el.getBoundingClientRect());
+      }
       // The click that follows this pointerup comes before a timer does.
       setTimeout(() => (ignoreClick.current = false), 0);
     };

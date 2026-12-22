@@ -165,10 +165,12 @@ export type ExerciseVerdict = {
   carry_statuses?: readonly ("correct" | "wrong" | undefined)[];
   /** Optional human-readable feedback sentence shown inline. */
   feedback?: string | null;
-  /** Ids of the things to point out (`strata_python.maths.maths_feedback`). */
+  /** Ids of the things to point out: `maths_feedback`'s, or `picture_scene` node ids to ring. */
   highlight?: readonly string[];
   /** One correct item to show after a second miss, as `maths_feedback` gives it. */
   demo?: unknown;
+  /** `picture_scene`: node ids to number one after another (count along). */
+  numbered?: readonly string[];
 };
 
 /** Props passed to a custom board renderer inside `ExerciseBoard`'s `registry`. */

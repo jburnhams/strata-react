@@ -31,9 +31,10 @@ describe("ManipulativesBoard", () => {
     expect(last(onChange).events.map((e) => [e.action, e.from, e.target?.zone])).toEqual([
       ["drop", "tray", "a"],
       ["drop", "tray", "a"],
+      ["pick", "a", undefined],
       ["drop", "a", "b"],
     ]);
-    expect(last(onChange).events.map((e) => e.seq)).toEqual([1, 2, 3]);
+    expect(last(onChange).events.map((e) => e.seq)).toEqual([1, 2, 3, 4]);
   });
 
   it("takes things back through the tray and by Delete, with undo and start again", () => {

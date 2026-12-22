@@ -1,8 +1,12 @@
 import * as React from "react";
-import { Button as AriaButton } from "react-aria-components";
+import { Button as AriaButton, ToggleButton } from "react-aria-components";
 import { cn } from "../lib/utils";
+import { isUnjudged } from "../lib/verdict";
 import { Button } from "./button";
+import { CountOn } from "./coin-count-on";
+import { DragGhost, dragReturn, type DragReturn } from "./drag-ghost";
 import type { ExerciseVerdict } from "./exercise-board";
+import { idAt, idsInside, InkGesture, type InkPoint } from "./ink-gesture";
 import { Money, moneyWords, type MoneyValue } from "./money";
 import { CheckRow, DigitBox, statusClass, useBoardValue, type ItemStatus } from "./rule-parts";
 import { usePickPlace, type PickPlace } from "./use-pick-place";
@@ -11,6 +15,10 @@ import { usePickPlace, type PickPlace } from "./use-pick-place";
 // these are moved between named boxes, and each needs its own button for tap and keyboard). Shaped that way because:
 // - One gesture for every moving task, `usePickPlace`: tap a coin then "Put in …", or drag it onto a box.
 // - No total is ever printed; where the answer is a number it is typed.
+// - A pen rings coins into a group and draws a line to join two amounts (`InkGesture`; a toggle lets a finger or mouse
+//   do the same). Tap and drag stay, so nothing needs drawing.
+// - In `add`, coins are dragged from a supply onto a row, or added with its buttons.
+// - After a wrong check the coins that went wrong are counted on from the biggest (`CountOn`).
 // - It reports the response shape `check()` reads and never judges; an unused box is reported empty.
 
 /** A coin in a stimulus. */
@@ -95,26 +103,36 @@ function Piece({
   name,
   disabled,
   children,
+  ink = true,
 }: {
   pp: PickPlace;
   id: string;
   name: string;
+  /** Whether a pen can ring or join it. */
+  ink?: boolean;
   disabled: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <AriaButton
-      {...pp.source(id)}
-      aria-label={name}
-      aria-pressed={pp.held === id}
-      isDisabled={disabled}
-      className={cn(
-        "press flex min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer touch-none items-center justify-center rounded-control border border-transparent p-1 disabled:cursor-default",
-        pp.held === id && "border-2 border-primary bg-info-subtle",
-      )}
+    // The drag starts on the wrapper: React Aria's Button keeps `pointerdown` to itself.
+    <div
+      data-ink-id={ink ? id : undefined}
+      onPointerDownCapture={disabled ? undefined : pp.source(id).onPointerDown}
+      className="touch-none"
     >
-      {children}
-    </AriaButton>
+      <AriaButton
+        onClick={pp.source(id).onClick}
+        aria-label={name}
+        aria-pressed={pp.held === id}
+        isDisabled={disabled}
+        className={cn(
+          "press flex min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer touch-none items-center justify-center rounded-control border border-transparent p-1 disabled:cursor-default",
+          pp.held === id && "border-2 border-primary bg-info-subtle",
+        )}
+      >
+        {children}
+      </AriaButton>
+    </div>
   );
 }
 
@@ -176,10 +194,20 @@ function Question({
   const names = new Map(coins.map((c, i) => [c.id, nameOf(c, i)]));
 
   // Sources are coin, holder or item ids; a copy already in a person's box is "person|index".
+  const root = React.useRef<HTMLDivElement>(null);
+  const [back, setBack] = React.useState<DragReturn | null>(null);
+  const [drawing, setDrawing] = React.useState(false);
   const pp = usePickPlace({
     locked: off,
+    accepts: (source, to) => (task === "add" ? source.startsWith("supply:") && to.startsWith("row:") : true),
+    onHold: () => setBack(null),
+    onMiss: (source, at, origin) => setBack(dragReturn(source, at, origin)),
     onDrop: (source, to) => {
-      if (task === "group" || task === "match") {
+      if (task === "add") {
+        const id = to.slice(4);
+        const mine = response.added?.[id] ?? [];
+        if (mine.length < 30) setResponse({ added: { ...response.added, [id]: [...mine, Number(source.slice(7))] } });
+      } else if (task === "group" || task === "match") {
         const groups = (response.groups ?? []).map((g) => g.filter((x) => x !== source));
         if (to !== "pool") groups[Number(to)] = [...(groups[Number(to)] ?? []), source];
         setResponse({ ...response, groups });
@@ -203,6 +231,79 @@ function Question({
       }
     },
   });
+
+  const drawn = (path: readonly InkPoint[], el: HTMLElement) => {
+    if (off) return;
+    pp.hold(null);
+    const groups = (response.groups ?? []).map((g) => [...g]);
+    const place = (ids: string[]) => {
+      const rest = groups.map((g) => g.filter((x) => !ids.includes(x)));
+      const empty = rest.findIndex((g) => !g.length);
+      if (empty >= 0) rest[empty] = ids;
+      else rest.push(ids);
+      setResponse({ ...response, groups: rest });
+    };
+    if (task === "group") {
+      const ids = idsInside(el, path).filter((id) => byId.has(id) && !(s.worked ?? []).includes(id));
+      if (ids.length) place(ids);
+      return;
+    }
+    const a = idAt(el, path[0]!);
+    const b = idAt(el, path.at(-1)!);
+    if (!a || !b || a === b) return;
+    if (task === "pair") {
+      const free = (response.pairs ?? []).filter((p) => !p.includes(a) && !p.includes(b));
+      setResponse({ ...response, pairs: [...free, [a, b]] });
+    } else {
+      // Everything already joined to either end comes too.
+      const joined = groups.filter((g) => g.includes(a) || g.includes(b)).flat();
+      place([...new Set([...joined, a, b])]);
+    }
+  };
+
+  const worth = (ids: readonly string[]) => ids.map((id) => byId.get(id)!.p);
+  const sum = (list: readonly number[]) => list.reduce((n, p) => n + p, 0);
+  // The coins to count on after a wrong check: the part the verdict marks, else the first that does not come out.
+  const countOn = (): { label: string; coins: number[] }[] => {
+    if (!verdict || verdict.correct || isUnjudged(verdict)) return [];
+    const marked = statuses?.indexOf("wrong") ?? -1;
+    const pick = <T,>(list: readonly T[], fails: (x: T) => boolean) => (marked >= 0 ? marked : list.findIndex(fails));
+    if (task === "group" || task === "split") {
+      const groups = (task === "group" ? response.groups : response.piles) ?? [];
+      const i = pick(groups, (g) => g.length > 0);
+      return groups[i]?.length
+        ? [{ label: `${task === "group" ? "Group" : "Pile"} ${i + 1}`, coins: worth(groups[i]!) }]
+        : [];
+    }
+    if (task === "move") return response.after?.length ? [{ label: "After", coins: worth(response.after) }] : [];
+    if (task === "left") return [{ label: "the coins", coins: coins.map((c) => c.p) }];
+    if (task === "add") {
+      const rows = s.rows ?? [];
+      const all = rows.map((r) => [...r.coins.map((c) => c.p), ...(response.added?.[r.id] ?? [])]);
+      const i = pick(rows, (r) => sum(all[rows.indexOf(r)]!) !== r.target);
+      return i >= 0 && all[i] ? [{ label: `Row ${i + 1}`, coins: all[i]! }] : [];
+    }
+    const holders = s.holders ?? [];
+    const of = (n: number) => ({
+      label: `${task === "pair" ? "Purse" : "Amount"} ${n + 1}`,
+      coins: holders[n]!.coins.map((c) => c.p),
+    });
+    if (task === "pair") {
+      const i = pick(holders, (h) => h.coins.length > 0 && response.totals?.[h.id] !== sum(h.coins.map((c) => c.p)));
+      return i >= 0 && holders[i]?.coins.length ? [of(i)] : [];
+    }
+    if (task === "match") {
+      const groups = response.groups ?? [];
+      const g = groups[pick(groups, (g) => g.length > 0)] ?? [];
+      return g.flatMap((id) => {
+        const n = holders.findIndex((h) => h.id === id);
+        return holders[n]?.coins.length ? [of(n)] : [];
+      });
+    }
+    return [];
+  };
+  const message = verdict && !verdict.correct ? verdict.item_messages?.find((m) => m) : undefined;
+  const inks = !off && (task === "group" || task === "pair" || task === "match");
 
   const coinPiece = (id: string) => (
     <Piece key={id} pp={pp} id={id} name={names.get(id) ?? id} disabled={off}>
@@ -379,13 +480,23 @@ function Question({
             <div
               key={h.id}
               ref={target.ref}
+              data-ink-id={h.id}
               role="group"
               aria-label={pair >= 0 ? `${name}, in pair ${pair + 1}` : name}
               className={cn(
-                "flex flex-col items-center gap-2 rounded-surface border border-border p-2",
+                "flex flex-col items-center gap-2 rounded-t-control rounded-b-overlay border-2 border-foreground p-2",
                 statusClass(statuses?.[i]),
               )}
             >
+              <svg
+                aria-hidden
+                data-purse
+                viewBox="0 0 48 12"
+                className="w-12 fill-none stroke-foreground"
+                strokeWidth={2}
+              >
+                <path d="M2 10C10 2 38 2 46 10M21 3a3 3 0 1 0 .1 0M27 3a3 3 0 1 0 .1 0" />
+              </svg>
               <span className="type-label">
                 {name}
                 {pair >= 0 ? ` · pair ${pair + 1}` : ""}
@@ -397,7 +508,7 @@ function Question({
                 disabled={off}
                 onValue={(n) => setResponse({ ...response, totals: { ...totals, [h.id]: n } })}
               />
-              <Piece pp={pp} id={h.id} name={`Pick ${name}`} disabled={off}>
+              <Piece pp={pp} id={h.id} name={`Pick ${name}`} disabled={off} ink={false}>
                 <span className="type-label">Join</span>
               </Piece>
               {!off && pp.held !== null && pp.held !== h.id ? (
@@ -422,44 +533,63 @@ function Question({
   } else if (task === "add") {
     const added = response.added ?? {};
     body = (
-      <ol aria-label="Rows" className="flex flex-col gap-3">
-        {(s.rows ?? []).map((row, i) => {
-          const mine = added[row.id] ?? [];
-          const set = (next: number[]) => setResponse({ added: { ...added, [row.id]: next } });
-          return (
-            <li key={row.id} className={cn("flex flex-col gap-2 rounded-surface p-2", statusClass(statuses?.[i]))}>
-              <span className="type-label">
-                Row {i + 1}: make {row.target}p
+      <>
+        <div role="group" aria-label="Coins to add" className="flex flex-wrap justify-center gap-2">
+          {(s.addable ?? []).map((p) => (
+            <Piece key={p} pp={pp} id={`supply:${p}`} name={`${moneyWords(p)} coin to add`} disabled={off}>
+              <span aria-hidden className="block w-14">
+                <Money pence={p} />
               </span>
-              <div className="flex flex-wrap items-center gap-1">
-                {plain(row.coins)}
-                {plain(mine.map((p, k) => ({ id: `${k}`, p: p as MoneyValue })))}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {(s.addable ?? []).map((p) => (
+            </Piece>
+          ))}
+        </div>
+        <ol aria-label="Rows" className="flex flex-col gap-3">
+          {(s.rows ?? []).map((row, i) => {
+            const mine = added[row.id] ?? [];
+            const set = (next: number[]) => setResponse({ added: { ...added, [row.id]: next } });
+            return (
+              <li
+                key={row.id}
+                ref={pp.target(`row:${row.id}`).ref}
+                data-over={pp.target(`row:${row.id}`)["data-over"]}
+                className={cn(
+                  "flex flex-col gap-2 rounded-surface p-2 data-over:bg-info-subtle",
+                  statusClass(statuses?.[i]),
+                )}
+              >
+                <span className="type-label">
+                  Row {i + 1}: make {row.target}p
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {plain(row.coins)}
+                  {plain(mine.map((p, k) => ({ id: `${k}`, p: p as MoneyValue })))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(s.addable ?? []).map((p) => (
+                    <Button
+                      key={p}
+                      variant="outline"
+                      className="h-(--control-h-touch)"
+                      disabled={off || mine.length >= 30}
+                      onPress={() => set([...mine, p])}
+                    >
+                      Add {moneyWords(p)} to row {i + 1}
+                    </Button>
+                  ))}
                   <Button
-                    key={p}
                     variant="outline"
                     className="h-(--control-h-touch)"
-                    disabled={off || mine.length >= 30}
-                    onPress={() => set([...mine, p])}
+                    disabled={off || !mine.length}
+                    onPress={() => set(mine.slice(0, -1))}
                   >
-                    Add {moneyWords(p)} to row {i + 1}
+                    Take back from row {i + 1}
                   </Button>
-                ))}
-                <Button
-                  variant="outline"
-                  className="h-(--control-h-touch)"
-                  disabled={off || !mine.length}
-                  onPress={() => set(mine.slice(0, -1))}
-                >
-                  Take back from row {i + 1}
-                </Button>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </>
     );
   } else {
     body = (
@@ -479,10 +609,46 @@ function Question({
     );
   }
 
+  const ghost = (source: string) => {
+    const supply = source.startsWith("supply:") ? Number(source.slice(7)) : null;
+    if (supply !== null)
+      return (
+        <span className="block w-14">
+          <Money pence={supply as MoneyValue} />
+        </span>
+      );
+    const coin = byId.get(source);
+    if (coin) return <Coin coin={coin} />;
+    return <span className="size-8 rounded-pill border-2 border-primary bg-info-subtle" />;
+  };
+
   return (
-    <div role="group" aria-label={label ?? s.instruction} className={cn("flex w-full flex-col gap-3", className)}>
+    <div
+      ref={root}
+      role="group"
+      aria-label={label ?? s.instruction}
+      className={cn("flex w-full flex-col gap-3", className)}
+    >
       <p className="type-body">{s.instruction}</p>
-      {body}
+      {inks ? (
+        <ToggleButton
+          isSelected={drawing}
+          onChange={setDrawing}
+          className="type-label h-(--control-h-touch) cursor-pointer self-center rounded-control border border-border bg-card px-4 selected:border-primary selected:bg-info-subtle"
+        >
+          {task === "group" ? "Ring coins with a finger or mouse" : "Draw joins with a finger or mouse"}
+        </ToggleButton>
+      ) : null}
+      <InkGesture onStroke={drawn} active={drawing} disabled={!inks} className="flex flex-col gap-3">
+        {body}
+      </InkGesture>
+      {message ? <p className="type-body text-center">{message}</p> : null}
+      {countOn().map((c) => (
+        <CountOn key={c.label} label={c.label} coins={c.coins} />
+      ))}
+      <DragGhost drag={pp.drag} back={back} onReturned={() => setBack(null)}>
+        {ghost}
+      </DragGhost>
       <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );
