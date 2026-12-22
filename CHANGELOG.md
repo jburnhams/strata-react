@@ -2,6 +2,11 @@
 
 ## 2026-12-22
 
+**Composed number statements (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `equation-composer`; strata-python marks it.
+- **`src/components/equation-composer.tsx` (new), `equation-from-picture.tsx`:** a `compose` stimulus: several pictures or balances, a hidden number to choose, lines added as needed, signs between neighbouring groups, sentences in words.
+- **`src/components/equation-rows.tsx`:** tiles can be dragged onto a row and off it; comparison tiles are named; `suffix` prints an end on every row.
+- **`tests/unit/equation-composer.test.tsx` (new)**, story and baselines `composed`.
+
 **Mixed scenes on the counting board (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `mixed-scene`; strata-python lays the picture out.
 - **`src/components/comparison-mixed.tsx` (new), `comparison-count.tsx`:** a `picture` stimulus draws every thing in one scene with no groups or counts; tap to mark what is counted (`marks`); counts, comparisons and most/fewest.
 - **`src/components/picture-scene-art.tsx`:** an object with `href` is drawn from that picture.

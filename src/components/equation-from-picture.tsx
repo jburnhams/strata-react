@@ -1,6 +1,7 @@
 import { cn } from "../lib/utils";
 import type { SceneData } from "../lib/scene";
 import type { ExerciseVerdict } from "./exercise-board";
+import { EquationComposer, type EquationComposerStimulus } from "./equation-composer";
 import { EquationRows } from "./equation-rows";
 import { PictureScene } from "./picture-scene";
 import { CheckRow, useBoardValue } from "./rule-parts";
@@ -21,11 +22,17 @@ export type EquationFromPictureStimulus = {
 };
 
 /** The response `check()` reads: one token list per slot, `[]` for an empty one. */
-export type EquationFromPictureResponse = { sentences: string[][] };
+export type EquationFromPictureResponse = {
+  sentences: string[][];
+  /** A composed sheet's chosen hidden numbers, signs between neighbours and lines in words. */
+  choices?: (number | null)[];
+  links?: [string, string][];
+  words?: string[];
+};
 
 /** Props of `EquationFromPictureBoard`. */
 export type EquationFromPictureBoardProps = {
-  stimulus: EquationFromPictureStimulus;
+  stimulus: EquationFromPictureStimulus | EquationComposerStimulus;
   value?: EquationFromPictureResponse;
   onChange?: (next: EquationFromPictureResponse) => void;
   onSubmit?: (response: EquationFromPictureResponse) => void;
@@ -44,7 +51,7 @@ function Question({
   disabled = false,
   label,
   className,
-}: EquationFromPictureBoardProps) {
+}: Omit<EquationFromPictureBoardProps, "stimulus"> & { stimulus: EquationFromPictureStimulus }) {
   const [response, setResponse] = useBoardValue<EquationFromPictureResponse>(
     value,
     () => ({ sentences: s.slots.map(() => []) }),
@@ -71,5 +78,8 @@ function Question({
 /** A picture and rows of tiles to write its number sentences. */
 export function EquationFromPictureBoard(props: EquationFromPictureBoardProps) {
   // Keyed by the question: the draft and what is picked up must not carry into the next one.
-  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
+  const key = JSON.stringify(props.stimulus);
+  const { stimulus } = props;
+  if (stimulus.mode !== "compose") return <Question key={key} {...props} stimulus={stimulus} />;
+  return <EquationComposer key={key} {...props} stimulus={stimulus} />;
 }

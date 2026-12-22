@@ -1517,6 +1517,7 @@ export {
   type ComparisonCountBoardProps,
   ComparisonCountBoard,
 } from "./components/comparison-count";
+export { type EquationComposerStimulus, type EquationComposerPanel } from "./components/equation-composer";
 /** A picture and tile rows to write its number sentences. */
 export {
   type EquationFromPictureStimulus,
