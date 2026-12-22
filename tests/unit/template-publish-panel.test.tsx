@@ -395,6 +395,16 @@ describe("TemplatePublishPanel", () => {
     ).toBe("reviewed_with_findings");
     expect(
       templateReviewProvenance({
+        verify_errors: 0,
+        verify_warnings: 0,
+        render_defects: 0,
+        review_findings: 0,
+        sanity_ok: true,
+        model_families: ["anthropic", "openai"],
+      }),
+    ).toBe("reviewed_with_findings");
+    expect(
+      templateReviewProvenance({
         ok: false,
         sanity_ok: true,
         model_families: ["anthropic", "openai"],

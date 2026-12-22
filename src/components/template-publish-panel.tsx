@@ -217,7 +217,8 @@ const PROVENANCE_META: Record<TemplateReviewProvenance, { label: string; tone: T
   verified_clean: { label: "Verified clean", tone: "success", icon: ShieldCheck },
 };
 
-function defectCount(raw: number | readonly unknown[] | undefined): number | null {
+/** Counts a numeric or array audit/flag field (`null` when missing or invalid). */
+export function countAuditItems(raw: number | readonly unknown[] | null | undefined): number | null {
   if (typeof raw === "number" && Number.isInteger(raw) && raw >= 0) return raw;
   if (Array.isArray(raw)) return raw.length;
   return null;
@@ -239,8 +240,8 @@ export function templateReviewProvenance(summary: TemplateReviewSummary | null |
   }
   const verifyErrors = summary.verify_errors ?? summary.errors ?? summary.error_count;
   const verifyWarnings = summary.verify_warnings ?? summary.warnings ?? summary.warning_count;
-  const renderDefects = defectCount(summary.render_defects);
-  const reviewFindings = defectCount(summary.review_findings);
+  const renderDefects = countAuditItems(summary.render_defects);
+  const reviewFindings = countAuditItems(summary.review_findings);
   const families = new Set(
     Array.isArray(summary.model_families)
       ? summary.model_families
@@ -250,6 +251,7 @@ export function templateReviewProvenance(summary: TemplateReviewSummary | null |
       : [],
   );
   if (
+    summary.ok === true &&
     verifyErrors === 0 &&
     verifyWarnings === 0 &&
     renderDefects === 0 &&
@@ -477,7 +479,7 @@ export function TemplatePublishPanel({
     template.live_version !== null &&
     priorLiveVersion !== null &&
     priorLiveVersion !== template.live_version;
-  const leakCount = defectCount(trialMeta?.leak_flags) ?? 0;
+  const leakCount = countAuditItems(trialMeta?.leak_flags) ?? 0;
   const runTrialAction = async (fn: () => void | Promise<unknown>, fallback: string) => {
     if (disabled || busy) return;
     setInternalError(null);

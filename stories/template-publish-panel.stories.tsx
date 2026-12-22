@@ -221,14 +221,14 @@ export const LiveWithRampTrial: Story = {
   ),
 };
 
-/** Draft template showing quarantine banner after an automatic canary rollback. */
+/** Live template serving v2 after a canary trial was quarantined, with 1-click rollback to prior live v1. */
 export const QuarantinedWithRollback: Story = {
   render: () => (
     <TemplatePublishPanel
       template={{
         ...DRAFT_TEMPLATE,
-        status: "draft",
-        live_version: null,
+        status: "live",
+        live_version: 2,
         trial_version: null,
         review_provenance: "reviewed_with_findings",
         trial_meta: {
@@ -239,6 +239,7 @@ export const QuarantinedWithRollback: Story = {
           sad_count: 1,
           runtime_errors: 0,
           leak_flags: 0,
+          prior_live_version: 1,
           quarantine_reason: "mastered_misses",
         },
       }}
@@ -246,6 +247,7 @@ export const QuarantinedWithRollback: Story = {
       report={null}
       onVerify={noop}
       onStartTrial={noop}
+      onRollbackLive={noop}
       onPublish={noop}
     />
   ),

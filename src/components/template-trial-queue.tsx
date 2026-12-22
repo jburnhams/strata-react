@@ -10,6 +10,7 @@ import { EmptyState } from "./data-view";
 import { Metric, MetricStrip } from "./metric";
 import { Status } from "./status";
 import {
+  countAuditItems,
   TemplateProvenanceBadge,
   type TemplateReviewProvenance,
   type TemplateStatus,
@@ -77,13 +78,6 @@ export type TemplateTrialQueueProps = {
   className?: string;
 };
 
-function leakCountOf(meta: TemplateTrialMeta | null | undefined): number {
-  const raw = meta?.leak_flags;
-  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 0) return raw;
-  if (Array.isArray(raw)) return raw.length;
-  return 0;
-}
-
 function priorLiveOf(entry: TemplateTrialEntry): number | null {
   const raw = entry.trial_meta?.prior_live_version;
   if (typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw !== entry.live_version) {
@@ -99,7 +93,7 @@ function safetySummary(meta: TemplateTrialMeta | null | undefined): {
   const left = meta?.left_count ?? 0;
   const sad = meta?.sad_count ?? 0;
   const errors = meta?.runtime_errors ?? 0;
-  const leaks = leakCountOf(meta);
+  const leaks = countAuditItems(meta?.leak_flags) ?? 0;
   if (left === 0 && sad === 0 && errors === 0 && leaks === 0) {
     return { tone: "success", label: "Clean" };
   }
