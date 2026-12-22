@@ -13,6 +13,20 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-22
 
+- MEP boards: feedback that counts aloud now waits for each word to be said before the next step (fake speech in a test must fire `onend`, or allow 5 s a step).
+- `ManipulativesBoard`: a zone with `paint` takes nothing new and gives nothing up, as its check requires. `CalendarDaysBoard` month ordinals are numbered from January. `MeasureCompareBoard`'s level drag now follows the water inside the glass, so the same pointer position can give another level.
+- `CalendarDaysBoard`, `PositionOrdinalBoard`: ordering is now card then numbered place ("Place 1: empty") or a drag, not tap-to-append; an `order` answer holds `""` for an empty place until all are filled. Update tests that tapped card names only.
+- `CalendarDaysBoard`, `ComparisonCountBoard`, `PositionOrdinalBoard`, `InequalitySetBoard`: with a judged `verdict` they now show the counting (and say it aloud); baselines of verdict states, the calendar wheel and year view, comparison lengths and "make", and inequality counters change. Calendar `onSubmit` events end with a `submit` event.
+- MEP boards (`ShapeAttributesBoard`, `NumberLineMarkingBoard`, `PathCountBoard`, `MeasureCompareBoard`, `PenCanvas`): new hints, pictures (cut strip, ruler, blank maps) and a say button beside the verdict sentence; update visual baselines and tests that match the old hint text.
+- `PenCanvas`: the pencil tool has a focusable keyboard pencil (role `application`), and a verdict with reason `empty` shows as information, not as wrong.
+- `NumberLineMarkingBoard`: clearing a wrong verdict that has `item_statuses` removes the wrong items and reports it through `onChange`.
+- `PictureScene`: verdict numbering now appears one object at a time (at once under reduced motion); await the last number in tests.
+- `ManipulativesBoard`: the event log now includes `pick` and `colour`, so sequence numbers move; update tests that count events.
+- `PartWholeBoard` is drawn as a bar diagram, `CoinModelBoard` has extra controls (a ring/join by pen toggle, "coin to add" buttons), and `PatternContinueBoard` takes drawn marks in the slot and speaks its instruction; update tests and screenshots that depend on the old layout.
+- `GameBoard` actions now carry `input` (`touch` or `pen`) and `t`; forward them to `games.engine.play` and match them loosely in tests. It also has a "Stop the game" button (`quit`).
+- `OpenAnswerBoard`: from the second Check the response has `attempt`; a `value`-holding app should keep it out of equality tests.
+- `ExerciseBoard` for `word_problem_story`: pass `verdict.act_out` (`word_problem_story.act_out`) to show a wrong answer acted out.
+- Baselines to review: the boards of the game, sequence, arrow diagram, rule rewrite, story and open-answer kinds (new tiles, speaker buttons, counters).
 - `ExerciseBoard`: a verdict that is not correct with reason `answered`, `review`, `unsure` or `unscored` now shows as information ("Thank you.", "Finished. This one is not marked." and so on), not "Not quite"; update tests that looked for the old words. Built-in boards lock on such a verdict (`rubric` too); a `registry` renderer still gets the verdict and `onChange` and decides for itself.
 
 ## 2026-12-21

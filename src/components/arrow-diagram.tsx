@@ -1,7 +1,10 @@
+import * as React from "react";
 import { ArrowRight } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { CheckRow, DigitBox, statusClass, useBoardValue } from "./rule-parts";
+import { Tiles, TileTarget, usePenGuard } from "./gesture";
+import { usePickPlace } from "./use-pick-place";
 import type { ExerciseVerdict } from "./exercise-board";
 
 // Arrow diagrams and function machines (`strata.maths.arrow_diagram@1`): numbers joined by arrows that carry a sign and
@@ -12,6 +15,8 @@ import type { ExerciseVerdict } from "./exercise-board";
 // - A missing number has one box, at its first appearance; later rows show what was typed.
 // - Only the round's signs are offered (`ops`), as Year 1 items offer + and − alone.
 // - `item_statuses` follow the missing numbers, then the blank labels.
+// - Sign and number tiles can be dragged onto an arrow or a box as well as tapped; typing stays the keyboard's way.
+// - With `machine`, each arrow is drawn as a machine the number goes into.
 
 /** An arrow's sign. */
 export type ArrowSign = "+" | "−" | "×" | "÷";
@@ -22,6 +27,8 @@ export type ArrowDiagramStimulus = {
   numbers: readonly (number | null)[];
   arrows: readonly (readonly [number, number, ArrowSign | null, number | null])[];
   ops: readonly ArrowSign[];
+  /** Draw each arrow as a function machine. */
+  machine?: boolean;
 };
 
 /** The response `check()` reads: missing numbers in node order, blank labels in arrow order. */
@@ -68,6 +75,29 @@ function Question({
   const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   const seen = new Set<number>();
+  const guard = usePenGuard();
+  const digit = (n: number | null | undefined, tile: string) => Math.min(9999, Number(`${n ?? ""}${tile}`));
+  const isSign = (tile: string) => (s.ops as readonly string[]).includes(tile);
+  const pp = usePickPlace({
+    locked: off,
+    // A sign goes on an arrow; a digit goes in a box or an arrow's number.
+    accepts: (tile, target) => !isSign(tile) || target.startsWith("arrow:"),
+    onDrop: (tile, target) => {
+      const [kind, index] = target.split(":");
+      const slot = Number(index);
+      if (kind === "node")
+        setResponse({ ...response, values: response.values.map((v, j) => (j === slot ? digit(v, tile) : v)) });
+      else
+        setResponse({
+          ...response,
+          labels: response.labels.map(([sign, num], j) =>
+            j !== slot ? [sign, num] : isSign(tile) ? [tile as ArrowSign, num] : [sign, digit(num, tile)],
+          ),
+        });
+    },
+  });
+  const signs = s.arrows.some((a) => a[2] === null) ? s.ops : [];
+  const tiles = [...signs, "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
   const node = (i: number) => {
     const given = s.numbers[i] ?? null;
@@ -87,15 +117,28 @@ function Question({
       );
     seen.add(i);
     return (
-      <DigitBox
-        label={`Missing number ${slot + 1}`}
-        value={entered}
-        status={statuses?.[slot]}
-        disabled={off}
-        onValue={(n) => setResponse({ ...response, values: response.values.map((v, j) => (j === slot ? n : v)) })}
-      />
+      <TileTarget id={`node:${slot}`} pp={pp}>
+        <DigitBox
+          label={`Missing number ${slot + 1}`}
+          value={entered}
+          status={statuses?.[slot]}
+          disabled={off}
+          onValue={(n) => setResponse({ ...response, values: response.values.map((v, j) => (j === slot ? n : v)) })}
+        />
+      </TileTarget>
     );
   };
+
+  const machine = (label: React.ReactNode) =>
+    s.machine ? (
+      <span data-machine className="grid justify-items-center rounded-surface border-2 border-foreground bg-muted p-2">
+        <span aria-hidden className="h-2 w-8 rounded-b-pill border-2 border-t-0 border-foreground bg-card" />
+        {label}
+        <span className="sr-only">machine</span>
+      </span>
+    ) : (
+      label
+    );
 
   const arrowLabel = (i: number) => {
     const [, , op, n] = s.arrows[i]!;
@@ -108,9 +151,19 @@ function Question({
     const name = `Arrow ${i + 1}`;
     return (
       <span
+        ref={pp.target(`arrow:${slot}`).ref}
+        data-tile-target={`arrow:${slot}`}
+        onClick={(e) => {
+          // A tap on the label itself takes the held tile; its own buttons keep their meaning.
+          if (!(e.target as Element).closest("button")) pp.target(`arrow:${slot}`).onClick();
+        }}
         role="group"
         aria-label={`${name} label${status ? `, ${status}` : ""}`}
-        className={cn("flex flex-wrap items-center gap-1 rounded-control p-1", statusClass(status))}
+        className={cn(
+          "flex flex-wrap items-center gap-1 rounded-control p-1",
+          statusClass(status),
+          pp.target(`arrow:${slot}`)["data-over"] && "ring-4 ring-primary",
+        )}
       >
         {s.ops.map((o) => (
           <Button
@@ -135,19 +188,21 @@ function Question({
       role="group"
       aria-label={label ?? "Arrow diagram"}
       className={cn("grid justify-items-center gap-3", className)}
+      {...guard}
     >
       <ol className="grid gap-3">
         {s.arrows.map(([from, to], i) => (
           <li key={i} className="flex flex-wrap items-center justify-center gap-2">
             {node(from)}
             <span className="flex items-center gap-1">
-              {arrowLabel(i)}
+              {machine(arrowLabel(i))}
               <ArrowRight aria-label="gives" role="img" className="size-5 text-muted-foreground" />
             </span>
             {node(to)}
           </li>
         ))}
       </ol>
+      {!off && <Tiles tiles={tiles} pp={pp} disabled={off} label="Sign and number tiles" />}
       <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );

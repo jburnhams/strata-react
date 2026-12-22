@@ -2,6 +2,51 @@
 
 ## 2026-12-22
 
+**The review of PR #587 addressed (branch `claude/project-thread-fmni22`, PR #587).** CodeRabbit found boards that still took input after locking, pointers that interfered with each other, and feedback wrong outside the first fixtures.
+- **`src/components/use-stroke.tsx`, `measure-parts.tsx`, `measure-compare.tsx`, `manipulatives.tsx`, `pattern-continue.tsx`, `inequality-set.tsx`:** a line or drag under way when a board locks changes nothing; only the owning pointer's cancel ends it; `dragged()` expires after the drag's click; a tap in a draw slot reaches its button.
+- **`ink-gesture.tsx`, `gesture.tsx`:** a pen press reaches the control and is taken back only once it is a line; a cancelled palm no longer eats a later key press; tiles use `--control-h-touch`.
+- **`use-walk.ts`:** a step waits until it has been said.
+- **`calendar-days.tsx`, `inequality-set.tsx`, `manipulatives.tsx`, `part-whole.tsx`, `drawing-answer.tsx`, `open-answer.tsx`, `rule-feedback.tsx`, `sequence-rule.tsx`, `shape-motion.tsx`, `position-ordinal.tsx`, `measure-compare.tsx`, `path-count.tsx`:** months counted from January; bounds and first counter from the variable; painted boxes take nothing new; open rows of three parts; saved drawings shown and kept; big differences hop in labelled tens and ones; four digits; no adding hint for a doubling rule; overlays on the scene's frame; seat filters; the glass's water bounds; how each path-count action was made.
+- **`coin-count-on.tsx`, `rule-rewrite.tsx`, `word-problem-story.tsx`:** numbers through `format`.
+- **`tests/unit/mep-review-587.test.tsx` (new)**, `board-gestures.test.tsx` (the level drag's new mapping).
+- **strata-agent's findings:** `path-count.tsx` refuses a palm for as long as the pen is down; `measure-parts.tsx`'s ruler reads a line end given as a node id; `gesture.tsx`'s second `DragGhost` is gone (all boards use `drag-ghost.tsx`'s); `mep-audit.test.tsx` puts `elementFromPoint` back. Kept: `Connectors` measures after every render on purpose, as things move without resizing.
+- **The CI visual failure:** `use-stroke.tsx`'s `Connectors` measured once, so a web font arriving late left a join line starting beside its card; it now watches the joined things and `document.fonts.ready`. The committed `number-line-marking--join-line` baselines were the stale picture. Baselines updated: those, `mep-feedback--month-wheel` (numbered from January), `sequence-rule--wrong` (no adding hint for a doubling rule).
+
+**Feedback and drag gestures on five MEP boards (branch `gaps-a`, PR #587).** An audit against the calendar-days, comparison-count, position-ordinal, inequality-set and equation-from-picture specs found the feedback animations missing and several gestures built as taps only. No dependency added.
+- **`src/components/use-walk.ts`, `step-mark.tsx` (new):** counting one step at a time, each said aloud; all at once under reduced motion.
+- **`src/components/order-slots.tsx` (new):** drag or tap cards into numbered places, swap, undo; a stroke under 3 mm is a tap. `use-pick-place.ts` gains `start` for that.
+- **`src/components/comparison-feedback.tsx` (new):** sides paired off, and each sign's wide opening.
+- **`src/components/calendar-days.tsx`:** round wheel, walked after a verdict (wrap said), counted days, whole-year view, weekend days, ordering into places, a `submit` event, no chosen value logged for open questions.
+- **`src/components/comparison-count.tsx`:** one-by-one counting, pairing, start line, colours, make a set by dragging or tapping (or choose one), join groups by drag with a drawn line.
+- **`src/components/position-ordinal.tsx`:** drag ordering, counting from the named end, hand marks for own left and right, names said on tap.
+- **`src/components/inequality-set.tsx`:** false statements asked back, the balance weighs the typed numbers, missing or extra said (set shown on the third wrong try), drag counters, colour with a stroke, ovals and pots.
+- **`src/components/balance.tsx`:** the beam and pans swing when the tilt changes (motion-safe).
+- **`tests/unit/mep-audit.test.tsx`, `stories/mep-audit.stories.tsx`, `stories/fixtures/mep-audit.ts` (new)**, `tests/unit/calendar-days.test.tsx`, and the baselines of those boards.
+**Pen and drag gestures and feedback motion on the MEP boards (`gaps-b`, PR #587).** An audit of five MEP component specs (pen-canvas, shape-attributes, path-count, number-line-marking, measure-compare) found gestures built as taps and feedback animations missing; the taps and keys stay as the accessible way.
+
+- **`src/lib/gesture.ts`, `src/components/use-stroke.tsx` (new):** ring, tick, underline, join and corner recognition with their tolerances; strokes with palm rejection, captured only once they are drags, in the capture phase because React Aria's buttons stop propagation.
+- **`src/components/shape-attributes.tsx`, `shape-motion.tsx` (new):** draw to ring, join, colour, fold and make squares; after a wrong answer each side is traced and numbered, and mirrors and fold lines fold over.
+- **`src/components/number-line-marking.tsx`:** drawn hops, drag-to-join with lines, swipes fill passed ticks, a demonstration after a second miss, wrong items cleared and recorded.
+- **`src/components/path-count.tsx`:** event record, shake on a refused junction, the walk replayed with its count, routes pulled straight, small blank maps. A drag that started on a junction never began; it does now.
+- **`src/components/measure-compare.tsx`, `measure-parts.tsx` (new):** drawn arrows and joins, cuts drawn across a strip, a ruler to mark, a level to drag, a drawing to finish a picture, and line-up, ruler and count demonstrations.
+- **`src/components/pen-canvas.tsx`:** a keyboard pencil, pointer capture on the tool layer, the verdict's `highlight` marked and its sentence sayable, a blank sheet shown as not judged. Corrects the file's earlier note that freehand lines had no keyboard equivalent.
+- **`src/components/exercise-board.tsx`, `question-frame.tsx`, `answer-chips.tsx`, `src/styles/strata.bare.css`, `src/index.ts`:** `ExerciseVerdict.highlight`/`demo`, the sentence sayable, motion utilities (reduced motion also drops delays), new exports.
+- **`tests/unit/`, `stories/board-feedback.stories.tsx` (new), baselines:** gesture tolerance tests with shaky strokes, and states for the new feedback.
+**MEP exercise feedback and pen/drag gestures (`gaps-c`, PR #587).** An audit of the picture-scene, manipulatives, coin-model, part-whole and pattern-continue specs against the boards found animations missing and pen or drag gestures done as taps only; both are built, each with a tap or keyboard alternative. No dependency added.
+- **`src/components/coin-count-on.tsx`, `drag-ghost.tsx`, `ink-gesture.tsx`, `src/lib/count-along.ts`, `stroke-shapes.ts` (new):** count-on feedback, drag ghost with fly-home, pen lasso and join capture, one-at-a-time numbering, stroke-mark recognition.
+- **`src/components/manipulatives.tsx`, `use-pick-place.ts`:** tap or drag to colour, drag out to remove, stick drag with preview and snap, dot strip, snap-in, failing zone pointed out; new `pick` and `colour` events; `usePickPlace` gains `onMiss`.
+- **`src/components/coin-model.tsx`:** drag coins onto rows, pen lasso and pen joins, purse outlines, count-on after a wrong answer, rule messages shown.
+- **`src/components/part-whole.tsx`:** bar diagram with named boxes, open columns and an animated feedback bar.
+- **`src/components/pattern-continue.tsx`:** draw stroke marks in the slot (typed fallback), instruction and feedback read aloud, first wrong slot pointed at and the unit replayed, grid for stroke and cell patterns.
+- **`src/components/picture-scene.tsx`, `exercise-board.tsx`, `exercise-mep-boards.tsx`:** drag lift, count-along and highlight from `ExerciseVerdict` (new `highlight`, `numbered`), server item messages and statuses passed to the boards.
+- **`UPGRADING.md`, tests, stories & baselines:** **new** `tests/unit/mep-gaps-c.test.tsx` and `stories/mep-gaps-c.stories.tsx`; manipulatives and picture-scene tests updated; coin-model, part-whole and pattern-continue baselines moved.
+**Feedback animations and pen and drag gestures for the MEP boards that lacked them (`gaps-d`, PR #587).** An audit of the game-engine, rubric-marker, word-problem-story, sequence-rule and rule-selection specs found the feedback animations missing and several drags built as taps. No dependency added.
+- **`src/components/gesture.tsx`, `rule-feedback.tsx`, `drawing-answer.tsx` (new):** step player (at its end under reduced motion), palm guard, drag ghost, number tiles; the counted difference; a drawn or dot-joined answer.
+- **`src/components/use-pick-place.ts`:** `snap` (a drop near enough counts) and no touch drag while a pen is down.
+- **`src/components/game-board.tsx`:** half-space snap, a counter under the finger, `input` and `t` on actions, the refused move counted out, computer moves walked in two seconds, die and dot faces, coloured counters, turtle choice, Stop, a finish, rules read aloud.
+- **`open-answer.tsx`, `word-problem-story.tsx`, `sequence-rule.tsx`, `rule-rewrite.tsx`, `arrow-diagram.tsx`, `exercise-board.tsx`:** read-aloud and picture choices, drawing, attempt count; acting a story out and dragged counters; number tiles and hops; dragged tiles and a tried number; sign tiles and machines; `ExerciseVerdict.act_out`.
+- **`tests/unit/mep-gestures.test.tsx`, `stories/mep-gestures.stories.tsx`, `stories/fixtures/mep-gestures.ts` (new)**, baselines; `game-board` and `open-answer` tests updated.
+
 **Raw ink recordings, and a crayon for colouring in** (branch `claude/project-thread-tlyej0`). Tracing, colouring and later pen activities need every sample a device gave, not only the finished line.
 
 - **new** `src/lib/ink-recording.ts`: `createInkRecorder`, `replayInk`, `inkStrokes`, `inkDrawing`, `inkDuration`, `paceInk`. Format `strata.ink` version 1, also read by `strata_python.ink_recording`.

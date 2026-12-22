@@ -117,7 +117,9 @@ describe("Balance", () => {
 
   it("drops the heavier pan below the other", () => {
     const { container } = renderWithStrata(<Balance left="🪨" right="🎈" down="left" />);
-    const y = (side: string) => Number(container.querySelector(`[data-side=${side}] text`)?.getAttribute("y"));
+    // Each pan is drawn level and moved to its end of the beam.
+    const y = (side: string) =>
+      Number(/, (-?[\d.]+)px\)/.exec(container.querySelector<SVGGElement>(`[data-side=${side}]`)!.style.transform)![1]);
     expect(y("left")).toBeGreaterThan(y("right"));
   });
 });

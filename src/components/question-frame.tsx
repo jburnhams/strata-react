@@ -47,9 +47,12 @@ export function QuestionFrame({
       </div>
       {children}
       {verdict && (
-        <p role="status" className="type-body">
-          {verdictSentence(verdict)}
-        </p>
+        <div className="enter-moment flex items-center gap-2">
+          {verdict.feedback && <SayAgain text={verdict.feedback} />}
+          <p role="status" className="type-body">
+            {verdictSentence(verdict)}
+          </p>
+        </div>
       )}
       {submit && (
         <Button variant="default" size="lg" disabled={disabled || !ready} onPress={submit}>

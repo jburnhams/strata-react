@@ -2,9 +2,13 @@ import * as React from "react";
 import { ToggleButton, ToggleButtonGroup } from "react-aria-components";
 import { cn } from "../lib/utils";
 import type { SceneData } from "../lib/scene";
+import { useSayOnShow } from "../query/clips";
 import { Button } from "./button";
 import { Field, Input, NativeSelect } from "./field";
 import { PictureScene } from "./picture-scene";
+import { scenePatterns, sceneNodeArt } from "./picture-scene-art";
+import { SayAgain } from "./say-again";
+import { DrawingAnswer, type DrawnStroke } from "./drawing-answer";
 import { Status, type Tone } from "./status";
 import { useAdopt } from "./use-draft";
 
@@ -17,6 +21,9 @@ import { useAdopt } from "./use-draft";
 // - A private question's answer is never reported as a draft, only on Check. Whether it is then kept is the app's doing,
 //   so "Your answer is not saved" shows only when the app says so (`privacyGuaranteed`).
 // - `answered` and `unscored` thank and never judge; `incorrect` is "Not yet", never red.
+// - The question is read aloud once and on request. A choice can carry a picture, for a child who cannot read it yet.
+// - From the second Check the response says `attempt`, so the server can show one valid answer.
+// - A drawing is made on `SketchPad` with pen, finger or mouse, or by joining dots, which works from the keyboard.
 
 /** One blank in a table of numbers or words. */
 export type OpenAnswerSlot = { id: string; type?: "int" | "op" | "word"; min?: number; max?: number };
@@ -24,8 +31,10 @@ export type OpenAnswerSlot = { id: string; type?: "int" | "op" | "word"; min?: n
 export type RubricStimulus = {
   kind: "rubric";
   instruction: string;
-  input: "choice" | "number" | "text" | "speech" | "slots" | "completion";
+  input: "choice" | "number" | "text" | "speech" | "slots" | "completion" | "drawing";
   choices?: readonly string[];
+  /** A picture-scene object kind for a choice. */
+  choice_pictures?: Readonly<Record<string, string>>;
   multiple?: boolean;
   slots?: readonly OpenAnswerSlot[];
   rows?: number;
@@ -33,12 +42,14 @@ export type RubricStimulus = {
   scene?: SceneData;
 };
 /** A response as `strata_python.rubric.mark` reads it. */
-export type RubricResponse =
+export type RubricResponse = (
   | { input: "choice"; selected: string[] }
   | { input: "number" | "text"; text: string }
   | { input: "speech"; text: string; confidence: number; attempt: number }
   | { input: "slots"; rows: Record<string, number | string | null>[] }
-  | { input: "completion"; done: boolean; by: "adult" | "pupil" };
+  | { input: "completion"; done: boolean; by: "adult" | "pupil" }
+  | { input: "drawing"; strokes: DrawnStroke[] }
+) & { attempt?: number };
 /** The server's mark, for feedback. */
 export type RubricVerdict = {
   status: "correct" | "incorrect" | "partial" | "answered" | "unsure" | "unscored";
@@ -77,6 +88,18 @@ const WORDS: Record<RubricVerdict["status"], [string, Tone]> = {
 const CHOICE =
   "type-body min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer rounded-control border-2 border-border bg-card px-4 text-card-foreground outline-offset-2 transition-state press selected:border-info selected:bg-info-subtle selected:ring-2 selected:ring-info disabled:cursor-default disabled:opacity-50";
 
+function ChoicePicture({ kind }: { kind: string }) {
+  const prefix = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const node = { id: "n", type: "object" as const, at: [0, 0] as const, size: 80, props: { kind } };
+  return (
+    <svg viewBox="-45 -45 90 90" aria-hidden data-picture={kind} className="block size-16">
+      {scenePatterns(prefix)}
+      {sceneNodeArt({ nodes: [node] }, node, prefix)}
+    </svg>
+  );
+}
+
+const strokesOf = (r: RubricResponse | undefined) => (r?.input === "drawing" ? r.strokes : []);
 const pickedOf = (r: RubricResponse | undefined) => (r?.input === "choice" ? r.selected : []);
 const textOf = (r: RubricResponse | undefined) => (r?.input === "number" || r?.input === "text" ? r.text : "");
 const saidOf = (r: RubricResponse | undefined) =>
@@ -109,11 +132,18 @@ export function OpenAnswerBoard({
   const [text, setText] = React.useState(() => textOf(start));
   const [cells, setCells] = React.useState(() => cellsOf(start));
   const [said, setSaid] = React.useState(() => saidOf(start));
+  const [strokes, setStrokes] = React.useState<DrawnStroke[]>(() => strokesOf(start));
+  // Counts the times the drawing was replaced from outside, so the pad starts again from the new lines.
+  const [sheet, setSheet] = React.useState(0);
+  const checks = React.useRef(0);
+  useSayOnShow(stimulus.instruction);
   const adopted = useAdopt(value, (next) => {
     setPicked(pickedOf(next));
     setText(textOf(next));
     setCells(cellsOf(next));
     setSaid(saidOf(next));
+    setStrokes(strokesOf(next));
+    setSheet((n) => n + 1);
   });
   // A private answer leaves the board only when the pupil presses Check or "I did it": never as a draft.
   const report = (next: RubricResponse) => {
@@ -130,7 +160,10 @@ export function OpenAnswerBoard({
     setText("");
     setCells({});
     setSaid(null);
+    setStrokes([]);
+    setSheet((n) => n + 1);
     attempts.current = 0;
+    checks.current = 0;
   }, [signature]);
 
   const rows = Math.max(1, Math.min(30, stimulus.rows ?? 1));
@@ -154,6 +187,7 @@ export function OpenAnswerBoard({
   ): RubricResponse | null => {
     const chosen = next.picked ?? picked;
     const typed = next.text ?? text;
+    if (stimulus.input === "drawing") return strokes.length ? { input: "drawing", strokes } : null;
     if (showChoices && chosen.length) return { input: "choice", selected: chosen };
     if (stimulus.input === "slots") {
       const values = next.cells ?? cells;
@@ -185,7 +219,10 @@ export function OpenAnswerBoard({
 
   return (
     <div className={cn("grid w-full min-w-0 gap-4", className)}>
-      <p className="type-body">{stimulus.instruction}</p>
+      <div className="flex items-center gap-2">
+        <SayAgain text={stimulus.instruction} />
+        <p className="type-body">{stimulus.instruction}</p>
+      </div>
       {stimulus.scene && <PictureScene scene={stimulus.scene} alt="Picture for the question" disabled />}
       {showChoices && (
         <ToggleButtonGroup
@@ -202,7 +239,14 @@ export function OpenAnswerBoard({
         >
           {stimulus.choices!.map((c) => (
             <ToggleButton key={c} id={c} className={CHOICE}>
-              {c}
+              {stimulus.choice_pictures?.[c] ? (
+                <span className="grid justify-items-center gap-1 py-2">
+                  <ChoicePicture kind={stimulus.choice_pictures[c]} />
+                  {c}
+                </span>
+              ) : (
+                c
+              )}
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
@@ -266,6 +310,17 @@ export function OpenAnswerBoard({
           ))}
         </div>
       )}
+      {stimulus.input === "drawing" && (
+        <DrawingAnswer
+          key={sheet}
+          strokes={strokes}
+          disabled={locked}
+          onChange={(next) => {
+            setStrokes(next);
+            report({ input: "drawing", strokes: next });
+          }}
+        />
+      )}
       {stimulus.input === "completion" && (
         <Button
           size="lg"
@@ -296,7 +351,13 @@ export function OpenAnswerBoard({
           size="lg"
           className="justify-self-start"
           disabled={locked || !response}
-          onClick={() => response && onSubmit(response)}
+          onClick={() => {
+            if (!response) return;
+            checks.current += 1;
+            // Speech counts its own attempts; a first Check says nothing.
+            const again = checks.current > 1 && response.input !== "speech";
+            onSubmit(again ? { ...response, attempt: checks.current } : response);
+          }}
         >
           Check
         </Button>

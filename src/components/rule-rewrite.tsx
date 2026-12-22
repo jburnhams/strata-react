@@ -2,13 +2,17 @@ import * as React from "react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { CheckRow, DigitBox, statusClass, useBoardValue } from "./rule-parts";
+import { format } from "../lib/format";
+import { DragGhost } from "./drag-ghost";
+import { usePenGuard, useSteps } from "./gesture";
+import { usePickPlace } from "./use-pick-place";
 import type { ExerciseVerdict } from "./exercise-board";
 
 // A table for a two-variable rule, and the rule written another way from tiles (`strata.maths.rule_rewrite@1`). The
 // server reads each row of tiles as an equation. Shaped that way because:
-// - Two taps and no drag: choose a row, tap tiles to fill it, "Remove last tile" to take one back. It works by
-//   keyboard with no drag model, which a five-tile row does not need (`SentenceBuilder`'s fixed one-use tiles were
-//   considered: here a tile may be used many times).
+// - Choose a row and tap tiles to fill it, or drag a tile onto any row; "Remove last tile" takes one back. The taps are
+//   the keyboard's way (`SentenceBuilder`'s fixed one-use tiles were considered: here a tile may be used many times).
+// - A wrong row is answered by putting one of the table's numbers into it: "Try a = 4: does it give b?".
 // - The table is a real table, so a screen reader hears which variable and column each box belongs to.
 // - `item_statuses` follow the table blanks, then the free column if there is one, then the rows.
 
@@ -54,6 +58,30 @@ export function emptyRuleRewriteResponse(s: RuleRewriteStimulus): RuleRewriteRes
   };
 }
 
+/** The table column to try in a wrong row: one that shows a value for the first variable. */
+function TryIt({ stimulus: s, form }: { stimulus: RuleRewriteStimulus; form: readonly string[] }) {
+  const name = s.vars[0]!;
+  const column = s.table.find((c) => c.every((x) => x !== null)) ?? s.table.find((c) => c[0] !== null);
+  const tried = column?.[0];
+  const step = useSteps(form.length, 350, form.join(" "));
+  if (tried === undefined || tried === null) return null;
+  const rest = s.vars
+    .slice(1)
+    .flatMap((v, i) => (column![i + 1] === null ? [v] : [`${v} = ${format.integer(column![i + 1]!)}`]));
+  return (
+    <div role="status" data-try className="grid justify-items-center gap-1">
+      <p className="type-body">{`Try ${name} = ${format.integer(tried)}: does it give ${rest.join(" and ")}?`}</p>
+      <p aria-hidden className="flex gap-2 type-title tabular-nums">
+        {form.map((tile, i) => (
+          <span key={i} className={cn(i < step && tile === name && "enter-moment rounded-control bg-info-subtle px-2")}>
+            {i < step && tile === name ? tried : tile}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 function Question({
   stimulus: s,
   value,
@@ -75,12 +103,24 @@ function Question({
   const setForm = (i: number, next: string[]) =>
     setResponse({ ...response, forms: response.forms.map((f, j) => (j === i ? next : f)) });
   const current = response.forms[row] ?? [];
+  const guard = usePenGuard();
+  const pp = usePickPlace({
+    locked: off,
+    onDrop: (tile, target) => {
+      const i = Number(target);
+      const form = response.forms[i] ?? [];
+      setRow(i);
+      if (form.length < SLOTS) setForm(i, [...form, tile]);
+    },
+  });
+  const wrong = response.forms.findIndex((form, i) => form.length > 0 && statuses?.[formStart + i] === "wrong");
 
   return (
     <div
       role="group"
       aria-label={label ?? "Rewrite the rule"}
       className={cn("grid justify-items-center gap-4", className)}
+      {...guard}
     >
       {s.given && <p className="type-title tabular-nums">{s.given.join(" ")}</p>}
       <div className="max-w-full overflow-x-auto">
@@ -131,8 +171,9 @@ function Question({
       <ol aria-label="Ways to write the rule" className="grid gap-2">
         {response.forms.map((form, i) => {
           const status = statuses?.[formStart + i];
+          const target = pp.target(String(i));
           return (
-            <li key={i}>
+            <li key={i} ref={target.ref} data-row={i} className={cn(target["data-over"] && "ring-4 ring-primary")}>
               <button
                 type="button"
                 disabled={off}
@@ -161,16 +202,17 @@ function Question({
       </ol>
       <div role="group" aria-label="Tiles" className="flex flex-wrap justify-center gap-2">
         {tiles.map((tile) => (
-          <Button
-            key={tile}
-            variant="outline"
-            size="lg"
-            aria-label={`Tile ${TILE_WORD[tile] ?? tile}`}
-            disabled={off || current.length >= SLOTS}
-            onPress={() => setForm(row, [...current, tile])}
-          >
-            {tile}
-          </Button>
+          <span key={tile} onPointerDownCapture={pp.source(tile).onPointerDown} className="touch-none">
+            <Button
+              variant="outline"
+              size="lg"
+              aria-label={`Tile ${TILE_WORD[tile] ?? tile}`}
+              disabled={off || current.length >= SLOTS}
+              onPress={() => !pp.dragged() && setForm(row, [...current, tile])}
+            >
+              {tile}
+            </Button>
+          </span>
         ))}
         <Button
           variant="outline"
@@ -181,6 +223,14 @@ function Question({
           Remove last tile
         </Button>
       </div>
+      <DragGhost drag={pp.drag}>
+        {(id) => (
+          <span className="flex size-12 items-center justify-center rounded-control border-2 border-primary bg-card type-title">
+            {id}
+          </span>
+        )}
+      </DragGhost>
+      {verdict && !verdict.correct && wrong >= 0 && <TryIt stimulus={s} form={response.forms[wrong]!} />}
       <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );

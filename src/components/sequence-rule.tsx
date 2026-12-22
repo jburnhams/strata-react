@@ -3,6 +3,9 @@ import { ArrowRight } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { NumberSequence } from "./number-sequence";
+import { Tiles, TileTarget, usePenGuard } from "./gesture";
+import { HopFeedback, type Hop } from "./rule-feedback";
+import { usePickPlace, type PickPlace } from "./use-pick-place";
 import { CheckRow, DigitBox, statusClass, useBoardValue } from "./rule-parts";
 import type { ExerciseVerdict } from "./exercise-board";
 
@@ -14,6 +17,8 @@ import type { ExerciseVerdict } from "./exercise-board";
 // - The rule is never drawn; the empty boxes are. Boxes the learner added but left empty are not answers, so the
 //   server drops trailing blanks.
 // - `item_statuses` follow the boxes in order (terms, labels or sequences).
+// - Number tiles can be dragged or tapped into a box, for a child who does not type; typing stays the keyboard's way.
+// - A wrong answer counts out the difference between two shown neighbours, then points at the first wrong place.
 
 /** `strata.maths.sequence_rule@1` stimulus payload. */
 export type SequenceRuleStimulus = {
@@ -60,6 +65,27 @@ export type SequenceRuleBoardProps = {
 
 const SIGN_WORD: Record<StepSign, string> = { "+": "add", "−": "take away", "×": "times" };
 const MAX_EXTRA = 10;
+const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+// Four digits, as `DigitBox` keeps: a fifth is dropped.
+const withDigit = (n: number | null | undefined, digit: string) => Number(`${n ?? ""}${digit}`.slice(0, 4));
+
+/** What to compare when the answer is wrong, from terms already shown; none where there is nothing to compare. */
+function hopFor(s: SequenceRuleStimulus, r: SequenceRuleResponse, verdict: ExerciseVerdict | null): Hop | undefined {
+  if (!verdict || verdict.correct) return undefined;
+  const shown = s.sentences ? s.sentences.map((x) => x[2]) : (s.terms ?? []);
+  if (shown.length < 2) return undefined;
+  if (s.mode === "terms" || s.mode === "until") {
+    // "Take the same step" is only true of a rule that adds the same each time, not of one that doubles.
+    if (shown.some((v, i) => i > 1 && v - shown[i - 1]! !== shown[1]! - shown[0]!)) return undefined;
+    const at = Math.max(0, verdict.item_statuses?.indexOf("wrong") ?? 0);
+    const next = at === 0 ? shown[shown.length - 1]! : (r.terms?.[at - 1] ?? undefined);
+    return { from: shown[shown.length - 2]!, to: shown[shown.length - 1]!, next };
+  }
+  // Two steps take turns: compare the pair the wrong label belongs to.
+  const pair = s.mode === "alternate" && verdict.item_statuses?.[0] !== "wrong" ? 1 : 0;
+  return shown.length > pair + 1 ? { from: shown[pair]!, to: shown[pair + 1]! } : undefined;
+}
 
 /** The empty response of a stimulus. */
 export function emptySequenceRuleResponse(s: SequenceRuleStimulus): SequenceRuleResponse {
@@ -84,7 +110,10 @@ function StepPicker({
   onStep,
   disabled,
   signs,
+  tile,
 }: {
+  /** Where a dragged number tile can be put. */
+  tile: { id: string; pp: PickPlace };
   name: string;
   step: StepLabel;
   onStep: (next: StepLabel) => void;
@@ -107,7 +136,9 @@ function StepPicker({
           {sign}
         </Button>
       ))}
-      <DigitBox label={`${name}: number`} value={step[1]} disabled={disabled} onValue={(n) => onStep([step[0], n])} />
+      <TileTarget id={tile.id} pp={tile.pp}>
+        <DigitBox label={`${name}: number`} value={step[1]} disabled={disabled} onValue={(n) => onStep([step[0], n])} />
+      </TileTarget>
     </div>
   );
 }
@@ -148,16 +179,35 @@ function Question({
   const terms = response.terms ?? [];
   const shown = s.terms ?? [];
   const set = (patch: SequenceRuleResponse) => setResponse({ ...response, ...patch });
+  const guard = usePenGuard();
+  // A tile dropped on a box adds its digit, as typing would.
+  const pp = usePickPlace({
+    locked: off,
+    onDrop: (digit, target) => {
+      const [kind, a, b] = target.split(":");
+      if (kind === "term") set({ terms: terms.map((t, j) => (j === Number(a) ? withDigit(t, digit) : t)) });
+      else if (kind === "count") set({ count: withDigit(response.count, digit) });
+      else if (kind === "step" && response.step) set({ step: [response.step[0], withDigit(response.step[1], digit)] });
+      else if (kind === "label")
+        set({
+          labels: (response.labels ?? []).map(([sign, n], j) =>
+            j === Number(a) ? [sign, withDigit(n, digit)] : [sign, n],
+          ),
+        });
+      else if (kind === "seq")
+        set({
+          sequences: (response.sequences ?? []).map((row, j) =>
+            j === Number(a) ? row.map((x, k) => (k === Number(b) ? withDigit(x, digit) : x)) : row,
+          ),
+        });
+    },
+  });
+  const hop = hopFor(s, response, verdict);
   const setTerm = (i: number, n: number | null) => set({ terms: terms.map((t, j) => (j === i ? n : t)) });
   const box = (i: number, name: string) => (
-    <DigitBox
-      key={i}
-      label={name}
-      value={terms[i]}
-      status={statuses?.[i]}
-      disabled={off}
-      onValue={(n) => setTerm(i, n)}
-    />
+    <TileTarget key={i} id={`term:${i}`} pp={pp}>
+      <DigitBox label={name} value={terms[i]} status={statuses?.[i]} disabled={off} onValue={(n) => setTerm(i, n)} />
+    </TileTarget>
   );
 
   // The list display is NumberSequence: shown terms then blanks, one box for whichever blank is chosen.
@@ -169,7 +219,12 @@ function Question({
   );
 
   return (
-    <div role="group" aria-label={label ?? "Step rule"} className={cn("grid justify-items-center gap-4", className)}>
+    <div
+      role="group"
+      aria-label={label ?? "Step rule"}
+      className={cn("grid justify-items-center gap-4", className)}
+      {...guard}
+    >
       {asList && (
         <>
           <NumberSequence
@@ -210,6 +265,7 @@ function Question({
       {s.ask_step && response.step && (
         <StepPicker
           name="Step"
+          tile={{ id: "step", pp }}
           step={response.step}
           signs={["+", "−", "×"]}
           disabled={off}
@@ -227,6 +283,7 @@ function Question({
             <div key={i} className={cn("rounded-control p-1", statusClass(statuses?.[i]))}>
               <StepPicker
                 name={i === 0 ? "First step" : "Second step"}
+                tile={{ id: `label:${i}`, pp }}
                 step={step}
                 signs={["+", "−"]}
                 disabled={off}
@@ -244,13 +301,15 @@ function Question({
             ))}
           />
           <p className="type-body">{`Between ${s.low} and ${s.high}, not counting either`}</p>
-          <DigitBox
-            label="How many"
-            value={response.count}
-            status={statuses?.[0]}
-            disabled={off}
-            onValue={(count) => set({ count })}
-          />
+          <TileTarget id="count" pp={pp}>
+            <DigitBox
+              label="How many"
+              value={response.count}
+              status={statuses?.[0]}
+              disabled={off}
+              onValue={(count) => set({ count })}
+            />
+          </TileTarget>
         </>
       )}
       {s.mode === "until" && (
@@ -295,13 +354,14 @@ function Question({
                   ...seq.slice(shown.length).map((n, k) => {
                     const i = shown.length + k;
                     return (
-                      <DigitBox
-                        key={i}
-                        label={`Way ${row + 1}, number ${i + 1}`}
-                        value={n}
-                        disabled={off}
-                        onValue={(next) => update(seq.map((x, j) => (j === i ? next : x)))}
-                      />
+                      <TileTarget key={i} id={`seq:${row}:${i}`} pp={pp}>
+                        <DigitBox
+                          label={`Way ${row + 1}, number ${i + 1}`}
+                          value={n}
+                          disabled={off}
+                          onValue={(next) => update(seq.map((x, j) => (j === i ? next : x)))}
+                        />
+                      </TileTarget>
                     );
                   }),
                 ]}
@@ -318,6 +378,8 @@ function Question({
             </div>
           );
         })}
+      {!off && <Tiles tiles={DIGITS} pp={pp} disabled={off} label="Number tiles" />}
+      {hop && <HopFeedback {...hop} />}
       <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );

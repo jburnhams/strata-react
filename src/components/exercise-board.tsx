@@ -159,12 +159,20 @@ export type ExerciseVerdict = {
   reason?: string | null;
   /** Optional per-slot, per-row, or per-arrangement statuses (`"correct"` / `"wrong"`). */
   item_statuses?: readonly ("correct" | "wrong" | undefined)[];
+  /** A story to act out after a wrong answer (`word_problem_story.act_out`). */
+  act_out?: unknown;
   /** Optional per-row or per-arrangement messages (used by `FactFamily` and `FractionShading`). */
   item_messages?: readonly (string | undefined)[];
   /** Optional per-column carry statuses (used by `ColumnSum`). */
   carry_statuses?: readonly ("correct" | "wrong" | undefined)[];
   /** Optional human-readable feedback sentence shown inline. */
   feedback?: string | null;
+  /** Ids of the things to point out: `maths_feedback`'s, or `picture_scene` node ids to ring. */
+  highlight?: readonly string[];
+  /** One correct item to show after a second miss, as `maths_feedback` gives it. */
+  demo?: unknown;
+  /** `picture_scene`: node ids to number one after another (count along). */
+  numbered?: readonly string[];
 };
 
 /** Props passed to a custom board renderer inside `ExerciseBoard`'s `registry`. */

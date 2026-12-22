@@ -1,4 +1,5 @@
 import { Check, Flag } from "lucide-react";
+import { penIsDown } from "./use-pick-place";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
@@ -16,7 +17,12 @@ import { useAdopt, useDraft } from "./use-draft";
 // - A drag joins a junction only within `SNAP_RADIUS` px of it and next to the last one, so a wobbly finger along a
 //   road gives that road's junctions only; dragging back takes the last one away (`snapTrace`, pure and tested).
 // - A junction not next to the last, or already on the route, is ignored and said so, never an error.
-// - For "find every way", a finished route is kept and a fresh blank map appears: no count of grids gives the answer away.
+// - For "find every way", a finished route is kept and a fresh blank map appears. The blank copies shown are the
+//   question's `grids` (a fixed number for made-up questions), never the number of routes.
+// - While a pen is in use a finger is a resting palm. Each action is reported in the shared pointer event record
+//   (`onEvent`); the finger's raw line is not kept.
+// - Once marked, the learner's route is walked junction by junction, counting aloud what the question counts, and
+//   the drawn routes are pulled straight side by side so their lengths can be seen.
 
 /** A junction of the map, at a spot from 0 to 1 across and down. */
 export type PathNode = { id: string; x: number; y: number; value?: number; crossing?: boolean; label?: string };
@@ -36,6 +42,18 @@ export type PathCountStimulus = {
   goals: readonly string[];
   routes: readonly { id: string; path: readonly string[] }[];
   target_sum?: number;
+  /** How many small empty maps to offer for "find every way". */
+  grids?: number;
+};
+
+/** One action on a path map, in the shared pointer event record of the manipulatives spec. */
+export type PathCountEvent = {
+  seq: number;
+  t_ms: number;
+  pointer: "touch" | "pen" | "mouse" | "key";
+  action: "visit" | "back" | "select" | "input" | "clear" | "check";
+  target?: { node?: string; grid?: number };
+  item?: string;
 };
 
 /** `strata.maths.path_count@1` response: the fields a task uses. */
@@ -105,7 +123,9 @@ export type PathMapProps = {
   /** The route drawn so far. */
   path?: readonly string[];
   /** Called with the new route. Omit for a picture. */
-  onPath?: (next: string[]) => void;
+  onPath?: (next: string[], pointer: PathCountEvent["pointer"]) => void;
+  /** Walk the drawn route again, junction by junction, with these counts at each step. */
+  walk?: readonly (string | number | null)[];
   label: string;
   className?: string;
 };
@@ -129,8 +149,15 @@ function line(map: PathMapProps["map"], path: readonly string[]): string {
 const ROUTE_TONES = ["stroke-tag-5", "stroke-tag-0", "stroke-tag-3", "stroke-tag-6", "stroke-tag-1", "stroke-tag-4"];
 
 /** A map of junctions and roads that can be traced by dragging or by tapping the next junction. */
-export function PathMap({ map, path = [], onPath, label, className }: PathMapProps) {
+export function PathMap({ map, path = [], onPath, walk, label, className }: PathMapProps) {
   const [refused, setRefused] = React.useState<string | null>(null);
+  const [shaking, setShaking] = React.useState<string | null>(null);
+  const pen = React.useRef(-Infinity);
+  const pointer = React.useRef<PathCountEvent["pointer"]>("mouse");
+  const refuse = (id: string | null) => {
+    setRefused(id);
+    if (id) setShaking(id);
+  };
   const dragging = React.useRef<string[] | null>(null);
   const moved = React.useRef(false);
   const name = (n: PathNode, i: number) =>
@@ -143,25 +170,35 @@ export function PathMap({ map, path = [], onPath, label, className }: PathMapPro
     ]
       .filter(Boolean)
       .join(", ");
-  const tap = (id: string) => {
+  const tap = (id: string, by: PathCountEvent["pointer"]) => {
     if (!onPath) return;
     if (path.length && path[path.length - 1] === id) {
-      setRefused(null);
-      onPath(path.slice(0, -1));
+      refuse(null);
+      onPath(path.slice(0, -1), by);
       return;
     }
     const next = traceStep(map, path, id);
-    setRefused(next.length === path.length && next.every((v, i) => v === path[i]) ? id : null);
-    onPath(next);
+    const same = next.length === path.length && next.every((v, i) => v === path[i]);
+    refuse(same ? id : null);
+    onPath(next, by);
   };
   const follow = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!onPath || dragging.current === null) return;
     const box = e.currentTarget.getBoundingClientRect();
-    const next = snapTrace(map, [[e.clientX - box.left, e.clientY - box.top]], box.width, box.height, dragging.current);
+    const point = [e.clientX - box.left, e.clientY - box.top] as const;
+    let next = snapTrace(map, [point], box.width, box.height, dragging.current);
+    // A trace begins at a start: a finger landing elsewhere first draws nothing.
+    if (!dragging.current.length && map.starts.length && next.length && !map.starts.includes(next[0]!)) next = [];
     if (next.join() !== dragging.current.join()) {
       dragging.current = next;
       moved.current = true;
-      onPath(next);
+      refuse(null);
+      onPath(next, pointer.current);
+    } else if (dragging.current.length) {
+      const near = map.nodes.find(
+        (n) => Math.hypot(n.x * box.width - point[0], n.y * box.height - point[1]) <= SNAP_RADIUS,
+      );
+      if (near && !dragging.current.includes(near.id)) refuse(near.id);
     }
   };
   return (
@@ -169,14 +206,18 @@ export function PathMap({ map, path = [], onPath, label, className }: PathMapPro
       role="group"
       aria-label={label}
       className={cn("relative aspect-square w-full max-w-sm touch-none", className)}
-      onPointerDown={(e) => {
+      onPointerDownCapture={(e) => {
+        if (e.pointerType === "pen") pen.current = e.timeStamp;
+        // A palm is refused while the pen is down, however long the line, and for a moment after it lifts.
+        else if (e.pointerType === "touch" && (penIsDown() || e.timeStamp - pen.current < 2000)) return;
         if (e.isPrimary === false) return; // a palm beside the pen is not a second trace
+        pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
         dragging.current = [...path];
         moved.current = false;
       }}
-      onPointerMove={follow}
-      onPointerUp={() => (dragging.current = null)}
-      onPointerCancel={() => (dragging.current = null)}
+      onPointerMoveCapture={follow}
+      onPointerUpCapture={() => (dragging.current = null)}
+      onPointerCancelCapture={() => (dragging.current = null)}
     >
       <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible">
         {map.edges.map((e, i) => (
@@ -209,6 +250,18 @@ export function PathMap({ map, path = [], onPath, label, className }: PathMapPro
             fill="none"
             className="stroke-primary"
             strokeWidth={3}
+            strokeLinecap="round"
+          />
+        )}
+        {walk && path.length > 1 && (
+          <polyline
+            data-walk
+            points={line(map, path)}
+            pathLength={1}
+            fill="none"
+            className="draw-on stroke-ring"
+            style={{ animationDuration: `${(path.length - 1) * 0.5}s` }}
+            strokeWidth={5}
             strokeLinecap="round"
           />
         )}
@@ -265,6 +318,7 @@ export function PathMap({ map, path = [], onPath, label, className }: PathMapPro
           "absolute flex size-12 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-pill border-2 border-border bg-card leading-none",
           on && "border-primary bg-info-subtle",
           refused === n.id && "border-danger",
+          shaking === n.id && "shake",
         );
         const style = { left: `${n.x * 100}%`, top: `${n.y * 100}%` };
         return onPath ? (
@@ -273,12 +327,13 @@ export function PathMap({ map, path = [], onPath, label, className }: PathMapPro
             data-node={n.id}
             aria-label={name(n, i)}
             aria-pressed={on}
-            onClick={() => {
+            onAnimationEnd={() => setShaking(null)}
+            onClick={(e) => {
               if (moved.current) {
                 moved.current = false;
                 return;
               }
-              tap(n.id);
+              tap(n.id, e.detail === 0 ? "key" : pointer.current);
             }}
             className={cn(cls, "press cursor-pointer")}
             style={style}
@@ -290,6 +345,20 @@ export function PathMap({ map, path = [], onPath, label, className }: PathMapPro
             {body}
           </span>
         );
+      })}
+      {walk?.map((count, i) => {
+        const n = map.nodes.find((x) => x.id === path[i]);
+        return n && count !== null ? (
+          <span
+            key={i}
+            data-walk-count
+            aria-hidden
+            style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%`, animationDelay: `${i * 0.5}s` }}
+            className="appear pointer-events-none absolute z-20 -translate-y-10 rounded-pill bg-primary px-2 type-label text-primary-foreground tabular-nums"
+          >
+            {count}
+          </span>
+        ) : null;
       })}
       <p role="status" className="sr-only">
         {refused ? "You cannot go there from here." : ""}
@@ -308,7 +377,63 @@ export type PathCountBoardProps = {
   disabled?: boolean;
   label?: string;
   className?: string;
+  /** Called with each action, for the event log. */
+  onEvent?: (event: PathCountEvent) => void;
 };
+
+/** What the walk counts at each junction: crossings passed, or the running total of the numbers. */
+export function walkCounts(
+  task: PathCountStimulus["task"],
+  nodes: readonly PathNode[],
+  path: readonly string[],
+): (number | null)[] {
+  let total = 0;
+  return path.map((id, i) => {
+    const n = nodes.find((x) => x.id === id);
+    if (task === "sum-route") return (total += n?.value ?? 0);
+    if (task === "crossings") return n?.crossing && i > 0 && i < path.length - 1 ? ++total : null;
+    return null;
+  });
+}
+
+/** Each drawn route pulled straight, so lengths can be compared by eye. */
+function Strips({ map }: { map: PathCountStimulus }) {
+  const lengths = map.routes.map((r) => {
+    const points_ = r.path.slice(1).flatMap((b, i) => points(map, r.path[i]!, b));
+    return points_.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - points_[i]![0], p[1] - points_[i]![1]), 0);
+  });
+  const longest = Math.max(...lengths) || 1;
+  return (
+    <svg
+      role="img"
+      aria-label={`The routes pulled straight: ${lengths
+        .map(
+          (l, i) => `route ${i + 1} ${l === longest ? "longest" : `${Math.round((l / longest) * 100)} parts in 100`}`,
+        )
+        .join(", ")}`}
+      viewBox={`0 0 100 ${lengths.length * 10}`}
+      data-strips
+      className="w-full max-w-sm"
+    >
+      {lengths.map((l, i) => (
+        <g key={map.routes[i]!.id}>
+          <text x={0} y={i * 10 + 7} fontSize={5} className="fill-foreground">
+            {i + 1}
+          </text>
+          <line
+            x1={6}
+            y1={i * 10 + 5}
+            x2={6 + (94 * l) / longest}
+            y2={i * 10 + 5}
+            pathLength={1}
+            strokeWidth={4}
+            className={cn("draw-on", ROUTE_TONES[i % ROUTE_TONES.length])}
+          />
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 const CHIP =
   "press min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer rounded-control border border-border bg-card px-3 type-label disabled:cursor-default";
@@ -362,6 +487,7 @@ function Question({
   disabled = false,
   label = "Route question",
   className,
+  onEvent,
 }: PathCountBoardProps) {
   // For one-route tasks the saved path is what is drawn on the map; kept routes are listed, not drawn.
   const drawnIn = (r: PathCountResponse | undefined) =>
@@ -379,6 +505,27 @@ function Question({
   const [note, setNote] = React.useState("");
   const off = disabled || !!verdict;
   const { task } = stimulus;
+  const seq = React.useRef(0);
+  const shown = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    shown.current ??= performance.now();
+  }, []);
+  const report = (
+    action: PathCountEvent["action"],
+    pointer: PathCountEvent["pointer"] = "mouse",
+    target?: PathCountEvent["target"],
+    item?: string,
+  ) =>
+    onEvent?.({
+      seq: ++seq.current,
+      t_ms: Math.max(0, Math.round(performance.now() - (shown.current ?? performance.now()))),
+      pointer,
+      action,
+      ...(target ? { target } : {}),
+      ...(item === undefined ? {} : { item }),
+    });
+  // What the last press was made with, for the log; the map's junctions say their own.
+  const via = React.useRef<PathCountEvent["pointer"]>("mouse");
   const nodeName = (id: string) => {
     const i = stimulus.nodes.findIndex((n) => n.id === id);
     return stimulus.nodes[i]?.label ?? `junction ${i + 1}`;
@@ -387,11 +534,15 @@ function Question({
   const finished = (route: string[]) =>
     route.length > 1 && stimulus.starts.includes(route[0]!) && stimulus.goals.includes(route.at(-1)!);
   const kept = answer.paths ?? [];
-  const onPath = (next: string[]) => {
-    if (next.length === 1 && !stimulus.starts.includes(next[0]!)) {
+  const onPath = (next: string[], pointer: PathCountEvent["pointer"] = "mouse") => {
+    if (next.length === 1 && stimulus.starts.length && !stimulus.starts.includes(next[0]!)) {
       setNote("Begin at the start.");
       return;
     }
+    const grid = task === "all-routes" ? kept.length : 0;
+    if (next.length === 0 && drawing.length) report("clear", pointer, { grid });
+    else if (next.length < drawing.length) report("back", pointer, { node: drawing[next.length]!, grid });
+    else next.slice(drawing.length).forEach((node) => report("visit", pointer, { node, grid }));
     setNote("");
     if (task === "all-routes") {
       if (finished(next)) {
@@ -421,15 +572,45 @@ function Question({
       ? stimulus.goals.map((g) => ({ id: g, text: nodeName(g) }))
       : stimulus.routes.map((r, i) => ({ id: r.id, text: `Route ${i + 1}` }));
   const chosen = answer.choice ?? [];
+  const choose = (next: PathCountResponse, item: string) => {
+    report("select", via.current, undefined, item);
+    setAnswer(next);
+  };
+  // Marked: walk the learner's own route, or the one the server shows after a second miss.
+  const demo = (verdict?.demo as { path?: string[] } | undefined)?.path;
+  const walked = verdict ? (demo ?? (drawing.length > 1 ? drawing : (answer.paths?.[0] ?? []))) : [];
+  const counts = walkCounts(task, stimulus.nodes, walked);
+  const aloud = counts.filter((c) => c !== null).join(", ");
+  const blanks = task === "all-routes" ? Math.max(0, (stimulus.grids ?? 0) - kept.length) : 0;
   const same = task === "compare" && chosen.length === stimulus.routes.length;
 
   return (
-    <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-4", className)}>
+    <section
+      aria-label={label}
+      className={cn("grid min-w-0 justify-items-center gap-4", className)}
+      onPointerDownCapture={(e) =>
+        (via.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse")
+      }
+      onKeyDownCapture={() => (via.current = "key")}
+    >
       <div className="flex items-center gap-2">
         <p className="type-heading">{stimulus.prompt}</p>
         <SayAgain text={stimulus.prompt} />
       </div>
-      <PathMap map={stimulus} label="Map" path={drawing} onPath={tracing && !off ? onPath : undefined} />
+      <PathMap
+        map={stimulus}
+        label="Map"
+        path={walked.length > 1 ? walked : drawing}
+        walk={walked.length > 1 ? counts : undefined}
+        onPath={tracing && !off ? onPath : undefined}
+      />
+      {aloud && (
+        <div className="flex items-center gap-2">
+          <SayAgain text={aloud} />
+          <p className="type-label">Counting: {aloud}</p>
+        </div>
+      )}
+      {verdict && stimulus.routes.length > 0 && <Strips map={stimulus} />}
       {tracing && (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {task === "sum-route" && (
@@ -440,11 +621,11 @@ function Question({
           <AriaButton
             className={CHIP}
             isDisabled={off || drawing.length === 0}
-            onClick={() => onPath(drawing.slice(0, -1))}
+            onClick={() => onPath(drawing.slice(0, -1), via.current)}
           >
             Undo
           </AriaButton>
-          <AriaButton className={CHIP} isDisabled={off || drawing.length === 0} onClick={() => onPath([])}>
+          <AriaButton className={CHIP} isDisabled={off || drawing.length === 0} onClick={() => onPath([], via.current)}>
             Clear
           </AriaButton>
         </div>
@@ -459,7 +640,7 @@ function Question({
               key={c.id}
               aria-pressed={!same && chosen.includes(c.id)}
               isDisabled={off}
-              onClick={() => setAnswer({ ...answer, choice: [c.id] })}
+              onClick={() => choose({ ...answer, choice: [c.id] }, c.id)}
               className={cn(CHIP, !same && chosen.includes(c.id) && ON)}
             >
               {c.text}
@@ -469,7 +650,7 @@ function Question({
             <AriaButton
               aria-pressed={same}
               isDisabled={off}
-              onClick={() => setAnswer({ ...answer, choice: stimulus.routes.map((r) => r.id) })}
+              onClick={() => choose({ ...answer, choice: stimulus.routes.map((r) => r.id) }, "same")}
               className={cn(CHIP, same && ON)}
             >
               They are the same
@@ -486,7 +667,7 @@ function Question({
                 key={String(can)}
                 aria-pressed={answer.reach?.[s] === can}
                 isDisabled={off}
-                onClick={() => setAnswer({ ...answer, reach: { ...answer.reach, [s]: can } })}
+                onClick={() => choose({ ...answer, reach: { ...answer.reach, [s]: can } }, `${s}:${can}`)}
                 className={cn(CHIP, answer.reach?.[s] === can && ON)}
               >
                 {can ? "Can" : "Cannot"}
@@ -499,7 +680,10 @@ function Question({
           label="Crossings"
           value={answer.count}
           disabled={off}
-          onValue={(count) => setAnswer({ ...answer, count })}
+          onValue={(count) => {
+            report("input", via.current, undefined, String(count));
+            setAnswer({ ...answer, count });
+          }}
         />
       )}
       {task === "all-routes" && (
@@ -516,10 +700,22 @@ function Question({
                 <AriaButton
                   className={CHIP}
                   isDisabled={off}
-                  onClick={() => setAnswer({ ...answer, paths: kept.filter((_, k) => k !== i) })}
+                  onClick={() => {
+                    report("clear", via.current, { grid: i });
+                    setAnswer({ ...answer, paths: kept.filter((_, k) => k !== i) });
+                  }}
                 >
                   Remove way {i + 1}
                 </AriaButton>
+              </li>
+            ))}
+            {Array.from({ length: blanks }, (_, i) => (
+              <li key={`blank-${i}`} data-blank-grid className="grid justify-items-center">
+                <PathMap
+                  map={{ ...stimulus, routes: [] }}
+                  label={`Empty map ${kept.length + i + 1}`}
+                  className="pointer-events-none w-32 [&_[data-node]]:size-3 [&_[data-node]>*]:hidden"
+                />
               </li>
             ))}
           </ul>
@@ -527,13 +723,24 @@ function Question({
             label="Total ways"
             value={answer.total}
             disabled={off}
-            onValue={(total) => setAnswer({ ...answer, total })}
+            onValue={(total) => {
+              report("input", via.current, undefined, String(total));
+              setAnswer({ ...answer, total });
+            }}
           />
         </>
       )}
       {verdict && <p role="status">{verdictSentence(verdict)}</p>}
       {onSubmit && (
-        <Button variant="default" size="lg" disabled={off || !complete} onPress={() => onSubmit(answer)}>
+        <Button
+          variant="default"
+          size="lg"
+          disabled={off || !complete}
+          onPress={() => {
+            report("check", via.current);
+            onSubmit(answer);
+          }}
+        >
           <Check aria-hidden />
           Check
         </Button>

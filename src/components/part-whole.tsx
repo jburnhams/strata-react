@@ -1,3 +1,4 @@
+import * as React from "react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -7,7 +8,9 @@ import { CheckRow, DigitBox, statusClass, useBoardValue } from "./rule-parts";
 
 // Split a whole into parts and write the facts around it (`strata.maths.part_whole@1`). `NumberBond` shows the whole and
 // parts of a fact family and `EquationRows` writes its facts; the other modes are boxes, because `BarModel` takes one
-// hidden value and these have several answers. A checked row also shows its parts as a two-tone bar.
+// hidden value and these have several answers. A row is drawn as a bar diagram (the whole over its parts; a strip is
+// cells joined into one bar; an open column, `whole: null`, is written whole and all), and a checked row's parts grow
+// into a two-tone bar.
 
 /** `strata.maths.part_whole@1` stimulus payload. */
 export type PartWholeStimulus = {
@@ -18,7 +21,13 @@ export type PartWholeStimulus = {
   whole?: number;
   parts?: readonly (number | null)[];
   required_facts?: number;
-  rows?: readonly { whole: number; parts: readonly (number | null)[] }[];
+  rows?: readonly {
+    /** Null: an open column, where the learner writes the whole too. */
+    whole: number | null;
+    parts: readonly (number | null)[];
+    /** Names on the boxes. */
+    names?: readonly string[];
+  }[];
   start?: number;
   change?: number;
 };
@@ -42,18 +51,32 @@ export type PartWholeBoardProps = {
 export function emptyPartWholeResponse(s: PartWholeStimulus): PartWholeResponse {
   if (s.mode === "facts") return { facts: Array.from({ length: s.required_facts ?? 4 }, () => []) };
   if (s.mode === "bridge") return { rows: [[null, null]] };
-  return { rows: (s.rows ?? []).map((r) => (s.mode === "tens-units" ? [null, null] : [...r.parts])) };
+  return {
+    rows: (s.rows ?? []).map((r) =>
+      s.mode === "tens-units" ? [null, null] : r.whole === null ? [...r.parts, null] : [...r.parts],
+    ),
+  };
 }
 
 function Bar({ whole, parts }: { whole: number; parts: readonly (number | null)[] }) {
+  // The parts grow from nothing, so the eye follows them into the whole; reduced motion shows them at once.
+  const [grown, setGrown] = React.useState(false);
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => setGrown(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   if (!whole || parts.some((p) => p === null)) return null;
   return (
     <div aria-hidden className="flex h-4 w-full max-w-sm overflow-hidden rounded-pill border border-border">
       {parts.map((p, i) => (
         <span
           key={i}
+          data-bar-part
           className={i % 2 ? "bg-info-subtle" : "bg-primary"}
-          style={{ width: `${(Math.min(p ?? 0, whole) / whole) * 100}%` }}
+          style={{
+            width: grown ? `${(Math.min(p ?? 0, whole) / whole) * 100}%` : "0%",
+            transition: "width var(--motion-moment) var(--ease-effects)",
+          }}
         />
       ))}
     </div>
@@ -91,6 +114,11 @@ function Question({
         <div className="mx-auto w-full max-w-48">
           <NumberBond whole={whole} parts={[a ?? null, b ?? null]} />
         </div>
+        {verdict && a !== null && b !== null ? (
+          <div className="flex justify-center">
+            <Bar whole={whole} parts={[a ?? null, b ?? null]} />
+          </div>
+        ) : null}
         <EquationRows
           templates={facts.map(() => ["_", "_", "_", "_", "_"])}
           values={facts}
@@ -124,31 +152,74 @@ function Question({
     body = (
       <ol aria-label="Splits" className="flex flex-col gap-3">
         {(s.rows ?? []).map((row, i) => {
-          const cells = rows[i] ?? (names ? [null, null] : [...row.parts]);
+          const open = row.whole === null;
+          const cells = rows[i] ?? (names ? [null, null] : open ? [...row.parts, null] : [...row.parts]);
+          const strip = s.mode === "equal-strips";
+          const heads = names ?? row.names;
+          const part = (cell: number | null, j: number) => (
+            <div key={j} className="grid justify-items-center gap-1">
+              {!names && row.parts[j] !== null && row.parts[j] !== undefined ? (
+                <span className="rounded-control bg-muted px-3 type-title tabular-nums">{row.parts[j]}</span>
+              ) : (
+                <DigitBox
+                  label={`Split ${i + 1}, ${heads?.[j] ?? `part ${j + 1}`}`}
+                  value={cell}
+                  disabled={off}
+                  onValue={(n) => setCell(i, j, n)}
+                  className={strip ? "w-12" : undefined}
+                />
+              )}
+              {heads?.[j] ? (
+                <span aria-hidden className="type-caption">
+                  {heads[j]}
+                </span>
+              ) : null}
+            </div>
+          );
           return (
             <li
               key={i}
               className={cn("flex flex-col items-center gap-2 rounded-surface p-2", statusClass(statuses?.[i]))}
             >
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <span className="type-title tabular-nums">{row.whole} =</span>
-                {cells.map((cell, j) =>
-                  !names && row.parts[j] !== null && row.parts[j] !== undefined ? (
-                    <span key={j} className="rounded-control bg-muted px-3 type-title tabular-nums">
-                      {row.parts[j]}
-                    </span>
-                  ) : (
-                    <DigitBox
-                      key={j}
-                      label={`Split ${i + 1}, ${names?.[j] ?? `part ${j + 1}`}`}
-                      value={cell}
-                      disabled={off}
-                      onValue={(n) => setCell(i, j, n)}
-                    />
-                  ),
-                )}
-              </div>
-              {verdict ? <Bar whole={row.whole} parts={cells} /> : null}
+              {open ? (
+                <div data-open-column className="flex flex-wrap items-center justify-center gap-2">
+                  {row.parts.map((_, j) => (
+                    <React.Fragment key={j}>
+                      {j > 0 && <span className="type-title">+</span>}
+                      {part(cells[j] ?? null, j)}
+                    </React.Fragment>
+                  ))}
+                  <span className="type-title">=</span>
+                  <DigitBox
+                    label={`Split ${i + 1}, whole`}
+                    value={cells[row.parts.length]}
+                    disabled={off}
+                    onValue={(n) => setCell(i, row.parts.length, n)}
+                  />
+                </div>
+              ) : (
+                <div data-diagram={strip ? "strip" : "bar"} className="grid max-w-full gap-0.5">
+                  <span className="rounded-control border-2 border-foreground bg-muted text-center type-title tabular-nums">
+                    {row.whole}
+                  </span>
+                  <div
+                    className={cn(
+                      "flex flex-wrap justify-center rounded-control border-2 border-foreground p-1",
+                      strip ? "gap-0.5" : "gap-4",
+                      // Longer strips go five to a row, so the cells can be counted.
+                      strip && cells.length > 5 && "grid grid-cols-5",
+                    )}
+                  >
+                    {cells.map(part)}
+                  </div>
+                </div>
+              )}
+              {verdict ? (
+                <Bar
+                  whole={open ? (cells[row.parts.length] ?? 0) : (row.whole ?? 0)}
+                  parts={open ? cells.slice(0, row.parts.length) : cells}
+                />
+              ) : null}
               {messages?.[i] ? <p className="type-body-sm">{messages[i]}</p> : null}
             </li>
           );

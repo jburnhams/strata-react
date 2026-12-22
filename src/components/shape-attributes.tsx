@@ -1,15 +1,29 @@
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
+import {
+  boxAt,
+  insidePolygon,
+  joinedBoxes,
+  markedBox,
+  strokeCorners,
+  strokeLength,
+  type StrokeXY,
+} from "../lib/gesture";
 import { cn } from "../lib/utils";
 import type { SceneData, ScenePoint } from "../lib/scene";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import { PictureScene } from "./picture-scene";
 import { QuestionFrame, type QuestionBoardProps } from "./question-frame";
+import { FoldOver, MirrorOverlay, TraceSides } from "./shape-motion";
 import { useDraft } from "./use-draft";
+import { Connectors, gestureBoxes, LiveStroke, useStroke, type StrokeEnd } from "./use-stroke";
 
 // Shape questions (`strata.maths.shape_attributes@1`): counting sides, colouring and joining by class, grid
 // constructions, mirrors and fold lines. Shapes are `PictureScene`s, so they are the server's geometry drawn; no side
-// count is printed. It reports what was done and never judges.
+// count is printed. It reports what was done and never judges. Everything a pen would do on paper can be drawn: ring or
+// tick a shape, draw a line from a name to it, scribble colour over it, drag out a square, draw a roof or a fold line,
+// swipe to shade. Each is also a tap (the keyboard's way). Once marked, the sides are traced and counted, and a mirror
+// or fold is shown folding over.
 
 /** A shape drawn as a one-thing scene. */
 export type AttributeShape = { id: string; alt: string; scene: SceneData };
@@ -79,6 +93,42 @@ const PAINT: Readonly<Record<string, string>> = {
   yellow: "bg-warning-subtle",
 };
 
+/** A surface that takes drawn strokes over its buttons. */
+function Surface({
+  onStroke,
+  disabled,
+  className,
+  children,
+}: {
+  onStroke: StrokeEnd;
+  disabled: boolean;
+  className?: string;
+  children: React.ReactNode | ((dragged: () => boolean) => React.ReactNode);
+}) {
+  const stroke = useStroke(onStroke, disabled);
+  return (
+    <div {...stroke.handlers} className={cn("relative grid justify-items-center gap-4", className)}>
+      {typeof children === "function" ? children(stroke.dragged) : children}
+      <LiveStroke points={stroke.live} />
+    </div>
+  );
+}
+
+/** Every thing the line passes over, sampling between its points so a fast swipe misses nothing. */
+function passed(surface: Element, points: readonly StrokeXY[]): string[] {
+  const boxes = gestureBoxes(surface);
+  const found: string[] = [];
+  points.forEach((b, i) => {
+    const a = points[i - 1] ?? b;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8));
+    for (let k = 1; k <= steps; k++) {
+      const id = boxAt(boxes, [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps], 0);
+      if (id && !found.includes(id)) found.push(id);
+    }
+  });
+  return found;
+}
+
 type Part = { response: ShapeAttributesResponse; set: (r: ShapeAttributesResponse) => void; off: boolean };
 
 function Figure({ figure, colour }: { figure: AttributeShape; colour?: string }) {
@@ -104,7 +154,9 @@ function Tile({
   colour,
   label,
   note,
+  trace,
 }: {
+  trace?: boolean;
   figure: AttributeShape;
   on?: boolean;
   onPress: () => void;
@@ -119,9 +171,13 @@ function Tile({
       aria-pressed={on}
       isDisabled={off}
       onClick={onPress}
+      data-gesture={figure.id}
       className={cn(PICK, on && "border-2 border-primary bg-info-subtle")}
     >
-      <Figure figure={figure} colour={colour} />
+      <span className="relative">
+        <Figure figure={figure} colour={colour} />
+        {trace && <TraceSides scene={figure.scene} />}
+      </span>
       {note && <span>{note}</span>}
     </AriaButton>
   );
@@ -131,13 +187,16 @@ const Tiles = ({ children }: { children: React.ReactNode }) => (
   <div className="flex flex-wrap justify-center gap-2">{children}</div>
 );
 
-function Sides({ stimulus, response, set, off }: Part & { stimulus: ShapeAttributesStimulus }) {
+function Sides({ stimulus, response, set, off, trace }: Part & { stimulus: ShapeAttributesStimulus; trace: boolean }) {
   const { shapes, ask } = stimulus;
   return (
     <>
       {shapes.map((s, i) => (
         <div key={s.id} className="grid w-full justify-items-center gap-1">
-          <Figure figure={s} />
+          <span className="relative">
+            <Figure figure={s} />
+            {trace && <TraceSides scene={s.scene} />}
+          </span>
           {(["sides", "vertices"] as const)
             .filter((k) => ask.includes(k))
             .map((k) => (
@@ -221,8 +280,22 @@ function Fold({
   const y0 = (Math.max(...ys) + Math.min(...ys)) / 2 - side / 2 - pad;
   const size = side + 2 * pad;
   const [start, setStart] = React.useState<ScenePoint | null>(null);
+  // A line drawn across the shape is the fold, wherever it goes: the server allows for a shaky one.
+  const stroke = useStroke((points, _, surface) => {
+    const box = surface.getBoundingClientRect();
+    if (!box.width) return;
+    const at = ([px, py]: StrokeXY): ScenePoint => [
+      Math.round((x0 + (px / box.width) * size) * 10) / 10,
+      Math.round((y0 + (py / box.height) * size) * 10) / 10,
+    ];
+    const a = points[0]!;
+    const b = points[points.length - 1]!;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < box.width * 0.2) return;
+    setStart(null);
+    onLine([at(a), at(b)]);
+  }, off);
   return (
-    <div className="relative aspect-square w-full max-w-xs" data-fold={id}>
+    <div className="relative aspect-square w-full max-w-xs touch-none" data-fold={id} {...stroke.handlers}>
       <svg viewBox={`${x0} ${y0} ${size} ${size}`} className="absolute inset-0 size-full" aria-hidden>
         <polygon
           points={outline.map((p) => p.join(",")).join(" ")}
@@ -240,7 +313,9 @@ function Fold({
             strokeDasharray={`${size / 30}`}
           />
         )}
+        {off && line && line.length === 2 && <FoldOver points={outline} line={[line[0]!, line[1]!]} />}
       </svg>
+      <LiveStroke points={stroke.live} />
       {snapPoints(outline).map((p, i) => (
         <AriaButton
           key={i}
@@ -250,6 +325,7 @@ function Fold({
           style={{ left: `${((p[0] - x0) / size) * 100}%`, top: `${((p[1] - y0) / size) * 100}%` }}
           className="absolute grid size-12 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-pill"
           onClick={() => {
+            if (stroke.dragged()) return;
             if (!start) return setStart(p);
             if (start[0] !== p[0] || start[1] !== p[1]) onLine([start, p]);
             setStart(null);
@@ -274,13 +350,13 @@ function Squares({ grid, response, set, off }: Part & { grid: readonly [number, 
   const [start, setStart] = React.useState<ScenePoint | null>(null);
   const squares = response.squares ?? [];
   const areas = squares.map((_, i) => response.areas?.[i] ?? null);
-  const corner = ([x, y]: ScenePoint) => {
-    if (!start) return setStart([x, y]);
-    const side = Math.min(Math.abs(x - start[0]), Math.abs(y - start[1]));
+  const corner = ([x, y]: ScenePoint, from = start) => {
+    if (!from) return setStart([x, y]);
+    const side = Math.min(Math.abs(x - from[0]), Math.abs(y - from[1]));
     setStart(null);
     if (!side) return;
-    const x0 = x < start[0] ? start[0] - side : start[0];
-    const y0 = y < start[1] ? start[1] - side : start[1];
+    const x0 = x < from[0] ? from[0] - side : from[0];
+    const y0 = y < from[1] ? from[1] - side : from[1];
     const square: ScenePoint[] = [
       [x0, y0],
       [x0 + side, y0],
@@ -291,32 +367,45 @@ function Squares({ grid, response, set, off }: Part & { grid: readonly [number, 
   };
   return (
     <>
-      <p className="type-caption">Tap two opposite corners of a square.</p>
-      <div className="max-w-full overflow-auto">
-        <div
-          role="group"
-          aria-label="Grid points"
-          className="grid w-max"
-          style={{ gridTemplateColumns: `repeat(${grid[0] + 1}, auto)` }}
-        >
-          {Array.from({ length: (grid[1] + 1) * (grid[0] + 1) }, (_, i) => {
-            const at: ScenePoint = [i % (grid[0] + 1), Math.floor(i / (grid[0] + 1))];
-            const used = squares.some((s) => s.some((p) => p[0] === at[0] && p[1] === at[1]));
-            return (
-              <AriaButton
-                key={i}
-                isDisabled={off}
-                aria-label={`Point ${at[0]}, ${at[1]}`}
-                aria-pressed={start?.[0] === at[0] && start?.[1] === at[1]}
-                onClick={() => corner(at)}
-                className="grid size-12 cursor-pointer place-items-center"
-              >
-                <span aria-hidden className={cn("size-3 rounded-pill bg-border", used && "size-4 bg-primary")} />
-              </AriaButton>
-            );
-          })}
-        </div>
-      </div>
+      <p className="type-caption">Drag from one corner of a square to the opposite one, or tap both.</p>
+      <Surface
+        disabled={off}
+        className="max-w-full touch-none overflow-auto"
+        onStroke={(points, _, surface) => {
+          const boxes = gestureBoxes(surface);
+          const ends = [points[0]!, points[points.length - 1]!].map((p) => boxAt(boxes, p, 4)?.split(":").map(Number));
+          if (ends[0] && ends[1]) corner(ends[1] as unknown as ScenePoint, ends[0] as unknown as ScenePoint);
+        }}
+      >
+        {(dragged) => (
+          <div
+            role="group"
+            aria-label="Grid points"
+            className="grid w-max"
+            style={{ gridTemplateColumns: `repeat(${grid[0] + 1}, auto)` }}
+          >
+            {Array.from({ length: (grid[1] + 1) * (grid[0] + 1) }, (_, i) => {
+              const at: ScenePoint = [i % (grid[0] + 1), Math.floor(i / (grid[0] + 1))];
+              const used = squares.some((s) => s.some((p) => p[0] === at[0] && p[1] === at[1]));
+              return (
+                <AriaButton
+                  key={i}
+                  isDisabled={off}
+                  aria-label={`Point ${at[0]}, ${at[1]}`}
+                  aria-pressed={start?.[0] === at[0] && start?.[1] === at[1]}
+                  data-gesture={`${at[0]}:${at[1]}`}
+                  onClick={() => {
+                    if (!dragged()) corner(at);
+                  }}
+                  className="grid size-12 cursor-pointer place-items-center"
+                >
+                  <span aria-hidden className={cn("size-3 rounded-pill bg-border", used && "size-4 bg-primary")} />
+                </AriaButton>
+              );
+            })}
+          </div>
+        )}
+      </Surface>
       <ol aria-label="Your squares" className="grid gap-2">
         {squares.map((s, k) => (
           <li key={k} className="grid justify-items-center gap-1">
@@ -371,34 +460,59 @@ function Triangles({
     else setDrawing(next);
   };
   const done = response.triangles ?? [];
+  const svg = React.useRef<SVGSVGElement>(null);
+  const view = [-0.1, -0.1, cols + rows / 2 + 0.2, rows * h + 0.2] as const;
+  const shade: StrokeEnd = (points, _, surface) => {
+    const box = svg.current?.getBoundingClientRect();
+    const origin = surface.getBoundingClientRect();
+    if (!box?.width) return;
+    const inView = points.map(([x, y]): StrokeXY => [
+      view[0] + ((x + origin.left - box.left) / box.width) * view[2],
+      view[1] + ((y + origin.top - box.top) / box.height) * view[3],
+    ]);
+    const samples = inView.flatMap((b, i) => {
+      const a = inView[i - 1] ?? b;
+      return Array.from({ length: 8 }, (_, k): StrokeXY => [
+        a[0] + ((b[0] - a[0]) * (k + 1)) / 8,
+        a[1] + ((b[1] - a[1]) * (k + 1)) / 8,
+      ]);
+    });
+    const added = cells
+      .filter(({ cell, points: tri }) => !has(cell) && samples.some((p) => insidePolygon(p, tri)))
+      .map(({ cell }) => cell);
+    if (!added.length) return;
+    if (single) set({ cells: [...current, ...added] });
+    else setDrawing([...current, ...added]);
+  };
   // Not React Aria's Button: it renders an HTML `<button>`, which cannot be a polygon inside this SVG.
   return (
     <>
-      <svg
-        viewBox={`-0.1 -0.1 ${cols + rows / 2 + 0.2} ${rows * h + 0.2}`}
-        role="group"
-        aria-label="Triangle grid"
-        className="w-full max-w-md"
-      >
-        {cells.map(({ cell, points }) => (
-          <polygon
-            key={cell.join("-")}
-            role="button"
-            tabIndex={off ? -1 : 0}
-            aria-label={`Triangle ${cell[2]} ${cell[0] + 1}, ${cell[1] + 1}`}
-            aria-pressed={has(cell)}
-            points={points.map((p) => p.join(",")).join(" ")}
-            strokeWidth={0.03}
-            className={cn("cursor-pointer stroke-foreground", has(cell) ? "fill-primary" : "fill-card")}
-            onClick={() => press(cell)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" && e.key !== " ") return;
-              e.preventDefault();
-              press(cell);
-            }}
-          />
-        ))}
-      </svg>
+      <Surface disabled={off} onStroke={shade} className="w-full touch-none">
+        {(dragged) => (
+          <svg ref={svg} viewBox={view.join(" ")} role="group" aria-label="Triangle grid" className="w-full max-w-md">
+            {cells.map(({ cell, points }) => (
+              <polygon
+                key={cell.join("-")}
+                role="button"
+                tabIndex={off ? -1 : 0}
+                aria-label={`Triangle ${cell[2]} ${cell[0] + 1}, ${cell[1] + 1}`}
+                aria-pressed={has(cell)}
+                points={points.map((p) => p.join(",")).join(" ")}
+                strokeWidth={0.03}
+                className={cn("cursor-pointer stroke-foreground", has(cell) ? "fill-primary" : "fill-card")}
+                onClick={() => {
+                  if (!dragged()) press(cell);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  press(cell);
+                }}
+              />
+            ))}
+          </svg>
+        )}
+      </Surface>
       {!single && (
         <>
           <Act
@@ -443,32 +557,50 @@ function Copies({
           </Chip>
         ))}
       </div>
-      <div className="max-w-full overflow-auto">
-        <div
-          role="group"
-          aria-label="Grid squares"
-          className="grid w-max"
-          style={{ gridTemplateColumns: `repeat(${grid[0]}, auto)` }}
-        >
-          {Array.from({ length: grid[0] * grid[1] }, (_, i) => {
-            const [c, r] = [i % grid[0], Math.floor(i / grid[0])];
-            const original = colours.find((k) => copies[k]!.some((p) => p[0] === c && p[1] === r));
-            const mine = cells.find((p) => p[0] === c && p[1] === r);
-            const colour = original ?? mine?.[2];
-            return (
-              <AriaButton
-                key={i}
-                isDisabled={off || !!original}
-                aria-label={`Square ${c + 1}, ${r + 1}${colour ? `, ${colour}${original ? " given" : ""}` : ""}`}
-                onClick={() => set({ cells: mine ? cells.filter((p) => p !== mine) : [...cells, [c, r, paint]] })}
-                className={cn(GRID_BUTTON, colour && PAINT[colour], original && "border-2 border-foreground")}
-              >
-                {colour?.[0]}
-              </AriaButton>
+      <Surface
+        disabled={off}
+        className="max-w-full touch-none overflow-auto"
+        onStroke={(points, _, surface) => {
+          const added = passed(surface, points)
+            .map((id) => id.split(":").map(Number) as [number, number])
+            .filter(
+              ([c, r]) =>
+                !cells.some((p) => p[0] === c && p[1] === r) &&
+                !colours.some((k) => copies[k]!.some((p) => p[0] === c && p[1] === r)),
             );
-          })}
-        </div>
-      </div>
+          if (added.length) set({ cells: [...cells, ...added.map(([c, r]): ShapeCell => [c, r, paint])] });
+        }}
+      >
+        {(dragged) => (
+          <div
+            role="group"
+            aria-label="Grid squares"
+            className="grid w-max"
+            style={{ gridTemplateColumns: `repeat(${grid[0]}, auto)` }}
+          >
+            {Array.from({ length: grid[0] * grid[1] }, (_, i) => {
+              const [c, r] = [i % grid[0], Math.floor(i / grid[0])];
+              const original = colours.find((k) => copies[k]!.some((p) => p[0] === c && p[1] === r));
+              const mine = cells.find((p) => p[0] === c && p[1] === r);
+              const colour = original ?? mine?.[2];
+              return (
+                <AriaButton
+                  key={i}
+                  isDisabled={off || !!original}
+                  aria-label={`Square ${c + 1}, ${r + 1}${colour ? `, ${colour}${original ? " given" : ""}` : ""}`}
+                  data-gesture={`${c}:${r}`}
+                  onClick={() => {
+                    if (!dragged()) set({ cells: mine ? cells.filter((p) => p !== mine) : [...cells, [c, r, paint]] });
+                  }}
+                  className={cn(GRID_BUTTON, colour && PAINT[colour], original && "border-2 border-foreground")}
+                >
+                  {colour?.[0]}
+                </AriaButton>
+              );
+            })}
+          </div>
+        )}
+      </Surface>
     </>
   );
 }
@@ -480,10 +612,9 @@ function House({ response, set, off }: Part) {
   const [part, setPart] = React.useState<HousePart>("square");
   const [taps, setTaps] = React.useState<ScenePoint[]>([]);
   const [cursor, setCursor] = React.useState<ScenePoint>([50, 50]);
-  const place = (p: ScenePoint) => {
-    if (off) return;
-    const next = [...taps, p];
-    if (next.length < (part === "triangle" ? 3 : 2)) return setTaps(next);
+  const snap = (v: number) => Math.max(0, Math.min(100, Math.round(v / 5) * 5));
+  const board = React.useRef<SVGSVGElement>(null);
+  const add = (next: ScenePoint[]) => {
     setTaps([]);
     if (part === "triangle") return set({ ...response, triangle: next });
     const [a, b] = next as [ScenePoint, ScenePoint];
@@ -496,6 +627,25 @@ function House({ response, set, off }: Part) {
     if (part === "window") set({ ...response, windows: [...(response.windows ?? []), rect] });
     else set({ ...response, [part]: rect });
   };
+  const place = (p: ScenePoint) => {
+    if (off) return;
+    const next = [...taps, p];
+    if (next.length < (part === "triangle" ? 3 : 2)) return setTaps(next);
+    add(next);
+  };
+  // Drag from corner to corner for a box; draw round a roof in one line for a triangle.
+  const stroke = useStroke((points, _, surface) => {
+    const box = board.current?.getBoundingClientRect();
+    const origin = surface.getBoundingClientRect();
+    if (!box?.width) return;
+    const inView = points.map(([x, y]): StrokeXY => [
+      ((x + origin.left - box.left) / box.width) * 100,
+      ((y + origin.top - box.top) / box.height) * 100,
+    ]);
+    const corners = part === "triangle" ? strokeCorners(inView, 6) : [inView[0]!, inView[inView.length - 1]!];
+    if (corners.length !== (part === "triangle" ? 3 : 2) || strokeLength(inView) < 8) return;
+    add(corners.map(([x, y]): ScenePoint => [snap(x), snap(y)]));
+  }, off);
   const drawn = [response.square, response.triangle, response.door, ...(response.windows ?? [])].filter(
     (p): p is ScenePoint[] => !!p,
   );
@@ -526,46 +676,56 @@ function House({ response, set, off }: Part) {
         </Act>
       </div>
       <p className="type-caption">
-        {part === "triangle" ? "Tap three corners." : "Tap two opposite corners."} Or move with the arrow keys and press
-        Enter.
+        {part === "triangle"
+          ? "Draw the triangle in one line, or tap three corners."
+          : "Drag from corner to opposite corner, or tap both."}{" "}
+        Or move with the arrow keys and press Enter.
       </p>
-      <svg
-        viewBox="0 0 100 100"
-        role="application"
-        tabIndex={off ? -1 : 0}
-        aria-label={`Drawing board, cursor at ${cursor[0]}, ${cursor[1]}, ${drawn.length} parts drawn`}
-        className="aspect-square w-full max-w-sm rounded-surface border border-border bg-card"
-        onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          if (!box.width) return;
-          const snap = (v: number) => Math.max(0, Math.min(100, Math.round(v / 5) * 5));
-          place([snap(((e.clientX - box.left) / box.width) * 100), snap(((e.clientY - box.top) / box.height) * 100)]);
-        }}
-        onKeyDown={(e) => {
-          const by: Record<string, ScenePoint> = {
-            ArrowLeft: [-5, 0],
-            ArrowRight: [5, 0],
-            ArrowUp: [0, -5],
-            ArrowDown: [0, 5],
-          };
-          const move = by[e.key];
-          if (move) {
-            e.preventDefault();
-            setCursor(([x, y]) => [Math.max(0, Math.min(100, x + move[0])), Math.max(0, Math.min(100, y + move[1]))]);
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            place(cursor);
-          }
-        }}
-      >
-        {drawn.map((points, i) => (
-          <polygon key={i} points={points.map((p) => p.join(",")).join(" ")} className="fill-none stroke-foreground" />
-        ))}
-        {taps.map((p, i) => (
-          <circle key={i} cx={p[0]} cy={p[1]} r={2} className="fill-primary" />
-        ))}
-        <circle cx={cursor[0]} cy={cursor[1]} r={2.5} className="fill-none stroke-ring" />
-      </svg>
+      <div {...stroke.handlers} className="relative w-full max-w-sm touch-none">
+        <svg
+          ref={board}
+          viewBox="0 0 100 100"
+          role="application"
+          tabIndex={off ? -1 : 0}
+          aria-label={`Drawing board, cursor at ${cursor[0]}, ${cursor[1]}, ${drawn.length} parts drawn`}
+          className="aspect-square w-full rounded-surface border border-border bg-card"
+          onClick={(e) => {
+            if (stroke.dragged()) return;
+            const box = e.currentTarget.getBoundingClientRect();
+            if (!box.width) return;
+            place([snap(((e.clientX - box.left) / box.width) * 100), snap(((e.clientY - box.top) / box.height) * 100)]);
+          }}
+          onKeyDown={(e) => {
+            const by: Record<string, ScenePoint> = {
+              ArrowLeft: [-5, 0],
+              ArrowRight: [5, 0],
+              ArrowUp: [0, -5],
+              ArrowDown: [0, 5],
+            };
+            const move = by[e.key];
+            if (move) {
+              e.preventDefault();
+              setCursor(([x, y]) => [Math.max(0, Math.min(100, x + move[0])), Math.max(0, Math.min(100, y + move[1]))]);
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              place(cursor);
+            }
+          }}
+        >
+          {drawn.map((points, i) => (
+            <polygon
+              key={i}
+              points={points.map((p) => p.join(",")).join(" ")}
+              className="fill-none stroke-foreground"
+            />
+          ))}
+          {taps.map((p, i) => (
+            <circle key={i} cx={p[0]} cy={p[1]} r={2} className="fill-primary" />
+          ))}
+          <circle cx={cursor[0]} cy={cursor[1]} r={2.5} className="fill-none stroke-ring" />
+        </svg>
+        <LiveStroke points={stroke.live} />
+      </div>
     </>
   );
 }
@@ -592,8 +752,21 @@ function Question({
   let out: ShapeAttributesResponse = response;
   let ready = Object.keys(response).length > 0;
 
+  // Marked wrong: trace round and count each side.
+  const wrong = !!verdict && !verdict.correct;
+  /** Ring or tick a shape with a pen or finger. */
+  const circle =
+    (ids: readonly string[], apply: (id: string) => void): StrokeEnd =>
+    (points, _, surface) => {
+      const id = markedBox(
+        gestureBoxes(surface).filter((b) => ids.includes(b.id)),
+        points,
+      );
+      if (id) apply(id);
+    };
+
   if (task === "count_sides") {
-    body = <Sides stimulus={stimulus} {...part} />;
+    body = <Sides stimulus={stimulus} {...part} trace={wrong} />;
   } else if (task === "colour_by_class") {
     const colours = response.colours ?? {};
     out = { colours };
@@ -606,91 +779,143 @@ function Question({
             </Chip>
           ))}
         </div>
-        <Tiles>
-          {shapes.map((s) => (
-            <Tile
-              key={s.id}
-              figure={s}
-              off={off}
-              colour={colours[s.id]}
-              label={`${s.alt}${colours[s.id] ? `, ${colours[s.id]}` : ""}`}
-              note={colours[s.id]}
-              onPress={() => {
-                const next = { ...colours };
-                if (next[s.id] === brush) delete next[s.id];
-                else next[s.id] = brush;
-                set({ colours: next });
-              }}
-            />
-          ))}
-        </Tiles>
+        <Surface
+          disabled={off}
+          className="touch-none"
+          // Scribbling over a shape colours it.
+          onStroke={(points, _, surface) => {
+            const ids = passed(surface, points);
+            if (ids.length) set({ colours: { ...colours, ...Object.fromEntries(ids.map((id) => [id, brush])) } });
+          }}
+        >
+          {(dragged) => (
+            <Tiles>
+              {shapes.map((s) => (
+                <Tile
+                  key={s.id}
+                  figure={s}
+                  off={off}
+                  colour={colours[s.id]}
+                  label={`${s.alt}${colours[s.id] ? `, ${colours[s.id]}` : ""}`}
+                  note={colours[s.id]}
+                  onPress={() => {
+                    if (dragged()) return;
+                    const next = { ...colours };
+                    if (next[s.id] === brush) delete next[s.id];
+                    else next[s.id] = brush;
+                    set({ colours: next });
+                  }}
+                />
+              ))}
+            </Tiles>
+          )}
+        </Surface>
       </>
     );
   } else if (task === "match_name") {
     const joins = response.joins ?? [];
     out = { joins };
+    const toggle = (name: string, id: string) =>
+      set({
+        joins: joins.some((j) => j[0] === name && j[1] === id)
+          ? joins.filter((j) => j[0] !== name || j[1] !== id)
+          : [...joins, [name, id]],
+      });
     body = (
-      <>
-        <div role="group" aria-label="Names" className="flex flex-wrap justify-center gap-1">
-          {stimulus.names.map((n) => (
-            <Chip key={n} on={brush === n} disabled={off} onPress={() => setBrush(n)}>
-              {n}
-            </Chip>
-          ))}
-        </div>
-        <Tiles>
-          {shapes.map((s) => {
-            const names = joins.filter((j) => j[1] === s.id).map((j) => j[0]);
-            return (
-              <Tile
-                key={s.id}
-                figure={s}
-                off={off}
-                label={`${s.alt}${names.length ? `, joined to ${names.join(" and ")}` : ""}`}
-                note={names.join(", ")}
-                onPress={() =>
-                  set({
-                    joins: names.includes(brush)
-                      ? joins.filter((j) => j[0] !== brush || j[1] !== s.id)
-                      : [...joins, [brush, s.id]],
-                  })
-                }
-              />
-            );
-          })}
-        </Tiles>
-      </>
+      <Surface
+        disabled={off}
+        className="touch-none"
+        // A line drawn between a name and a shape joins them.
+        onStroke={(points, _, surface) => {
+          const ends = joinedBoxes(gestureBoxes(surface), points);
+          const name = ends?.find((e) => e.startsWith("name:"))?.slice(5);
+          const shape = ends?.find((e) => !e.startsWith("name:"));
+          if (name && shape && !joins.some((j) => j[0] === name && j[1] === shape))
+            set({ joins: [...joins, [name, shape]] });
+        }}
+      >
+        {(dragged) => (
+          <>
+            <div role="group" aria-label="Names" className="flex flex-wrap justify-center gap-1">
+              {stimulus.names.map((n) => (
+                <Chip
+                  key={n}
+                  gesture={`name:${n}`}
+                  on={brush === n}
+                  disabled={off}
+                  onPress={() => {
+                    if (!dragged()) setBrush(n);
+                  }}
+                >
+                  {n}
+                </Chip>
+              ))}
+            </div>
+            <Tiles>
+              {shapes.map((s) => {
+                const names = joins.filter((j) => j[1] === s.id).map((j) => j[0]);
+                return (
+                  <Tile
+                    key={s.id}
+                    figure={s}
+                    off={off}
+                    label={`${s.alt}${names.length ? `, joined to ${names.join(" and ")}` : ""}`}
+                    note={names.join(", ")}
+                    onPress={() => {
+                      if (!dragged()) toggle(brush, s.id);
+                    }}
+                  />
+                );
+              })}
+            </Tiles>
+            <Connectors pairs={joins.map(([n, id]) => [`name:${n}`, id])} />
+          </>
+        )}
+      </Surface>
     );
   } else if (task === "count_sticks" || task === "differs") {
     out = { selected };
-    const tile = (s: AttributeShape, choose: boolean) => (
-      <Tile
-        key={s.id}
-        figure={s}
-        off={off || !choose}
-        on={choose ? selected.includes(s.id) : undefined}
-        onPress={() => set({ selected: toggled(selected, s.id) })}
-      />
+    const choosable = task === "differs" ? stimulus.pairs.map(([, b]) => b) : shapes.slice(1).map((s) => s.id);
+    body = (
+      <Surface
+        disabled={off}
+        className="touch-none"
+        onStroke={circle(choosable, (id) => set({ selected: toggled(selected, id) }))}
+      >
+        {(dragged) => {
+          const tile = (s: AttributeShape, choose: boolean) => (
+            <Tile
+              key={s.id}
+              figure={s}
+              off={off || !choose}
+              on={choose ? selected.includes(s.id) : undefined}
+              trace={wrong && task === "count_sticks"}
+              onPress={() => {
+                if (!dragged()) set({ selected: toggled(selected, s.id) });
+              }}
+            />
+          );
+          return task === "differs" ? (
+            <Tiles>
+              {stimulus.pairs.map(([a, b]) => (
+                <div key={b} className="grid gap-1">
+                  {tile(
+                    shapes.find((s) => s.id === a)!,
+                    false,
+                  )}
+                  {tile(
+                    shapes.find((s) => s.id === b)!,
+                    true,
+                  )}
+                </div>
+              ))}
+            </Tiles>
+          ) : (
+            <Tiles>{shapes.map((s, i) => tile(s, i > 0))}</Tiles>
+          );
+        }}
+      </Surface>
     );
-    body =
-      task === "differs" ? (
-        <Tiles>
-          {stimulus.pairs.map(([a, b]) => (
-            <div key={b} className="grid gap-1">
-              {tile(
-                shapes.find((s) => s.id === a)!,
-                false,
-              )}
-              {tile(
-                shapes.find((s) => s.id === b)!,
-                true,
-              )}
-            </div>
-          ))}
-        </Tiles>
-      ) : (
-        <Tiles>{shapes.map((s, i) => tile(s, i > 0))}</Tiles>
-      );
   } else if (task === "layer_count") {
     ready = response.count !== undefined;
     body = (
@@ -704,34 +929,73 @@ function Question({
     body = (
       <>
         <Figure figure={shapes[0]!} />
-        <Tiles>
-          {stimulus.options.map((o) => (
-            <Tile key={o.id} figure={o} off={off} on={response.choice === o.id} onPress={() => set({ choice: o.id })} />
-          ))}
-        </Tiles>
+        <Surface
+          disabled={off}
+          className="touch-none"
+          onStroke={circle(
+            stimulus.options.map((o) => o.id),
+            (choice) => set({ choice }),
+          )}
+        >
+          {(dragged) => (
+            <Tiles>
+              {stimulus.options.map((o) => (
+                <Tile
+                  key={o.id}
+                  figure={o}
+                  off={off}
+                  on={response.choice === o.id}
+                  onPress={() => {
+                    if (!dragged()) set({ choice: o.id });
+                  }}
+                />
+              ))}
+            </Tiles>
+          )}
+        </Surface>
+        {verdict && stimulus.options.some((o) => o.id === response.choice) && (
+          <MirrorOverlay
+            source={shapes[0]!.scene}
+            choice={stimulus.options.find((o) => o.id === response.choice)!.scene}
+          />
+        )}
       </>
     );
   } else if (task === "symmetry") {
     const circled = response.circled ?? [];
     const fold = response.fold ?? {};
     out = { circled, fold };
+    const flip = (id: string) => {
+      const next = { ...fold };
+      delete next[id];
+      set({ circled: toggled(circled, id), fold: next });
+    };
     body = (
       <>
-        <Tiles>
-          {shapes.map((s) => (
-            <Tile
-              key={s.id}
-              figure={s}
-              off={off}
-              on={circled.includes(s.id)}
-              onPress={() => {
-                const next = { ...fold };
-                delete next[s.id];
-                set({ circled: toggled(circled, s.id), fold: next });
-              }}
-            />
-          ))}
-        </Tiles>
+        <Surface
+          disabled={off}
+          className="touch-none"
+          onStroke={circle(
+            shapes.map((s) => s.id),
+            flip,
+          )}
+        >
+          {(dragged) => (
+            <Tiles>
+              {shapes.map((s) => (
+                <Tile
+                  key={s.id}
+                  figure={s}
+                  off={off}
+                  on={circled.includes(s.id)}
+                  onPress={() => {
+                    if (!dragged()) flip(s.id);
+                  }}
+                />
+              ))}
+            </Tiles>
+          )}
+        </Surface>
         {shapes.map((s, i) =>
           circled.includes(s.id) && stimulus.outlines[s.id] ? (
             <Fold

@@ -1,18 +1,24 @@
 import * as React from "react";
 import { Label, Slider, SliderThumb, SliderTrack } from "react-aria-components";
+import { joinedBoxes, markedBox, type StrokeXY } from "../lib/gesture";
 import { cn } from "../lib/utils";
 import type { SceneData } from "../lib/scene";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import { Field, Input } from "./field";
 import { FillLevel } from "./fill-level";
 import { LengthBar } from "./length-bar";
+import { CountDots, CutStrip, DrawBox, LinedUp, MarkRuler, RulerToStart, type BoxDrawing } from "./measure-parts";
 import { PictureScene } from "./picture-scene";
 import { QuestionFrame, type QuestionBoardProps } from "./question-frame";
 import { useDraft } from "./use-draft";
+import { Connectors, gestureBoxes, LiveStroke, useStroke } from "./use-stroke";
 
 // Ordering, measuring, placing, cutting, colouring, joining, levels and steps (`strata.maths.measure_compare@1`).
 // Lines and the ruler are a `PictureScene` in one coordinate system, so a ruler reads true at any width; sizes to order
-// are `LengthBar`s and `FillLevel`s. No measured length is printed. It reports what was done and never judges.
+// are `LengthBar`s and `FillLevel`s. No measured length is printed. It reports what was done and never judges. What a
+// pen would do on paper can be done: draw arrows and joins, ring or tick a picture, cut the strip, mark the ruler, drag
+// the water level, scribble the cells, finish a drawing; each has a button or slider too. After a wrong answer it shows
+// how to look (line up, ruler to 0, count one at a time) and which pair or side is wrong, never its value.
 
 /** `strata.maths.measure_compare@1` stimulus. */
 export type MeasureCompareStimulus = {
@@ -22,7 +28,9 @@ export type MeasureCompareStimulus = {
   instruction: string;
   attribute: "length" | "height" | "mass" | "capacity" | "time";
   direction: "shorter_to_longer" | "longer_to_shorter" | "rank_tallest_1";
-  items: readonly { id: string; magnitude: number; kind: string | null }[];
+  items: readonly { id: string; magnitude: number | null; kind: string | null }[];
+  /** An item the learner draws, taller than another. */
+  draw?: { id: string; taller_than: string } | null;
   pick: boolean;
   scene: SceneData | null;
   segments: readonly string[];
@@ -52,6 +60,7 @@ export type MeasureCompareResponse = {
   cells?: (string | null)[];
   equation?: number;
   joins?: [string, string][];
+  drawing?: [number, number][][];
   [segment: string]: unknown;
 };
 
@@ -70,14 +79,16 @@ function NumberBox({
   value,
   onValue,
   disabled,
+  wrong,
 }: {
   label: string;
   value: number | undefined;
   onValue: (n: number | undefined) => void;
   disabled: boolean;
+  wrong?: boolean;
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} error={wrong ? "Measure this one again." : undefined}>
       <Input
         type="number"
         inputMode="decimal"
@@ -155,7 +166,42 @@ function Question({
 
   const itemName = (id: string) => `picture ${items.findIndex((i) => i.id === id) + 1}`;
   const toolName = (id: string) => stimulus.tools.find((t) => t.id === id)?.label ?? id;
+  const wrong = !!verdict && !verdict.correct;
+  const statuses = verdict?.item_statuses;
+  const stroke = useStroke(
+    (points: StrokeXY[], _, surface) => {
+      const boxes = gestureBoxes(surface);
+      if (task === "strip") {
+        const cells = response.cells ?? Array<string | null>(stimulus.cells).fill(null);
+        const hit = new Set<number>();
+        points.forEach((b, i) => {
+          const a = points[i - 1] ?? b;
+          for (let k = 1; k <= 8; k++) {
+            const p = [a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8] as const;
+            for (const box of boxes)
+              if (p[0] >= box.left && p[0] <= box.right && p[1] >= box.top && p[1] <= box.bottom)
+                hit.add(Number(box.id));
+          }
+        });
+        if (hit.size) set({ ...response, cells: cells.map((c, i) => (hit.has(i) ? paint : c)) });
+        return;
+      }
+      const ends = joinedBoxes(boxes, points);
+      if (ends && !(task === "order" && stimulus.direction === "rank_tallest_1")) {
+        const key = task === "order" ? "pairs" : "joins";
+        if (!response[key]?.some(([a, b]) => a === ends[0] && b === ends[1]))
+          set({ ...response, [key]: [...(response[key] ?? []), ends] });
+        setFirst(null);
+        return;
+      }
+      // A ring or tick on one picture picks it.
+      const picked = stimulus.pick ? markedBox(boxes, points) : null;
+      if (picked) set({ ...response, picked });
+    },
+    off || !["order", "match_tool", "strip"].includes(task),
+  );
   const join = (id: string, key: "pairs" | "joins") => {
+    if (stroke.dragged()) return;
     if (first === null) return setFirst(id);
     if (first !== id) set({ ...response, [key]: [...(response[key] ?? []), [first, id]] });
     setFirst(null);
@@ -183,63 +229,83 @@ function Question({
     const ranking = stimulus.direction === "rank_tallest_1";
     const upright = stimulus.attribute === "height";
     ready = ranking ? Object.keys(response.rank ?? {}).length === items.length : !!response.pairs?.length;
+    if (stimulus.draw) ready = ready && !!response.drawing?.length;
     if (stimulus.pick) ready = ready && response.picked !== undefined;
     body = (
       <>
-        <ul aria-label="Pictures" className={cn("grid w-full gap-2", upright ? "grid-cols-4" : "grid-cols-1")}>
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="grid min-w-0 content-end justify-items-center gap-1 rounded-surface border border-border p-1"
-            >
-              {stimulus.attribute === "capacity" ? (
-                <FillLevel level={item.magnitude / 100} label={itemName(item.id)} className="max-w-32" />
-              ) : (
-                <LengthBar
-                  length={item.magnitude}
-                  max={100}
-                  upright={upright}
-                  label={itemName(item.id)}
-                  className="max-w-40"
-                />
-              )}
-              {ranking ? (
-                <div role="group" aria-label={`Number for ${itemName(item.id)}`} className="flex flex-wrap gap-1">
-                  {items.map((_, n) => (
-                    <Chip
-                      key={n}
-                      on={response.rank?.[item.id] === n + 1}
-                      disabled={off}
-                      label={`${itemName(item.id)} is number ${n + 1}`}
-                      onPress={() => set({ ...response, rank: { ...response.rank, [item.id]: n + 1 } })}
-                    >
-                      {n + 1}
-                    </Chip>
-                  ))}
-                </div>
-              ) : (
-                <Chip
-                  on={first === item.id}
-                  disabled={off}
-                  label={`Arrow ${itemName(item.id)}`}
-                  onPress={() => join(item.id, "pairs")}
-                >
-                  Arrow
-                </Chip>
-              )}
-              {stimulus.pick && (
-                <Chip
-                  on={response.picked === item.id}
-                  disabled={off}
-                  label={`Pick ${itemName(item.id)}`}
-                  onPress={() => set({ ...response, picked: item.id })}
-                >
-                  Pick
-                </Chip>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div {...stroke.handlers} className="relative w-full touch-none">
+          <ul aria-label="Pictures" className={cn("grid w-full gap-2", upright ? "grid-cols-4" : "grid-cols-1")}>
+            {items.map((item) => (
+              <li
+                key={item.id}
+                data-gesture={item.id}
+                className="grid min-w-0 content-end justify-items-center gap-1 rounded-surface border border-border p-1"
+              >
+                {stimulus.attribute === "capacity" ? (
+                  <FillLevel level={(item.magnitude ?? 0) / 100} label={itemName(item.id)} className="max-w-32" />
+                ) : item.magnitude === null ? (
+                  <DrawBox
+                    label={itemName(item.id)}
+                    value={response.drawing ?? []}
+                    disabled={off}
+                    onValue={(drawing: BoxDrawing) => set({ ...response, drawing })}
+                  />
+                ) : (
+                  <LengthBar
+                    length={item.magnitude}
+                    max={100}
+                    upright={upright}
+                    label={itemName(item.id)}
+                    className="max-w-40"
+                  />
+                )}
+                {ranking ? (
+                  <div role="group" aria-label={`Number for ${itemName(item.id)}`} className="flex flex-wrap gap-1">
+                    {items.map((_, n) => (
+                      <Chip
+                        key={n}
+                        on={response.rank?.[item.id] === n + 1}
+                        disabled={off}
+                        label={`${itemName(item.id)} is number ${n + 1}`}
+                        onPress={() => set({ ...response, rank: { ...response.rank, [item.id]: n + 1 } })}
+                      >
+                        {n + 1}
+                      </Chip>
+                    ))}
+                  </div>
+                ) : (
+                  <Chip
+                    on={first === item.id}
+                    disabled={off}
+                    label={`Arrow ${itemName(item.id)}`}
+                    onPress={() => join(item.id, "pairs")}
+                  >
+                    Arrow
+                  </Chip>
+                )}
+                {stimulus.pick && (
+                  <Chip
+                    on={response.picked === item.id}
+                    disabled={off}
+                    label={`Pick ${itemName(item.id)}`}
+                    onPress={() => set({ ...response, picked: item.id })}
+                  >
+                    Pick
+                  </Chip>
+                )}
+              </li>
+            ))}
+          </ul>
+          {!ranking && (
+            <Connectors
+              pairs={response.pairs ?? []}
+              arrows
+              tones={statuses?.map((s) => (s === "wrong" ? "stroke-danger" : undefined))}
+            />
+          )}
+          <LiveStroke points={stroke.live} />
+        </div>
+        {wrong && <LinedUp sizes={items.flatMap((i) => (i.magnitude === null ? [] : [i.magnitude]))} />}
         {!ranking && joined("pairs", "to", itemName)}
       </>
     );
@@ -251,13 +317,17 @@ function Question({
       (!Object.keys(stimulus.paths).length || response.shortest !== undefined);
     body = (
       <>
-        <PictureScene scene={scene!} alt="Lines to measure, with a ruler you can move" disabled={off} />
+        <div className="relative w-full">
+          <PictureScene scene={scene!} alt="Lines to measure, with a ruler you can move" disabled={off} />
+          {wrong && <RulerToStart scene={scene!} id={segments[Math.max(0, statuses?.indexOf("wrong") ?? 0)]!} />}
+        </div>
         <div className="flex flex-wrap justify-center gap-3">
           {need.map((s) => (
             <NumberBox
               key={s}
               label={`Side ${s} in cm`}
               disabled={off}
+              wrong={statuses?.[segments.indexOf(s)] === "wrong"}
               value={response.lengths?.[s]}
               onValue={(n) => {
                 const lengths = { ...response.lengths };
@@ -296,14 +366,17 @@ function Question({
     const max = stimulus.ruler_cm ?? 30;
     ready = response.cm !== undefined;
     body = (
-      <CmSlider
-        label="Mark in cm"
-        max={max}
-        step={0.5}
-        value={response.cm}
-        disabled={off}
-        onValue={(cm) => set({ cm })}
-      />
+      <>
+        <MarkRuler length={max} value={response.cm} disabled={off} onValue={(cm) => set({ cm })} />
+        <CmSlider
+          label="Mark in cm"
+          max={max}
+          step={0.5}
+          value={response.cm}
+          disabled={off}
+          onValue={(cm) => set({ cm })}
+        />
+      </>
     );
   } else if (task === "cuts") {
     const length = stimulus.ruler_cm ?? 2;
@@ -311,6 +384,13 @@ function Question({
     ready = response.count !== undefined;
     body = (
       <>
+        <CutStrip
+          length={length}
+          cuts={cuts}
+          disabled={off}
+          count={wrong}
+          onCuts={(at_cm) => set({ ...response, at_cm })}
+        />
         <div role="group" aria-label={`A strip ${length} cm long`} className="flex flex-wrap justify-center gap-1">
           {Array.from({ length: length - 1 }, (_, i) => i + 1).map((cm) => (
             <Chip
@@ -339,7 +419,13 @@ function Question({
     body = (
       <>
         <PictureScene scene={scene!} alt="A full bottle with marks up its side" className="max-w-xs" />
-        <FillLevel level={(response.level ?? divisions) / divisions} label="Your new level" className="max-w-32" />
+        <LevelDrag
+          divisions={divisions}
+          value={response.level}
+          disabled={off}
+          count={wrong}
+          onValue={(level) => set({ level })}
+        />
         <CmSlider
           label="Water at mark"
           max={divisions}
@@ -354,7 +440,10 @@ function Question({
     ready = segments.every((s) => typeof response[s] === "number");
     body = (
       <>
-        <PictureScene scene={scene!} alt="Paths with a dot at each step" />
+        <div className="relative w-full">
+          <PictureScene scene={scene!} alt="Paths with a dot at each step" />
+          {wrong && <CountDots scene={scene!} segments={segments} />}
+        </div>
         <div className="flex flex-wrap justify-center gap-3">
           {segments.map((s) => (
             <NumberBox
@@ -385,20 +474,31 @@ function Question({
             </Chip>
           ))}
         </div>
-        <div role="group" aria-label="Strip" className="flex flex-wrap justify-center gap-0.5">
-          {cells.map((c, i) => (
-            <Chip
-              key={i}
-              disabled={off}
-              label={`Cell ${i + 1}, ${c ?? "blank"}`}
-              className={c ? PAINT[c] : undefined}
-              onPress={() =>
-                set({ ...response, cells: cells.map((x, k) => (k === i ? (x === paint ? null : paint) : x)) })
-              }
-            >
-              {c ? c[0] : ""}
-            </Chip>
-          ))}
+        <div {...stroke.handlers} className="relative touch-none">
+          <div role="group" aria-label="Strip" className="flex flex-wrap justify-center gap-0.5">
+            {cells.map((c, i) => (
+              <span
+                // Keyed by the verdict too, so the cells are counted again each time.
+                key={`${i}-${wrong}`}
+                data-gesture={i}
+                style={wrong ? { animationDelay: `${i * 0.3}s` } : undefined}
+                className={cn(wrong && "appear")}
+              >
+                <Chip
+                  disabled={off}
+                  label={`Cell ${i + 1}, ${c ?? "blank"}`}
+                  className={c ? PAINT[c] : undefined}
+                  onPress={() => {
+                    if (stroke.dragged()) return;
+                    set({ ...response, cells: cells.map((x, k) => (k === i ? (x === paint ? null : paint) : x)) });
+                  }}
+                >
+                  {c ? c[0] : ""}
+                </Chip>
+              </span>
+            ))}
+          </div>
+          <LiveStroke points={stroke.live} />
         </div>
         <div role="group" aria-label="Number sentences" className="flex flex-wrap justify-center gap-1">
           {stimulus.equations.map((eq, i) => (
@@ -418,12 +518,16 @@ function Question({
     ready = !!response.joins?.length;
     body = (
       <>
-        <div role="group" aria-label="Things and tools" className="grid w-full grid-cols-2 gap-1">
-          {stimulus.tools.map((t) => (
-            <Chip key={t.id} on={first === t.id} disabled={off} onPress={() => join(t.id, "joins")}>
-              {t.label}
-            </Chip>
-          ))}
+        <div {...stroke.handlers} className="relative w-full touch-none">
+          <div role="group" aria-label="Things and tools" className="grid w-full grid-cols-2 gap-x-12 gap-y-1">
+            {stimulus.tools.map((t) => (
+              <Chip key={t.id} gesture={t.id} on={first === t.id} disabled={off} onPress={() => join(t.id, "joins")}>
+                {t.label}
+              </Chip>
+            ))}
+          </div>
+          <Connectors pairs={response.joins ?? []} />
+          <LiveStroke points={stroke.live} />
         </div>
         {joined("joins", "joined to", toolName)}
       </>
@@ -442,6 +546,66 @@ function Question({
     >
       {body}
     </QuestionFrame>
+  );
+}
+
+// Where `FillLevel` draws its water, as shares of its height.
+const WATER_TOP = 20 / 200;
+const WATER_BOTTOM = 185 / 200;
+
+/** The water drawn in a bottle: tap or drag on it to set the level. */
+function LevelDrag({
+  divisions,
+  value,
+  onValue,
+  disabled,
+  count,
+}: {
+  divisions: number;
+  value: number | undefined;
+  onValue: (level: number) => void;
+  disabled: boolean;
+  count: boolean;
+}) {
+  const down = React.useRef(false);
+  React.useEffect(() => {
+    if (disabled) down.current = false;
+  }, [disabled]);
+  const at = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    if (!box.height) return;
+    // The water's own bounds inside the glass, not the picture's: the rim is full and the bottom empty.
+    const share = (box.top + box.height * WATER_BOTTOM - e.clientY) / (box.height * (WATER_BOTTOM - WATER_TOP));
+    onValue(Math.round(Math.max(0, Math.min(1, share)) * divisions));
+  };
+  return (
+    <div
+      data-level-drag
+      className="relative w-full max-w-32 cursor-pointer touch-none"
+      onPointerDown={(e) => {
+        if (disabled || e.button > 0 || e.isPrimary === false) return;
+        down.current = true;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        at(e);
+      }}
+      onPointerMove={(e) => !disabled && down.current && at(e)}
+      onPointerUp={() => (down.current = false)}
+      onPointerCancel={() => (down.current = false)}
+    >
+      <FillLevel level={(value ?? divisions) / divisions} label="Your new level" className="max-w-32" />
+      {count && (
+        <div
+          aria-hidden
+          data-divisions
+          style={{ top: `${WATER_TOP * 100}%`, bottom: `${(1 - WATER_BOTTOM) * 100}%` }}
+          className="absolute inset-x-0 flex flex-col-reverse justify-between"
+        >
+          {Array.from({ length: divisions + 1 }, (_, i) => (
+            <span key={i} style={{ animationDelay: `${i * 0.2}s` }} className="appear h-0.5 w-4 bg-primary" />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

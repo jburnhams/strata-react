@@ -1,11 +1,14 @@
-import { Check, Dices } from "lucide-react";
+import { Check, Dices, Square } from "lucide-react";
 import { MathText } from "./math-text";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { verdictSentence } from "../lib/verdict";
+import { useSayOnShow } from "../query/clips";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
+import { DragGhost } from "./drag-ghost";
+import { usePenGuard, useSteps } from "./gesture";
 import { SayAgain } from "./say-again";
 import { usePickPlace } from "./use-pick-place";
 
@@ -18,7 +21,11 @@ import { usePickPlace } from "./use-pick-place";
 //   illegal try is sent, refused by the server and logged, which is what is being scored. Where the view names the
 //   legal targets (`legal`) they glow.
 // - "I can't go" is always there after a throw, because knowing there is no move is the answer then.
-// - Counters are a player's number on a ring of their colour name, so nothing depends on seeing the colour.
+// - Counters are a player's number in their colour (a tag role), so nothing depends on seeing the colour.
+// - A drop within half a space of a space counts (`usePickPlace` `snap`), and the counter is drawn under the finger.
+// - A refused move is answered by counting the throw out space by space (`view.recount`); the computer's moves are walked
+//   step by step, in two seconds at most. With reduced motion both are shown at their end at once.
+// - A turtle game lets the player choose a turtle (their counter's colour); it is looks only, so it is not sent.
 
 /** One space of a game board, at a spot from 0 to 1 across and down. */
 export type GameSpace = {
@@ -51,6 +58,18 @@ export type GameView = {
   winners: readonly string[];
   over: boolean;
   events: readonly Record<string, unknown>[];
+  /** The layout is ours, not the source book's. */
+  authored?: boolean;
+  /** After a refused action: the spaces each move passes over, to count aloud. */
+  recount?: GameRecount | null;
+};
+
+/** The throw counted out after a refused action. `short` is a throw too big to use. */
+export type GameRecount = {
+  turn: number;
+  tries: number;
+  drawn: readonly number[];
+  paths: readonly { piece: string; from: string; spaces: readonly string[]; short: boolean }[];
 };
 
 /** What a player did. */
@@ -61,7 +80,14 @@ export type GameAction =
   | { type: "move"; to: string; piece?: string };
 
 /** An action as sent: who and which turn it was chosen for, so the server drops a late retry. */
-export type StampedGameAction = GameAction & { player?: string; turn?: number };
+export type StampedGameAction = GameAction & {
+  player?: string;
+  turn?: number;
+  /** What made it, for the move log. */
+  input?: "touch" | "pen";
+  /** Milliseconds since the board was shown. */
+  t?: number;
+};
 
 /** `strata.maths.game_engine@1` stimulus payload. */
 export type GameEngineStimulus = { kind: "game_engine"; prompt: string; seed: number; view: GameView };
@@ -75,6 +101,113 @@ export type GameEngineResponse = {
 };
 
 const SUPPLY = "supply";
+
+// A colour name to its tag role; an unknown name falls back to the neutral counter.
+const COLOURS: Record<string, string> = {
+  red: "border-tag-0 bg-tag-0-subtle",
+  orange: "border-tag-1 bg-tag-1-subtle",
+  yellow: "border-tag-2 bg-tag-2-subtle",
+  green: "border-tag-3 bg-tag-3-subtle",
+  blue: "border-tag-5 bg-tag-5-subtle",
+  purple: "border-tag-6 bg-tag-6-subtle",
+  pink: "border-tag-7 bg-tag-7-subtle",
+};
+const TURTLES = ["red", "blue", "green", "yellow", "purple"] as const;
+const STEP_MS = 600;
+const MOVE_MS = 350;
+const COMPUTER_MS = 2000;
+
+type Piece = GameView["pieces"][number];
+
+/** The spaces from one to another along `next`, or just the end where the board has no links (grids, ring homes). */
+function route(view: GameView, from: string, to: string): string[] {
+  const at = new Map(view.spaces.map((s) => [s.id, s]));
+  const ways: string[][] = [[from]];
+  const seen = new Set([from]);
+  while (ways.length) {
+    const way = ways.shift()!;
+    for (const n of at.get(way[way.length - 1]!)?.next ?? []) {
+      if (n === to) return [...way.slice(1), n];
+      if (!seen.has(n)) {
+        seen.add(n);
+        ways.push([...way, n]);
+      }
+    }
+  }
+  return [to];
+}
+
+/** Where every counter is at each step of the new events, ending as the view has them. */
+export function moveFrames(before: readonly Piece[], view: GameView, events: GameView["events"]): Piece[][] {
+  let pieces = [...before];
+  const frames: Piece[][] = [];
+  for (const e of events) {
+    const { piece, from, to, player } = e as { piece?: string; from?: string; to?: string; player?: string };
+    if ((e.type !== "move" && e.type !== "effect") || !piece || !to) continue;
+    const found = pieces.find((p) => p.id === piece);
+    const path = found && from ? route(view, found.at, to) : [to];
+    for (const at of path) {
+      pieces = found
+        ? pieces.map((p) => (p.id === piece ? { ...p, at } : p))
+        : [...pieces.filter((p) => p.id !== piece), { id: piece, player: player ?? "", at }];
+      frames.push(pieces);
+    }
+  }
+  return frames;
+}
+
+/** A thrown die or a dot card. */
+function Face({ value, die }: { value: number; die: boolean }) {
+  const spots: readonly (readonly [number, number])[][] = [
+    [],
+    [[2, 2]],
+    [
+      [1, 1],
+      [3, 3],
+    ],
+    [
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ],
+    [
+      [1, 1],
+      [1, 3],
+      [3, 1],
+      [3, 3],
+    ],
+    [
+      [1, 1],
+      [1, 3],
+      [2, 2],
+      [3, 1],
+      [3, 3],
+    ],
+    [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [3, 1],
+      [3, 2],
+      [3, 3],
+    ],
+  ];
+  return (
+    <svg
+      viewBox="0 0 40 40"
+      data-face={value}
+      aria-hidden
+      className={cn(
+        "enter-moment size-12 border-2 border-foreground bg-card",
+        die ? "rounded-control" : "rounded-surface",
+      )}
+    >
+      {(spots[value] ?? []).map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x * 10} cy={y * 10} r={4} className="fill-foreground" />
+      ))}
+    </svg>
+  );
+}
 
 function who(view: GameView, id: string): string {
   const i = view.players.findIndex((p) => p.id === id);
@@ -109,21 +242,81 @@ export type GameBoardProps = {
 export function GameBoard({ view, onAction, disabled = false, label = "Game board", className }: GameBoardProps) {
   const mine = view.players.find((p) => p.id === view.turn)?.control === "pupil";
   const off = disabled || view.over || !onAction || !mine;
-  const send = (action: GameAction) =>
-    onAction?.(view.turn_number === undefined ? action : { ...action, player: view.turn, turn: view.turn_number });
+  const shown = React.useRef(Date.now());
+  const input = React.useRef<"touch" | "pen">("touch");
+  const board = React.useRef<HTMLDivElement>(null);
+  const guard = usePenGuard();
+  const [turtle, setTurtle] = React.useState<string | null>(null);
+  const send = (action: GameAction) => {
+    const stamped = { ...action, input: input.current, t: Date.now() - shown.current };
+    onAction?.(view.turn_number === undefined ? stamped : { ...stamped, player: view.turn, turn: view.turn_number });
+  };
+  // Walk the counters through whatever happened since the last view.
+  const [anim, setAnim] = React.useState(() => ({
+    count: view.events.length,
+    pieces: view.pieces,
+    frames: [] as Piece[][],
+    run: 0,
+  }));
+  if (view.events.length !== anim.count)
+    setAnim({
+      count: view.events.length,
+      pieces: view.pieces,
+      frames: view.events.length > anim.count ? moveFrames(anim.pieces, view, view.events.slice(anim.count)) : [],
+      run: anim.run + 1,
+    });
+  const step = useSteps(anim.frames.length, Math.min(MOVE_MS, COMPUTER_MS / Math.max(1, anim.frames.length)), anim.run);
+  const walking = step < anim.frames.length;
+  const pieces = walking ? anim.frames[step]! : view.pieces;
+  const recount = view.recount ?? null;
+  const longest = Math.max(0, ...(recount?.paths.map((p) => p.spaces.length) ?? []));
+  const counted = useSteps(longest, STEP_MS, recount ? `${recount.turn}-${recount.tries}` : "");
+  const numbers = new Map<string, number>();
+  for (const p of recount?.paths ?? []) p.spaces.slice(0, counted).forEach((s, i) => numbers.set(s, i + 1));
   const supplied = view.board === "baskets" || view.board === "snails";
   const move = (to: string, from?: string | null) => {
     const chosen = from && from !== SUPPLY ? from : undefined;
     send(chosen ? { type: "move", to, piece: chosen } : { type: "move", to });
   };
-  const pp = usePickPlace({ locked: off || view.phase !== "move", accepts: () => true, onDrop: (s, t) => move(t, s) });
+  // Half the distance between the two nearest spaces: how far off a drop may be.
+  const snap = () => {
+    const width = board.current?.getBoundingClientRect().width ?? 0;
+    let near = Infinity;
+    for (const a of view.spaces)
+      for (const b of view.spaces) if (a !== b) near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y));
+    return Number.isFinite(near) ? (near * width) / 2 : 0;
+  };
+  const pp = usePickPlace({
+    locked: off || view.phase !== "move",
+    accepts: () => true,
+    onDrop: (s, t) => move(t, s),
+    snap,
+  });
   const glow = new Set(view.legal.map((m) => m.to));
   const links = view.board === "track" ? view.spaces.flatMap((s) => (s.next ?? []).map((n) => [s, n] as const)) : [];
   const at = new Map(view.spaces.map((s) => [s.id, s]));
   const drawn = view.drawn?.join(" and ");
   const winners = view.winners.map((w) => who(view, w)).join(" and ");
+  const me = view.players.find((p) => p.control === "pupil");
+  const colourOf = (id: string) => {
+    const p = view.players.find((q) => q.id === id);
+    return (p && COLOURS[p.id === me?.id && turtle ? turtle : p.colour]) || "border-foreground bg-card";
+  };
+  const choosing = view.rules === "turtles" && view.events.length === 0 && !off;
   return (
-    <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-3", className)}>
+    <section
+      aria-label={label}
+      className={cn("grid min-w-0 justify-items-center gap-3", className)}
+      {...guard}
+      onPointerDownCapture={(e) => {
+        input.current = e.pointerType === "pen" ? "pen" : "touch";
+        guard.onPointerDownCapture(e);
+      }}
+      onKeyDownCapture={() => {
+        input.current = "touch";
+        guard.onKeyDownCapture();
+      }}
+    >
       <p role="status" className="type-heading">
         {view.over
           ? winners
@@ -131,6 +324,33 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
             : "Game over. Well played, everyone."
           : `${who(view, view.turn)}'s turn`}
       </p>
+      {view.over && (
+        <p aria-hidden data-celebrate className="enter-moment flex gap-3 type-figure">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="beckon inline-block">
+              <MathText>★</MathText>
+            </span>
+          ))}
+        </p>
+      )}
+      {choosing && (
+        <div role="group" aria-label="Choose your turtle" className="flex flex-wrap items-center justify-center gap-2">
+          <span className="type-label">Choose your turtle</span>
+          {TURTLES.filter((c) => view.players.every((p) => p.id === me?.id || p.colour !== c)).map((c) => (
+            <AriaButton
+              key={c}
+              aria-pressed={(turtle ?? me?.colour) === c}
+              onPress={() => setTurtle(c)}
+              className={cn(
+                "press min-h-(--control-h-touch) cursor-pointer rounded-pill border-2 px-3 type-label aria-pressed:ring-2 aria-pressed:ring-ring",
+                COLOURS[c],
+              )}
+            >
+              {c}
+            </AriaButton>
+          ))}
+        </div>
+      )}
       <ul aria-label="Players" className="flex flex-wrap justify-center gap-2 type-caption">
         {view.players.map((p) => (
           <li
@@ -146,7 +366,10 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
           </li>
         ))}
       </ul>
-      <div className="relative aspect-square w-full max-w-md overflow-visible rounded-surface border border-border bg-surface-sunken">
+      <div
+        ref={board}
+        className="relative aspect-square w-full max-w-md overflow-visible rounded-surface border border-border bg-surface-sunken"
+      >
         <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full">
           {links.map(([s, n]) => (
             <line
@@ -173,11 +396,11 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
           ))}
         </svg>
         {view.spaces.map((s) => {
-          const here = view.pieces.filter((p) => p.at === s.id);
+          const here = pieces.filter((p) => p.at === s.id);
           const goalOf = view.board === "grid" ? Object.keys(view.goals).filter((p) => view.goals[p] === s.id) : [];
           const filled =
             view.board === "slots" &&
-            view.pieces.some(
+            pieces.some(
               (p) =>
                 p.at.startsWith(`${s.id.split(":")[0]}:`) && Number(p.at.split(":")[1]) >= s.number! && s.number! > 0,
             );
@@ -187,6 +410,7 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
             ...here.map((p) => `${who(view, p.player)} counter`),
             goalOf.length ? "goal" : "",
             glow.has(s.id) ? "you can go here" : "",
+            numbers.has(s.id) ? `count ${numbers.get(s.id)}` : "",
           ]
             .filter(Boolean)
             .join(", ");
@@ -208,6 +432,7 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
                 glow.has(s.id) && "border-2 border-primary ring-4 ring-primary",
                 filled && "bg-info-subtle",
                 "data-[over]:ring-4 data-[over]:ring-primary",
+                numbers.has(s.id) && "border-2 border-warning bg-warning-subtle",
               )}
             >
               <span aria-hidden>
@@ -222,15 +447,26 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
                 </MathText>
                 {view.board === "snails" && here.length > 0 ? ` (${here.length})` : ""}
               </span>
+              {numbers.has(s.id) && (
+                <span
+                  aria-hidden
+                  data-count={numbers.get(s.id)}
+                  className="enter-moment absolute -top-3 -right-1 rounded-pill border border-foreground bg-card px-1 type-label"
+                >
+                  {numbers.get(s.id)}
+                </span>
+              )}
             </AriaButton>
           );
         })}
         {view.board !== "slots" &&
           view.board !== "snails" &&
-          view.pieces.map((p) => {
-            const s = at.get(p.at)!;
+          pieces.map((p) => {
+            const s = at.get(p.at);
+            // A counter mid-walk can be on a space the view no longer draws.
+            if (!s) return null;
             const n = view.players.findIndex((q) => q.id === p.player);
-            const same = view.pieces.filter((q) => q.at === p.at).indexOf(p);
+            const same = pieces.filter((q) => q.at === p.at).indexOf(p);
             const src = pp.source(p.id);
             const own = !off && p.player === view.turn && view.board !== "baskets";
             const style = {
@@ -238,9 +474,10 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
               top: `calc(${s.y * 100}% - ${same * 4}px)`,
             };
             const cls = cn(
-              "absolute flex size-7 touch-none after:absolute after:-inset-2.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border-2 border-foreground bg-primary type-caption text-primary-foreground motion-safe:transition-[left,top] motion-safe:duration-300",
+              "absolute flex size-7 touch-none after:absolute after:-inset-2.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border-2 type-caption text-foreground motion-safe:transition-[left,top] motion-safe:duration-300",
               !own && "pointer-events-none",
-              p.player !== view.players[0]?.id && "bg-card text-foreground",
+              colourOf(p.player),
+              pp.drag?.id === p.id && "opacity-40",
               pp.held === p.id && "ring-4 ring-ring",
             );
             const counter = `${who(view, p.player)} counter${p.id.includes(":") ? ` ${p.id.split(":")[1]}` : ""}`;
@@ -251,46 +488,72 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
                   {n + 1}
                 </span>
               );
+            // The press is read on a wrapper: React Aria's Button does not pass `onPointerDown` through.
             return (
-              <AriaButton
-                key={p.id}
-                {...src}
-                aria-label={counter}
-                aria-pressed={pp.held === p.id}
-                style={style}
-                className={cls}
-              >
-                {n + 1}
-              </AriaButton>
+              <span key={p.id} onPointerDownCapture={src.onPointerDown}>
+                <AriaButton
+                  onClick={src.onClick}
+                  aria-label={counter}
+                  aria-pressed={pp.held === p.id}
+                  style={style}
+                  className={cls}
+                >
+                  {n + 1}
+                </AriaButton>
+              </span>
             );
           })}
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {supplied && !off && view.phase === "move" && (
-          <AriaButton
-            {...pp.source(SUPPLY)}
-            aria-pressed={pp.held === SUPPLY}
-            className="press size-12 touch-none cursor-pointer rounded-pill border-2 border-foreground bg-primary text-primary-foreground"
-          >
-            <span className="sr-only">Your counter</span>
-          </AriaButton>
+          <span onPointerDownCapture={pp.source(SUPPLY).onPointerDown} className="touch-none">
+            <AriaButton
+              onClick={pp.source(SUPPLY).onClick}
+              aria-pressed={pp.held === SUPPLY}
+              className={cn("press size-12 cursor-pointer rounded-pill border-2", colourOf(view.turn))}
+            >
+              <span className="sr-only">Your counter</span>
+            </AriaButton>
+          </span>
         )}
         <Button
           variant={view.over ? "outline" : "default"}
           size="lg"
-          disabled={off || view.phase !== "draw"}
+          disabled={off || walking || view.phase !== "draw"}
           onPress={() => send({ type: "draw" })}
         >
           <Dices aria-hidden />
           {view.dice ? "Throw" : "Take a card"}
         </Button>
-        <Button size="lg" disabled={off || view.phase !== "move"} onPress={() => send({ type: "pass" })}>
+        <Button size="lg" disabled={off || walking || view.phase !== "move"} onPress={() => send({ type: "pass" })}>
           I can't go
         </Button>
+        {!view.over && onAction && (
+          <Button variant="ghost" size="lg" disabled={off} onPress={() => send({ type: "quit" })}>
+            <Square aria-hidden />
+            Stop the game
+          </Button>
+        )}
       </div>
+      {view.drawn && (
+        <div key={view.turn_number} className="flex gap-2">
+          {view.drawn.map((v, i) => (
+            <Face key={i} value={v} die={view.dice > 0} />
+          ))}
+        </div>
+      )}
       <p role="status" className="type-figure tabular-nums">
         {drawn === undefined ? "" : `${view.dice ? "You threw" : "Your card is"} ${drawn}`}
       </p>
+      {recount && (
+        <p role="status" data-recount className="type-body">
+          {`Not there. Count with me: ${Array.from({ length: counted }, (_, i) => i + 1).join(", ")}`}
+          {counted >= longest && recount.paths.some((p) => p.short) ? ". That is too far: it must stop exactly." : ""}
+        </p>
+      )}
+      <DragGhost drag={pp.drag}>
+        {() => <span className={cn("block size-9 rounded-pill border-2", colourOf(view.turn))} />}
+      </DragGhost>
     </section>
   );
 }
@@ -330,6 +593,7 @@ export function GameEngineBoard({
   const report = React.useRef(onChange);
   report.current = onChange;
   const count = React.useRef(view.events.length);
+  useSayOnShow(stimulus.prompt);
   React.useEffect(() => {
     if (view.events.length === count.current) return;
     count.current = view.events.length;

@@ -1529,6 +1529,7 @@ export {
   type GameSpace,
   type GameView,
   type GameAction,
+  type GameRecount,
   type StampedGameAction,
   type GameEngineStimulus,
   type GameEngineResponse,
@@ -1570,6 +1571,7 @@ export {
   type MeasureCompareBoardProps,
   MeasureCompareBoard,
 } from "./components/measure-compare";
+export { type BoxDrawing } from "./components/measure-parts";
 /** Mark, label, colour and jump along number lines, with the event replay. */
 export {
   type NumberLineTask,
@@ -1579,6 +1581,7 @@ export {
   type NumberLineJoin,
   type NumberLineMarkingResponse,
   type NumberLineEvent,
+  type NumberLineDemo,
   type NumberLineMarkingBoardProps,
   emptyNumberLineResponse,
   applyNumberLineEvent,
@@ -1596,6 +1599,7 @@ export {
   type OpenAnswerBoardProps,
   OpenAnswerBoard,
 } from "./components/open-answer";
+export { type DrawnStroke } from "./components/drawing-answer";
 /** Split a whole into parts and write its facts. */
 export {
   type PartWholeStimulus,
@@ -1610,6 +1614,8 @@ export {
   type PathEdge,
   type PathCountStimulus,
   type PathCountResponse,
+  type PathCountEvent,
+  walkCounts,
   SNAP_RADIUS,
   pathJoined,
   traceStep,
@@ -1731,6 +1737,7 @@ export {
 /** A story read aloud with boxes, sum choices or sharing columns. */
 export {
   type WordProblemStoryStimulus,
+  type WordProblemActOut,
   type WordProblemStepAnswer,
   type WordProblemStoryResponse,
   type WordProblemStoryBoardProps,
