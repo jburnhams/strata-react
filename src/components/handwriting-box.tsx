@@ -76,7 +76,11 @@ export function HandwritingBox({ kind, label, onUse, accepts, disabled = false, 
 
   return (
     <div className={cn("flex w-full max-w-md flex-col items-center gap-2", className)}>
-      <div className="h-40 w-full rounded-surface border border-border bg-muted">
+      {/* A locked box takes no ink either, by pointer or keys, and looks it. */}
+      <div
+        inert={disabled}
+        className={cn("h-40 w-full rounded-surface border border-border bg-muted", disabled && "opacity-50")}
+      >
         <SketchPad
           state={state}
           label={label}
