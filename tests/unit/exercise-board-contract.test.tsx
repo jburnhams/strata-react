@@ -28,9 +28,9 @@ describe("ExerciseBoard with real strata_python.maths rounds", () => {
         <ExerciseBoard stimulus={stimulusOf(round)} value={value} onSubmit={() => {}} />,
       );
       expect(screen.queryByText("Unsupported exercise")).toBeNull();
-      expect(container.querySelector(`[data-stimulus-kind="${String(round.stimulus.kind)}"]`)?.textContent).not.toBe(
-        "",
-      );
+      const board = container.querySelector(`[data-stimulus-kind="${String(round.stimulus.kind)}"]`);
+      expect(board).not.toBeNull();
+      expect(board!.textContent).not.toBe("");
       cleanup();
     }
     expect(errors).not.toHaveBeenCalled();

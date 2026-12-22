@@ -354,13 +354,12 @@ describe("scene geometry", () => {
 
 describe("PictureSceneBoard", () => {
   it("shows the instruction and locks once judged", () => {
-    renderWithStrata(
-      <PictureSceneBoard
-        stimulus={{ instruction: "Share the coins.", scene: sharing, alt: "Coins" }}
-        verdict={{ statuses: { c1: "correct" } }}
-      />,
-    );
+    const stimulus = { instruction: "Share the coins.", scene: sharing, alt: "Coins" };
+    const { rerender } = renderWithStrata(<PictureSceneBoard stimulus={stimulus} />);
     expect(screen.getByText("Share the coins.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1p coin 1" })).toBeInTheDocument();
+    rerender(<PictureSceneBoard stimulus={stimulus} verdict={{ statuses: { c1: "correct" } }} />);
+    expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("img", { name: "Coins" })).toBeInTheDocument();
   });
 });

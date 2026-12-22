@@ -125,23 +125,22 @@ describe("a verdict locks the board", () => {
   });
 
   it("locks the scene of a marked picture round", () => {
-    renderWithStrata(
-      <ExerciseBoard
-        stimulus={
-          {
-            kind: "picture_scene",
-            instruction: "Turn it.",
-            scene: {
-              size: [100, 100],
-              nodes: [{ id: "a", type: "shape", at: [50, 50], props: { form: "square" }, can: ["move"] }],
-            },
-          } as never
-        }
-        verdict={wrong}
-        onSubmit={vi.fn()}
-      />,
-    );
-    expect(document.querySelector('[data-node="a"][tabindex="0"]')).toBeNull();
+    const stimulus = {
+      kind: "picture_scene",
+      instruction: "Turn it.",
+      scene: {
+        size: [100, 100],
+        nodes: [{ id: "a", type: "shape", at: [50, 50], props: { form: "square" }, interactive: "tap" }],
+      },
+    } as never;
+    for (const [verdict, buttons] of [
+      [undefined, 1],
+      [wrong, 0],
+    ] as const) {
+      const view = renderWithStrata(<ExerciseBoard stimulus={stimulus} verdict={verdict} onSubmit={vi.fn()} />);
+      expect(document.querySelectorAll('[data-node-button="a"]')).toHaveLength(buttons);
+      view.unmount();
+    }
   });
 
   it("will not take a stick away from a locked board", () => {
