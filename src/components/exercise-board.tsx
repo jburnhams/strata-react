@@ -165,6 +165,10 @@ export type ExerciseVerdict = {
   carry_statuses?: readonly ("correct" | "wrong" | undefined)[];
   /** Optional human-readable feedback sentence shown inline. */
   feedback?: string | null;
+  /** Ids of the things to point out (`strata_python.maths.maths_feedback`). */
+  highlight?: readonly string[];
+  /** One correct item to show after a second miss, as `maths_feedback` gives it. */
+  demo?: unknown;
 };
 
 /** Props passed to a custom board renderer inside `ExerciseBoard`'s `registry`. */

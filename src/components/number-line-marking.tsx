@@ -1,9 +1,11 @@
 import * as React from "react";
 import { cn } from "../lib/utils";
+import { TAP_SLOP_PX } from "../lib/gesture";
 import { numberWord } from "../lib/number-words";
 import { Button } from "./button";
 import { CheckRow, DigitBox, statusClass, useBoardValue, type ItemStatus } from "./rule-parts";
 import type { ExerciseVerdict } from "./exercise-board";
+import { Connectors, gestureBoxes, LiveStroke, useStroke } from "./use-stroke";
 
 // Mark, label, colour, hop along and join to points on number lines (`strata.maths.number_line_marking@1`). The server
 // owns generation and checking (`strata_python.maths.number_line_marking`); this draws, snaps and reports. Shaped
@@ -15,7 +17,11 @@ import type { ExerciseVerdict } from "./exercise-board";
 //   choice is made when it lifts. The buttons stay for the keyboard and screen readers (arrows move, Enter chooses).
 // - One pure reducer (`applyNumberLineEvent`) makes the response, and the component only ever changes it through that,
 //   so replaying the recorded events gives the submitted response exactly (the spec's acceptance check).
-// - A touch is ignored while a pen is down (a palm). No cue of right or wrong before the server says so.
+// - A touch is ignored while a pen is down on any line (a palm). No cue of right or wrong before the server says so.
+// - Gestures: swipe to colour every tick passed, draw an arc to hop (its ends snap), drag from a card to join it (the
+//   line stays drawn). Tapping does each of them too, and is the keyboard's way.
+// - After a wrong mark the right lines and cards are kept; when the app clears the verdict for another go, the wrong
+//   ones are taken off (as recorded events). `verdict.demo` shows one correct item after a second miss.
 // - Colour names are the round's data; they are drawn in theme status roles and also lettered, so no one needs to
 //   see the difference between two hues.
 
@@ -47,6 +53,16 @@ export type NumberLineMarkingStimulus = {
   cards?: readonly { id: string; label: string; pupil?: boolean }[];
   starts?: readonly number[];
   arcs?: readonly (readonly (readonly [number, number])[])[];
+};
+
+/** One correct item shown after a second miss (`verdict.demo`). */
+export type NumberLineDemo = {
+  line?: number;
+  marks?: readonly number[];
+  labels?: Readonly<Record<string, number>>;
+  colours?: Readonly<Record<string, string>>;
+  join?: NumberLineJoin;
+  jumps?: readonly (readonly [number, number])[];
 };
 
 /** A card joined to a point (`value`) or a whole line (`line`). */
@@ -149,6 +165,9 @@ export function applyNumberLineEvent(
           : value === undefined
             ? undefined
             : { card, value };
+      // No target takes the card's join off.
+      if (!join && line === undefined && value === undefined)
+        return { ...response, joins: response.joins.filter((j) => j.card !== card) };
       if (!join) return response;
       return { ...response, joins: [...response.joins.filter((j) => j.card !== card), join] };
     }
@@ -162,7 +181,8 @@ export function applyNumberLineEvent(
     case "hop": {
       const row = response.jumps?.[line ?? -1];
       if (!row || value === undefined) return response;
-      const from = row.length ? row[row.length - 1]![1] : stimulus.starts?.[line!];
+      // A drawn arc names where it began; a tap hops on from the last landing.
+      const from = event.item ? Number(event.item) : row.length ? row[row.length - 1]![1] : stimulus.starts?.[line!];
       if (from === undefined || from === value) return response;
       return { ...response, jumps: at(response.jumps!, line!, [...row, [from, value] as [number, number]]) };
     }
@@ -273,6 +293,9 @@ function LineSurface({
   status,
   selected,
   onCommit,
+  onArc,
+  pen,
+  demo,
 }: {
   line: NumberLineSpec;
   index: number;
@@ -284,13 +307,19 @@ function LineSurface({
   status: ItemStatus;
   selected: number | null;
   onCommit: (value: number, pointer: NumberLineEvent["pointer"], swiping: boolean) => void;
+  /** Given for a jumping line: an arc drawn from one tick to another. */
+  onArc?: (from: number, to: number, pointer: NumberLineEvent["pointer"]) => void;
+  /** Shared by every line: a pen is down somewhere. */
+  pen: React.RefObject<boolean>;
+  demo?: NumberLineDemo;
 }) {
   const { height, points } = numberLineLayout(line);
   const ticks = points.map((_, i) => line.start + i * line.step);
   const [focus, setFocus] = React.useState(0);
   const [pressed, setPressed] = React.useState<number | null>(null);
   const [magnify, setMagnify] = React.useState(false);
-  const pen = React.useRef(false);
+  const [arc, setArc] = React.useState<[number, number][] | null>(null);
+  const drawing = React.useRef<{ from: number | null; points: [number, number][] } | null>(null);
   const last = React.useRef<number | null>(null);
   const buttons = React.useRef<(HTMLButtonElement | null)[]>([]);
   const at = (value: number) => points[Math.round((value - line.start) / line.step)]!;
@@ -305,6 +334,18 @@ function LineSurface({
   const kind = (e: React.PointerEvent): NumberLineEvent["pointer"] =>
     e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
   const palm = (e: React.PointerEvent) => pen.current && e.pointerType === "touch";
+  const view = (e: React.PointerEvent): [number, number] => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const scale = rect.width ? WIDTH / rect.width : 1;
+    return [(e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale];
+  };
+  /** The stroke drawn so far, if it has gone further than a tap. */
+  const drawn = () => {
+    const p = drawing.current?.points;
+    if (!p?.length) return null;
+    const [x, y] = p[0]!;
+    return p.some(([a, b]) => Math.hypot(a - x, b - y) > TAP_SLOP_PX * 2) ? p : null;
+  };
   const live = interactive && !disabled;
 
   const step = (from: number, delta: number) => {
@@ -317,6 +358,7 @@ function LineSurface({
     <div
       role="group"
       aria-label={`Line ${index + 1}, ${say(line.start)} to ${say(line.end)}${status ? `, ${status}` : ""}`}
+      data-gesture={`line:${index}`}
       data-line={index}
       data-shape={line.shape}
       className={cn(
@@ -331,15 +373,29 @@ function LineSurface({
         const i = locate(e);
         setPressed(i);
         last.current = i;
+        if (onArc) {
+          drawing.current = { from: i === null ? null : ticks[i]!, points: [view(e)] };
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }
       }}
       onPointerMove={(e) => {
-        if (!live || palm(e) || last.current === null) return;
+        if (!live || palm(e)) return;
+        if (drawing.current) {
+          drawing.current.points.push(view(e));
+          const p = drawn();
+          if (p) setArc([...p]);
+        }
+        if (last.current === null) return;
         const i = locate(e);
         setPressed(i);
         // A swipe colours each tick it passes; other tasks choose only on lift.
         if (i !== null && i !== last.current) {
-          onCommit(ticks[last.current]!, kind(e), true);
-          onCommit(ticks[i]!, kind(e), true);
+          // A fast swipe skips ticks between two events: every one in between was passed over.
+          const by = Math.sign(i - last.current);
+          for (let k = last.current; ; k += by) {
+            onCommit(ticks[k]!, kind(e), true);
+            if (k === i) break;
+          }
           last.current = i;
         }
       }}
@@ -349,11 +405,21 @@ function LineSurface({
         if (e.pointerType === "pen") pen.current = false;
         setPressed(null);
         last.current = null;
+        const stroke = drawn();
+        const from = drawing.current?.from ?? null;
+        drawing.current = null;
+        setArc(null);
+        if (stroke && onArc) {
+          if (from !== null && i !== null && from !== ticks[i]) onArc(from, ticks[i]!, kind(e));
+          return;
+        }
         if (i !== null) onCommit(ticks[i]!, kind(e), false);
       }}
       onPointerCancel={() => {
         pen.current = false;
         last.current = null;
+        drawing.current = null;
+        setArc(null);
         setPressed(null);
       }}
     >
@@ -372,9 +438,55 @@ function LineSurface({
               key={i}
               data-arc={`${from}-${to}`}
               d={`M${x1} ${y1} Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 45} ${x2} ${y2}`}
-              className="fill-none stroke-primary"
+              pathLength={1}
+              className="draw-on fill-none stroke-primary"
               strokeWidth={3}
             />
+          );
+        })}
+        {arc && (
+          <polyline
+            data-live-arc
+            points={arc.map((p) => p.join(",")).join(" ")}
+            className="fill-none stroke-primary"
+            strokeWidth={3}
+          />
+        )}
+        {demo?.jumps?.map(([from, to], i) => {
+          const [x1, y1] = at(from);
+          const [x2, y2] = at(to);
+          return (
+            <path
+              key={`demo-${i}`}
+              data-demo-arc={`${from}-${to}`}
+              d={`M${x1} ${y1} Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 45} ${x2} ${y2}`}
+              pathLength={1}
+              style={{ animationDelay: `${i * 0.5}s` }}
+              className="draw-on fill-none stroke-ring"
+              strokeWidth={4}
+            />
+          );
+        })}
+        {[
+          ...(demo?.marks ?? []).map((v) => [v, ""] as const),
+          ...Object.entries(demo?.labels ?? {}).map(([v, t]) => [Number(v), String(t)] as const),
+          ...Object.entries(demo?.colours ?? {}).map(([v, t]) => [Number(v), t] as const),
+        ].map(([value, text], i) => {
+          const [x, y] = at(value);
+          return (
+            <g
+              key={`demo-${value}`}
+              data-demo={value}
+              className="appear origin-center [transform-box:fill-box]"
+              style={{ animationDelay: `${i * 0.4}s` }}
+            >
+              <circle cx={x} cy={y} r={11} className="fill-none stroke-ring" strokeWidth={3} />
+              {text && (
+                <text x={x} y={y - 16} textAnchor="middle" fontSize={11} className="fill-foreground">
+                  {text}
+                </text>
+              )}
+            </g>
           );
         })}
         {ticks.map((value, i) => {
@@ -435,6 +547,7 @@ function LineSurface({
                 buttons.current[i] = el;
               }}
               type="button"
+              data-gesture={`tick:${index}:${value}`}
               disabled={disabled}
               tabIndex={i === focus ? 0 : -1}
               aria-label={`Line ${index + 1}, number ${say(value)}${marked ? ", marked" : ""}${colour ? `, ${colour}` : ""}`}
@@ -485,13 +598,13 @@ function Question({
   const [selected, setSelected] = React.useState<{ line: number; value: number } | null>(null);
   const seq = React.useRef(0);
   const started = React.useRef<number | null>(null);
-  const root = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     started.current ??= performance.now();
   }, []);
   const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   const joining = task === "join-point" || task === "join-line";
+  const pen = React.useRef(false);
 
   const act = (
     action: NumberLineEvent["action"],
@@ -532,24 +645,64 @@ function Question({
     } else if (task === "jumps") act("hop", pointer, target);
   };
 
-  const dropCard = (e: React.PointerEvent, id: string) => {
-    for (const el of root.current?.querySelectorAll<HTMLElement>("[data-line]") ?? []) {
-      const rect = el.getBoundingClientRect();
-      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) continue;
-      const line = Number(el.dataset.line);
-      const scale = rect.width ? WIDTH / rect.width : 1;
-      const { points } = numberLineLayout(lines[line]!);
-      const i = snapToTick(points, (e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale, scale);
-      if (task === "join-point" && i === null) return;
-      act("join", e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse", {
-        card: id,
-        line,
-        value: lines[line]!.start + (i ?? 0) * lines[line]!.step,
-      });
-      setCard(null);
+  // A drag from a card to a point or a line joins them.
+  const cardDrag = useStroke((path, pointer, surface) => {
+    const boxes = gestureBoxes(surface);
+    const inBox = (b: (typeof boxes)[number], [x, y]: readonly [number, number]) =>
+      x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+    const from = boxes.find((b) => b.id.startsWith("card:") && inBox(b, path[0]!));
+    const to = boxes.find((b) => b.id.startsWith("line:") && inBox(b, path[path.length - 1]!));
+    if (!from || !to) return;
+    const line = Number(to.id.slice(5));
+    const scale = to.right > to.left ? WIDTH / (to.right - to.left) : 1;
+    const [x, y] = path[path.length - 1]!;
+    const i = snapToTick(numberLineLayout(lines[line]!).points, (x - to.left) * scale, (y - to.top) * scale, scale);
+    if (task === "join-point" && i === null) return;
+    act("join", pointer, { card: from.id.slice(5), line, value: lines[line]!.start + (i ?? 0) * lines[line]!.step });
+    setCard(null);
+  }, off || !joining);
+
+  // Another go after a wrong mark: what was right stays, what was wrong comes off.
+  const marked = React.useRef<ExerciseVerdict | null>(null);
+  React.useEffect(() => {
+    if (verdict) {
+      marked.current = verdict;
       return;
     }
-  };
+    const wrong = marked.current?.correct === false ? (marked.current.item_statuses ?? []) : [];
+    marked.current = null;
+    wrong.forEach((status, n) => {
+      if (status !== "wrong") return;
+      const now = latest.current;
+      if (joining) {
+        const card = stimulus.cards?.[n]?.id;
+        if (card) act("join", "key", { card });
+      } else if (task === "mark") now.marks?.[n]?.forEach((v) => act("unmark", "key", { line: n, value: v }));
+      else if (task === "colour")
+        Object.keys(now.colours?.[n] ?? {}).forEach((v) =>
+          act("colour", "key", { line: n, value: Number(v) }, "eraser"),
+        );
+      else if (task === "label")
+        now.labels?.[n]?.forEach((v, k) => {
+          if (v !== null) act("label", "key", { line: n, value: lines[n]!.start + k * lines[n]!.step }, "");
+        });
+      else if (task === "jumps") now.jumps?.[n]?.forEach(() => act("undo", "key", { line: n }));
+    });
+    // Only the change of verdict matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verdict]);
+  const demo = verdict && !verdict.correct ? (verdict.demo as NumberLineDemo | undefined) : undefined;
+  const connectors = [...(response.joins ?? []), ...(demo?.join ? [demo.join] : [])].flatMap((j) => {
+    const line =
+      j.line !== undefined
+        ? lines.findIndex((l) => l.id === j.line)
+        : lines.findIndex(
+            (l) =>
+              j.value !== undefined && j.value >= l.start && j.value <= l.end && (j.value - l.start) % l.step === 0,
+          );
+    if (line < 0) return [];
+    return [[`card:${j.card}`, j.line !== undefined ? `line:${line}` : `tick:${line}:${j.value}`] as const];
+  });
 
   const marksFor = (i: number): Mark[] => {
     const out: Mark[] = [];
@@ -575,7 +728,12 @@ function Question({
   const arcsFor = (i: number) => (task === "show" ? (stimulus.arcs?.[i] ?? []) : (response.jumps?.[i] ?? []));
 
   return (
-    <div ref={root} role="group" aria-label={label ?? stimulus.instruction} className={cn("grid gap-4", className)}>
+    <div
+      role="group"
+      aria-label={label ?? stimulus.instruction}
+      className={cn("relative grid gap-4", className)}
+      {...(joining ? cardDrag.handlers : {})}
+    >
       {task === "colour" && (
         <div role="group" aria-label="Colours" className="flex flex-wrap justify-center gap-2">
           {[...(stimulus.palette ?? []), "eraser"].map((colour) => (
@@ -604,18 +762,17 @@ function Question({
                   : `joined to ${join.value}`;
             const status = statuses?.[n];
             return (
-              <li
-                key={c.id}
-                onPointerUpCapture={(e) => dropCard(e, c.id)}
-                className={cn("grid justify-items-center gap-1 rounded-control p-1", statusClass(status))}
-              >
+              <li key={c.id} className={cn("grid justify-items-center gap-1 rounded-control p-1", statusClass(status))}>
                 <Button
                   variant={card === c.id ? "secondary" : "outline"}
                   size="lg"
                   aria-pressed={card === c.id}
                   aria-label={`Card ${String.fromCharCode(65 + n)}, ${c.label}, ${where}${status ? `, ${status}` : ""}`}
                   disabled={off}
-                  onPress={() => setCard(card === c.id ? null : c.id)}
+                  data-gesture={`card:${c.id}`}
+                  onPress={() => {
+                    if (!cardDrag.dragged()) setCard(card === c.id ? null : c.id);
+                  }}
                   className="h-(--control-h-touch) touch-none"
                 >
                   <span aria-hidden>{`${String.fromCharCode(65 + n)}: ${c.label}`}</span>
@@ -646,6 +803,13 @@ function Question({
             disabled={off}
             status={joining ? undefined : statuses?.[i]}
             selected={selected?.line === i ? selected.value : null}
+            pen={pen}
+            demo={demo?.line === i ? demo : undefined}
+            onArc={
+              task === "jumps"
+                ? (from, to, pointer) => act("hop", pointer, { line: i, value: to }, String(from))
+                : undefined
+            }
             onCommit={(v, pointer, swiping) => commit(i, v, pointer, swiping)}
           />
           {task === "label" && selected?.line === i && (
@@ -688,7 +852,25 @@ function Question({
           )}
         </div>
       ))}
-      {task !== "show" && <CheckRow value={response} onSubmit={onSubmit} disabled={off} />}
+      {joining && (
+        <>
+          <Connectors pairs={connectors} />
+          <LiveStroke points={cardDrag.live} />
+        </>
+      )}
+      {task !== "show" && (
+        <CheckRow
+          value={response}
+          onSubmit={
+            onSubmit &&
+            ((sent: NumberLineMarkingResponse) => {
+              act("check", "key");
+              onSubmit(sent);
+            })
+          }
+          disabled={off}
+        />
+      )}
     </div>
   );
 }

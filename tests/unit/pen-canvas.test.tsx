@@ -297,3 +297,51 @@ describe("PenCanvas", () => {
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
   });
 });
+
+describe("PenCanvas keyboard pencil and feedback", () => {
+  it("draws a line from the keyboard and records it as a stroke", () => {
+    changed.mockClear();
+    show();
+    const pencil = screen.getByRole("application", { name: /pencil/i });
+    act(() => pencil.focus());
+    const key = (k: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(pencil, { key: k, ...init });
+    key("ArrowRight"); // moving with the pencil up draws nothing
+    key(" ");
+    key("ArrowRight");
+    key("ArrowDown", { shiftKey: true });
+    key("Enter");
+    expect(changed).toHaveBeenCalledTimes(1);
+    const [stroke] = last().events;
+    expect(stroke).toMatchObject({ type: "stroke", pointer: "mouse", ink: "red" });
+    expect(stroke.points.map((p: number[]) => [p[0], p[1]])).toEqual([
+      [520, 350],
+      [540, 350],
+      [540, 355],
+    ]);
+    key(" ");
+    key("ArrowUp");
+    key("Escape");
+    key(" ");
+    key(" "); // down and up in one place
+    expect(changed).toHaveBeenCalledTimes(1);
+    key(" ");
+    key("ArrowLeft");
+    act(() => pencil.blur()); // leaving lifts it
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks what the server's verdict points at and says its sentence", () => {
+    const { container } = show({
+      verdict: { correct: false, score: 0, feedback: "Count the red ones again.", highlight: ["a", "box"] },
+    });
+    expect(screen.getByText("Count the red ones again.")).toBeInTheDocument();
+    expect(container.querySelector('[data-object="a"]')).toHaveAttribute("data-marked");
+    expect(container.querySelector('[data-object="a"]')!.getAttribute("class")).toContain("beckon");
+    expect(container.querySelector('[data-region="box"]')!.getAttribute("class")).toContain("stroke-danger");
+  });
+
+  it("does not call a blank sheet wrong", () => {
+    show({ verdict: { correct: false, score: 0, reason: "empty" } });
+    expect(screen.getByText("There is nothing on the sheet yet.")).toBeInTheDocument();
+  });
+});

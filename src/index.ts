@@ -1550,6 +1550,7 @@ export {
   type MeasureCompareBoardProps,
   MeasureCompareBoard,
 } from "./components/measure-compare";
+export { type BoxDrawing } from "./components/measure-parts";
 /** Mark, label, colour and jump along number lines, with the event replay. */
 export {
   type NumberLineTask,
@@ -1559,6 +1560,7 @@ export {
   type NumberLineJoin,
   type NumberLineMarkingResponse,
   type NumberLineEvent,
+  type NumberLineDemo,
   type NumberLineMarkingBoardProps,
   emptyNumberLineResponse,
   applyNumberLineEvent,
@@ -1590,6 +1592,8 @@ export {
   type PathEdge,
   type PathCountStimulus,
   type PathCountResponse,
+  type PathCountEvent,
+  walkCounts,
   SNAP_RADIUS,
   pathJoined,
   traceStep,

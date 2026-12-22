@@ -33,7 +33,9 @@ import { useAdopt } from "./use-draft";
 // - The paper is white with fixed ink colours in both schemes: inks are the answer ("colour three
 //   red"), so they must not shift with the theme. The toolbar and feedback use theme roles.
 // - Colouring, stamping and rubbing are keyboard buttons on the things themselves (SVG `role=button`,
-//   which React Aria's `Button` cannot be). Freehand lines have no keyboard equivalent.
+//   which React Aria's `Button` cannot be). Freehand lines are drawn from the keyboard by a pencil
+//   that the arrow keys move and Space puts down and lifts, recorded as any other stroke.
+// - After a Done, the server's `highlight` ids are marked and swell once, and the sentence can be heard.
 // - The sheet keeps the scene's 1000 by 700 shape at any width, so coordinates do not depend on the
 //   screen.
 
@@ -102,6 +104,9 @@ export type PenCanvasProps = {
   className?: string;
 };
 
+/** How far an arrow key moves the pencil, in scene units (a quarter of it with Shift). */
+const KEY_STEP = 20;
+
 const points = (shape: readonly SheetPoint[]) => shape.map((p) => p.join(",")).join(" ");
 
 function inside([x, y]: SheetPoint, polygon: readonly SheetPoint[]): boolean {
@@ -145,6 +150,76 @@ function names(objects: readonly PenCanvasObject[]): Map<string, string> {
       seen.set(o.kind, n);
       return [o.id, `${o.kind} ${n}`];
     }),
+  );
+}
+
+/** A pencil for the keyboard: arrows move it, Space or Enter puts it down and lifts it, Escape drops the line. */
+function KeyboardPencil({
+  label,
+  colour,
+  onLine,
+}: {
+  label: string;
+  colour: string;
+  onLine: (line: readonly SheetPoint[]) => void;
+}) {
+  const [at, setAt] = React.useState<SheetPoint>([500, 350]);
+  const [line, setLine] = React.useState<readonly SheetPoint[] | null>(null);
+  const [focused, setFocused] = React.useState(false);
+  const lift = () => {
+    // A pencil put down and lifted in one place leaves nothing.
+    if (line && line.length > 1) onLine(line);
+    setLine(null);
+  };
+  const key = (e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? KEY_STEP / 4 : KEY_STEP;
+    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (move) {
+      const next: SheetPoint = [
+        Math.max(0, Math.min(1000, at[0] + move[0]! * step)),
+        Math.max(0, Math.min(700, at[1] + move[1]! * step)),
+      ];
+      setAt(next);
+      if (line) setLine([...line, next]);
+    } else if (e.key === " " || e.key === "Enter") {
+      if (line) lift();
+      else setLine([at]);
+    } else if (e.key === "Escape") setLine(null);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <svg viewBox="0 0 1000 700" className="pointer-events-none absolute inset-0 size-full">
+      <rect
+        x={4}
+        y={4}
+        width={992}
+        height={692}
+        role="application"
+        tabIndex={0}
+        aria-label={`${label}: pencil. Arrow keys move it, Space puts it down and lifts it.`}
+        className="fill-transparent focus-visible:stroke-ring focus-visible:outline-none"
+        strokeWidth={8}
+        onKeyDown={key}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          lift();
+          setFocused(false);
+        }}
+      />
+      {line && <polyline data-pencil-line points={points(line)} fill="none" stroke={colour} strokeWidth={LINE_WIDTH} />}
+      {focused && (
+        <circle
+          data-pencil={line ? "down" : "up"}
+          cx={at[0]}
+          cy={at[1]}
+          r={14}
+          fill={line ? colour : "none"}
+          stroke={colour}
+          strokeWidth={5}
+        />
+      )}
+    </svg>
   );
 }
 
@@ -360,6 +435,8 @@ export function PenCanvas({
     onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => {
       if (e.button !== 0 || press.current) return;
       if (e.pointerType === "touch" && e.timeStamp - penAt.current < PEN_NEAR_MS) return;
+      // Capture, so a rub or a tap that slides off the sheet still ends here.
+      e.currentTarget.setPointerCapture?.(e.pointerId);
       press.current = { id: e.pointerId, at: locate(e).at, time: e.timeStamp, moved: false };
     },
     onPointerMove: (e: React.PointerEvent<SVGSVGElement>) => {
@@ -394,7 +471,9 @@ export function PenCanvas({
     onClick: (e: React.MouseEvent) => e.detail === 0 && act(),
   });
 
-  const marked = new Set(feedback?.highlight ?? []);
+  const marked = new Set(feedback?.highlight ?? verdict?.highlight ?? []);
+  // A blank sheet was not judged wrong: it was not judged.
+  const unjudged = isUnjudged(verdict) || verdict?.reason === "empty";
   const undo = undoable(events);
   const clear = () => {
     // A full log cannot take one more event, so clearing then starts it again.
@@ -409,7 +488,9 @@ export function PenCanvas({
       ? "Well done."
       : isUnjudged(verdict)
         ? unjudgedMessage(verdict?.reason)
-        : "Not quite. Have another look.");
+        : unjudged
+          ? "There is nothing on the sheet yet."
+          : "Not quite. Have another look.");
   // "Have another look" keeps a wrong sheet open; a right or unjudged one is finished.
   const active = !disabled && !verdict?.correct && !isUnjudged(verdict);
   const toolTiles = {
@@ -462,7 +543,8 @@ export function PenCanvas({
                   stroke="#8a8f98"
                   strokeWidth={3}
                   strokeDasharray="12 10"
-                  className={cn(marked.has(r.id) && "stroke-danger")}
+                  className={cn(marked.has(r.id) && "origin-center stroke-danger beckon")}
+                  style={{ transformBox: "fill-box" }}
                 />
               ))}
               {scene.objects.map((o) => {
@@ -480,7 +562,8 @@ export function PenCanvas({
                     strokeWidth={marked.has(o.id) ? 10 : o.kind === "guide" ? 12 : 4}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className={cn(marked.has(o.id) && "stroke-danger")}
+                    className={cn(marked.has(o.id) && "origin-center stroke-danger beckon")}
+                    style={{ transformBox: "fill-box" }}
                   />
                 );
               })}
@@ -543,6 +626,20 @@ export function PenCanvas({
               ))}
           </svg>
         )}
+        {active && tool === "pen" && (
+          <KeyboardPencil
+            label={label}
+            colour={INKS[ink] ?? ink}
+            onLine={(line) =>
+              record({
+                type: "stroke",
+                pointer: "mouse",
+                ink,
+                points: recordPoints(line.map(([x, y], i) => [x, y, 0.5, i * 16] as const)),
+              })
+            }
+          />
+        )}
         {!active && <div className="absolute inset-0" data-testid="pen-canvas-locked" />}
       </div>
       {active && (
@@ -603,9 +700,12 @@ export function PenCanvas({
         </Alert>
       )}
       {(feedback || verdict) && (
-        <Alert tone={verdict?.correct ? "success" : isUnjudged(verdict) ? "info" : "danger"} announce>
-          {message}
-        </Alert>
+        <div className="flex items-center gap-2 enter-moment">
+          <Alert tone={verdict?.correct ? "success" : unjudged ? "info" : "danger"} announce className="min-w-0 flex-1">
+            {message}
+          </Alert>
+          <SayAgain text={message} />
+        </div>
       )}
     </div>
   );
