@@ -7,7 +7,8 @@ import { verdictSentence } from "../lib/verdict";
 import { useSayOnShow } from "../query/clips";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
-import { DragGhost, usePenGuard, useSteps } from "./gesture";
+import { DragGhost } from "./drag-ghost";
+import { usePenGuard, useSteps } from "./gesture";
 import { SayAgain } from "./say-again";
 import { usePickPlace } from "./use-pick-place";
 
@@ -551,7 +552,7 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
         </p>
       )}
       <DragGhost drag={pp.drag}>
-        <span className={cn("block size-9 rounded-pill border-2", colourOf(view.turn))} />
+        {() => <span className={cn("block size-9 rounded-pill border-2", colourOf(view.turn))} />}
       </DragGhost>
     </section>
   );

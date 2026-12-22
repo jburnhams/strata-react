@@ -5,7 +5,8 @@ import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { PictureScene } from "./picture-scene";
 import { format } from "../lib/format";
-import { DragGhost, usePenGuard, useSteps } from "./gesture";
+import { DragGhost } from "./drag-ghost";
+import { usePenGuard, useSteps } from "./gesture";
 import { usePickPlace } from "./use-pick-place";
 import { CheckRow, DigitBox, statusClass } from "./rule-parts";
 import { SayAgain } from "./say-again";
@@ -378,9 +379,7 @@ function Question({
               />
             ))}
           </div>
-          <DragGhost drag={pp.drag}>
-            <span className="block size-8 rounded-pill bg-primary" />
-          </DragGhost>
+          <DragGhost drag={pp.drag}>{() => <span className="block size-8 rounded-pill bg-primary" />}</DragGhost>
           <span className="type-body-sm" aria-live="polite">
             {counters === 1 ? "1 counter" : `${counters} counters`}
           </span>

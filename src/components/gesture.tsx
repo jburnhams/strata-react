@@ -1,13 +1,13 @@
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
+import { DragGhost } from "./drag-ghost";
 import { penIsDown, type PickPlace } from "./use-pick-place";
 
 // What the number-game and number-rule boards share for showing and doing things by hand. Shaped that way because:
 // - Feedback is told in steps ("1, 2, 3"), so a step counter runs it. With reduced motion, or where `matchMedia` cannot
 //   be asked, it is at the last step at once: the same words and marks, without the movement. Screenshots are taken that
 //   way, so they never catch a step half done.
-// - A drag that shows nothing under the finger reads as a tap, so `DragGhost` draws the held piece there.
 // - `usePenGuard` drops the taps of a resting hand while a pen is down, for controls that act on a click.
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
@@ -51,29 +51,6 @@ export function usePenGuard() {
   };
 }
 
-/** The piece being dragged, under the pointer. */
-export function DragGhost({
-  drag,
-  children,
-  className,
-}: {
-  drag: PickPlace["drag"];
-  children: React.ReactNode;
-  className?: string;
-}) {
-  if (!drag) return null;
-  return (
-    <div
-      aria-hidden
-      data-ghost
-      style={{ left: drag.x, top: drag.y }}
-      className={cn("layer-tip pointer-events-none fixed -translate-x-1/2 -translate-y-1/2 opacity-90", className)}
-    >
-      {children}
-    </div>
-  );
-}
-
 const TILE =
   "flex size-(--control-h-touch) touch-none cursor-grab items-center justify-center rounded-control border-2 border-border bg-card type-title tabular-nums text-card-foreground outline-offset-2 transition-state press disabled:cursor-default disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-info-subtle";
 
@@ -112,9 +89,7 @@ export function Tiles({
           </span>
         );
       })}
-      <DragGhost drag={pp.drag}>
-        <span className={cn(TILE, "border-primary")}>{pp.drag?.id}</span>
-      </DragGhost>
+      <DragGhost drag={pp.drag}>{(id) => <span className={cn(TILE, "border-primary")}>{id}</span>}</DragGhost>
     </div>
   );
 }

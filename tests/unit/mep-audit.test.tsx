@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi, onTestFinished } from "vite-plus/test";
 import { CalendarDaysBoard } from "../../src/components/calendar-days";
 import { ComparisonCountBoard } from "../../src/components/comparison-count";
 import { InequalitySetBoard } from "../../src/components/inequality-set";
@@ -226,6 +226,9 @@ describe("inequality feedback and gestures", () => {
       <InequalitySetBoard stimulus={audit.colouring} value={{ values: { a: 4 } }} onChange={onChange} />,
     );
     const counter = (i: number) => screen.getByRole("button", { name: `Colour counter ${i} of a` });
+    // jsdom has no `elementFromPoint` to spy on: put one in, and take it out again.
+    const before = document.elementFromPoint;
+    onTestFinished(() => void (document.elementFromPoint = before));
     document.elementFromPoint = () => counter(3);
     fireEvent.pointerDown(counter(1), { pointerId: 1 });
     fireEvent.pointerMove(counter(1), { pointerId: 1 });

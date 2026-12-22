@@ -3,7 +3,8 @@ import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { CheckRow, DigitBox, statusClass, useBoardValue } from "./rule-parts";
 import { format } from "../lib/format";
-import { DragGhost, usePenGuard, useSteps } from "./gesture";
+import { DragGhost } from "./drag-ghost";
+import { usePenGuard, useSteps } from "./gesture";
 import { usePickPlace } from "./use-pick-place";
 import type { ExerciseVerdict } from "./exercise-board";
 
@@ -223,9 +224,11 @@ function Question({
         </Button>
       </div>
       <DragGhost drag={pp.drag}>
-        <span className="flex size-12 items-center justify-center rounded-control border-2 border-primary bg-card type-title">
-          {pp.drag?.id}
-        </span>
+        {(id) => (
+          <span className="flex size-12 items-center justify-center rounded-control border-2 border-primary bg-card type-title">
+            {id}
+          </span>
+        )}
       </DragGhost>
       {verdict && !verdict.correct && wrong >= 0 && <TryIt stimulus={s} form={response.forms[wrong]!} />}
       <CheckRow value={response} onSubmit={onSubmit} disabled={off} />

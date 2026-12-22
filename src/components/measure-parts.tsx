@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slider, SliderThumb, SliderTrack, Label } from "react-aria-components";
 import type { StrokeXY } from "../lib/gesture";
-import type { SceneData, ScenePoint } from "../lib/scene";
+import { lineEnds, type SceneData } from "../lib/scene";
 import { LiveStroke, useStroke } from "./use-stroke";
 
 // The drawn things of a measuring question: a ruler to mark, a strip to cut with a pen, a box to finish a drawing in,
@@ -258,7 +258,7 @@ export function LinedUp({ sizes }: { sizes: readonly number[] }) {
 export function RulerToStart({ scene, id }: { scene: SceneData; id: string }) {
   const node = scene.nodes.find((n) => n.id === id);
   if (!node || node.type !== "line") return null;
-  const [x, y] = node.props!.from as ScenePoint;
+  const [[x, y]] = lineEnds(scene, node);
   const unit = scene.unit_cm ?? 40;
   const [w, h] = scene.viewBox ?? [1000, 700];
   return (

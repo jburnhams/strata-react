@@ -1,4 +1,5 @@
 import { Check, Flag } from "lucide-react";
+import { penIsDown } from "./use-pick-place";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
@@ -207,7 +208,8 @@ export function PathMap({ map, path = [], onPath, walk, label, className }: Path
       className={cn("relative aspect-square w-full max-w-sm touch-none", className)}
       onPointerDownCapture={(e) => {
         if (e.pointerType === "pen") pen.current = e.timeStamp;
-        else if (e.pointerType === "touch" && e.timeStamp - pen.current < 2000) return;
+        // A palm is refused while the pen is down, however long the line, and for a moment after it lifts.
+        else if (e.pointerType === "touch" && (penIsDown() || e.timeStamp - pen.current < 2000)) return;
         if (e.isPrimary === false) return; // a palm beside the pen is not a second trace
         pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
         dragging.current = [...path];

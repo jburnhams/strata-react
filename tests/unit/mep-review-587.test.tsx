@@ -6,6 +6,7 @@ import { InequalitySetBoard } from "../../src/components/inequality-set";
 import { InkGesture } from "../../src/components/ink-gesture";
 import { ManipulativesBoard } from "../../src/components/manipulatives";
 import { OpenAnswerBoard } from "../../src/components/open-answer";
+import { RulerToStart } from "../../src/components/measure-parts";
 import { PartWholeBoard } from "../../src/components/part-whole";
 import { PathCountBoard, type PathCountEvent } from "../../src/components/path-count";
 import { countingOrder } from "../../src/components/position-ordinal";
@@ -284,6 +285,23 @@ describe("boards", () => {
         ask: { ref: ["a"], picks: [], filter: "child" },
       } as never),
     ).toEqual(["d"]);
+  });
+});
+
+describe("a ruler demonstration", () => {
+  it("starts on a line drawn between two things", () => {
+    renderWithStrata(
+      <RulerToStart
+        id="l"
+        scene={{
+          nodes: [
+            { id: "p", type: "object", at: [40, 50], props: {} },
+            { id: "l", type: "line", at: [0, 0], props: { from: "p", to: [400, 50] } },
+          ],
+        }}
+      />,
+    );
+    expect(document.querySelector("[data-ruler-demo] rect")!.getAttribute("x")).toBe("40");
   });
 });
 
