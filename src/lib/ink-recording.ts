@@ -21,7 +21,7 @@ export type InkSample = readonly [
 export type InkContact = {
   type: "stroke";
   pointer: "pen" | "touch" | "mouse";
-  /** `erase` is a contact that rubbed things out; what went is its own `erase` event. */
+  /** `erase` rubbed out whole lines; what went is its own `erase` event. A rubber that paints is `draw` in the paper's colour. */
   tool: "draw" | "erase";
   /** The line's colour and width as drawn. */
   ink: string;
@@ -64,6 +64,8 @@ export type InkRecording = {
 export type InkRecorder = {
   /** Adds an event and returns its `seq`. */
   add(event: NewInkEvent): number;
+  /** Marks a contact the sheet would not take (it was full), so it is not replayed as ink. */
+  refuse(seq: number): void;
   /** What the sheet is, told by the surface drawn on. */
   measure(sheet: InkRecording["sheet"], unitsPerPx: number): void;
   /** The recording so far. */
@@ -83,6 +85,9 @@ export function createInkRecorder(sheet = { width: 1000, height: 700 }): InkReco
       const seq = events.length + 1;
       events.push({ ...event, seq, t: Math.max(0, Math.round(at - startedAt)) } as InkEvent);
       return seq;
+    },
+    refuse(seq) {
+      events = events.map((e) => (e.seq === seq && e.type === "stroke" ? { ...e, end: "cancel" } : e));
     },
     measure(next, unitsPerPx) {
       size = next;

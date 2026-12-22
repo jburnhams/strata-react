@@ -128,6 +128,28 @@ describe("recording a surface", () => {
     expect(second.type === "stroke" && second.samples[0].slice(3)).toEqual([null, null, null]);
   });
 
+  it("keeps a painting rubber's line, and leaves out one the sheet would not take", () => {
+    const recorder = createInkRecorder();
+    const state = { drawing: emptyDrawing(1000, 700), history: { canUndo: false }, fit: () => {}, remove: () => {} };
+    let full = false;
+    render(
+      <SketchPad
+        brush={BRUSHES.marker}
+        label="My picture"
+        fixedSize
+        recorder={recorder}
+        state={{ ...state, add: () => !full }}
+      />,
+    );
+    // A pen's eraser end.
+    pointer("pointerdown", 10, 10, { button: 5, buttons: 32 });
+    pointer("pointerup", 40, 10);
+    full = true;
+    pointer("pointerdown", 10, 50);
+    pointer("pointerup", 40, 50);
+    expect(inkStrokes(recorder.take()).map((s) => s.brush.colour)).toEqual(["#ffffff"]);
+  });
+
   it("follows a worksheet's undo, so replaying it gives what is on the sheet", async () => {
     const recorder = createInkRecorder();
     const stimulus: PenCanvasStimulus = {

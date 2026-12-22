@@ -91,7 +91,6 @@ type Live = {
   pointer: "pen" | "touch" | "mouse";
   /** Every sample the device gave, kept only for a recorder. */
   samples: InkSample[];
-  eraser: boolean;
   /** `pointerrawupdate` has given this line its points, so `pointermove` must not add them again. */
   raw: boolean;
   last: { x: number; y: number; t: number; p: number };
@@ -260,10 +259,10 @@ export function SketchPad(props: SketchPadProps) {
     const note = (l: Live, end: "up" | "cancel") => {
       const { recorder } = latest.current;
       if (!recorder) return;
-      recorder.add({
+      return recorder.add({
         type: "stroke",
         pointer: l.pointer,
-        tool: l.eraser ? "erase" : "draw",
+        tool: l.rubbed ? "erase" : "draw",
         ink: l.stroke.brush.colour,
         width: l.stroke.brush.width,
         end,
@@ -321,7 +320,6 @@ export function SketchPad(props: SketchPadProps) {
         touch: e.pointerType === "touch",
         pointer: e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse",
         samples: [],
-        eraser: eraser || !!rubbing,
         raw: false,
         last: { ...at, t: e.timeStamp, p: 0.5 },
       };
@@ -425,7 +423,7 @@ export function SketchPad(props: SketchPadProps) {
       const l = strokes.get(e.pointerId);
       if (!l) return;
       sample(e, l);
-      note(l, "up");
+      const noted = note(l, "up");
       if (l.rubbed) {
         strokes.delete(e.pointerId);
         if (l.rubbed.size) latest.current.state.remove([...l.rubbed], "rub out");
@@ -453,6 +451,7 @@ export function SketchPad(props: SketchPadProps) {
       redrawLive();
       // An owner that refuses the line returns false: nothing re-renders, so paint the sheet again here.
       if (latest.current.state.add(stroke, stroke.stamp ? "stamp" : "draw line") === false) {
+        if (noted !== undefined) latest.current.recorder?.refuse(noted);
         painted.current = latest.current.state.drawing.strokes;
         repaint();
       }
