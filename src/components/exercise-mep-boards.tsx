@@ -17,6 +17,7 @@ import { OpenAnswerBoard, type RubricResponse, type RubricStimulus, type RubricV
 import { PartWholeBoard, type PartWholeStimulus } from "./part-whole";
 import { PathCountBoard, type PathCountStimulus } from "./path-count";
 import { PatternContinueBoard, type PatternContinueStimulus } from "./pattern-continue";
+import type { InkRecorder } from "../lib/ink-recording";
 import { PenCanvasBoard, type PenCanvasStimulus } from "./pen-canvas";
 import type { SceneEvent, SceneState } from "../lib/scene";
 import { PictureSceneBoard, type PictureSceneStimulus } from "./picture-scene";
@@ -71,6 +72,7 @@ export type MepBoardProps = {
   privacyGuaranteed?: boolean;
   values?: Readonly<Record<string, string>>;
   art?: (id: string) => string | undefined;
+  recorder?: InkRecorder;
 };
 
 type Entry = {
@@ -83,7 +85,7 @@ type Entry = {
 type Loose = React.ComponentType<Record<string, unknown>>;
 const plain = (Board: unknown, saysVerdict: boolean): Entry => ({
   saysVerdict,
-  render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, values, art }) => {
+  render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, values, art, recorder }) => {
     const B = Board as Loose;
     return (
       <B
@@ -96,6 +98,7 @@ const plain = (Board: unknown, saysVerdict: boolean): Entry => ({
         label={label}
         values={values}
         art={art}
+        recorder={recorder}
       />
     );
   },
