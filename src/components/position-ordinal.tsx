@@ -129,7 +129,7 @@ export function countingOrder(s: PositionOrdinalStimulus): string[] {
   if (!ask) return [];
   const front = s.front ?? "left";
   const pool = items.filter((i) => !ask.filter || i.tags?.includes(ask.filter));
-  const from = (end: string, list: readonly PositionOrdinalItem[] = pool) => {
+  const countFrom = (end: string, list: readonly PositionOrdinalItem[] = pool) => {
     const side = end === "front" ? front : end === "back" ? OTHER[front]! : end;
     const vertical = side === "top" || side === "bottom";
     const sorted = [...list].sort((a, b) =>
@@ -139,8 +139,8 @@ export function countingOrder(s: PositionOrdinalStimulus): string[] {
   };
   const ref = items.find((i) => i.id === ask.ref[0]);
   const ids = (list: readonly PositionOrdinalItem[]) => list.map((i) => i.id);
-  if (ask.picks.length) return ask.picks.flatMap((p) => from(p.from));
-  if (op === "nth" || op === "ordinal_of" || op === "pick_by_position") return ask.from ? from(ask.from) : [];
+  if (ask.picks.length) return ask.picks.flatMap((p) => countFrom(p.from));
+  if (op === "nth" || op === "ordinal_of" || op === "pick_by_position") return ask.from ? countFrom(ask.from) : [];
   if (op === "facing") return ids(pool.filter((i) => i.facing === ask.direction).sort((a, b) => a.col - b.col));
   if (op === "region")
     return ids(pool.filter((i) => i.region === (REGIONS.includes(ask.ref[0]!) ? ask.ref[0] : ref?.region)));
@@ -162,7 +162,7 @@ export function countingOrder(s: PositionOrdinalStimulus): string[] {
     return ids(pool.filter((i) => i.row === ref.row && Math.abs(i.col - ref.col) === 1).sort((a, b) => a.col - b.col));
   }
   if (op === "ahead" || op === "behind") {
-    const order = from("front", items);
+    const order = countFrom("front", items);
     const at = order.indexOf(ref.id);
     const beyond = op === "ahead" ? order.slice(0, at).reverse() : order.slice(at + 1);
     return beyond.filter((id) => pool.some((i) => i.id === id));
