@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vite-plus/test";
+import { ExerciseBoard } from "../../src/components/exercise-board";
 import { PenCanvas, type PenCanvasStimulus } from "../../src/components/pen-canvas";
 
 const stimulus: PenCanvasStimulus = {
@@ -85,4 +86,9 @@ test("the keyboard pencil put down and lifted in place crosses out too", () => {
   fireEvent.keyDown(pencil, { key: " " });
   fireEvent.keyDown(pencil, { key: " " });
   expect(onChange.mock.calls.at(-1)?.[0].events[0].points).toHaveLength(5);
+});
+
+test("ExerciseBoard hands the typed boxes on to the sheet's labels", () => {
+  const { container } = render(<ExerciseBoard stimulus={stimulus} values={{ box: "12" }} />);
+  expect(container.querySelector("[data-label='a']")?.textContent).toBe("12");
 });
