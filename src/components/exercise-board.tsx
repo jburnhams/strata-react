@@ -1,11 +1,13 @@
 import * as React from "react";
 import { cn } from "../lib/utils";
+import { isUnjudged, unjudgedMessage } from "../lib/verdict";
 import { Alert } from "./alert";
 import { BarModel } from "./bar-model";
 import { Button } from "./button";
 import { ColumnSum } from "./column-sum";
 import { ComparisonSigns, type ComparisonSign } from "./comparison-signs";
 import { EmptyState } from "./data-view";
+import { hidesVerdict, mepBoard, type ExerciseGame, type MepBoardStimulus } from "./exercise-mep-boards";
 import { FactFamily, type FactFamilyEquation, type FactFamilyOp, type FactFamilySlot } from "./fact-family";
 import { Field, Input } from "./field";
 import { FractionShading } from "./fraction-shading";
@@ -28,6 +30,8 @@ import { OperationChain, type OperationChainOp } from "./operation-chain";
 //   `NumberPyramid`, `NumberSequence`, `OperationChain`) include a compact built-in input bar when
 //   interactive (overridable via `renderInput` or suppressed with `showInput={false}`), so the board
 //   works out of the box with uniform `onChange` / `onSubmit` / `verdict` props.
+// - The picture, pen and game kinds are adapted in `exercise-mep-boards.tsx`; they bring their own Check button.
+// - A verdict the server has not decided (`answered`, `review`, `unsure`, `unscored`) is never shown as wrong.
 
 /** `strata.maths.bar_model@1` stimulus payload. */
 export type BarModelStimulus = {
@@ -119,7 +123,7 @@ export type CustomExerciseStimulus = {
 };
 
 /** Any typed stimulus accepted by `ExerciseBoard`. */
-export type ExerciseStimulus = MepMathsStimulus | CustomExerciseStimulus;
+export type ExerciseStimulus = MepMathsStimulus | MepBoardStimulus | CustomExerciseStimulus;
 
 /** Response shapes matching `strata_python.maths.*.check()`. */
 export type BarModelResponse = { value: number | null };
@@ -202,7 +206,8 @@ export type ExerciseBoardProps = {
   onChange?: (next: unknown) => void;
   /** Called when the learner presses the Check/Submit button. Omit to hide the submit button. */
   onSubmit?: (response: unknown) => void;
-  /** Label for the submit button when `onSubmit` is provided. Default `"Check"`. */
+  /** Label for the submit button of the nine slot boards, custom boards and `picture_scene`. Default `"Check"`; the
+   * other boards name their own button. */
   submitLabel?: string;
   /** Server-judged `Verdict` feedback applied to the board and rendered inline. */
   verdict?: ExerciseVerdict | null;
@@ -212,6 +217,10 @@ export type ExerciseBoardProps = {
   showInput?: boolean;
   /** Custom keypad/input replacement for slot-based boards. */
   renderInput?: (ctx: ExerciseInputContext) => React.ReactNode;
+  /** Plays a `game_engine` round: the server's latest view and where an action goes. Without it the board is read-only. */
+  game?: ExerciseGame;
+  /** The app promises not to keep or log a private `rubric` answer, so the board may say it is not saved. */
+  privacyGuaranteed?: boolean;
   /** Optional custom board registry extending or overriding built-in `stimulus.kind` renderers. */
   registry?: ExerciseBoardRegistry;
   /** Custom fallback rendered when `stimulus.kind` is not in the registry or built-ins. */
@@ -465,15 +474,22 @@ function DigitPad({
 }
 
 function VerdictNotice({ verdict }: { verdict: ExerciseVerdict }) {
+  const unjudged = isUnjudged(verdict);
   const text =
     verdict.feedback ??
     (verdict.correct
       ? "Correct."
-      : verdict.reason
-        ? `Not quite (${formatReason(verdict.reason)}).`
-        : "Not quite. Check your answer and try again.");
+      : unjudged
+        ? unjudgedMessage(verdict.reason)
+        : verdict.reason
+          ? `Not quite (${formatReason(verdict.reason)}).`
+          : "Not quite. Check your answer and try again.");
   return (
-    <Alert tone={verdict.correct ? "success" : "danger"} announce className="mx-auto w-full max-w-lg">
+    <Alert
+      tone={verdict.correct ? "success" : unjudged ? "info" : "danger"}
+      announce
+      className="mx-auto w-full max-w-lg"
+    >
       {text}
     </Alert>
   );
@@ -1064,12 +1080,15 @@ export function ExerciseBoard({
   fallback,
   resetKey,
   label,
+  game,
+  privacyGuaranteed,
   className,
 }: ExerciseBoardProps) {
   const Custom = lookupRegistry(registry, stimulus.kind);
+  const Mep = Custom ? undefined : mepBoard(stimulus.kind);
   const key = stableStimulusKey(stimulus, resetKey);
   const resetToken = typeof key === "string" ? key : undefined;
-  const resolveDefault = () => defaultValue ?? (Custom ? undefined : defaultResponse(stimulus));
+  const resolveDefault = () => defaultValue ?? (Custom || Mep ? undefined : defaultResponse(stimulus));
 
   const [draftState, setDraftState] = React.useState<{ key: string | ExerciseStimulus; draft: unknown }>(() => ({
     key,
@@ -1085,13 +1104,37 @@ export function ExerciseBoard({
     onChange?.(next);
   };
 
+  // An unjudged answer is finished but not wrong: the board is locked without marks and the notice below says so.
+  const hidden = hidesVerdict(stimulus.kind, verdict);
+  const boardVerdict = hidden ? null : verdict;
+  const boardDisabled = disabled || hidden;
+
   let board: React.ReactNode;
 
-  if (Custom) {
+  if (Mep) {
+    board = (
+      // Keyed by round: these boards hold their own draft, which must not carry into the next one.
+      <React.Fragment key={typeof key === "string" ? key : stimulus.kind}>
+        {Mep.render({
+          stimulus,
+          value: current,
+          onChange: update,
+          onSubmit,
+          submitLabel,
+          verdict: boardVerdict,
+          disabled: boardDisabled,
+          game,
+          label,
+          privacyGuaranteed,
+        })}
+      </React.Fragment>
+    );
+  } else if (Custom) {
     board = (
       <Custom
         stimulus={stimulus as CustomExerciseStimulus}
         value={current}
+        // An app's own renderer keeps the verdict and decides about another try itself.
         onChange={disabled ? undefined : update}
         verdict={verdict}
         disabled={disabled}
@@ -1108,8 +1151,8 @@ export function ExerciseBoard({
             onChange={update}
             onValidChange={handleValidChange}
             resetToken={resetToken}
-            verdict={verdict}
-            disabled={disabled}
+            verdict={boardVerdict}
+            disabled={boardDisabled}
             showInput={showInput}
             renderInput={renderInput}
             label={label}
@@ -1124,8 +1167,8 @@ export function ExerciseBoard({
               (current as ColumnAdditionResponse | undefined) ?? (defaultResponse(stimulus) as ColumnAdditionResponse)
             }
             onChange={update}
-            verdict={verdict}
-            disabled={disabled}
+            verdict={boardVerdict}
+            disabled={boardDisabled}
             showInput={showInput}
             renderInput={renderInput}
             label={label}
@@ -1140,9 +1183,9 @@ export function ExerciseBoard({
           <ComparisonSigns
             values={s.values}
             signs={v.signs}
-            statuses={verdict?.item_statuses}
-            onChange={disabled ? undefined : (signs) => update({ signs } satisfies ComparisonSignsResponse)}
-            disabled={disabled}
+            statuses={boardVerdict?.item_statuses}
+            onChange={boardDisabled ? undefined : (signs) => update({ signs } satisfies ComparisonSignsResponse)}
+            disabled={boardDisabled}
             label={label}
           />
         );
@@ -1154,8 +1197,8 @@ export function ExerciseBoard({
             stimulus={stimulus as FactFamilyStimulus}
             value={(current as FactFamilyResponse | undefined) ?? (defaultResponse(stimulus) as FactFamilyResponse)}
             onChange={update}
-            verdict={verdict}
-            disabled={disabled}
+            verdict={boardVerdict}
+            disabled={boardDisabled}
             label={label}
           />
         );
@@ -1171,10 +1214,12 @@ export function ExerciseBoard({
             denominator={s.denominator}
             arrangements={s.arrangements ?? 1}
             selections={v.selections}
-            statuses={verdict?.item_statuses}
-            messages={verdict?.item_messages}
-            onChange={disabled ? undefined : (selections) => update({ selections } satisfies FractionShadingResponse)}
-            disabled={disabled}
+            statuses={boardVerdict?.item_statuses}
+            messages={boardVerdict?.item_messages}
+            onChange={
+              boardDisabled ? undefined : (selections) => update({ selections } satisfies FractionShadingResponse)
+            }
+            disabled={boardDisabled}
             label={label}
           />
         );
@@ -1190,8 +1235,8 @@ export function ExerciseBoard({
             onChange={update}
             onValidChange={handleValidChange}
             resetToken={resetToken}
-            verdict={verdict}
-            disabled={disabled}
+            verdict={boardVerdict}
+            disabled={boardDisabled}
             showInput={showInput}
             renderInput={renderInput}
             label={label}
@@ -1208,8 +1253,8 @@ export function ExerciseBoard({
             onChange={update}
             onValidChange={handleValidChange}
             resetToken={resetToken}
-            verdict={verdict}
-            disabled={disabled}
+            verdict={boardVerdict}
+            disabled={boardDisabled}
             showInput={showInput}
             renderInput={renderInput}
             label={label}
@@ -1226,8 +1271,8 @@ export function ExerciseBoard({
             onChange={update}
             onValidChange={handleValidChange}
             resetToken={resetToken}
-            verdict={verdict}
-            disabled={disabled}
+            verdict={boardVerdict}
+            disabled={boardDisabled}
             showInput={showInput}
             renderInput={renderInput}
             label={label}
@@ -1244,8 +1289,8 @@ export function ExerciseBoard({
             onChange={update}
             onValidChange={handleValidChange}
             resetToken={resetToken}
-            verdict={verdict}
-            disabled={disabled}
+            verdict={boardVerdict}
+            disabled={boardDisabled}
             showInput={showInput}
             renderInput={renderInput}
             label={label}
@@ -1266,10 +1311,15 @@ export function ExerciseBoard({
   return (
     <div data-stimulus-kind={stimulus.kind} className={cn("grid w-full gap-4", className)}>
       {board}
-      {verdict && <VerdictNotice verdict={verdict} />}
+      {verdict && (!Mep?.saysVerdict || hidden) && <VerdictNotice verdict={verdict} />}
       {onSubmit && (Custom || BUILT_IN_STIMULUS_KINDS.includes(stimulus.kind as MepMathsStimulus["kind"])) && (
         <div className="flex justify-center">
-          <Button variant="default" size="lg" disabled={disabled || !inputValid} onPress={() => onSubmit(current)}>
+          <Button
+            variant="default"
+            size="lg"
+            disabled={(Custom ? disabled : boardDisabled) || !inputValid}
+            onPress={() => onSubmit(current)}
+          >
             {submitLabel}
           </Button>
         </div>
@@ -1294,7 +1344,7 @@ export function MepMathsBoard<K extends keyof MepMathsResponseMap = keyof MepMat
   );
 }
 
-/** All nine built-in `strata_python.maths` stimulus kinds handled by `ExerciseBoard` / `MepMathsBoard`. */
+/** The nine slot-board `strata_python.maths` kinds `MepMathsBoard` is typed for; `MEP_BOARD_KINDS` lists the rest. */
 export const BUILT_IN_STIMULUS_KINDS: readonly MepMathsStimulus["kind"][] = [
   "bar_model",
   "column_addition",

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-22
+
+**Purse values and stamped game actions (claude/project-thread-fmni22, PR #583).** `coin-model.tsx` draws a coinless holder's value; `game-board.tsx` sends `player` and `turn` when the view has `turn_number` (`StampedGameAction`, exported in `index.ts`), so a late retry is dropped. Tests in `game-board.test.tsx` and **new** `coin-model-holders.test.tsx`.
+
+**Picture-question boards for the MEP maths kinds (`claude/project-thread-fmni22`, #583).** The top components of the CIMT MEP component specs were asked for, with shared code in strata-python and strata-react, many edge-case tests and visual baselines. The boards were first written apart and then wired together and rendered here, which found mismatches that only showed once drawn.
+
+- **`src/components/{arrow-diagram,calendar-days,coin-model,comparison-count,equation-from-picture,game-board,inequality-set,measure-compare,number-line-marking,part-whole,path-count,pattern-continue,position-ordinal,rule-rewrite,sequence-rule,shape-attributes,word-problem-story,picture-scene,pen-canvas,manipulatives,open-answer}.tsx` (new):** one board for each kind, with `picture-scene-art.tsx`, `question-frame.tsx`, `rule-parts.tsx`, `answer-chips.tsx`, `equation-rows.tsx` and `use-draft.ts` (**new**) shared between them.
+- **`src/lib/scene.ts`, `src/lib/canvas-events.ts` (new):** scene geometry (the twin of `strata_python.scene`) and the `PenCanvas` event log.
+- **`src/lib/verdict.ts` (new):** `isUnjudged`, `unjudgedMessage`. `answered`, `review`, `unsure` and `unscored` verdicts are not wrong answers.
+- **`src/components/math-text.tsx` (new):** `≤ ≥ ≠ ▢ ★ ↷` drawn as SVG, because no bundled face has them and the visual suite fails on system fonts.
+- **`src/components/exercise-mep-boards.tsx` (new), `exercise-board.tsx`:** every new kind is drawn by `ExerciseBoard`; new `game` prop for `game_engine`.
+- **`src/components/sketch-pad.tsx`, `paint-pickers.tsx`:** `penNearMs`, `onePointer` and a wider state type; `SwatchPicker size`.
+- **`src/index.ts`, `README.md`, `UPGRADING.md`:** exports and component table rows.
+- **`tests/unit/exercise-board-contract.test.tsx`, `tests/unit/fixtures/mep-rounds.json` (new):** 134 rounds from the Python generators, each rendered through `ExerciseBoard` and its answer submitted unchanged; unit tests and stories for each board, with baselines.
+- **Review fixes (second pass):** boards with a draft of their own follow a controlled `value` (`useAdopt`; `OpenAnswerBoard`, `ManipulativesBoard`, `PenCanvas`, word problem, path count, `PictureScene response=`); a private `rubric` answer is not reported as a draft and `privacyGuaranteed` gates the "not saved" line; custom renderers keep their verdict; fallback verdict sentences (now neutral about saving); stamps drawn by kind and kept in their box; manipulatives source and spare-stick limits; `--control-h-touch`; story and contract-test corrections.
+
 ## 2026-12-21
 
 **`SketchPad` and painting pickers for pen, finger and mouse (`claude/project-thread-hqfgil`).** strata-pen needs a children's drawing app that works on a pen display, a mouse and an iPhone with no felt lag; `DrawingLayer` re-renders an SVG through React on every move, so drawing itself gets a canvas surface over the same stroke data. No dependency added.

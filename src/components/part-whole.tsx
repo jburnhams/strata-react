@@ -1,0 +1,186 @@
+import { cn } from "../lib/utils";
+import { Button } from "./button";
+import type { ExerciseVerdict } from "./exercise-board";
+import { EquationRows } from "./equation-rows";
+import { NumberBond } from "./number-bond";
+import { CheckRow, DigitBox, statusClass, useBoardValue } from "./rule-parts";
+
+// Split a whole into parts and write the facts around it (`strata.maths.part_whole@1`). `NumberBond` shows the whole and
+// parts of a fact family and `EquationRows` writes its facts; the other modes are boxes, because `BarModel` takes one
+// hidden value and these have several answers. A checked row also shows its parts as a two-tone bar.
+
+/** `strata.maths.part_whole@1` stimulus payload. */
+export type PartWholeStimulus = {
+  kind: "part_whole";
+  mode: "facts" | "share" | "triple" | "tens-units" | "equal-strips" | "complement" | "bridge";
+  instruction: string;
+  allow_impossible: boolean;
+  whole?: number;
+  parts?: readonly (number | null)[];
+  required_facts?: number;
+  rows?: readonly { whole: number; parts: readonly (number | null)[] }[];
+  start?: number;
+  change?: number;
+};
+
+/** The response `check()` reads. */
+export type PartWholeResponse = { facts: string[][] } | { rows: (number | null)[][] } | { impossible: true };
+
+/** Props of `PartWholeBoard`. */
+export type PartWholeBoardProps = {
+  stimulus: PartWholeStimulus;
+  value?: PartWholeResponse;
+  onChange?: (next: PartWholeResponse) => void;
+  onSubmit?: (response: PartWholeResponse) => void;
+  verdict?: ExerciseVerdict | null;
+  disabled?: boolean;
+  label?: string;
+  className?: string;
+};
+
+/** The empty response of a stimulus. */
+export function emptyPartWholeResponse(s: PartWholeStimulus): PartWholeResponse {
+  if (s.mode === "facts") return { facts: Array.from({ length: s.required_facts ?? 4 }, () => []) };
+  if (s.mode === "bridge") return { rows: [[null, null]] };
+  return { rows: (s.rows ?? []).map((r) => (s.mode === "tens-units" ? [null, null] : [...r.parts])) };
+}
+
+function Bar({ whole, parts }: { whole: number; parts: readonly (number | null)[] }) {
+  if (!whole || parts.some((p) => p === null)) return null;
+  return (
+    <div aria-hidden className="flex h-4 w-full max-w-sm overflow-hidden rounded-pill border border-border">
+      {parts.map((p, i) => (
+        <span
+          key={i}
+          className={i % 2 ? "bg-info-subtle" : "bg-primary"}
+          style={{ width: `${(Math.min(p ?? 0, whole) / whole) * 100}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Question({
+  stimulus: s,
+  value,
+  onChange,
+  onSubmit,
+  verdict = null,
+  disabled = false,
+  label,
+  className,
+}: PartWholeBoardProps) {
+  const [response, setResponse] = useBoardValue(value, () => emptyPartWholeResponse(s), onChange);
+  const off = disabled || !!verdict;
+  const statuses = verdict?.item_statuses;
+  const messages = verdict?.item_messages;
+  const impossible = "impossible" in response;
+  const rows = "rows" in response ? response.rows : [];
+  const setCell = (row: number, col: number, n: number | null) => {
+    const base = "rows" in response ? response.rows : (emptyPartWholeResponse(s) as { rows: (number | null)[][] }).rows;
+    setResponse({ rows: base.map((r, i) => (i === row ? r.map((x, j) => (j === col ? n : x)) : r)) });
+  };
+
+  let body: React.ReactNode;
+  if (s.mode === "facts") {
+    const [a, b] = s.parts ?? [];
+    const whole = s.whole ?? 0;
+    const facts = "facts" in response ? response.facts : [];
+    body = (
+      <>
+        <div className="mx-auto w-full max-w-48">
+          <NumberBond whole={whole} parts={[a ?? null, b ?? null]} />
+        </div>
+        <EquationRows
+          templates={facts.map(() => ["_", "_", "_", "_", "_"])}
+          values={facts}
+          tiles={[...new Set([String(a), String(b), String(whole)]), "+", "−", "="]}
+          maxTiles={5}
+          statuses={statuses}
+          messages={messages}
+          disabled={off}
+          onChange={(next) => setResponse({ facts: next })}
+        />
+      </>
+    );
+  } else if (s.mode === "bridge") {
+    const change = s.change ?? 0;
+    const cells = rows[0] ?? [null, null];
+    body = (
+      <div className={cn("flex flex-col items-center gap-2 rounded-surface p-2", statusClass(statuses?.[0]))}>
+        <p className="type-title tabular-nums">
+          {s.start} {change < 0 ? "−" : "+"} {Math.abs(change)}
+        </p>
+        <div className="flex items-center gap-2">
+          {["First jump", "Then"].map((name, j) => (
+            <DigitBox key={name} label={name} value={cells[j]} disabled={off} onValue={(n) => setCell(0, j, n)} />
+          ))}
+        </div>
+        {messages?.[0] ? <p className="type-body-sm">{messages[0]}</p> : null}
+      </div>
+    );
+  } else {
+    const names = s.mode === "tens-units" ? ["Tens", "Units"] : null;
+    body = (
+      <ol aria-label="Splits" className="flex flex-col gap-3">
+        {(s.rows ?? []).map((row, i) => {
+          const cells = rows[i] ?? (names ? [null, null] : [...row.parts]);
+          return (
+            <li
+              key={i}
+              className={cn("flex flex-col items-center gap-2 rounded-surface p-2", statusClass(statuses?.[i]))}
+            >
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="type-title tabular-nums">{row.whole} =</span>
+                {cells.map((cell, j) =>
+                  !names && row.parts[j] !== null && row.parts[j] !== undefined ? (
+                    <span key={j} className="rounded-control bg-muted px-3 type-title tabular-nums">
+                      {row.parts[j]}
+                    </span>
+                  ) : (
+                    <DigitBox
+                      key={j}
+                      label={`Split ${i + 1}, ${names?.[j] ?? `part ${j + 1}`}`}
+                      value={cell}
+                      disabled={off}
+                      onValue={(n) => setCell(i, j, n)}
+                    />
+                  ),
+                )}
+              </div>
+              {verdict ? <Bar whole={row.whole} parts={cells} /> : null}
+              {messages?.[i] ? <p className="type-body-sm">{messages[i]}</p> : null}
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
+
+  return (
+    <div role="group" aria-label={label ?? s.instruction} className={cn("flex w-full flex-col gap-4", className)}>
+      <p className="type-body">{s.instruction}</p>
+      {body}
+      {s.allow_impossible ? (
+        <div className="flex justify-center">
+          <Button
+            variant="outline"
+            className={cn("h-(--control-h-touch)", impossible && "border-2 border-primary bg-info-subtle")}
+            aria-pressed={impossible}
+            disabled={off}
+            onPress={() => setResponse(impossible ? emptyPartWholeResponse(s) : { impossible: true })}
+          >
+            It cannot be done
+          </Button>
+        </div>
+      ) : null}
+      <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
+    </div>
+  );
+}
+
+/** Boxes, bonds and fact rows for splitting a whole; reports a response and never judges it. */
+export function PartWholeBoard(props: PartWholeBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
+}

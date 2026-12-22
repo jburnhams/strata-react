@@ -131,6 +131,8 @@
     --control-px: 1rem;
     --control-px-sm: 0.75rem;
     --control-icon: 1rem;
+    /* A 48px target for small fingers: the picture-question boards' chips, boxes and keys. */
+    --control-h-touch: 3rem;
     /* Button size="lg": one big action for small fingers (a round's Check), the same in every density. */
     --control-h-lg: 5rem;
     --control-px-lg: 2.5rem;

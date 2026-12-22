@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-22
+
+- `ExerciseBoard`: a verdict that is not correct with reason `answered`, `review`, `unsure` or `unscored` now shows as information ("Thank you.", "Finished. This one is not marked." and so on), not "Not quite"; update tests that looked for the old words. Built-in boards lock on such a verdict (`rubric` too); a `registry` renderer still gets the verdict and `onChange` and decides for itself.
+
 ## 2026-12-21
 
 - `ColumnSumProps`: now a discriminated union of classic `{ top, bottom, op? }` and multi-term `{ terms, op? }`; classic JSX works unchanged, while code extending `ColumnSumProps` as an interface or reading `top`/`bottom` directly should narrow to the classic branch first.

@@ -1443,3 +1443,263 @@ export { SketchPad, eraserBrush, type SketchPadProps, type SketchStamp } from ".
 export { drawingToPng, loadStamp, paintStroke } from "./lib/ink";
 /** The big colour, brush-size and picture-tile choosers of a painting toolbar. */
 export { SwatchPicker, SizePicker, TilePicker, type Swatch, type DotSize, type Tile } from "./components/paint-pickers";
+/** The picture, pen and game `stimulus.kind` values `ExerciseBoard` draws, their payload union, and how a `game_engine` round is played. */
+export { MEP_BOARD_KINDS, type ExerciseGame, type MepBoardStimulus } from "./components/exercise-mep-boards";
+/** Tells a verdict that is neither right nor wrong (`answered`, `review`, `unsure`, `unscored`) from a wrong one, and words it. */
+export { isUnjudged, unjudgedMessage } from "./lib/verdict";
+/** The props every picture-question board takes. */
+export { type QuestionBoardProps } from "./components/question-frame";
+/** Arrows between numbers with blank numbers and blank labels to fill. */
+export {
+  type ArrowSign,
+  type ArrowDiagramStimulus,
+  type ArrowDiagramResponse,
+  type ArrowDiagramBoardProps,
+  emptyArrowDiagramResponse,
+  ArrowDiagramBoard,
+} from "./components/arrow-diagram";
+/** Calendar, month, season and date questions. */
+export {
+  type CalendarDaysStimulus,
+  type CalendarEvent,
+  type CalendarDaysResponse,
+  monthWeeks,
+  type CalendarDaysBoardProps,
+  CalendarDaysBoard,
+} from "./components/calendar-days";
+/** Coins to group, total, pair, move, split and share. */
+export {
+  type CoinModelCoin,
+  type CoinModelStimulus,
+  type CoinModelResponse,
+  type CoinModelBoardProps,
+  emptyCoinModelResponse,
+  CoinModelBoard,
+} from "./components/coin-model";
+/** Count, total and compare things, and put signs between them. */
+export {
+  type ComparisonCountItem,
+  type ComparisonCountStimulus,
+  type ComparisonCountResponse,
+  type ComparisonCountBoardProps,
+  ComparisonCountBoard,
+} from "./components/comparison-count";
+/** A picture and tile rows to write its number sentences. */
+export {
+  type EquationFromPictureStimulus,
+  type EquationFromPictureResponse,
+  type EquationFromPictureBoardProps,
+  EquationFromPictureBoard,
+} from "./components/equation-from-picture";
+/** A dot-card or dice game: the board, and the game as a round. */
+export {
+  type GameSpace,
+  type GameView,
+  type GameAction,
+  type StampedGameAction,
+  type GameEngineStimulus,
+  type GameEngineResponse,
+  type GameBoardProps,
+  GameBoard,
+  type GameEngineBoardProps,
+  gameResponse,
+  GameEngineBoard,
+} from "./components/game-board";
+/** Numbers, signs or pairs that make comparison statements true. */
+export {
+  type InequalityExpr,
+  type InequalitySign,
+  type InequalityVar,
+  type InequalitySetStimulus,
+  type InequalitySetResponse,
+  type InequalitySetBoardProps,
+  emptyInequalityResponse,
+  inequalityText,
+  InequalitySetBoard,
+} from "./components/inequality-set";
+/** Counters, coins, cards and matchsticks placed on a board. */
+export {
+  type ManipulativeItem,
+  type ManipulativeZone,
+  type StickSlot,
+  type ManipulativesStimulus,
+  type ManipulativeEvent,
+  type ManipulativesResponse,
+  type ManipulativesVerdict,
+  type ManipulativesBoardProps,
+  manipulativeName,
+  ManipulativesBoard,
+} from "./components/manipulatives";
+/** Order, measure, mark and pour: questions about length, mass, capacity and time. */
+export {
+  type MeasureCompareStimulus,
+  type MeasureCompareResponse,
+  type MeasureCompareBoardProps,
+  MeasureCompareBoard,
+} from "./components/measure-compare";
+/** Mark, label, colour and jump along number lines, with the event replay. */
+export {
+  type NumberLineTask,
+  type NumberLineShape,
+  type NumberLineSpec,
+  type NumberLineMarkingStimulus,
+  type NumberLineJoin,
+  type NumberLineMarkingResponse,
+  type NumberLineEvent,
+  type NumberLineMarkingBoardProps,
+  emptyNumberLineResponse,
+  applyNumberLineEvent,
+  replayNumberLineEvents,
+  numberLineLayout,
+  snapToTick,
+  NumberLineMarkingBoard,
+} from "./components/number-line-marking";
+/** An open question answered by choice, typing, speech, a table of blanks or "I did it". */
+export {
+  type OpenAnswerSlot,
+  type RubricStimulus,
+  type RubricResponse,
+  type RubricVerdict,
+  type OpenAnswerBoardProps,
+  OpenAnswerBoard,
+} from "./components/open-answer";
+/** Split a whole into parts and write its facts. */
+export {
+  type PartWholeStimulus,
+  type PartWholeResponse,
+  type PartWholeBoardProps,
+  emptyPartWholeResponse,
+  PartWholeBoard,
+} from "./components/part-whole";
+/** A map of junctions and roads to trace, choose on and count. */
+export {
+  type PathNode,
+  type PathEdge,
+  type PathCountStimulus,
+  type PathCountResponse,
+  SNAP_RADIUS,
+  pathJoined,
+  traceStep,
+  snapTrace,
+  type PathMapProps,
+  PathMap,
+  type PathCountBoardProps,
+  PathCountBoard,
+  type PathRoads,
+} from "./components/path-count";
+/** Carry on a pattern of pictures, tokens, cells or strokes. */
+export {
+  type PatternItem,
+  type PatternContinueStimulus,
+  type PatternContinueResponse,
+  patternItemName,
+  type PatternContinueBoardProps,
+  PatternContinueBoard,
+} from "./components/pattern-continue";
+/** A printed scene to draw, colour, stamp, ring and join on. */
+export {
+  type PenCanvasObject,
+  type PenCanvasTool,
+  type PenCanvasStimulus,
+  type PenCanvasFeedback,
+  type PenCanvasProps,
+  PenCanvas,
+  PenCanvasBoard,
+  type SheetPoint,
+} from "./components/pen-canvas";
+/** A described picture whose things can be tapped and dragged. */
+export {
+  type PictureSceneProps,
+  sceneNodeName,
+  PictureScene,
+  type PictureSceneStimulus,
+  type PictureSceneBoardProps,
+  PictureSceneBoard,
+} from "./components/picture-scene";
+/** The scene description `PictureScene` draws, its geometry, and the replay of what was done to it. */
+export {
+  type SceneNodeType,
+  type SceneColour,
+  type ScenePoint,
+  type SceneBox,
+  type SceneNode,
+  type SceneData,
+  type SceneGroup,
+  type ScenePointerType,
+  type SceneEvent,
+  type SceneState,
+  SCENE_VIEW,
+  polygonPoints,
+  cubeExtent,
+  sceneDims,
+  lineEnds,
+  sceneBBox,
+  sceneDepth,
+  sceneHitSize,
+  sceneHit,
+  clampAt,
+  sceneDropAt,
+  applySceneState,
+  replaySceneEvents,
+  snapRuler,
+  sceneFromGroups,
+} from "./lib/scene";
+/** The `canvas` response a pen sheet records: events, replay, undo and the server's limits. */
+export {
+  type CanvasPoint,
+  type CanvasEvent,
+  type NewCanvasEvent,
+  type CanvasResponse,
+  CANVAS_LIMITS,
+  type CanvasSheet,
+  replayCanvas,
+  undoable,
+  recordPoints,
+  canvasFull,
+  type CanvasEventBase,
+  type CanvasEventOf,
+} from "./lib/canvas-events";
+/** Positions, order and ordinals. */
+export {
+  type PositionOrdinalItem,
+  type PositionOrdinalStimulus,
+  type PositionOrdinalEvent,
+  type PositionOrdinalResponse,
+  type PositionOrdinalBoardProps,
+  PositionOrdinalBoard,
+} from "./components/position-ordinal";
+/** A rule's table and tile rows to rewrite it. */
+export {
+  type RuleRewriteStimulus,
+  type RuleRewriteResponse,
+  type RuleRewriteBoardProps,
+  emptyRuleRewriteResponse,
+  RuleRewriteBoard,
+} from "./components/rule-rewrite";
+/** Step rules: next terms, the step, and how many. */
+export {
+  type SequenceRuleStimulus,
+  type StepSign,
+  type StepLabel,
+  type SequenceRuleResponse,
+  type SequenceRuleBoardProps,
+  emptySequenceRuleResponse,
+  SequenceRuleBoard,
+} from "./components/sequence-rule";
+/** Sides, corners, classes, symmetry and building shapes. */
+export {
+  type ShapeAttributesStimulus,
+  type ShapeAttributesResponse,
+  type ShapeAttributesBoardProps,
+  ShapeAttributesBoard,
+  type AttributeShape,
+  type ShapeCell,
+} from "./components/shape-attributes";
+/** A story read aloud with boxes, sum choices or sharing columns. */
+export {
+  type WordProblemStoryStimulus,
+  type WordProblemStepAnswer,
+  type WordProblemStoryResponse,
+  type WordProblemStoryBoardProps,
+  WordProblemStoryBoard,
+} from "./components/word-problem-story";

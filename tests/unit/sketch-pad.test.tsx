@@ -233,3 +233,35 @@ describe("paint pickers", () => {
     expect(screen.getByRole("radio", { name: "Rubber" })).toBeChecked();
   });
 });
+
+describe("a line the owner refuses", () => {
+  it("paints the sheet again, so no ink is left that is not in the drawing", () => {
+    const cleared = vi.fn();
+    const stub = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (target, key) => (key === "clearRect" ? cleared : (target[key] ??= vi.fn())),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(stub as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+    // How many canvases are wiped when the pointer lifts, by the owner's answer.
+    const wipes = (answer: boolean) => {
+      const add = vi.fn(() => answer);
+      const state = {
+        drawing: emptyDrawing(600, 400),
+        add,
+        remove: vi.fn(),
+        fit: vi.fn(),
+        history: { canUndo: false },
+      };
+      const view = render(<SketchPad brush={BRUSHES.marker} label="My picture" fixedSize state={state} />);
+      pointer("pointerdown", 10, 10);
+      pointer("pointermove", 50, 50);
+      cleared.mockClear();
+      pointer("pointerup", 90, 90);
+      expect(add).toHaveBeenCalledOnce();
+      view.unmount();
+      return cleared.mock.calls.length;
+    };
+    expect(wipes(false)).toBe(wipes(true) + 1);
+  });
+});

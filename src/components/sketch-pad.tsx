@@ -41,7 +41,12 @@ export type SketchStamp = { src: string; size: number };
 
 /** Props for `SketchPad`. */
 export type SketchPadProps = {
-  state: DrawingState;
+  /** A `useDrawing` state, or any owner of a drawing that takes added and removed strokes. */
+  state: Pick<DrawingState, "drawing" | "remove" | "fit"> & {
+    /** Returns `false` when the line is not taken, so it is painted out. */
+    add: (stroke: Stroke, label?: string) => boolean | void;
+    history: Pick<DrawingState["history"], "canUndo">;
+  };
   /** The brush lines are drawn with. */
   brush: Brush;
   /** When given, a press places this picture instead of drawing a line; drag to put it right. */
@@ -62,6 +67,10 @@ export type SketchPadProps = {
   erasing?: boolean;
   /** Keep every point the pointer gave, with its time, for playback or scoring. By default a finished line is thinned. */
   keepAllPoints?: boolean;
+  /** How long after a pen was last seen that fingers draw nothing, in milliseconds. Default 1500. */
+  penNearMs?: number;
+  /** Only one pointer draws at a time (a worksheet); by default every finger draws its own line. */
+  onePointer?: boolean;
   /** Fills its parent: give the parent a height. */
   className?: string;
 };
@@ -251,7 +260,8 @@ export function SketchPad(props: SketchPadProps) {
         let dropped = false;
         for (const [id, l] of strokes) if (l.touch) dropped = strokes.delete(id);
         if (dropped) redrawLive();
-      } else if (e.pointerType === "touch" && e.timeStamp - penAt < PEN_NEAR_MS) return;
+      } else if (e.pointerType === "touch" && e.timeStamp - penAt < (latest.current.penNearMs ?? PEN_NEAR_MS)) return;
+      if (latest.current.onePointer && strokes.size) return;
       const { brush, stamp, paper = "#ffffff", eraserWidth = 32 } = latest.current;
       e.preventDefault();
       el.setPointerCapture?.(e.pointerId);
@@ -386,7 +396,11 @@ export function SketchPad(props: SketchPadProps) {
       paintFinished([stroke]);
       painted.current = [...painted.current, stroke];
       redrawLive();
-      latest.current.state.add(stroke, stroke.stamp ? "stamp" : "draw line");
+      // An owner that refuses the line returns false: nothing re-renders, so paint the sheet again here.
+      if (latest.current.state.add(stroke, stroke.stamp ? "stamp" : "draw line") === false) {
+        painted.current = latest.current.state.drawing.strokes;
+        repaint();
+      }
     };
     const cancel = (e: PointerEvent) => {
       if (strokes.delete(e.pointerId)) redrawLive();

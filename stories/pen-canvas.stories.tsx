@@ -1,0 +1,178 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { PenCanvas, type PenCanvasStimulus } from "../src/components/pen-canvas";
+import type { CanvasEvent, CanvasResponse } from "../src/lib/canvas-events";
+
+// The MEP pen canvas: a printed scene to colour, stamp, ring and trace. Fixed events, so the
+// screenshots are the same every run.
+
+const meta = {
+  title: "Exercises/Pen canvas",
+  component: PenCanvas,
+  parameters: { layout: "padded" },
+} satisfies Meta<typeof PenCanvas>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const square = (cx: number, cy: number, r = 70): [number, number][] => [
+  [cx - r, cy - r],
+  [cx + r, cy - r],
+  [cx + r, cy + r],
+  [cx - r, cy + r],
+];
+const triangle = (cx: number, cy: number): [number, number][] => [
+  [cx, cy - 80],
+  [cx + 76, cy + 60],
+  [cx - 76, cy + 60],
+];
+
+const colouring: PenCanvasStimulus = {
+  kind: "pen_canvas",
+  scene: {
+    size: [1000, 700],
+    objects: [140, 380, 620, 860].map((x, i) => ({ id: `o${i}`, kind: "triangle", shape: triangle(x, 250) })),
+    regions: [],
+  },
+  tools: ["fill", "pen", "eraser"],
+  inks: ["red", "blue", "green"],
+  instruction: "Colour two of the triangles red.",
+  tasks: [{ id: "t1", type: "colour" }],
+};
+
+const placing: PenCanvasStimulus = {
+  kind: "pen_canvas",
+  scene: {
+    size: [1000, 700],
+    objects: [{ id: "plate", kind: "decor", shape: square(500, 350, 260) }],
+    regions: [{ id: "box", polygon: square(500, 350, 260) }],
+  },
+  tools: ["stamp", "eraser"],
+  inks: ["black"],
+  instruction: "Put three circles in the box.",
+  tasks: [{ id: "t1", type: "place" }],
+  stamp: { kind: "circle" },
+};
+
+const tracing: PenCanvasStimulus = {
+  kind: "pen_canvas",
+  scene: {
+    size: [1000, 700],
+    objects: [
+      {
+        id: "g",
+        kind: "guide",
+        line: true,
+        shape: [
+          [388, 230],
+          [430, 150],
+          [560, 130],
+          [640, 200],
+          [380, 560],
+          [660, 560],
+        ],
+      },
+    ],
+    regions: [{ id: "t1-copy1", polygon: square(850, 560, 100) }],
+  },
+  tools: ["pen", "eraser"],
+  inks: ["black"],
+  instruction: "Trace over the grey number two.",
+  tasks: [{ id: "t1", type: "trace" }],
+};
+
+const saved = (events: CanvasEvent[]): CanvasResponse => ({ kind: "canvas", version: 1, submittedAt: 0, events });
+const filled = (ink: string, ...objects: string[]) =>
+  saved(objects.map((object, i) => ({ seq: i + 1, t: i, type: "fill", object, ink })));
+const line = (seq: number, points: [number, number][]): CanvasEvent => ({
+  seq,
+  t: seq,
+  type: "stroke",
+  pointer: "pen",
+  ink: "black",
+  points: points.map(([x, y], i) => [x, y, i * 20, 0.5]),
+});
+
+const submit = () => {};
+
+export const Empty: Story = { args: { stimulus: colouring, onSubmit: submit } };
+export const Coloured: Story = {
+  args: { stimulus: colouring, onSubmit: submit, defaultValue: filled("red", "o0", "o2") },
+};
+export const Right: Story = {
+  args: { ...Coloured.args, verdict: { correct: true, score: 1 }, feedback: { message: "Well done." } },
+};
+export const Wrong: Story = {
+  args: {
+    stimulus: colouring,
+    onSubmit: submit,
+    defaultValue: filled("red", "o0", "o1", "o2"),
+    verdict: { correct: false, score: 0, reason: "wrong_count" },
+    feedback: { message: "Count the red ones again.", highlight: ["o0", "o1", "o2"] },
+  },
+};
+export const ReadOnly: Story = { args: { ...Coloured.args, disabled: true } };
+export const Stamped: Story = {
+  args: {
+    stimulus: placing,
+    onSubmit: submit,
+    defaultValue: saved(
+      [360, 500, 640].map((x, i) => ({
+        seq: i + 1,
+        t: i,
+        type: "stamp",
+        id: `s${i}`,
+        kind: "circle",
+        at: [x, 350],
+        ink: "black",
+      })),
+    ),
+  },
+};
+export const Traced: Story = {
+  args: {
+    stimulus: tracing,
+    onSubmit: submit,
+    defaultValue: saved([
+      line(1, [
+        [390, 228],
+        [440, 150],
+        [555, 135],
+        [635, 205],
+        [500, 390],
+        [385, 555],
+        [655, 562],
+      ]),
+      line(2, [
+        [810, 520],
+        [850, 500],
+        [880, 530],
+        [815, 610],
+        [890, 610],
+      ]),
+    ]),
+  },
+};
+/** Six inks, four tools and many small objects. */
+export const Crowded: Story = {
+  args: {
+    stimulus: {
+      ...colouring,
+      scene: {
+        size: [1000, 700],
+        objects: Array.from({ length: 24 }, (_, i) => ({
+          id: `c${i}`,
+          kind: "square",
+          shape: square(100 + 160 * (i % 6), 100 + 165 * Math.floor(i / 6), 55),
+        })),
+        regions: [],
+      },
+      tools: ["pen", "fill", "stamp", "eraser"],
+      inks: ["red", "blue", "green", "yellow", "brown", "black", "pink", "violet"],
+      stamp: { kind: "circle" },
+    },
+    onSubmit: submit,
+  },
+};
+export const Phone: Story = {
+  tags: ["visual-phone"],
+  args: { ...Wrong.args },
+};
