@@ -229,6 +229,8 @@ export type ExerciseBoardProps = {
   game?: ExerciseGame;
   /** The app promises not to keep or log a private `rubric` answer, so the board may say it is not saved. */
   privacyGuaranteed?: boolean;
+  /** What the learner typed in other boxes on the screen, by id, for a `pen_canvas` object labelled `labelFrom`. */
+  values?: Readonly<Record<string, string>>;
   /** Optional custom board registry extending or overriding built-in `stimulus.kind` renderers. */
   registry?: ExerciseBoardRegistry;
   /** Custom fallback rendered when `stimulus.kind` is not in the registry or built-ins. */
@@ -1090,6 +1092,7 @@ export function ExerciseBoard({
   label,
   game,
   privacyGuaranteed,
+  values,
   className,
 }: ExerciseBoardProps) {
   const Custom = lookupRegistry(registry, stimulus.kind);
@@ -1134,6 +1137,7 @@ export function ExerciseBoard({
           game,
           label,
           privacyGuaranteed,
+          values,
         })}
       </React.Fragment>
     );
