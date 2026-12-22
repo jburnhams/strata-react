@@ -10,6 +10,7 @@ import {
   type CanvasResponse,
   type NewCanvasEvent,
 } from "../lib/canvas-events";
+import type { InkRecorder, NewInkEvent } from "../lib/ink-recording";
 import { BRUSHES, hitsStroke, type Stroke } from "../lib/drawing";
 import { cn } from "../lib/utils";
 import { Alert } from "./alert";
@@ -76,6 +77,8 @@ export type PenCanvasStimulus = {
   instruction: string;
   tasks: readonly { id: string; type: "colour" | "place" | "join" | "select" | "trace" | "route" }[];
   stamp?: { kind: string };
+  /** The pencil's width in scene units, 8 by default; a wide one is a crayon for colouring in, and darkens rather than covers. */
+  line_width?: number;
 };
 
 /** The server's sentence about the first thing to mend, and the ids to mark (`strata_python.ink.feedback`). */
@@ -95,6 +98,8 @@ export type PenCanvasProps = {
   verdict?: ExerciseVerdict | null;
   feedback?: PenCanvasFeedback | null;
   disabled?: boolean;
+  /** Records every raw sample, cancelled contacts, undo, rubbing out and clearing (`createInkRecorder`). Reset it for a new sheet. */
+  recorder?: InkRecorder;
   /** Drawn under the scene's own shapes (a `PictureScene`); it should fill the 1000 by 700 sheet. */
   background?: React.ReactNode;
   /** Names the sheet. Default "Worksheet". */
@@ -208,10 +213,13 @@ export function PenCanvas({
   feedback,
   disabled = false,
   background,
+  recorder,
   label = "Worksheet",
   className,
 }: PenCanvasProps) {
-  const { scene, tools, inks, instruction, stamp } = stimulus;
+  const { scene, tools, inks, instruction, stamp, line_width: width = LINE_WIDTH } = stimulus;
+  // The recorder numbers its own events; this is which of them each canvas event is.
+  const recorded = React.useRef(new Map<number, number>());
   const [events, setEvents] = React.useState<readonly CanvasEvent[]>((value ?? defaultValue)?.events ?? []);
   const latest = React.useRef(events);
   const [tool, setTool] = React.useState<PenCanvasTool>(tools[0] ?? "pen");
@@ -251,7 +259,30 @@ export function PenCanvas({
     }
     const seq = (now.at(-1)?.seq ?? 0) + 1;
     commit([...now, { ...event, seq, t: Math.max(0, t) } as CanvasEvent]);
+    if (recorder) recorded.current.set(seq, mirror(event));
     return true;
+  };
+  /** The canvas event's place in the recording. A stroke is there already: the sheet's surface added it. */
+  const mirror = (event: NewCanvasEvent): number => {
+    const add = (e: NewInkEvent) => recorder!.add(e);
+    const seqs = (canvas: readonly number[]) => canvas.flatMap((seq) => recorded.current.get(seq) ?? []);
+    switch (event.type) {
+      case "stroke":
+        return recorder!.take().events.findLast((e) => e.type === "stroke" && e.tool === "draw")?.seq ?? 0;
+      case "fill":
+        return add({ type: "fill", object: event.object, ink: event.ink });
+      case "stamp":
+        return add({ type: "stamp", kind: event.kind, place: event.at });
+      case "unstamp":
+        return add({
+          type: "erase",
+          targets: seqs(latest.current.flatMap((e) => (e.type === "stamp" && e.id === event.id ? [e.seq] : []))),
+        });
+      case "erase":
+        return add({ type: "erase", targets: seqs(event.targets) });
+      default:
+        return add({ type: event.type });
+    }
   };
 
   const strokes = sheet.strokes.map((e) => {
@@ -259,7 +290,7 @@ export function PenCanvas({
     if (!s) {
       s = {
         id: String(e.seq),
-        brush: { ...BRUSHES.marker, colour: INKS[e.ink] ?? e.ink, width: LINE_WIDTH, opacity: 1 },
+        brush: { ...BRUSHES.marker, colour: INKS[e.ink] ?? e.ink, width, opacity: 1 },
         points: e.points.map(([x, y, dt, p]) => [x, y, p, dt] as const),
       };
       cache.current.set(e, s);
@@ -331,7 +362,7 @@ export function PenCanvas({
     } else if (tool === "eraser") {
       const line = now.strokes.findLast((e) =>
         hitsStroke(
-          { id: "", brush: { ...BRUSHES.marker, width: LINE_WIDTH }, points: e.points.map(([x, y]) => [x, y]) },
+          { id: "", brush: { ...BRUSHES.marker, width }, points: e.points.map(([x, y]) => [x, y]) },
           at[0],
           at[1],
           reach / 2,
@@ -398,8 +429,10 @@ export function PenCanvas({
   const undo = undoable(events);
   const clear = () => {
     // A full log cannot take one more event, so clearing then starts it again.
-    if (full || canvasFull(latest.current, { type: "clear" })) commit([]);
-    else record({ type: "clear" });
+    if (full || canvasFull(latest.current, { type: "clear" })) {
+      recorder?.add({ type: "clear" });
+      commit([]);
+    } else record({ type: "clear" });
     setFull(false);
   };
   const message =
@@ -444,7 +477,9 @@ export function PenCanvas({
           className="absolute inset-0"
           state={pad}
           label={label}
-          brush={{ ...BRUSHES.marker, colour: INKS[ink] ?? ink, width: LINE_WIDTH, opacity: 1 }}
+          brush={{ ...BRUSHES.marker, colour: INKS[ink] ?? ink, width, opacity: 1 }}
+          multiply={width > LINE_WIDTH}
+          recorder={recorder}
           rubber="strokes"
           keepAllPoints
           fixedSize

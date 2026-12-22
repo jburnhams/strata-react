@@ -2,6 +2,13 @@
 
 ## 2026-12-22
 
+**Raw ink recordings, and a crayon for colouring in** (branch `claude/project-thread-tlyej0`). Tracing, colouring and later pen activities need every sample a device gave, not only the finished line.
+
+- **new** `src/lib/ink-recording.ts`: `createInkRecorder`, `replayInk`, `inkStrokes`, `inkDrawing`, `inkDuration`, `paceInk`. Format `strata.ink` version 1, also read by `strata_python.ink_recording`.
+- `src/components/sketch-pad.tsx`: `recorder` (every coalesced sample with pressure and tilt, cancelled contacts marked) and `multiply`.
+- `src/components/pen-canvas.tsx`: `recorder` (undo, rubbing out, clearing) and the stimulus's `line_width`.
+- `src/index.ts`, `stories/pen-canvas.stories.tsx` (Crayon), **new** `tests/unit/ink-recording.test.tsx`.
+
 **Template `trial` canary lifecycle, review provenance, rollback, and queue UI (`claude/template-trial-ui`).** Extends the shared `RoundTemplate` review components to support the five-state lifecycle (`draft`, `reviewed`, `trial`, `live`, `retired`) shipped in `strata-python` 1.0.20 so Flashtap and future learning apps share one canary UI. No dependency added.
 - **`src/components/template-publish-panel.tsx`:** added `"trial"` to `TemplateStatus`; added `TemplateTrialStage`, `TemplateTrialMeta`, `TemplateReviewProvenance`, `TemplateProvenanceBadge`, and `templateReviewProvenance()` (fail-closed 2-model-family zero-defect check); extended `TemplateReviewSummary` with `errors`/`warnings`/`verify_*`/`render_defects`/`review_findings`/`sanity_ok`/`model_families`/`perfect_review`/`triage_bucket` and `ReviewSummaryBadge` with `errors`/`warnings` fallback; added `trialVersion` badge and explicit spacing between `vN` and content hash in `TemplateRevisionList`; added optional `trial_version`/`trial_meta`/`review_provenance` on `TemplateSummary`, canary T1/T2 status card with telemetry counters and quarantined banner, and `outline` `onStartTrial`/`onPromoteTrial`/`onQuarantineTrial`/1-click `onRollbackLive` actions on `TemplatePublishPanel` (keeping `Publish vN` the sole filled button).
 - **`src/components/template-trial-queue.tsx` (new):** `TemplateTrialQueue`, `TemplateTrialEntry`, `TemplateTrialQueueItem`, `TemplateTrialQueueProps` showing WIP capacity `MetricStrip` (active/cap, per-band cap, queued, open slots), active trials `DataTable` (refinement vs new, band, version arrow, T1/T2 stage and progress, safety tripwire status, provenance, and `outline` Promote/Quarantine/Rollback actions), and easiest-first queued revisions table.

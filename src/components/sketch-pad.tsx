@@ -8,6 +8,7 @@ import {
   type Stroke,
   type StrokePoint,
 } from "../lib/drawing";
+import type { InkRecorder, InkSample } from "../lib/ink-recording";
 import { inkStart, loadStamp, paintSettled, paintStamp, paintStroke, paintTail, type InkProgress } from "../lib/ink";
 import { cn } from "../lib/utils";
 import type { DrawingState } from "./drawing";
@@ -69,6 +70,10 @@ export type SketchPadProps = {
   keepAllPoints?: boolean;
   /** How long after a pen was last seen that fingers draw nothing, in milliseconds. Default 1500. */
   penNearMs?: number;
+  /** The ink darkens what is printed under it, as a felt-tip on paper does, so outlines stay seen through colouring. */
+  multiply?: boolean;
+  /** Records every sample of every contact as the device gave it (`createInkRecorder`), cancelled ones too. */
+  recorder?: InkRecorder;
   /** Only one pointer draws at a time (a worksheet); by default every finger draws its own line. */
   onePointer?: boolean;
   /** Fills its parent: give the parent a height. */
@@ -83,6 +88,10 @@ type Live = {
   rubbed: Set<string> | null;
   progress: InkProgress;
   touch: boolean;
+  pointer: "pen" | "touch" | "mouse";
+  /** Every sample the device gave, kept only for a recorder. */
+  samples: InkSample[];
+  eraser: boolean;
   /** `pointerrawupdate` has given this line its points, so `pointermove` must not add them again. */
   raw: boolean;
   last: { x: number; y: number; t: number; p: number };
@@ -231,6 +240,37 @@ export function SketchPad(props: SketchPadProps) {
       return [at.x, at.y, p, Math.round(e.timeStamp - l.began)];
     };
 
+    /** The sample as the device gave it: nothing smoothed, thinned or invented. */
+    const sample = (e: PointerEvent, l: Live) => {
+      if (!latest.current.recorder) return;
+      const at = toUnits(e);
+      const two = (n: number) => Math.round(n * 100) / 100;
+      const felt = e.pointerType !== "mouse";
+      const pen = e.pointerType === "pen";
+      l.samples.push([
+        two(at.x),
+        two(at.y),
+        two(Math.max(0, e.timeStamp - l.began)),
+        felt ? (e.pressure ?? null) : null,
+        pen ? (e.tiltX ?? null) : null,
+        pen ? (e.tiltY ?? null) : null,
+      ]);
+    };
+    /** Hands a finished or cancelled contact to the recorder. */
+    const note = (l: Live, end: "up" | "cancel") => {
+      const { recorder } = latest.current;
+      if (!recorder) return;
+      recorder.add({
+        type: "stroke",
+        pointer: l.pointer,
+        tool: l.eraser ? "erase" : "draw",
+        ink: l.stroke.brush.colour,
+        width: l.stroke.brush.width,
+        end,
+        samples: l.samples,
+      });
+    };
+
     const redrawLive = () => {
       wipe(el);
       wipe(ahead.current);
@@ -258,7 +298,11 @@ export function SketchPad(props: SketchPadProps) {
       if (e.pointerType === "pen") {
         penAt = e.timeStamp;
         let dropped = false;
-        for (const [id, l] of strokes) if (l.touch) dropped = strokes.delete(id);
+        for (const [id, l] of strokes)
+          if (l.touch) {
+            note(l, "cancel");
+            dropped = strokes.delete(id);
+          }
         if (dropped) redrawLive();
       } else if (e.pointerType === "touch" && e.timeStamp - penAt < (latest.current.penNearMs ?? PEN_NEAR_MS)) return;
       if (latest.current.onePointer && strokes.size) return;
@@ -275,9 +319,17 @@ export function SketchPad(props: SketchPadProps) {
         rubbed: rubbing ? new Set() : null,
         progress: inkStart(),
         touch: e.pointerType === "touch",
+        pointer: e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse",
+        samples: [],
+        eraser: eraser || !!rubbing,
         raw: false,
         last: { ...at, t: e.timeStamp, p: 0.5 },
       };
+      latest.current.recorder?.measure(
+        { width: width(), height: latest.current.state.drawing.height },
+        rect.width > 0 ? width() / rect.width : 1,
+      );
+      sample(e, l);
       if (rubbing) {
         l.stroke.points.push([at.x, at.y]);
         strokes.set(e.pointerId, l);
@@ -291,7 +343,7 @@ export function SketchPad(props: SketchPadProps) {
       } else l.stroke.points.push([at.x, at.y, e.pointerType === "pen" && e.pressure > 0 ? e.pressure : 0.5, 0]);
       strokes.set(e.pointerId, l);
       el.style.opacity = String(l.stroke.brush.opacity);
-      el.style.mixBlendMode = l.stroke.brush.blend ?? "normal";
+      el.style.mixBlendMode = l.stroke.brush.blend ?? (latest.current.multiply ? "multiply" : "normal");
       ahead.current!.style.opacity = el.style.opacity;
       const ctx = context(el, desync);
       if (ctx && l.stroke.stamp) paintStamp(ctx, l.stroke);
@@ -314,6 +366,7 @@ export function SketchPad(props: SketchPadProps) {
     /** Adds the event's points to its line and paints the newly settled curves. */
     const extend = (e: PointerEvent, l: Live) => {
       const events = e.getCoalescedEvents?.() ?? [];
+      for (const ev of events.length ? events : [e]) sample(ev, l);
       if (l.rubbed) {
         for (const ev of events.length ? events : [e]) rub(toUnits(ev), l);
         return;
@@ -371,6 +424,8 @@ export function SketchPad(props: SketchPadProps) {
     const up = (e: PointerEvent) => {
       const l = strokes.get(e.pointerId);
       if (!l) return;
+      sample(e, l);
+      note(l, "up");
       if (l.rubbed) {
         strokes.delete(e.pointerId);
         if (l.rubbed.size) latest.current.state.remove([...l.rubbed], "rub out");
@@ -403,7 +458,11 @@ export function SketchPad(props: SketchPadProps) {
       }
     };
     const cancel = (e: PointerEvent) => {
-      if (strokes.delete(e.pointerId)) redrawLive();
+      const l = strokes.get(e.pointerId);
+      if (!l) return;
+      note(l, "cancel");
+      strokes.delete(e.pointerId);
+      redrawLive();
     };
     // iOS shows its magnifier and callout on a long touch unless the touch itself is refused.
     const refuse = (e: Event) => e.preventDefault();
@@ -429,19 +488,20 @@ export function SketchPad(props: SketchPadProps) {
   }, []);
 
   const place: React.CSSProperties = { left: sheet.left, top: sheet.top, width: sheet.width, height: sheet.height };
+  const inked: React.CSSProperties = props.multiply ? { ...place, mixBlendMode: "multiply" } : place;
   return (
     <div ref={root} className={cn("relative size-full min-h-0 overflow-hidden select-none", className)}>
       <div className="absolute overflow-hidden rounded-surface" style={{ ...place, backgroundColor: paper }}>
         {underlay}
       </div>
-      <canvas ref={base} aria-hidden width={pixels.width} height={pixels.height} className="absolute" style={place} />
+      <canvas ref={base} aria-hidden width={pixels.width} height={pixels.height} className="absolute" style={inked} />
       <canvas
         ref={ahead}
         aria-hidden
         width={pixels.width}
         height={pixels.height}
         className="pointer-events-none absolute"
-        style={place}
+        style={inked}
       />
       <canvas
         ref={top}
@@ -450,7 +510,7 @@ export function SketchPad(props: SketchPadProps) {
         width={pixels.width}
         height={pixels.height}
         className="absolute cursor-crosshair touch-none"
-        style={{ ...place, WebkitTouchCallout: "none" }}
+        style={{ ...inked, WebkitTouchCallout: "none" }}
       />
     </div>
   );
