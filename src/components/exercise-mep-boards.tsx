@@ -18,7 +18,6 @@ import { PartWholeBoard, type PartWholeStimulus } from "./part-whole";
 import { PathCountBoard, type PathCountStimulus } from "./path-count";
 import { PatternContinueBoard, type PatternContinueStimulus } from "./pattern-continue";
 import type { InkRecorder } from "../lib/ink-recording";
-import type { CanvasResponse } from "../lib/canvas-events";
 import { PenCanvasBoard, type PenCanvasStimulus } from "./pen-canvas";
 import type { SceneEvent, SceneState } from "../lib/scene";
 import { PictureSceneBoard, type PictureSceneStimulus } from "./picture-scene";
@@ -86,7 +85,7 @@ type Entry = {
 type Loose = React.ComponentType<Record<string, unknown>>;
 const plain = (Board: unknown, saysVerdict: boolean): Entry => ({
   saysVerdict,
-  render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, values, art }) => {
+  render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, values, art, recorder }) => {
     const B = Board as Loose;
     return (
       <B
@@ -99,6 +98,7 @@ const plain = (Board: unknown, saysVerdict: boolean): Entry => ({
         label={label}
         values={values}
         art={art}
+        recorder={recorder}
       />
     );
   },
@@ -209,23 +209,7 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   part_whole: plain(PartWholeBoard, false),
   path_count: plain(PathCountBoard, true),
   pattern_continue: plain(PatternContinueBoard, false),
-  pen_canvas: {
-    saysVerdict: true,
-    render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, values, art, recorder }) => (
-      <PenCanvasBoard
-        stimulus={stimulus as PenCanvasStimulus}
-        value={value as CanvasResponse | undefined}
-        onChange={onChange}
-        onSubmit={onSubmit}
-        verdict={verdict}
-        disabled={disabled}
-        label={label}
-        values={values}
-        art={art}
-        recorder={recorder}
-      />
-    ),
-  },
+  pen_canvas: plain(PenCanvasBoard, true),
   picture_scene: { saysVerdict: false, render: (p) => <PictureSceneEntry {...p} /> },
   position_ordinal: plain(PositionOrdinalBoard, true),
   rubric: { saysVerdict: true, render: (p) => <RubricEntry {...p} /> },
