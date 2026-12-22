@@ -22,6 +22,8 @@ import { isUnjudged, unjudgedMessage } from "../lib/verdict";
 import { useClips } from "../query/clips";
 import { SayAgain } from "./say-again";
 import { SketchPad } from "./sketch-pad";
+import { DiagramLines, DiagramValues, JoinControls, JoinMarks, useJoining } from "./pen-canvas-join";
+import { bounds, centre, colourable, edgeDistance, inside, labelOf, names, points } from "./pen-canvas-shapes";
 import { useAdopt } from "./use-draft";
 
 // A printed scene to work on with a pen, a finger or a mouse (the MEP `pen-canvas` component): draw,
@@ -72,6 +74,26 @@ export type PenCanvasObject = {
   label?: string;
   /** Prints what the learner typed in that box (`values`), in place of `label`. */
   labelFrom?: string;
+  /** A picture id, drawn inside the shape when the app's `art` gives an address for it. */
+  art?: string;
+};
+
+/** What the board must know to take one task's answer. Never which answer is right. */
+export type PenCanvasTask = {
+  id: string;
+  type: "colour" | "place" | "join" | "select" | "trace" | "route" | "linesum";
+  /** A join whose lines are arrows, from where the line starts to where it ends. */
+  directed?: boolean;
+  /** Arrows the sheet prints already, as pairs of object ids. */
+  given?: readonly (readonly [string, string])[];
+  /** Cards to choose from, one of each slot, for each choice. */
+  slots?: readonly (readonly string[])[];
+  /** The places of a line-sum diagram. */
+  nodes?: readonly { id: string; symbol?: string; given?: number }[];
+  /** The lines of a line-sum diagram, as node ids. */
+  lines?: readonly (readonly string[])[];
+  /** What each line adds up to, when the sheet says. */
+  total?: number;
 };
 
 /** A tool of a pen canvas. */
@@ -88,7 +110,7 @@ export type PenCanvasStimulus = {
   tools: readonly PenCanvasTool[];
   inks: readonly string[];
   instruction: string;
-  tasks: readonly { id: string; type: "colour" | "place" | "join" | "select" | "trace" | "route" }[];
+  tasks: readonly PenCanvasTask[];
   stamp?: { kind: string };
   /** The pencil's width in scene units, 8 by default; a wide one is a crayon for colouring in, and darkens rather than covers. */
   line_width?: number;
@@ -119,6 +141,8 @@ export type PenCanvasProps = {
   recorder?: InkRecorder;
   /** What the learner typed elsewhere on the screen, by box id, for objects labelled `labelFrom`. */
   values?: Readonly<Record<string, string>>;
+  /** Where the picture of an object's `art` id is. */
+  art?: (id: string) => string | undefined;
   /** Drawn under the scene's own shapes (a `PictureScene`); it should fill the 1000 by 700 sheet. */
   background?: React.ReactNode;
   /** Names the sheet. Default "Worksheet". */
@@ -128,32 +152,6 @@ export type PenCanvasProps = {
 
 /** How far an arrow key moves the pencil, in scene units (a quarter of it with Shift). */
 const KEY_STEP = 20;
-
-const points = (shape: readonly SheetPoint[]) => shape.map((p) => p.join(",")).join(" ");
-
-function inside([x, y]: SheetPoint, polygon: readonly SheetPoint[]): boolean {
-  let hit = false;
-  for (let i = 0; i < polygon.length; i++) {
-    const [x1, y1] = polygon[i]!;
-    const [x2, y2] = polygon[(i + 1) % polygon.length]!;
-    if (y1 > y !== y2 > y && x < x1 + ((x2 - x1) * (y - y1)) / (y2 - y1)) hit = !hit;
-  }
-  return hit;
-}
-
-function edgeDistance(p: SheetPoint, o: PenCanvasObject): number {
-  if (!o.line && inside(p, o.shape)) return 0;
-  let best = Infinity;
-  for (let i = 0; i < o.shape.length - (o.line ? 1 : 0); i++) {
-    const a = o.shape[i]!;
-    const b = o.shape[(i + 1) % o.shape.length]!;
-    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const norm = dx * dx + dy * dy;
-    const t = norm ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / norm)) : 0;
-    best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
-  }
-  return best;
-}
 
 /** A dot shorter than this, in scene units, is a tap, and a tap crosses the thing out where a sheet asks for crosses. */
 const DOT = 8;
@@ -166,30 +164,6 @@ const CROSS = [
 ] as const;
 
 const BLANK_QUESTION = "Nothing to colour?";
-
-const labelOf = (o: PenCanvasObject, values: Readonly<Record<string, string>> | undefined) =>
-  (o.labelFrom !== undefined && values && Object.hasOwn(values, o.labelFrom) ? values[o.labelFrom] : undefined) ??
-  o.label;
-
-const colourable = (o: PenCanvasObject) => !o.line && o.kind !== "guide" && o.kind !== "decor";
-
-const centre = (shape: readonly SheetPoint[]): SheetPoint => {
-  const xs = shape.map((p) => p[0]);
-  const ys = shape.map((p) => p[1]);
-  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-};
-
-/** The things that can be coloured, named by kind and place among their kind: "star 2". */
-function names(objects: readonly PenCanvasObject[]): Map<string, string> {
-  const seen = new Map<string, number>();
-  return new Map(
-    objects.filter(colourable).map((o) => {
-      const n = (seen.get(o.kind) ?? 0) + 1;
-      seen.set(o.kind, n);
-      return [o.id, `${o.kind} ${n}`];
-    }),
-  );
-}
 
 /** A pencil for the keyboard: arrows move it, Space or Enter puts it down and lifts it, Escape drops the line. */
 function KeyboardPencil({
@@ -324,6 +298,7 @@ export function PenCanvas({
   feedback,
   disabled = false,
   values,
+  art,
   background,
   recorder,
   label = "Worksheet",
@@ -346,6 +321,7 @@ export function PenCanvas({
   const press = React.useRef<{ id: number; at: SheetPoint; time: number; moved: boolean } | null>(null);
   const cache = React.useRef(new Map<CanvasEvent, Stroke>());
   const sheet = React.useMemo(() => replayCanvas(events), [events]);
+  const diagram = stimulus.tasks.some((t) => t.type === "linesum");
   const labels = React.useMemo(() => names(scene.objects), [scene.objects]);
 
   const respond = (next: readonly CanvasEvent[]): CanvasResponse => ({
@@ -359,11 +335,13 @@ export function PenCanvas({
     setEvents(next.events);
     setFull(false);
     setAsked(false);
+    join.clear();
   });
   const commit = (next: readonly CanvasEvent[]) => {
     latest.current = next;
     setEvents(next);
     setAsked(false);
+    join.clear();
     const made = respond(next);
     adopted(made);
     onChange?.(made);
@@ -397,6 +375,10 @@ export function PenCanvas({
         });
       case "erase":
         return add({ type: "erase", targets: seqs(event.targets) });
+      case "value":
+      case "combo":
+        // Not pen marks: the recording of the ink has nothing to hold for them.
+        return 0;
       default:
         return add({ type: event.type });
     }
@@ -426,6 +408,7 @@ export function PenCanvas({
     history: { canUndo: events.length > 0 },
     fit: () => {},
     add: (stroke: Stroke) => {
+      if (join.tapped(stroke)) return true;
       const recorded = recordPoints(crossed(stroke.points));
       return record(
         { type: "stroke", pointer: pointer.current, ink, points: recorded },
@@ -467,6 +450,7 @@ export function PenCanvas({
       ink,
     });
   const colour = (object: string) => record({ type: "fill", object, ink });
+  const join = useJoining({ stimulus, sheet, record, ink, pointer: () => pointer.current });
 
   /** What a tap at `at` does with the tool in hand; `reach` is half a touch target in scene units. */
   const tap = (at: SheetPoint, reach: number) => {
@@ -565,7 +549,8 @@ export function PenCanvas({
   };
   const done = () => {
     const now = replayCanvas(latest.current);
-    if (stimulus.allow_blank && !asked && !now.strokes.length && !now.stamps.length && !now.fills.size) {
+    const blank = !now.strokes.length && !now.stamps.length && !now.fills.size;
+    if (stimulus.allow_blank && !asked && blank && !now.values.size && !now.combos.length) {
       setAsked(true);
       say(BLANK_QUESTION);
     } else onSubmit?.(respond(latest.current));
@@ -600,13 +585,17 @@ export function PenCanvas({
       <div
         className="relative w-full rounded-surface border border-border"
         style={{ aspectRatio: "10 / 7" }}
+        onPointerUpCapture={join.press.onPointerUpCapture}
+        onPointerCancelCapture={join.press.onPointerCancelCapture}
         onPointerDownCapture={(e) => {
+          join.press.onPointerDownCapture(e);
           if (e.pointerType === "pen") penAt.current = e.timeStamp;
           // A palm resting while the pen writes must not rename the pen's line.
           else if (e.timeStamp - penAt.current < PEN_NEAR_MS) return;
           pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
         }}
         onPointerMoveCapture={(e) => {
+          join.press.onPointerMoveCapture(e);
           if (e.pointerType === "pen") penAt.current = e.timeStamp;
         }}
       >
@@ -638,6 +627,7 @@ export function PenCanvas({
                   style={{ transformBox: "fill-box" }}
                 />
               ))}
+              <DiagramLines stimulus={stimulus} />
               {scene.objects.map((o) => {
                 const filled = sheet.fills.get(o.id)?.ink ?? o.fill;
                 const Shape = o.line ? "polyline" : "polygon";
@@ -648,7 +638,14 @@ export function PenCanvas({
                     data-ink={sheet.fills.get(o.id)?.ink}
                     data-marked={marked.has(o.id) || undefined}
                     points={points(o.shape)}
-                    fill={o.line || !filled ? "none" : (INKS[filled] ?? filled)}
+                    fill={
+                      o.line || !filled
+                        ? // A diagram's lines run behind its places.
+                          diagram && !o.line && o.kind !== "guide"
+                          ? "#fff"
+                          : "none"
+                        : (INKS[filled] ?? filled)
+                    }
                     stroke={o.kind === "guide" ? "#b4b9c1" : "#1b1b1f"}
                     strokeWidth={marked.has(o.id) ? 10 : o.kind === "guide" ? 12 : 4}
                     strokeLinecap="round"
@@ -658,6 +655,24 @@ export function PenCanvas({
                   />
                 );
               })}
+              {art &&
+                scene.objects.map((o) => {
+                  const href = o.art && art(o.art);
+                  if (!href) return null;
+                  const { x, y, w, h } = bounds(o.shape);
+                  return (
+                    <image
+                      key={o.id}
+                      data-art={o.id}
+                      href={href}
+                      x={x + w * 0.1}
+                      y={y + h * 0.1}
+                      width={w * 0.8}
+                      height={h * 0.8}
+                    />
+                  );
+                })}
+              <DiagramValues stimulus={stimulus} sheet={sheet} />
               {scene.objects.map((o) => {
                 const text = labelOf(o, values);
                 if (!text) return null;
@@ -740,7 +755,8 @@ export function PenCanvas({
               ))}
           </svg>
         )}
-        {active && tool === "pen" && (
+        <JoinMarks join={join} active={active} label={label} values={values} />
+        {active && tool === "pen" && join.draws && (
           <KeyboardPencil
             dots={stimulus.tap_crosses}
             label={label}
@@ -757,6 +773,7 @@ export function PenCanvas({
         )}
         {!active && <div className="absolute inset-0" data-testid="pen-canvas-locked" />}
       </div>
+      {active && <JoinControls join={join} />}
       {active && (
         <div className="flex flex-wrap items-center justify-center gap-3">
           {tools.length > 1 && (
@@ -799,7 +816,9 @@ export function PenCanvas({
                   !(full || events.length >= CANVAS_LIMITS.events) &&
                   !sheet.strokes.length &&
                   !sheet.stamps.length &&
-                  !sheet.fills.size
+                  !sheet.fills.size &&
+                  !sheet.values.size &&
+                  !sheet.combos.length
                 }
               >
                 Clear

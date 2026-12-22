@@ -1643,6 +1643,7 @@ export {
   type PenCanvasFeedback,
   type PenCanvasProps,
   PenCanvas,
+  type PenCanvasTask,
   PenCanvasBoard,
   type SheetPoint,
 } from "./components/pen-canvas";

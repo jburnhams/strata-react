@@ -18,6 +18,10 @@ export type CanvasEvent = CanvasEventBase &
     | { type: "fill"; object: string; ink: string }
     | { type: "stamp"; id: string; kind: string; at: [number, number]; ink?: string }
     | { type: "unstamp"; id: string }
+    /** A number typed on a node of a line-sum diagram; `null` empties it. */
+    | { type: "value"; node: string; value: number | null }
+    /** One choice of cards, one from each slot. */
+    | { type: "combo"; ids: string[] }
     | { type: "erase"; targets: number[] }
     | { type: "undo"; target: number }
     | { type: "clear" }
@@ -45,6 +49,9 @@ export type CanvasSheet = {
   stamps: CanvasEventOf<"stamp">[];
   /** Object id to the ink it is coloured and the event that coloured it. */
   fills: Map<string, { ink: string; seq: number }>;
+  /** Node id to the number typed on it. */
+  values: Map<string, number>;
+  combos: CanvasEventOf<"combo">[];
 };
 
 function undone(events: readonly CanvasEvent[]): Set<number> {
@@ -54,7 +61,7 @@ function undone(events: readonly CanvasEvent[]): Set<number> {
 /** The sheet after every event, in order. */
 export function replayCanvas(events: readonly CanvasEvent[]): CanvasSheet {
   const skip = undone(events);
-  const live = new Map<number, CanvasEventOf<"stroke"> | CanvasEventOf<"stamp"> | CanvasEventOf<"fill">>();
+  const live = new Map<number, CanvasEventOf<"stroke" | "stamp" | "fill" | "value" | "combo">>();
   for (const e of events) {
     if (e.type === "undo" || skip.has(e.seq)) continue;
     if (e.type === "clear") live.clear();
@@ -63,11 +70,15 @@ export function replayCanvas(events: readonly CanvasEvent[]): CanvasSheet {
       for (const [seq, other] of live) if (other.type === "stamp" && other.id === e.id) live.delete(seq);
     } else live.set(e.seq, e);
   }
-  const sheet: CanvasSheet = { strokes: [], stamps: [], fills: new Map() };
+  const sheet: CanvasSheet = { strokes: [], stamps: [], fills: new Map(), values: new Map(), combos: [] };
   for (const e of live.values()) {
     if (e.type === "stroke") sheet.strokes.push(e);
     else if (e.type === "stamp") sheet.stamps.push(e);
-    else if (sheet.fills.get(e.object)?.ink === e.ink) sheet.fills.delete(e.object);
+    else if (e.type === "combo") sheet.combos.push(e);
+    else if (e.type === "value") {
+      if (e.value === null) sheet.values.delete(e.node);
+      else sheet.values.set(e.node, e.value);
+    } else if (sheet.fills.get(e.object)?.ink === e.ink) sheet.fills.delete(e.object);
     else sheet.fills.set(e.object, { ink: e.ink, seq: e.seq });
   }
   return sheet;
