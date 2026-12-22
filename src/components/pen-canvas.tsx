@@ -775,12 +775,17 @@ export function PenCanvas({
             label={label}
             colour={INKS[ink] ?? ink}
             onLine={(line) =>
-              record({
-                type: "stroke",
-                pointer: "mouse",
-                ink,
-                points: recordPoints(crossed(line.map(([x, y], i) => [x, y, 0.5, i * 16] as const))),
-              })
+              // No pointer drew it, so the recording takes the stroke from here.
+              record(
+                {
+                  type: "stroke",
+                  pointer: "mouse",
+                  ink,
+                  points: recordPoints(crossed(line.map(([x, y], i) => [x, y, 0.5, i * 16] as const))),
+                },
+                undefined,
+                false,
+              )
             }
           />
         )}
