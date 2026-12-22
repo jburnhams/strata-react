@@ -224,3 +224,27 @@ export const Crayon: Story = {
     },
   },
 };
+
+const sums: PenCanvasStimulus = {
+  kind: "pen_canvas",
+  scene: {
+    size: [1000, 700],
+    objects: ["7 + 5", "8 + 3", "4 + 6"].map((label, i) => ({
+      id: `b${i}`,
+      kind: "square",
+      shape: square(200 + i * 300, 300, 110),
+      label,
+    })),
+    regions: [],
+  },
+  tools: ["fill", "eraser"],
+  inks: ["red", "blue", "green"],
+  instruction: "Colour the sums that make 12 red, 11 blue and 10 green.",
+  tasks: [{ id: "t1", type: "colour" }],
+};
+
+/** Sums printed on the things to colour. */
+export const Labelled: Story = { args: { stimulus: sums } };
+
+/** Nothing to colour can be the answer: Done asks once, then hands the blank sheet in. */
+export const MayBeBlank: Story = { args: { stimulus: { ...sums, allow_blank: true }, onSubmit: () => {} } };

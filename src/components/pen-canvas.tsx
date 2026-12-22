@@ -18,7 +18,9 @@ import { Button } from "./button";
 import { AlertDialog } from "./dialog";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SwatchPicker, TilePicker } from "./paint-pickers";
+import { useSpeech } from "../lib/speech";
 import { isUnjudged, unjudgedMessage } from "../lib/verdict";
+import { useClips } from "../query/clips";
 import { SayAgain } from "./say-again";
 import { SketchPad } from "./sketch-pad";
 import { useAdopt } from "./use-draft";
@@ -61,7 +63,17 @@ const LINE_WIDTH = 8;
 export type SheetPoint = readonly [number, number];
 
 /** A printed object of a pen-canvas scene: a closed polygon, or a polyline when `line`. */
-export type PenCanvasObject = { id: string; kind: string; shape: readonly SheetPoint[]; line?: boolean; fill?: string };
+export type PenCanvasObject = {
+  id: string;
+  kind: string;
+  shape: readonly SheetPoint[];
+  line?: boolean;
+  fill?: string;
+  /** Printed on the object: a sum to work out, a letter. */
+  label?: string;
+  /** Prints what the learner typed in that box (`values`), in place of `label`. */
+  labelFrom?: string;
+};
 
 /** A tool of a pen canvas. */
 export type PenCanvasTool = "pen" | "fill" | "stamp" | "eraser";
@@ -81,6 +93,10 @@ export type PenCanvasStimulus = {
   stamp?: { kind: string };
   /** The pencil's width in scene units, 8 by default; a wide one is a crayon for colouring in, and darkens rather than covers. */
   line_width?: number;
+  /** A blank sheet may be the answer: Done asks "Nothing to colour?" once before it hands one in. */
+  allow_blank?: boolean;
+  /** Things are crossed out on this sheet, so a tap of the pencil draws a cross. */
+  tap_crosses?: boolean;
 };
 
 /** The server's sentence about the first thing to mend, and the ids to mark (`strata_python.ink.feedback`). */
@@ -102,6 +118,8 @@ export type PenCanvasProps = {
   disabled?: boolean;
   /** Records every raw sample, cancelled contacts, undo, rubbing out and clearing (`createInkRecorder`). Reset it for a new sheet. */
   recorder?: InkRecorder;
+  /** What the learner typed elsewhere on the screen, by box id, for objects labelled `labelFrom`. */
+  values?: Readonly<Record<string, string>>;
   /** Drawn under the scene's own shapes (a `PictureScene`); it should fill the 1000 by 700 sheet. */
   background?: React.ReactNode;
   /** Names the sheet. Default "Worksheet". */
@@ -137,6 +155,21 @@ function edgeDistance(p: SheetPoint, o: PenCanvasObject): number {
   }
   return best;
 }
+
+/** A dot shorter than this, in scene units, is a tap, and a tap crosses the thing out where a sheet asks for crosses. */
+const DOT = 8;
+const CROSS = [
+  [-22, -22],
+  [22, 22],
+  [0, 0],
+  [22, -22],
+  [-22, 22],
+] as const;
+
+const BLANK_QUESTION = "Nothing to colour?";
+
+const labelOf = (o: PenCanvasObject, values: Readonly<Record<string, string>> | undefined) =>
+  (o.labelFrom === undefined ? undefined : values?.[o.labelFrom]) ?? o.label;
 
 const colourable = (o: PenCanvasObject) => !o.line && o.kind !== "guide" && o.kind !== "decor";
 
@@ -287,6 +320,7 @@ export function PenCanvas({
   verdict,
   feedback,
   disabled = false,
+  values,
   background,
   recorder,
   label = "Worksheet",
@@ -300,6 +334,8 @@ export function PenCanvas({
   const [tool, setTool] = React.useState<PenCanvasTool>(tools[0] ?? "pen");
   const [ink, setInk] = React.useState(inks[0] ?? "black");
   const [full, setFull] = React.useState(false);
+  const [asked, setAsked] = React.useState(false);
+  const { say } = useSpeech({ lang: useClips().lang });
   const shown = React.useRef(Date.now());
   const pointer = React.useRef<"pen" | "touch" | "mouse">("mouse");
   const penAt = React.useRef(-Infinity);
@@ -322,6 +358,7 @@ export function PenCanvas({
   const commit = (next: readonly CanvasEvent[]) => {
     latest.current = next;
     setEvents(next);
+    setAsked(false);
     const made = respond(next);
     adopted(made);
     onChange?.(made);
@@ -377,7 +414,11 @@ export function PenCanvas({
     history: { canUndo: events.length > 0 },
     fit: () => {},
     add: (stroke: Stroke) => {
-      const recorded = recordPoints(stroke.points);
+      let drawn = stroke.points;
+      const first = drawn[0];
+      if (stimulus.tap_crosses && first && drawn.every(([x, y]) => Math.hypot(x - first[0], y - first[1]) < DOT))
+        drawn = CROSS.map(([dx, dy], i) => [first[0] + dx, first[1] + dy, 0.5, i * 16] as const);
+      const recorded = recordPoints(drawn);
       return record(
         { type: "stroke", pointer: pointer.current, ink, points: recorded },
         (stroke.at ?? Date.now()) - shown.current,
@@ -514,6 +555,13 @@ export function PenCanvas({
     } else record({ type: "clear" });
     setFull(false);
   };
+  const done = () => {
+    const now = replayCanvas(latest.current);
+    if (stimulus.allow_blank && !asked && !now.strokes.length && !now.stamps.length && !now.fills.size) {
+      setAsked(true);
+      say(BLANK_QUESTION);
+    } else onSubmit?.(respond(latest.current));
+  };
   const message =
     feedback?.message ??
     verdict?.feedback ??
@@ -602,6 +650,28 @@ export function PenCanvas({
                   />
                 );
               })}
+              {scene.objects.map((o) => {
+                const text = labelOf(o, values);
+                if (!text) return null;
+                const [x, y] = centre(o.shape);
+                return (
+                  <text
+                    key={o.id}
+                    data-label={o.id}
+                    x={x}
+                    y={y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={34}
+                    fill="#1b1b1f"
+                    stroke="#fff"
+                    strokeWidth={6}
+                    paintOrder="stroke"
+                  >
+                    {text}
+                  </text>
+                );
+              })}
               {sheet.stamps.map((s) => (
                 <StampArt key={s.seq} id={s.id} kind={s.kind} at={s.at} fill={INKS[s.ink ?? "black"] ?? "#1b1b1f"} />
               ))}
@@ -621,7 +691,8 @@ export function PenCanvas({
               scene.objects.filter(colourable).map((o) => {
                 const fill = sheet.fills.get(o.id);
                 if (tool === "eraser" && !fill) return null;
-                const name = labels.get(o.id)!;
+                const text = labelOf(o, values);
+                const name = text ? `${labels.get(o.id)!} (${text})` : labels.get(o.id)!;
                 const act =
                   tool === "fill"
                     ? button(`Colour ${name} ${ink}${fill ? `, now ${fill.ink}` : ""}`, () => colour(o.id))
@@ -726,8 +797,13 @@ export function PenCanvas({
               </Button>
             }
           />
-          {onSubmit && <Button onPress={() => onSubmit(respond(latest.current))}>Done</Button>}
+          {onSubmit && <Button onPress={done}>Done</Button>}
         </div>
+      )}
+      {asked && active && (
+        <Alert tone="info" announce>
+          {BLANK_QUESTION} Press Done again.
+        </Alert>
       )}
       {full && (
         <Alert tone="warning" announce>

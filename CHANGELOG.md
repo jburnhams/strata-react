@@ -2,6 +2,10 @@
 
 ## 2026-12-22
 
+**Labels, crossing out and blank answers on the pen canvas (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `colour-rules` (strata-python #306); the rules are judged there.
+- **`src/components/pen-canvas.tsx`:** objects print `label`, or what was typed (`labelFrom`, the `values` prop); where `tap_crosses`, a tap of the pencil draws a cross; where `allow_blank`, Done on a blank sheet asks "Nothing to colour?" once.
+- **`tests/unit/pen-canvas-rules.test.tsx` (new)**, `stories/pen-canvas.stories.tsx` and baselines: `labelled`, `may-be-blank`.
+
 **The review of PR #587 addressed (branch `claude/project-thread-fmni22`, PR #587).** CodeRabbit found boards that still took input after locking, pointers that interfered with each other, and feedback wrong outside the first fixtures.
 - **`src/components/use-stroke.tsx`, `measure-parts.tsx`, `measure-compare.tsx`, `manipulatives.tsx`, `pattern-continue.tsx`, `inequality-set.tsx`:** a line or drag under way when a board locks changes nothing; only the owning pointer's cancel ends it; `dragged()` expires after the drag's click; a tap in a draw slot reaches its button.
 - **`ink-gesture.tsx`, `gesture.tsx`:** a pen press reaches the control and is taken back only once it is a line; a cancelled palm no longer eats a later key press; tiles use `--control-h-touch`.
