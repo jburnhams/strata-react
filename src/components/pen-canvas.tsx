@@ -18,7 +18,6 @@ import { Button } from "./button";
 import { AlertDialog } from "./dialog";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SwatchPicker, TilePicker } from "./paint-pickers";
-import { useSpeech } from "../lib/speech";
 import { isUnjudged, unjudgedMessage } from "../lib/verdict";
 import { useClips } from "../query/clips";
 import { SayAgain } from "./say-again";
@@ -169,7 +168,8 @@ const CROSS = [
 const BLANK_QUESTION = "Nothing to colour?";
 
 const labelOf = (o: PenCanvasObject, values: Readonly<Record<string, string>> | undefined) =>
-  (o.labelFrom === undefined ? undefined : values?.[o.labelFrom]) ?? o.label;
+  (o.labelFrom !== undefined && values && Object.hasOwn(values, o.labelFrom) ? values[o.labelFrom] : undefined) ??
+  o.label;
 
 const colourable = (o: PenCanvasObject) => !o.line && o.kind !== "guide" && o.kind !== "decor";
 
@@ -195,18 +195,21 @@ function names(objects: readonly PenCanvasObject[]): Map<string, string> {
 function KeyboardPencil({
   label,
   colour,
+  dots = false,
   onLine,
 }: {
   label: string;
   colour: string;
+  /** A pencil put down and lifted in one place is reported too. */
+  dots?: boolean;
   onLine: (line: readonly SheetPoint[]) => void;
 }) {
   const [at, setAt] = React.useState<SheetPoint>([500, 350]);
   const [line, setLine] = React.useState<readonly SheetPoint[] | null>(null);
   const [focused, setFocused] = React.useState(false);
   const lift = () => {
-    // A pencil put down and lifted in one place leaves nothing.
-    if (line && line.length > 1) onLine(line);
+    // A pencil put down and lifted in one place leaves nothing, unless a tap means something.
+    if (line && (line.length > 1 || dots)) onLine(line);
     setLine(null);
   };
   const key = (e: React.KeyboardEvent) => {
@@ -335,7 +338,8 @@ export function PenCanvas({
   const [ink, setInk] = React.useState(inks[0] ?? "black");
   const [full, setFull] = React.useState(false);
   const [asked, setAsked] = React.useState(false);
-  const { say } = useSpeech({ lang: useClips().lang });
+  // The clips' `say`, so an app's recording of the question is used.
+  const { say } = useClips();
   const shown = React.useRef(Date.now());
   const pointer = React.useRef<"pen" | "touch" | "mouse">("mouse");
   const penAt = React.useRef(-Infinity);
@@ -354,6 +358,7 @@ export function PenCanvas({
     latest.current = next.events;
     setEvents(next.events);
     setFull(false);
+    setAsked(false);
   });
   const commit = (next: readonly CanvasEvent[]) => {
     latest.current = next;
@@ -409,16 +414,19 @@ export function PenCanvas({
     }
     return s;
   });
+  /** A tap, where the sheet crosses things out, is drawn as a cross. */
+  const crossed = (drawn: Stroke["points"]): Stroke["points"] => {
+    const first = drawn[0];
+    if (!stimulus.tap_crosses || !first) return drawn;
+    if (!drawn.every(([x, y]) => Math.hypot(x - first[0], y - first[1]) < DOT)) return drawn;
+    return CROSS.map(([dx, dy], i) => [first[0] + dx, first[1] + dy, 0.5, i * 16] as const);
+  };
   const pad = {
     drawing: { width: 1000, height: 700, strokes },
     history: { canUndo: events.length > 0 },
     fit: () => {},
     add: (stroke: Stroke) => {
-      let drawn = stroke.points;
-      const first = drawn[0];
-      if (stimulus.tap_crosses && first && drawn.every(([x, y]) => Math.hypot(x - first[0], y - first[1]) < DOT))
-        drawn = CROSS.map(([dx, dy], i) => [first[0] + dx, first[1] + dy, 0.5, i * 16] as const);
-      const recorded = recordPoints(drawn);
+      const recorded = recordPoints(crossed(stroke.points));
       return record(
         { type: "stroke", pointer: pointer.current, ink, points: recorded },
         (stroke.at ?? Date.now()) - shown.current,
@@ -734,6 +742,7 @@ export function PenCanvas({
         )}
         {active && tool === "pen" && (
           <KeyboardPencil
+            dots={stimulus.tap_crosses}
             label={label}
             colour={INKS[ink] ?? ink}
             onLine={(line) =>
@@ -741,7 +750,7 @@ export function PenCanvas({
                 type: "stroke",
                 pointer: "mouse",
                 ink,
-                points: recordPoints(line.map(([x, y], i) => [x, y, 0.5, i * 16] as const)),
+                points: recordPoints(crossed(line.map(([x, y], i) => [x, y, 0.5, i * 16] as const))),
               })
             }
           />

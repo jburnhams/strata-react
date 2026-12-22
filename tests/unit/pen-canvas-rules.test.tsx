@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vite-plus/test";
 import { PenCanvas, type PenCanvasStimulus } from "../../src/components/pen-canvas";
@@ -76,4 +76,13 @@ test.each([
   if (to) pointer("pointermove", 50 + to);
   pointer("pointerup", 50 + to);
   expect(onChange.mock.calls.at(-1)?.[0].events[0].points).toHaveLength(points);
+});
+
+test("the keyboard pencil put down and lifted in place crosses out too", () => {
+  const onChange = vi.fn();
+  render(<PenCanvas stimulus={{ ...stimulus, tools: ["pen"], tap_crosses: true }} onChange={onChange} />);
+  const pencil = screen.getByRole("application");
+  fireEvent.keyDown(pencil, { key: " " });
+  fireEvent.keyDown(pencil, { key: " " });
+  expect(onChange.mock.calls.at(-1)?.[0].events[0].points).toHaveLength(5);
 });
