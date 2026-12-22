@@ -188,8 +188,6 @@ export function PictureScene({
   const interactive = current.nodes.filter((n) => n.interactive && n.interactive !== "none");
   const live = !disabled && !drawingMode && interactive.length > 0;
 
-  const counted = useCountAlong(numbered?.length ?? 0, numbered?.length ? numbered.join(" ") : null);
-
   // Scales about the node's own middle.
   const centred = { transformBox: "fill-box", transformOrigin: "center" } as const;
 
@@ -435,8 +433,7 @@ export function PictureScene({
           const n = numbered?.indexOf(node.id) ?? -1;
           const status = statuses?.[node.id];
           const lit = highlight?.includes(node.id);
-          const said = n >= 0 && n < counted;
-          if (!said && !status && !lit && held !== node.id) return null;
+          if (n < 0 && !status && !lit && held !== node.id) return null;
           const [x0, y0, x1] = sceneBBox(drawn, node.id)!;
           return (
             <g key={node.id} data-mark={node.id}>
@@ -462,7 +459,7 @@ export function PictureScene({
                   />
                 </g>
               )}
-              {said && (
+              {n >= 0 && (
                 <g data-number={n + 1} className="beckon" style={centred}>
                   <circle cx={x0} cy={y0} r={22} className="fill-primary" />
                   <text
@@ -537,6 +534,8 @@ export type PictureSceneBoardProps = {
 };
 
 function Question({ stimulus, value, onChange, verdict, disabled, className }: PictureSceneBoardProps) {
+  // Counted along here, not in `PictureScene`, so an app that reveals the numbers itself is not counted twice.
+  const counted = useCountAlong(verdict?.numbered?.length ?? 0, verdict?.numbered?.join(" ") || null);
   return (
     <div className={cn("flex w-full flex-col gap-3", className)}>
       <p className="type-body">{stimulus.instruction}</p>
@@ -547,7 +546,7 @@ function Question({ stimulus, value, onChange, verdict, disabled, className }: P
         onChange={onChange}
         statuses={verdict?.statuses}
         highlight={verdict?.highlight}
-        numbered={verdict?.numbered}
+        numbered={verdict?.numbered?.slice(0, counted)}
         disabled={disabled || !!verdict}
       />
     </div>
