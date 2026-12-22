@@ -2,6 +2,11 @@
 
 ## 2026-12-22
 
+**Mixed scenes on the counting board (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `mixed-scene`; strata-python lays the picture out.
+- **`src/components/comparison-mixed.tsx` (new), `comparison-count.tsx`:** a `picture` stimulus draws every thing in one scene with no groups or counts; tap to mark what is counted (`marks`); counts, comparisons and most/fewest.
+- **`src/components/picture-scene-art.tsx`:** an object with `href` is drawn from that picture.
+- **`tests/unit/comparison-mixed.test.tsx` (new)**, story and baselines `mixed-scene`.
+
 **Joining cards, choosing sets and line sums on the pen canvas (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `link-cards`; strata-python marks it.
 - **`src/components/pen-canvas-join.tsx` (new):** a line by drawing or by tapping two cards, arrows and printed arrows, tap a line then bin it, one card from each slot with the choices listed, numbers on a line-sum diagram, hold a card to hear it, cards as keyboard buttons.
 - **`src/components/pen-canvas-shapes.ts` (new):** the geometry moved out of `pen-canvas.tsx`.

@@ -105,3 +105,47 @@ export const ReadOnly: Story = {
     />
   ),
 };
+
+const scattered = [
+  ["duck", 150, 150],
+  ["tree", 420, 120],
+  ["duck", 760, 180],
+  ["flower", 260, 380],
+  ["duck", 560, 340],
+  ["tree", 860, 420],
+  ["flower", 120, 560],
+  ["tree", 420, 560],
+  ["duck", 700, 580],
+] as const;
+
+/** Things of several kinds in one picture: finding them is part of the question. Two are marked as counted. */
+export const MixedScene: Story = {
+  render: () => (
+    <ComparisonCountBoard
+      stimulus={{
+        kind: "comparison_count",
+        op: "count",
+        scene: [],
+        ids: [],
+        prompt: "How many ducks are there?",
+        instruction: "",
+        dimension: "count",
+        difference: true,
+        signs: [],
+        mark: true,
+        picture: {
+          viewBox: [1000, 700],
+          nodes: scattered.map(([kind, x, y], i) => ({
+            id: `o${i + 1}`,
+            type: "object",
+            at: [x, y],
+            size: 110,
+            props: { kind },
+            interactive: "tap",
+          })),
+        },
+      }}
+      value={{ marks: ["o1", "o5"] }}
+    />
+  ),
+};

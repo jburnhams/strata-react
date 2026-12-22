@@ -7,6 +7,7 @@ import { TAP_STROKE } from "./order-slots";
 import { usePickPlace } from "./use-pick-place";
 import { useWalk } from "./use-walk";
 import { LengthBar } from "./length-bar";
+import { MixedQuestion } from "./comparison-mixed";
 import { PictureScene } from "./picture-scene";
 import { MathText } from "./math-text";
 import { QuestionFrame, type QuestionBoardProps } from "./question-frame";
@@ -47,6 +48,12 @@ export type ComparisonCountStimulus = {
   target?: number | null;
   /** `make`: the answer is one of the pictured groups, not one built. */
   choose?: boolean;
+  /** A mixed scene: things of several kinds drawn together, so sorting them is part of the question. */
+  picture?: SceneData;
+  /** Each thing can be tapped as it is counted. */
+  mark?: boolean;
+  /** The groups a mixed scene is asked to choose between. */
+  groups?: readonly { id: string; label: string }[];
 };
 
 /** `strata.maths.comparison_count@1` response: which fields depends on `op`. */
@@ -58,10 +65,15 @@ export type ComparisonCountResponse = {
   possible?: boolean;
   signs?: string[][];
   pairs?: [string, string][];
+  /** The things of a mixed scene tapped while counting; kept, not judged. */
+  marks?: string[];
 };
 
 /** Props of `ComparisonCountBoard`. */
-export type ComparisonCountBoardProps = QuestionBoardProps<ComparisonCountStimulus, ComparisonCountResponse>;
+export type ComparisonCountBoardProps = QuestionBoardProps<ComparisonCountStimulus, ComparisonCountResponse> & {
+  /** Where the picture of a kind is, for a mixed scene's things that have no drawing here. */
+  art?: (kind: string) => string | undefined;
+};
 
 const COLOURS: readonly string[] = [
   "red",
@@ -532,5 +544,6 @@ function Question({
 /** A counting or comparing question. */
 export function ComparisonCountBoard(props: ComparisonCountBoardProps) {
   // Keyed by the question: the draft and what is picked up must not carry into the next one.
-  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
+  const Board = props.stimulus.picture ? MixedQuestion : Question;
+  return <Board key={JSON.stringify(props.stimulus)} {...props} />;
 }

@@ -255,6 +255,13 @@ function objectArt(node: SceneNode, prefix: string): ReactNode {
   const kind = KINDS[String(p.kind)] ?? UNKNOWN;
   const colour = p.colour as SceneColour | undefined;
   const state = p.state as string | undefined;
+  // A picture of the app's own, for a kind that has none here.
+  if (typeof p.href === "string")
+    return (
+      <g data-kind={String(p.kind)}>
+        <image href={p.href} x={-s / 2} y={-s / 2} width={s} height={s} />
+      </g>
+    );
   return (
     <g transform={`scale(${s / 100})`} data-kind={String(p.kind)} data-state={state}>
       <g transform={state === "fallen" ? "rotate(90)" : undefined}>
