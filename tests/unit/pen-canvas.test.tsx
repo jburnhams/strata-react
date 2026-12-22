@@ -365,6 +365,6 @@ describe("a sheet on the exercise board", () => {
     const events = recorder.take().events;
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: "stroke", pointer: "mouse", tool: "draw", end: "up" });
-    expect((events[0] as { samples: unknown[] }).samples.length).toBeGreaterThan(1);
+    expect((events[0] as unknown as { samples: unknown[] }).samples.length).toBeGreaterThan(1);
   });
 });
