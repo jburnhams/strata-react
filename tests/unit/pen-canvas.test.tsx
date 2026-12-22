@@ -356,4 +356,12 @@ describe("a sheet on the exercise board", () => {
     tapAt(200, 200);
     expect(recorder.take().events.map((e) => e.type)).toContain("fill");
   });
+
+  it("records a line drawn with the keyboard", async () => {
+    const recorder = createInkRecorder();
+    render(<ExerciseBoard stimulus={stimulus} recorder={recorder} />);
+    screen.getByRole("application", { name: /pencil/ }).focus();
+    await userEvent.keyboard(" {ArrowRight}{ArrowRight} ");
+    expect(recorder.take().events.map((e) => e.type)).toEqual(["stroke"]);
+  });
 });
