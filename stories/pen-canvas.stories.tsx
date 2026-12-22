@@ -176,3 +176,51 @@ export const Phone: Story = {
   tags: ["visual-phone"],
   args: { ...Wrong.args },
 };
+
+const house: PenCanvasStimulus = {
+  kind: "pen_canvas",
+  scene: {
+    size: [1000, 700],
+    objects: [
+      { id: "wall", kind: "shape", shape: square(500, 450, 170) },
+      {
+        id: "roof",
+        kind: "shape",
+        shape: [
+          [500, 80],
+          [720, 280],
+          [280, 280],
+        ],
+      },
+    ],
+    regions: [],
+  },
+  tools: ["pen", "eraser"],
+  inks: ["red", "blue", "yellow"],
+  instruction: "Colour in the house. Stay inside the lines.",
+  tasks: [{ id: "t1", type: "colour" }],
+  line_width: 44,
+};
+
+/** A wide crayon: the printed outlines still show through what is coloured over them. */
+export const Crayon: Story = {
+  args: {
+    stimulus: house,
+    defaultValue: {
+      kind: "canvas",
+      version: 1,
+      submittedAt: 0,
+      events: [380, 430, 480, 530, 580].map((y, i) => ({
+        seq: i + 1,
+        t: i,
+        type: "stroke",
+        pointer: "pen",
+        ink: "red",
+        points: [
+          [350, y, 0, 0.5],
+          [650, y + 20, 10, 0.5],
+        ],
+      })),
+    },
+  },
+};
