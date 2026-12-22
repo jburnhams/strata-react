@@ -255,7 +255,7 @@ function objectArt(node: SceneNode, prefix: string, href?: string): ReactNode {
   const kind = KINDS[String(p.kind)] ?? UNKNOWN;
   const colour = p.colour as SceneColour | undefined;
   const state = p.state as string | undefined;
-  // A picture of the app's own, for a kind that has none here. Only the app's resolver names it, never the scene data,
+  // A picture of the app's own, drawn in place of ours for any kind it names. Only the app's resolver names it, never the scene data,
   // which would otherwise choose what address the browser asks.
   if (href)
     return (

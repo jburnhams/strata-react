@@ -60,7 +60,7 @@ export type PictureSceneProps = {
   onEvent?: (event: SceneEvent) => void;
   /** All the events so far and where they leave things. */
   onChange?: (response: { events: SceneEvent[]; state: SceneState }) => void;
-  /** An app's own picture for an object node, for a kind drawn here as unknown. */
+  /** An app's own picture for an object node; where it gives one, it is drawn instead of this library's. */
   art?: (node: SceneNode) => string | undefined;
   /** Nodes that toggle when tapped and are on, so a screen reader says so. */
   pressed?: readonly string[];

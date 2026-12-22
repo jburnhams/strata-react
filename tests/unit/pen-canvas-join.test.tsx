@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vite-plus/test";
 import { PenCanvas, type PenCanvasStimulus } from "../../src/components/pen-canvas";
+import { createInkRecorder } from "../../src/lib/ink-recording";
 
 const box = (id: string, x: number, y: number) => ({
   id,
@@ -135,4 +136,38 @@ test("holding a card reads its label, and is not a tap", () => {
   act(() => void sheet.dispatchEvent(new PointerEvent("pointerup", { ...at, buttons: 0 })));
   expect(container.querySelector("[data-picked]")).toBeNull();
   vi.useRealTimers();
+});
+
+test("the recording holds joined lines as strokes, and undoing a number takes back no ink", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const recorder = createInkRecorder();
+  render(
+    <PenCanvas
+      stimulus={sheetOf({ id: "s", type: "linesum", nodes: [{ id: "a" }, { id: "b" }], lines: [["a", "b"]], total: 8 })}
+      recorder={recorder}
+      onChange={onChange}
+    />,
+  );
+  tap(200, 200);
+  await user.click(screen.getByRole("button", { name: "Shape 1 5" }));
+  expect(last(onChange).type).toBe("value");
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(recorder.take().events.map((e) => e.type)).not.toContain("undo");
+});
+
+test("a line joining two cards is in the recording, and its removal targets it", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const recorder = createInkRecorder();
+  render(<PenCanvas stimulus={sheetOf({ id: "j", type: "join" })} recorder={recorder} onChange={onChange} />);
+  tap(200, 200);
+  tap(700, 200);
+  const made = last(onChange);
+  tap(450, made.points[0][1]);
+  await user.click(screen.getByRole("button", { name: "Remove line" }));
+  const events = recorder.take().events;
+  const line = events.find((e) => e.type === "stroke" && e.tool === "draw" && e.end === "up")!;
+  expect(line).toBeTruthy();
+  expect(events.at(-1)).toMatchObject({ type: "erase", targets: [line.seq] });
 });

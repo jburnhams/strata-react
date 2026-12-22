@@ -346,7 +346,8 @@ export function PenCanvas({
     adopted(made);
     onChange?.(made);
   };
-  const record = (event: NewCanvasEvent, t = Date.now() - shown.current) => {
+  /** `contact` false: the line was not drawn by a pointer (two cards joined), so the recording has no stroke for it yet. */
+  const record = (event: NewCanvasEvent, t = Date.now() - shown.current, contact = true) => {
     const now = latest.current;
     if (canvasFull(now, event)) {
       setFull(true);
@@ -354,31 +355,42 @@ export function PenCanvas({
     }
     const seq = (now.at(-1)?.seq ?? 0) + 1;
     commit([...now, { ...event, seq, t: Math.max(0, t) } as CanvasEvent]);
-    if (recorder) recorded.current.set(seq, mirror(event));
+    if (recorder) recorded.current.set(seq, mirror(event, contact));
     return true;
   };
-  /** The canvas event's place in the recording. A stroke is there already: the sheet's surface added it. */
-  const mirror = (event: NewCanvasEvent): number => {
+  /** The canvas event's place in the recording (0: none). A drawn stroke is there already: the surface added it. */
+  const mirror = (event: NewCanvasEvent, contact: boolean): number => {
     const add = (e: NewInkEvent) => recorder!.add(e);
-    const seqs = (canvas: readonly number[]) => canvas.flatMap((seq) => recorded.current.get(seq) ?? []);
+    const seqs = (canvas: readonly number[]) => canvas.flatMap((seq) => recorded.current.get(seq) || []);
+    const erase = (targets: number[]) => (targets.length ? add({ type: "erase", targets }) : 0);
     switch (event.type) {
       case "stroke":
+        if (!contact)
+          return add({
+            type: "stroke",
+            pointer: event.pointer,
+            tool: "draw",
+            ink: INKS[event.ink] ?? event.ink,
+            width,
+            end: "up",
+            samples: event.points.map(([x, y, dt, p]) => [x, y, dt, p, null, null] as const),
+          });
         return recorder!.take().events.findLast((e) => e.type === "stroke" && e.tool === "draw")?.seq ?? 0;
       case "fill":
         return add({ type: "fill", object: event.object, ink: event.ink });
       case "stamp":
         return add({ type: "stamp", kind: event.kind, place: event.at });
       case "unstamp":
-        return add({
-          type: "erase",
-          targets: seqs(latest.current.flatMap((e) => (e.type === "stamp" && e.id === event.id ? [e.seq] : []))),
-        });
+        return erase(seqs(latest.current.flatMap((e) => (e.type === "stamp" && e.id === event.id ? [e.seq] : []))));
       case "erase":
-        return add({ type: "erase", targets: seqs(event.targets) });
+        return erase(seqs(event.targets));
       case "value":
       case "combo":
         // Not pen marks: the recording of the ink has nothing to hold for them.
         return 0;
+      case "undo":
+        // Taking back something the ink never held (a number, a choice) must not take back a pen stroke.
+        return recorded.current.get(event.target) ? add({ type: "undo" }) : 0;
       default:
         return add({ type: event.type });
     }

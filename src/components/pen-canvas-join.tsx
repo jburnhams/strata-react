@@ -78,7 +78,7 @@ export function useJoining({
   pointer,
   values,
 }: Ink & {
-  record: (event: NewCanvasEvent) => boolean;
+  record: (event: NewCanvasEvent, t?: number, contact?: boolean) => boolean;
   pointer: () => "pen" | "touch" | "mouse";
   /** What the learner typed in the boxes a card may print (`labelFrom`). */
   values?: Readonly<Record<string, string>>;
@@ -142,15 +142,11 @@ export function useJoining({
       byId.get(b)!,
       joins.some((t) => t.directed),
     );
-    record({
-      type: "stroke",
-      pointer: pointer(),
-      ink,
-      points: recordPoints([
-        [p[0], p[1], 0.5, 0],
-        [q[0], q[1], 0.5, 200],
-      ]),
-    });
+    const points = recordPoints([
+      [p[0], p[1], 0.5, 0],
+      [q[0], q[1], 0.5, 200],
+    ]);
+    record({ type: "stroke", pointer: pointer(), ink, points }, undefined, false);
   };
   /** A card picked: the first of two for a line, or one of a choice. */
   const pick = (id: string) => {
@@ -208,7 +204,8 @@ export function useJoining({
     directed: joins.some((t) => t.directed),
     given: joins.flatMap((t) => t.given ?? []),
     card,
-    line,
+    // A picked line that was since undone or rubbed out is not picked any more.
+    line: sheet.strokes.some((s) => s.seq === line) ? line : null,
     chosen,
     node,
     setNode,
@@ -288,7 +285,10 @@ export function JoinMarks({ join, active, label }: { join: Join; active: boolean
     const [from, to] = [byId.get(a), byId.get(b)];
     return from && to ? [{ key: `${a}-${b}`, ends: linkBetween(from, to, true) }] : [];
   });
-  const picked = [card, node, ...chosen].flatMap((id) => (id ? (byId.get(id) ?? []) : []));
+  const picked = [card, node, ...chosen].flatMap((id) => {
+    const found = id ? byId.get(id) : undefined;
+    return found ? [found] : [];
+  });
   const held = sheet.strokes.find((s) => s.seq === line);
   /** A keyboard or screen reader button; pointers go through to the pencil. */
   const button = (text: string, on: boolean, act: () => void) => ({
