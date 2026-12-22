@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import type { SceneData, ScenePoint } from "../lib/scene";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
@@ -113,17 +114,16 @@ function Tile({
   note?: string;
 }) {
   return (
-    <button
-      type="button"
+    <AriaButton
       aria-label={label ?? figure.alt}
       aria-pressed={on}
-      disabled={off}
+      isDisabled={off}
       onClick={onPress}
       className={cn(PICK, on && "border-2 border-primary bg-info-subtle")}
     >
       <Figure figure={figure} colour={colour} />
       {note && <span>{note}</span>}
-    </button>
+    </AriaButton>
   );
 }
 
@@ -242,10 +242,9 @@ function Fold({
         )}
       </svg>
       {snapPoints(outline).map((p, i) => (
-        <button
+        <AriaButton
           key={i}
-          type="button"
-          disabled={off}
+          isDisabled={off}
           aria-label={`Shape ${number} fold point ${i + 1}`}
           aria-pressed={start?.[0] === p[0] && start?.[1] === p[1]}
           style={{ left: `${((p[0] - x0) / size) * 100}%`, top: `${((p[1] - y0) / size) * 100}%` }}
@@ -263,7 +262,7 @@ function Fold({
               start?.[0] === p[0] && start?.[1] === p[1] && "size-5 bg-primary",
             )}
           />
-        </button>
+        </AriaButton>
       ))}
     </div>
   );
@@ -274,7 +273,7 @@ const GRID_BUTTON = "size-12 shrink-0 cursor-pointer border border-border type-c
 function Squares({ grid, response, set, off }: Part & { grid: readonly [number, number] }) {
   const [start, setStart] = React.useState<ScenePoint | null>(null);
   const squares = response.squares ?? [];
-  const areas = response.areas ?? [];
+  const areas = squares.map((_, i) => response.areas?.[i] ?? null);
   const corner = ([x, y]: ScenePoint) => {
     if (!start) return setStart([x, y]);
     const side = Math.min(Math.abs(x - start[0]), Math.abs(y - start[1]));
@@ -304,17 +303,16 @@ function Squares({ grid, response, set, off }: Part & { grid: readonly [number, 
             const at: ScenePoint = [i % (grid[0] + 1), Math.floor(i / (grid[0] + 1))];
             const used = squares.some((s) => s.some((p) => p[0] === at[0] && p[1] === at[1]));
             return (
-              <button
+              <AriaButton
                 key={i}
-                type="button"
-                disabled={off}
+                isDisabled={off}
                 aria-label={`Point ${at[0]}, ${at[1]}`}
                 aria-pressed={start?.[0] === at[0] && start?.[1] === at[1]}
                 onClick={() => corner(at)}
                 className="grid size-12 cursor-pointer place-items-center"
               >
                 <span aria-hidden className={cn("size-3 rounded-pill bg-border", used && "size-4 bg-primary")} />
-              </button>
+              </AriaButton>
             );
           })}
         </div>
@@ -325,7 +323,7 @@ function Squares({ grid, response, set, off }: Part & { grid: readonly [number, 
             <NumberKeys
               label={`Small squares in square ${k + 1}, from column ${s[0]![0]} row ${s[0]![1]}`}
               value={areas[k]}
-              max={36}
+              max={Math.max(36, Math.min(...grid) ** 2)}
               min={1}
               disabled={off}
               onValue={(n) => set({ squares, areas: areas.map((a, j) => (j === k ? n : a)) })}
@@ -373,6 +371,7 @@ function Triangles({
     else setDrawing(next);
   };
   const done = response.triangles ?? [];
+  // Not React Aria's Button: it renders an HTML `<button>`, which cannot be a polygon inside this SVG.
   return (
     <>
       <svg
@@ -457,16 +456,15 @@ function Copies({
             const mine = cells.find((p) => p[0] === c && p[1] === r);
             const colour = original ?? mine?.[2];
             return (
-              <button
+              <AriaButton
                 key={i}
-                type="button"
-                disabled={off || !!original}
+                isDisabled={off || !!original}
                 aria-label={`Square ${c + 1}, ${r + 1}${colour ? `, ${colour}${original ? " given" : ""}` : ""}`}
                 onClick={() => set({ cells: mine ? cells.filter((p) => p !== mine) : [...cells, [c, r, paint]] })}
                 className={cn(GRID_BUTTON, colour && PAINT[colour], original && "border-2 border-foreground")}
               >
                 {colour?.[0]}
-              </button>
+              </AriaButton>
             );
           })}
         </div>
@@ -572,8 +570,7 @@ function House({ response, set, off }: Part) {
   );
 }
 
-/** A shape question. */
-export function ShapeAttributesBoard({
+function Question({
   stimulus,
   value,
   onChange,
@@ -751,7 +748,10 @@ export function ShapeAttributesBoard({
       </>
     );
   } else if (constraint === "squares") {
-    ready = !!response.squares?.length && response.areas!.every((a) => a !== null);
+    const squares = response.squares ?? [];
+    const areas = squares.map((_, i) => response.areas?.[i] ?? null);
+    if (squares.length) out = { squares, areas };
+    ready = squares.length > 0 && areas.every((a) => a !== null);
     body = <Squares grid={grid} {...part} />;
   } else if (constraint === "triangle") {
     body = <Triangles grid={grid} positions={stimulus.positions} {...part} />;
@@ -776,4 +776,10 @@ export function ShapeAttributesBoard({
       {body}
     </QuestionFrame>
   );
+}
+
+/** A shape question. */
+export function ShapeAttributesBoard(props: ShapeAttributesBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

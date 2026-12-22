@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -55,7 +56,8 @@ const STROKES: Record<string, React.ReactNode> = {
 export function patternItemName(item: PatternItem | null): string {
   if (item === null) return "empty";
   if (item.shape) return item.colour ? `${item.colour} ${item.shape}` : item.shape;
-  return item.count === undefined ? item.token : `${item.count} ${item.token}`;
+  const words = item.count === undefined ? item.token : `${item.count} ${item.token}`;
+  return item.colour && item.colour !== item.token ? `${item.colour} ${words}` : words;
 }
 
 function Face({ item, swatch = false }: { item: PatternItem; swatch?: boolean }) {
@@ -101,14 +103,14 @@ export type PatternContinueBoardProps = {
   renderPenSlot?: (slot: {
     label: string;
     value: string | null;
+    disabled: boolean;
     onValue: (next: string | null) => void;
   }) => React.ReactNode;
   label?: string;
   className?: string;
 };
 
-/** A pattern with empty slots to fill from a bank, by typing, or by pen. */
-export function PatternContinueBoard({
+function Question({
   stimulus,
   value,
   onChange,
@@ -120,7 +122,15 @@ export function PatternContinueBoard({
   className,
 }: PatternContinueBoardProps) {
   const blank = () => ({ rows: stimulus.rows.map((r) => Array<string | null>(r.ask).fill(null)) });
-  const [answer, setAnswer] = useDraft<PatternContinueResponse>(value, blank, onChange);
+  const [draft, setAnswer] = useDraft<PatternContinueResponse>(value, blank, onChange);
+  // A supplied answer may be shorter than the question.
+  const answer = {
+    rows: stimulus.rows.map((r, i) => Array.from({ length: r.ask }, (_, k) => draft.rows[i]?.[k] ?? null)),
+  };
+  const off = disabled || !!verdict;
+  // A colouring round's token is a placeholder; the colour is the whole name.
+  const named = (item: PatternItem | null) =>
+    stimulus.input === "colour" && item?.colour && !item.shape ? item.colour : patternItemName(item);
   const [active, setActive] = React.useState<{ row: number; slot: number } | null>(null);
   const typed = stimulus.input === "type";
   const pen = stimulus.input === "pen" && renderPenSlot !== undefined;
@@ -168,7 +178,7 @@ export function PatternContinueBoard({
             <span
               key={`s${i}`}
               role="img"
-              aria-label={patternItemName(item)}
+              aria-label={named(item)}
               className={cn(CELL, "border border-border bg-muted")}
             >
               {item && <Face item={item} swatch={stimulus.input === "colour"} />}
@@ -177,11 +187,16 @@ export function PatternContinueBoard({
           {Array.from({ length: row.ask }, (_, i) => {
             const token = answer.rows[r]?.[i] ?? null;
             const item = token === null ? null : (byToken.get(token) ?? { token });
-            const name = `Row ${r + 1}, space ${i + 1}, ${patternItemName(item)}`;
+            const name = `Row ${r + 1}, space ${i + 1}, ${named(item)}`;
             if (pen)
               return (
                 <span key={`a${i}`} className={cn(CELL, "border-2", tone)}>
-                  {renderPenSlot({ label: name, value: token, onValue: (next) => put(r, i, next) })}
+                  {renderPenSlot({
+                    label: name,
+                    value: token,
+                    disabled: off,
+                    onValue: (next) => !off && put(r, i, next),
+                  })}
                 </span>
               );
             if (typed)
@@ -190,7 +205,7 @@ export function PatternContinueBoard({
                   key={`a${i}`}
                   aria-label={`Row ${r + 1}, space ${i + 1}`}
                   value={token ?? ""}
-                  disabled={disabled}
+                  disabled={off}
                   maxLength={12}
                   onChange={(e) => put(r, i, e.target.value === "" ? null : e.target.value)}
                   className={cn(CELL, "w-16 border-2 text-center type-title tabular-nums", tone)}
@@ -198,12 +213,11 @@ export function PatternContinueBoard({
               );
             const chosen = active?.row === r && active.slot === i;
             return (
-              <button
+              <AriaButton
                 key={`a${i}`}
-                type="button"
                 aria-label={name}
                 aria-pressed={chosen}
-                disabled={disabled}
+                isDisabled={off}
                 onClick={() => {
                   if (token !== null) put(r, i, null);
                   setActive({ row: r, slot: i });
@@ -211,7 +225,7 @@ export function PatternContinueBoard({
                 className={cn(CELL, "press cursor-pointer border-2", tone, chosen && "ring-2 ring-primary")}
               >
                 {item && <Face item={item} />}
-              </button>
+              </AriaButton>
             );
           })}
         </div>
@@ -221,11 +235,10 @@ export function PatternContinueBoard({
           {stimulus.bank.map((b) => {
             const token = stimulus.input === "colour" ? b.colour! : b.token;
             return (
-              <button
+              <AriaButton
                 key={token}
-                type="button"
                 aria-label={stimulus.input === "colour" ? b.colour! : patternItemName(b)}
-                disabled={disabled}
+                isDisabled={off}
                 onClick={() => choose(token)}
                 className={cn(CELL, "press cursor-pointer border border-border bg-card hover:bg-accent")}
               >
@@ -234,17 +247,23 @@ export function PatternContinueBoard({
                 ) : (
                   <Face item={b} />
                 )}
-              </button>
+              </AriaButton>
             );
           })}
         </div>
       )}
       {onSubmit && (
-        <Button variant="default" size="lg" disabled={disabled} onPress={() => onSubmit(answer)}>
+        <Button variant="default" size="lg" disabled={off} onPress={() => onSubmit(answer)}>
           <Check aria-hidden />
           Check
         </Button>
       )}
     </section>
   );
+}
+
+/** A pattern with empty slots to fill from a bank, by typing, or by pen. */
+export function PatternContinueBoard(props: PatternContinueBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -81,13 +82,26 @@ const ON = "border-2 border-primary bg-info-subtle";
 function Chip({
   on = false,
   label,
+  disabled,
+  onClick,
   children,
-  ...props
-}: { on?: boolean; label?: string } & React.ComponentProps<"button">) {
+}: {
+  on?: boolean;
+  label?: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <button type="button" aria-pressed={on} aria-label={label} className={cn(CHIP, on && ON)} {...props}>
+    <AriaButton
+      aria-pressed={on}
+      aria-label={label}
+      isDisabled={disabled}
+      onPress={onClick}
+      className={cn(CHIP, on && ON)}
+    >
       {children}
-    </button>
+    </AriaButton>
   );
 }
 
@@ -139,16 +153,15 @@ function Month({
               return (
                 <td key={i}>
                   {onDay ? (
-                    <button
-                      type="button"
+                    <AriaButton
                       aria-label={name}
                       aria-pressed={chosen === day}
-                      disabled={disabled}
+                      isDisabled={disabled}
                       onClick={() => onDay(day)}
                       className={cn(cls, "press cursor-pointer")}
                     >
                       {day}
-                    </button>
+                    </AriaButton>
                   ) : (
                     <span aria-label={marked ? name : undefined} data-marked={marked || undefined} className={cls}>
                       {day}
@@ -278,8 +291,7 @@ export type CalendarDaysBoardProps = {
 
 const MONTH_NUMBERS = MONTHS.map((_, i) => i + 1);
 
-/** A calendar question: tap days, months, names or digits to answer. */
-export function CalendarDaysBoard({
+function Question({
   stimulus,
   value,
   onChange,
@@ -399,16 +411,15 @@ export function CalendarDaysBoard({
         <div role="group" aria-label="Months to place" className="flex flex-wrap justify-center gap-1">
           {MONTHS.map((name, i) =>
             placed.has(i + 1) ? null : (
-              <button
+              <AriaButton
                 key={name}
-                type="button"
                 {...pp.source(String(i + 1))}
                 aria-pressed={pp.held === String(i + 1)}
-                disabled={off}
+                isDisabled={off}
                 className={cn(CHIP, "touch-none", pp.held === String(i + 1) && ON)}
               >
                 {name}
-              </button>
+              </AriaButton>
             ),
           )}
         </div>
@@ -423,17 +434,16 @@ export function CalendarDaysBoard({
                 aria-label={season}
                 className="grid content-start gap-1 rounded-surface border border-border p-2"
               >
-                <button
-                  type="button"
+                <AriaButton
                   ref={t.ref}
                   onClick={t.onClick}
-                  disabled={off}
+                  isDisabled={off}
                   data-over={t["data-over"]}
                   aria-label={`Put in ${season}`}
                   className={cn(CHIP, "data-[over]:ring-4 data-[over]:ring-primary")}
                 >
                   {season}
-                </button>
+                </AriaButton>
                 {months.map((m) => (
                   <Chip
                     key={m}
@@ -569,4 +579,10 @@ export function CalendarDaysBoard({
       )}
     </section>
   );
+}
+
+/** A calendar question: tap days, months, names or digits to answer. */
+export function CalendarDaysBoard(props: CalendarDaysBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

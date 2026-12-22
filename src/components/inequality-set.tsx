@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Balance, type BalanceSide } from "./balance";
 import { Button } from "./button";
@@ -101,11 +102,11 @@ export function inequalityText(expr: InequalityExpr, name: (v: string) => string
   if (typeof expr === "number") return String(expr);
   if (typeof expr === "string") return name(expr);
   if ("add" in expr) return `${inequalityText(expr.add[0], name)} + ${inequalityText(expr.add[1], name)}`;
-  return `${inequalityText(expr.sub[0], name)} − ${inequalityText(expr.sub[1], name)}`;
+  const right = inequalityText(expr.sub[1], name);
+  return `${inequalityText(expr.sub[0], name)} − ${typeof expr.sub[1] === "object" ? `(${right})` : right}`;
 }
 
-/** Numbers, signs or pairs that make comparison statements true; reports a response and never judges it. */
-export function InequalitySetBoard({
+function Question({
   stimulus: s,
   value,
   onChange,
@@ -117,6 +118,7 @@ export function InequalitySetBoard({
 }: InequalitySetBoardProps) {
   const [response, setResponse] = useBoardValue(value, () => emptyInequalityResponse(s), onChange);
   const vars = s.vars ?? [];
+  const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   const set = (patch: InequalitySetResponse) => setResponse({ ...response, ...patch });
   const single = (name: string) => {
@@ -139,6 +141,7 @@ export function InequalitySetBoard({
     if (v.input === "count") {
       const count = current ?? 0;
       const coloured = response.coloured?.[v.name] ?? 0;
+      const more = current === null ? Math.max(1, v.min) : count + 1;
       // One write: two in a row would each start from the same response and the second would drop the first.
       const step = (n: number) => {
         const values = valuesWith(n);
@@ -151,7 +154,7 @@ export function InequalitySetBoard({
               variant="outline"
               size="lg"
               aria-label={`Take one from ${name}`}
-              disabled={disabled || current === null || count <= v.min}
+              disabled={off || current === null || count <= v.min}
               onPress={() => step(count - 1)}
             >
               −
@@ -163,8 +166,8 @@ export function InequalitySetBoard({
               variant="outline"
               size="lg"
               aria-label={`Add one to ${name}`}
-              disabled={disabled || (current !== null && count >= v.max)}
-              onPress={() => step(current === null ? Math.max(1, v.min) : count + 1)}
+              disabled={off || more > v.max}
+              onPress={() => step(more)}
             >
               +
             </Button>
@@ -173,7 +176,7 @@ export function InequalitySetBoard({
                 variant="outline"
                 size="lg"
                 aria-label={`None for ${name}`}
-                disabled={disabled}
+                disabled={off}
                 onPress={() => step(0)}
               >
                 None
@@ -181,12 +184,11 @@ export function InequalitySetBoard({
             )}
           </div>
           <div className="flex max-w-xs flex-wrap justify-center gap-1">
-            {Array.from({ length: Math.min(count, 40) }, (_, i) =>
+            {Array.from({ length: v.coloured ? count : Math.min(count, 40) }, (_, i) =>
               v.coloured ? (
-                <button
+                <AriaButton
                   key={i}
-                  type="button"
-                  disabled={disabled}
+                  isDisabled={off}
                   aria-label={`Colour counter ${i + 1} of ${name}`}
                   aria-pressed={i < coloured}
                   onClick={() => setColoured(v.name, i < coloured ? i : i + 1)}
@@ -212,7 +214,7 @@ export function InequalitySetBoard({
               variant={current === n ? "secondary" : "outline"}
               size="lg"
               aria-pressed={current === n}
-              disabled={disabled}
+              disabled={off}
               onPress={() => change(current === n ? null : n)}
             >
               {n}
@@ -221,7 +223,7 @@ export function InequalitySetBoard({
         </div>
       );
     }
-    return <DigitBox key={index} label={`Number for ${name}`} value={current} disabled={disabled} onValue={change} />;
+    return <DigitBox key={index} label={`Number for ${name}`} value={current} disabled={off} onValue={change} />;
   };
 
   const statements = (s.constraints ?? []).map((c, i) => {
@@ -286,7 +288,7 @@ export function InequalitySetBoard({
                   size="lg"
                   aria-label={`${v.name} can be ${n}`}
                   aria-pressed={chosen.includes(n)}
-                  disabled={disabled}
+                  disabled={off}
                   onPress={() =>
                     set({
                       set: {
@@ -336,7 +338,7 @@ export function InequalitySetBoard({
                     size="lg"
                     aria-label={WORD[sign]}
                     aria-pressed={chosen.includes(sign)}
-                    disabled={disabled}
+                    disabled={off}
                     onPress={() => toggle(sign)}
                   >
                     <MathText>{SHOWN[sign]}</MathText>
@@ -356,7 +358,7 @@ export function InequalitySetBoard({
                   <DigitBox
                     label={`Pair ${i + 1}, ${side === 0 ? "first" : "second"} number`}
                     value={pair[side]}
-                    disabled={disabled}
+                    disabled={off}
                     onValue={(n) =>
                       set({
                         pairs: (response.pairs ?? []).map((p, j) =>
@@ -371,7 +373,13 @@ export function InequalitySetBoard({
           ))}
         </ol>
       )}
-      <CheckRow value={response} onSubmit={onSubmit} disabled={disabled} />
+      <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );
+}
+
+/** Numbers, signs or pairs that make comparison statements true; reports a response and never judges it. */
+export function InequalitySetBoard(props: InequalitySetBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

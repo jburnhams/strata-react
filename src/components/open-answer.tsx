@@ -146,8 +146,13 @@ export function OpenAnswerBoard({
     return null;
   };
   const changed = (next: Parameters<typeof build>[0]) => {
-    const response = build(next);
-    if (response) onChange?.(response);
+    // Clearing is an edit too: the parent must not go on holding what was rubbed out.
+    onChange?.(build(next) ?? blank(next?.cells ?? cells));
+  };
+  const blank = (values: Record<string, string>): RubricResponse => {
+    if (showChoices && stimulus.input === "choice") return { input: "choice", selected: [] };
+    if (stimulus.input === "slots") return { input: "slots", rows: rowsFrom(values) };
+    return { input: stimulus.input === "number" ? "number" : "text", text: "" };
   };
   const heard = (words: string, confidence: number) => {
     attempts.current += 1;

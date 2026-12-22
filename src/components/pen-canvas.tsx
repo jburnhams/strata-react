@@ -186,10 +186,11 @@ export function PenCanvas({
     const now = latest.current;
     if (canvasFull(now, event)) {
       setFull(true);
-      return;
+      return false;
     }
     const seq = (now.at(-1)?.seq ?? 0) + 1;
     commit([...now, { ...event, seq, t: Math.max(0, t) } as CanvasEvent]);
+    return true;
   };
 
   const strokes = sheet.strokes.map((e) => {
@@ -210,7 +211,7 @@ export function PenCanvas({
     fit: () => {},
     add: (stroke: Stroke) => {
       const recorded = recordPoints(stroke.points);
-      record(
+      return record(
         { type: "stroke", pointer: pointer.current, ink, points: recorded },
         (stroke.at ?? Date.now()) - shown.current,
       );
@@ -321,7 +322,7 @@ export function PenCanvas({
   const undo = undoable(events);
   const clear = () => {
     // A full log cannot take one more event, so clearing then starts it again.
-    if (full || latest.current.length >= 2000) commit([]);
+    if (full || canvasFull(latest.current, { type: "clear" })) commit([]);
     else record({ type: "clear" });
     setFull(false);
   };
@@ -333,7 +334,8 @@ export function PenCanvas({
       : isUnjudged(verdict)
         ? unjudgedMessage(verdict?.reason)
         : "Not quite. Have another look.");
-  const active = !disabled;
+  // "Have another look" keeps a wrong sheet open; a right or unjudged one is finished.
+  const active = !disabled && !verdict?.correct && !isUnjudged(verdict);
   const toolTiles = {
     pen: { value: "pen", label: "Pencil", picture: <Pencil /> },
     fill: { value: "fill", label: "Colour in", picture: <PaintBucket /> },

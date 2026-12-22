@@ -131,8 +131,7 @@ const Tile = ({ n }: { n: number }) => (
   </span>
 );
 
-/** A step-rule question: boxes for the terms, steps or counts; reports a response and never judges it. */
-export function SequenceRuleBoard({
+function Question({
   stimulus: s,
   value,
   onChange,
@@ -144,6 +143,7 @@ export function SequenceRuleBoard({
 }: SequenceRuleBoardProps) {
   const [response, setResponse] = useBoardValue(value, () => emptySequenceRuleResponse(s), onChange);
   const [active, setActive] = React.useState<number | null>(null);
+  const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   const terms = response.terms ?? [];
   const shown = s.terms ?? [];
@@ -155,7 +155,7 @@ export function SequenceRuleBoard({
       label={name}
       value={terms[i]}
       status={statuses?.[i]}
-      disabled={disabled}
+      disabled={off}
       onValue={(n) => setTerm(i, n)}
     />
   );
@@ -177,7 +177,7 @@ export function SequenceRuleBoard({
             values={listValues}
             statuses={listStatuses}
             active={shown.length + chosen}
-            disabled={disabled}
+            disabled={off}
             onSelectTerm={(i) => setActive(i - shown.length)}
           />
           {box(chosen, `Term ${shown.length + chosen + 1} value`)}
@@ -212,7 +212,7 @@ export function SequenceRuleBoard({
           name="Step"
           step={response.step}
           signs={["+", "−", "×"]}
-          disabled={disabled}
+          disabled={off}
           onStep={(step) => set({ step })}
         />
       )}
@@ -229,7 +229,7 @@ export function SequenceRuleBoard({
                 name={i === 0 ? "First step" : "Second step"}
                 step={step}
                 signs={["+", "−"]}
-                disabled={disabled}
+                disabled={off}
                 onStep={(next) => set({ labels: (response.labels ?? []).map((x, j) => (j === i ? next : x)) })}
               />
             </div>
@@ -248,7 +248,7 @@ export function SequenceRuleBoard({
             label="How many"
             value={response.count}
             status={statuses?.[0]}
-            disabled={disabled}
+            disabled={off}
             onValue={(count) => set({ count })}
           />
         </>
@@ -262,7 +262,7 @@ export function SequenceRuleBoard({
             <Button
               variant="outline"
               size="lg"
-              disabled={disabled || terms.length >= 30}
+              disabled={off || terms.length >= 40}
               onPress={() => set({ terms: [...terms, null] })}
             >
               Add step
@@ -270,7 +270,7 @@ export function SequenceRuleBoard({
             <Button
               variant="outline"
               size="lg"
-              disabled={disabled || terms.length === 0}
+              disabled={off || terms.length === 0}
               onPress={() => set({ terms: terms.slice(0, -1) })}
             >
               Remove last step
@@ -299,7 +299,7 @@ export function SequenceRuleBoard({
                         key={i}
                         label={`Way ${row + 1}, number ${i + 1}`}
                         value={n}
-                        disabled={disabled}
+                        disabled={off}
                         onValue={(next) => update(seq.map((x, j) => (j === i ? next : x)))}
                       />
                     );
@@ -310,7 +310,7 @@ export function SequenceRuleBoard({
                 variant="outline"
                 size="lg"
                 aria-label={`Add a number to way ${row + 1}`}
-                disabled={disabled || seq.length >= shown.length + MAX_EXTRA}
+                disabled={off || seq.length >= shown.length + MAX_EXTRA}
                 onPress={() => update([...seq, null])}
               >
                 Add number
@@ -318,7 +318,13 @@ export function SequenceRuleBoard({
             </div>
           );
         })}
-      <CheckRow value={response} onSubmit={onSubmit} disabled={disabled} />
+      <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );
+}
+
+/** A step-rule question: boxes for the terms, steps or counts; reports a response and never judges it. */
+export function SequenceRuleBoard(props: SequenceRuleBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

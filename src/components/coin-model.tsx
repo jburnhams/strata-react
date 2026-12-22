@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -102,19 +103,18 @@ function Piece({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <AriaButton
       {...pp.source(id)}
       aria-label={name}
       aria-pressed={pp.held === id}
-      disabled={disabled}
+      isDisabled={disabled}
       className={cn(
         "press flex min-h-12 min-w-12 cursor-pointer touch-none items-center justify-center rounded-control border border-transparent p-1 disabled:cursor-default",
         pp.held === id && "border-2 border-primary bg-info-subtle",
       )}
     >
       {children}
-    </button>
+    </AriaButton>
   );
 }
 
@@ -156,8 +156,7 @@ function Box({
   );
 }
 
-/** Coins to group, total, add, move, split or share; reports a response and never judges it. */
-export function CoinModelBoard({
+function Question({
   stimulus: s,
   value,
   onChange,
@@ -251,7 +250,7 @@ export function CoinModelBoard({
         <Button
           variant="outline"
           className="h-12 self-center"
-          disabled={off || groups.length >= MAX_GROUPS}
+          disabled={off || groups.length >= Math.max(MAX_GROUPS, s.min_groups ?? 0)}
           onPress={() => setResponse({ groups: [...groups, []] })}
         >
           Add a group
@@ -487,4 +486,10 @@ export function CoinModelBoard({
       <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );
+}
+
+/** Coins to group, total, add, move, split or share; reports a response and never judges it. */
+export function CoinModelBoard(props: CoinModelBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

@@ -73,11 +73,13 @@ function start(s: WordProblemStoryStimulus, value: WordProblemStoryResponse | un
   };
 }
 
+const finished = (column: Record<string, number | null>) => Object.values(column).every((n) => n !== null);
+
 /** The finished parts of a draft, in the shape `check()` reads. */
 function report(s: WordProblemStoryStimulus, d: Draft): WordProblemStoryResponse {
   if (s.split)
     return {
-      columns: d.columns.filter((c) => Object.values(c).every((n) => n !== null)) as Record<string, number>[],
+      columns: d.columns.filter(finished) as Record<string, number>[],
     };
   if (s.choices) return d.choice === null ? {} : { choice: d.choice };
   const steps: Record<string, WordProblemStepAnswer> = {};
@@ -91,8 +93,7 @@ function report(s: WordProblemStoryStimulus, d: Draft): WordProblemStoryResponse
   return { steps };
 }
 
-/** A story read aloud, with boxes, sum choices or sharing columns to answer it. */
-export function WordProblemStoryBoard({
+function Question({
   stimulus: s,
   value,
   onChange,
@@ -116,12 +117,17 @@ export function WordProblemStoryBoard({
 
   let body: React.ReactNode;
   if (s.split) {
+    // Only finished columns are sent, so a status counts among those.
+    const sent = draft.columns.flatMap((c, i) => (finished(c) ? [i] : []));
     body = (
       <ol aria-label="Ways to share" className="flex flex-col gap-3">
         {draft.columns.map((column, i) => (
           <li
             key={i}
-            className={cn("flex flex-wrap justify-center gap-3 rounded-surface p-2", statusClass(statuses?.[i]))}
+            className={cn(
+              "flex flex-wrap justify-center gap-3 rounded-surface p-2",
+              statusClass(statuses?.[sent.indexOf(i)]),
+            )}
           >
             {s.split!.fields.map((field) => (
               <label key={field} className="flex flex-col items-center gap-1 type-label capitalize">
@@ -288,4 +294,10 @@ export function WordProblemStoryBoard({
       <CheckRow value={report(s, draft)} onSubmit={onSubmit} disabled={off} />
     </div>
   );
+}
+
+/** A story read aloud, with boxes, sum choices or sharing columns to answer it. */
+export function WordProblemStoryBoard(props: WordProblemStoryBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

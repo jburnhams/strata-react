@@ -1,6 +1,7 @@
 import { Check, Dices } from "lucide-react";
 import { MathText } from "./math-text";
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -185,15 +186,14 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
             .filter(Boolean)
             .join(", ");
           return (
-            <button
+            <AriaButton
               key={s.id}
-              type="button"
               ref={t.ref}
               data-space={s.id}
               data-legal={glow.has(s.id) || undefined}
               data-over={t["data-over"]}
               aria-label={name}
-              disabled={off || view.phase !== "move"}
+              isDisabled={off || view.phase !== "move"}
               onClick={() => (pp.held !== null ? t.onClick() : move(s.id))}
               style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%` }}
               className={cn(
@@ -217,7 +217,7 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
                 </MathText>
                 {view.board === "snails" && here.length > 0 ? ` (${here.length})` : ""}
               </span>
-            </button>
+            </AriaButton>
           );
         })}
         {view.board !== "slots" &&
@@ -228,46 +228,51 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
             const same = view.pieces.filter((q) => q.at === p.at).indexOf(p);
             const src = pp.source(p.id);
             const own = !off && p.player === view.turn && view.board !== "baskets";
+            const style = {
+              left: `calc(${s.x * 100}% + ${same * 10 - 5}px)`,
+              top: `calc(${s.y * 100}% - ${same * 4}px)`,
+            };
+            const cls = cn(
+              "absolute flex size-7 after:absolute after:-inset-2.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border-2 border-foreground bg-primary type-caption text-primary-foreground motion-safe:transition-[left,top] motion-safe:duration-300",
+              !own && "pointer-events-none",
+              p.player !== view.players[0]?.id && "bg-card text-foreground",
+              piece === p.id && "ring-4 ring-ring",
+            );
+            const counter = `${who(view, p.player)} counter${p.id.includes(":") ? ` ${p.id.split(":")[1]}` : ""}`;
+            // A counter that is not yours to move is a picture, not a control.
+            if (!own)
+              return (
+                <span key={p.id} aria-hidden aria-label={counter} style={style} className={cls}>
+                  {n + 1}
+                </span>
+              );
             return (
-              <button
+              <AriaButton
                 key={p.id}
-                type="button"
-                {...(own ? src : {})}
-                onClick={
-                  own
-                    ? () => {
-                        setPiece(p.id);
-                        src.onClick();
-                      }
-                    : undefined
-                }
-                tabIndex={own ? 0 : -1}
-                aria-hidden={!own || undefined}
-                aria-label={`${who(view, p.player)} counter${p.id.includes(":") ? ` ${p.id.split(":")[1]}` : ""}`}
-                aria-pressed={own ? piece === p.id : undefined}
-                style={{ left: `calc(${s.x * 100}% + ${same * 10 - 5}px)`, top: `calc(${s.y * 100}% - ${same * 4}px)` }}
-                className={cn(
-                  "absolute flex size-7 after:absolute after:-inset-2.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border-2 border-foreground bg-primary type-caption text-primary-foreground motion-safe:transition-[left,top] motion-safe:duration-300",
-                  !own && "pointer-events-none",
-                  p.player !== view.players[0]?.id && "bg-card text-foreground",
-                  piece === p.id && "ring-4 ring-ring",
-                )}
+                {...src}
+                onClick={() => {
+                  setPiece(p.id);
+                  src.onClick();
+                }}
+                aria-label={counter}
+                aria-pressed={piece === p.id}
+                style={style}
+                className={cls}
               >
                 {n + 1}
-              </button>
+              </AriaButton>
             );
           })}
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {supplied && !off && view.phase === "move" && (
-          <button
-            type="button"
+          <AriaButton
             {...pp.source(SUPPLY)}
             aria-pressed={pp.held === SUPPLY}
             className="press size-12 touch-none cursor-pointer rounded-pill border-2 border-foreground bg-primary text-primary-foreground"
           >
             <span className="sr-only">Your counter</span>
-          </button>
+          </AriaButton>
         )}
         <Button
           variant={view.over ? "outline" : "default"}

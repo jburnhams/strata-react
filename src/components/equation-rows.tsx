@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { statusClass, type ItemStatus } from "./rule-parts";
@@ -36,17 +37,33 @@ export type EquationRowsProps = {
 const isFree = (template: readonly string[]) => template.every((t) => t === "_");
 const isExample = (template: readonly string[]) => !template.includes("_");
 
-/** The tiles the learner has put in a row, without the printed ones. */
+/** The row's blanks in template order (`"_"` when unfilled), or the tiles of a free row. */
 function entered(template: readonly string[], value: readonly string[]): string[] {
   if (isFree(template)) return [...value];
-  return template.flatMap((t, i) => (t === "_" && value[i] !== undefined && value[i] !== "_" ? [value[i]] : []));
+  return template.flatMap((t, i) => (t === "_" ? [value[i] ?? "_"] : []));
 }
 
 function sentence(template: readonly string[], tiles: readonly string[]): string[] {
   if (isFree(template)) return [...tiles];
-  if (!tiles.length) return [];
+  if (tiles.every((t) => t === "_")) return [];
   let next = 0;
   return template.map((t) => (t === "_" ? (tiles[next++] ?? "_") : t));
+}
+
+const filled = (tiles: readonly string[]) => tiles.filter((t) => t !== "_").length;
+
+/** A tile goes in the first empty blank, or on the end of a free row. */
+function withTile(template: readonly string[], mine: readonly string[], tile: string): string[] {
+  if (isFree(template)) return [...mine, tile];
+  const at = mine.indexOf("_");
+  return mine.map((t, i) => (i === at ? tile : t));
+}
+
+/** The last filled blank is emptied, or the last tile of a free row goes. */
+function withoutLast(template: readonly string[], mine: readonly string[]): string[] {
+  if (isFree(template)) return mine.slice(0, -1);
+  const at = mine.findLastIndex((t) => t !== "_");
+  return mine.map((t, i) => (i === at ? "_" : t));
 }
 
 function boxes(template: readonly string[], value: readonly string[], max: number): { text: string; blank: boolean }[] {
@@ -56,7 +73,11 @@ function boxes(template: readonly string[], value: readonly string[], max: numbe
   }
   const mine = entered(template, value);
   let next = 0;
-  return template.map((t) => (t === "_" ? { text: mine[next++] ?? "", blank: true } : { text: t, blank: false }));
+  return template.map((t) => {
+    if (t !== "_") return { text: t, blank: false };
+    const tile = mine[next++]!;
+    return { text: tile === "_" ? "" : tile, blank: true };
+  });
 }
 
 /** Number sentence rows filled from tiles. */
@@ -93,9 +114,8 @@ export function EquationRows({
           const words = shown.map((b) => (b.text ? tileWord(b.text) : "blank")).join(" ");
           return (
             <li key={i} className="flex max-w-full flex-col items-center gap-1">
-              <button
-                type="button"
-                disabled={disabled || isExample(t)}
+              <AriaButton
+                isDisabled={disabled || isExample(t)}
                 aria-pressed={active === i && !isExample(t)}
                 aria-label={`${isExample(t) ? "Example" : `Sentence ${i + 1}`}: ${words}${status ? `, ${status}` : ""}`}
                 onClick={() => setActive(i)}
@@ -117,7 +137,7 @@ export function EquationRows({
                     {b.text}
                   </span>
                 ))}
-              </button>
+              </AriaButton>
               {message ? <p className="type-body-sm text-center">{message}</p> : null}
             </li>
           );
@@ -130,8 +150,8 @@ export function EquationRows({
             variant="outline"
             aria-label={`Tile ${tileWord(tile)}`}
             className="h-12 min-w-12 type-title"
-            disabled={disabled || isExample(template) || mine.length >= room}
-            onPress={() => set([...mine, tile])}
+            disabled={disabled || isExample(template) || filled(mine) >= room}
+            onPress={() => set(withTile(template, mine, tile))}
           >
             {tile}
           </Button>
@@ -139,8 +159,8 @@ export function EquationRows({
         <Button
           variant="outline"
           className="h-12"
-          disabled={disabled || mine.length === 0}
-          onPress={() => set(mine.slice(0, -1))}
+          disabled={disabled || filled(mine) === 0}
+          onPress={() => set(withoutLast(template, mine))}
         >
           Remove last tile
         </Button>

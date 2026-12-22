@@ -1,5 +1,6 @@
 import { Check, Flag } from "lucide-react";
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -47,7 +48,7 @@ export type PathCountResponse = {
 
 /** How near, in px, a dragging finger must be to a junction to join it. */
 export const SNAP_RADIUS = 24;
-const MAX_ROUTES = 12;
+const MAX_ROUTES = 24;
 
 /** The part of a path map that says which junctions join. */
 export type PathRoads = Pick<PathCountStimulus, "nodes" | "edges" | "monotone">;
@@ -266,9 +267,8 @@ export function PathMap({ map, path = [], onPath, label, className }: PathMapPro
         );
         const style = { left: `${n.x * 100}%`, top: `${n.y * 100}%` };
         return onPath ? (
-          <button
+          <AriaButton
             key={n.id}
-            type="button"
             data-node={n.id}
             aria-label={name(n, i)}
             aria-pressed={on}
@@ -283,7 +283,7 @@ export function PathMap({ map, path = [], onPath, label, className }: PathMapPro
             style={style}
           >
             {body}
-          </button>
+          </AriaButton>
         ) : (
           <span key={n.id} data-node={n.id} role="img" aria-label={name(n, i)} className={cls} style={style}>
             {body}
@@ -328,33 +328,30 @@ function Stepper({
   return (
     <div role="group" aria-label={label} className="flex items-center gap-2">
       <span className="type-label">{label}</span>
-      <button
-        type="button"
+      <AriaButton
         className={CHIP}
         aria-label={`One fewer ${label}`}
-        disabled={disabled || n <= 0}
+        isDisabled={disabled || n <= 0}
         onClick={() => onValue(n - 1)}
       >
         −
-      </button>
+      </AriaButton>
       <output aria-label={`${label} answer`} className="min-w-10 text-center type-title tabular-nums">
         {value ?? "?"}
       </output>
-      <button
-        type="button"
+      <AriaButton
         className={CHIP}
         aria-label={`One more ${label}`}
-        disabled={disabled || n >= 99}
+        isDisabled={disabled || n >= 99}
         onClick={() => onValue(n + 1)}
       >
         +
-      </button>
+      </AriaButton>
     </div>
   );
 }
 
-/** A route question on a map: trace, choose, or count. */
-export function PathCountBoard({
+function Question({
   stimulus,
   value,
   onChange,
@@ -427,17 +424,16 @@ export function PathCountBoard({
               Total so far: {sum}
             </p>
           )}
-          <button
-            type="button"
+          <AriaButton
             className={CHIP}
-            disabled={off || drawing.length === 0}
+            isDisabled={off || drawing.length === 0}
             onClick={() => onPath(drawing.slice(0, -1))}
           >
             Undo
-          </button>
-          <button type="button" className={CHIP} disabled={off || drawing.length === 0} onClick={() => onPath([])}>
+          </AriaButton>
+          <AriaButton className={CHIP} isDisabled={off || drawing.length === 0} onClick={() => onPath([])}>
             Clear
-          </button>
+          </AriaButton>
         </div>
       )}
       <p role="status" className="type-caption">
@@ -446,27 +442,25 @@ export function PathCountBoard({
       {(task === "extreme" || task === "rank" || task === "compare") && (
         <div role="group" aria-label="Answer" className="flex flex-wrap justify-center gap-2">
           {choices.map((c) => (
-            <button
+            <AriaButton
               key={c.id}
-              type="button"
               aria-pressed={!same && chosen.includes(c.id)}
-              disabled={off}
+              isDisabled={off}
               onClick={() => setAnswer({ ...answer, choice: [c.id] })}
               className={cn(CHIP, !same && chosen.includes(c.id) && ON)}
             >
               {c.text}
-            </button>
+            </AriaButton>
           ))}
           {task === "compare" && (
-            <button
-              type="button"
+            <AriaButton
               aria-pressed={same}
-              disabled={off}
+              isDisabled={off}
               onClick={() => setAnswer({ ...answer, choice: stimulus.routes.map((r) => r.id) })}
               className={cn(CHIP, same && ON)}
             >
               They are the same
-            </button>
+            </AriaButton>
           )}
         </div>
       )}
@@ -475,16 +469,15 @@ export function PathCountBoard({
           <div key={s} role="group" aria-label={nodeName(s)} className="flex items-center gap-2">
             <span className="type-label">{nodeName(s)}</span>
             {([true, false] as const).map((can) => (
-              <button
+              <AriaButton
                 key={String(can)}
-                type="button"
                 aria-pressed={answer.reach?.[s] === can}
-                disabled={off}
+                isDisabled={off}
                 onClick={() => setAnswer({ ...answer, reach: { ...answer.reach, [s]: can } })}
                 className={cn(CHIP, answer.reach?.[s] === can && ON)}
               >
                 {can ? "Can" : "Cannot"}
-              </button>
+              </AriaButton>
             ))}
           </div>
         ))}
@@ -507,14 +500,13 @@ export function PathCountBoard({
                   label={`Way ${i + 1}`}
                   className="pointer-events-none w-32 [&_[data-node]]:size-3 [&_[data-node]>*]:hidden"
                 />
-                <button
-                  type="button"
+                <AriaButton
                   className={CHIP}
-                  disabled={off}
+                  isDisabled={off}
                   onClick={() => setAnswer({ ...answer, paths: kept.filter((_, k) => k !== i) })}
                 >
                   Remove way {i + 1}
-                </button>
+                </AriaButton>
               </li>
             ))}
           </ul>
@@ -535,4 +527,10 @@ export function PathCountBoard({
       )}
     </section>
   );
+}
+
+/** A route question on a map: trace, choose, or count. */
+export function PathCountBoard(props: PathCountBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

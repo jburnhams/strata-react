@@ -145,8 +145,8 @@ describe("InequalitySetBoard", () => {
       />,
     );
     expect(screen.getByText("2 is at most 4 (differ by 2), correct")).toBeInTheDocument();
-    press("Check");
-    expect(submit).toHaveBeenCalledWith({ values: { a: 2 } });
+    // A marked board is finished: nothing more can be sent.
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
     unmount();
     renderWithStrata(<InequalitySetBoard stimulus={any()} disabled />);
     expect(screen.getByRole("textbox")).toBeDisabled();

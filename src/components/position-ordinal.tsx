@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import * as React from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import { PictureScene } from "./picture-scene";
@@ -102,8 +103,7 @@ function place(layout: string, item: PositionOrdinalItem, index: number, count: 
   return { gridColumn: item.col + 1, gridRow: item.row + 1 };
 }
 
-/** A position or order question. */
-export function PositionOrdinalBoard({
+function Question({
   stimulus,
   value,
   onChange,
@@ -207,18 +207,17 @@ export function PositionOrdinalBoard({
       </>
     );
     return picking ? (
-      <button
+      <AriaButton
         key={item.id}
-        type="button"
         style={style}
-        disabled={off}
+        isDisabled={off}
         aria-pressed={chosen || !!colour}
         aria-label={`${name(item)}${colour ? `, ${colour}` : ""}`}
         onClick={() => choose(item.id)}
         className={cn(cls, "press cursor-pointer")}
       >
         {inner}
-      </button>
+      </AriaButton>
     ) : (
       <div key={item.id} style={style} role="img" aria-label={name(item)} className={cls}>
         {inner}
@@ -311,10 +310,9 @@ export function PositionOrdinalBoard({
             {items
               .filter((i) => !slots.includes(i.id) || held === i.id)
               .map((item) => (
-                <button
+                <AriaButton
                   key={item.id}
-                  type="button"
-                  disabled={off}
+                  isDisabled={off}
                   aria-pressed={held === item.id}
                   aria-label={name(item)}
                   onClick={() => setHeld(held === item.id ? null : item.id)}
@@ -325,12 +323,16 @@ export function PositionOrdinalBoard({
                 >
                   <Art item={item} hidden={hidden} />
                   {item.name}
-                </button>
+                </AriaButton>
               ))}
           </div>
         ) : layout === "seats" ? (
           <div role="group" aria-label="Seats round a table" className="relative aspect-square w-full max-w-sm">
-            <span aria-hidden className="absolute inset-[30%] rounded-pill border-2 border-border bg-muted" />
+            <span
+              aria-hidden
+              className="absolute rounded-pill border-2 border-border bg-muted"
+              style={{ inset: "30%" }}
+            />
             {items.map(picture)}
           </div>
         ) : (
@@ -349,4 +351,10 @@ export function PositionOrdinalBoard({
       </QuestionFrame>
     </div>
   );
+}
+
+/** A position or order question. */
+export function PositionOrdinalBoard(props: PositionOrdinalBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

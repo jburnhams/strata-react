@@ -42,7 +42,9 @@ export type SketchStamp = { src: string; size: number };
 /** Props for `SketchPad`. */
 export type SketchPadProps = {
   /** A `useDrawing` state, or any owner of a drawing that takes added and removed strokes. */
-  state: Pick<DrawingState, "drawing" | "add" | "remove" | "fit"> & {
+  state: Pick<DrawingState, "drawing" | "remove" | "fit"> & {
+    /** Returns `false` when the line is not taken, so it is painted out. */
+    add: (stroke: Stroke, label?: string) => boolean | void;
     history: Pick<DrawingState["history"], "canUndo">;
   };
   /** The brush lines are drawn with. */
@@ -394,7 +396,11 @@ export function SketchPad(props: SketchPadProps) {
       paintFinished([stroke]);
       painted.current = [...painted.current, stroke];
       redrawLive();
-      latest.current.state.add(stroke, stroke.stamp ? "stamp" : "draw line");
+      // An owner that refuses the line returns false: nothing re-renders, so paint the sheet again here.
+      if (latest.current.state.add(stroke, stroke.stamp ? "stamp" : "draw line") === false) {
+        painted.current = latest.current.state.drawing.strokes;
+        repaint();
+      }
     };
     const cancel = (e: PointerEvent) => {
       if (strokes.delete(e.pointerId)) redrawLive();

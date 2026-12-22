@@ -217,8 +217,8 @@ describe("NumberLineMarkingBoard", () => {
       />,
     );
     expect(surface()).toHaveAccessibleName("Line 1, zero to ten, wrong");
-    fireEvent.click(screen.getByRole("button", { name: "Check" }));
-    expect(submit).toHaveBeenCalledWith({ marks: [[2]] });
+    // A marked board is finished: nothing more can be sent.
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
     unmount();
     renderWithStrata(<NumberLineMarkingBoard stimulus={stim({})} disabled />);
     expect(number("one")).toBeDisabled();

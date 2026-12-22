@@ -364,7 +364,7 @@ export function ManipulativesBoard({
     return from !== "tray" || left(i) > 0;
   };
   const move = (source: string, target: string) => {
-    if (!accepts(source, target)) return;
+    if (locked || !accepts(source, target)) return;
     const { from, kind } = parse(source);
     count.current += 1;
     const id = `${kind}-${count.current}`;
@@ -392,6 +392,7 @@ export function ManipulativesBoard({
   // Sticks.
   const spare = stimulus.items.find((i) => i.kind === "stick");
   const moveStick = (from: string, to: string | null) => {
+    if (locked) return;
     const s = current.current;
     let sticks = s.sticks.filter((x) => x !== from);
     if (to) sticks = [...sticks, to];
@@ -548,6 +549,7 @@ export function ManipulativesBoard({
             <Button
               size="sm"
               className="justify-self-start"
+              disabled={locked}
               onClick={() => {
                 moveStick(stickHeld, null);
                 setStickHeld(null);

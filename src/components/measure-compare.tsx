@@ -137,8 +137,7 @@ function CmSlider({
   );
 }
 
-/** A measuring or ordering question. */
-export function MeasureCompareBoard({
+function Question({
   stimulus,
   value,
   onChange,
@@ -328,6 +327,7 @@ export function MeasureCompareBoard({
         <NumberKeys
           label="How many cuts"
           value={response.count}
+          max={Math.max(20, length - 1)}
           disabled={off}
           onValue={(count) => set({ at_cm: cuts, count })}
         />
@@ -443,4 +443,10 @@ export function MeasureCompareBoard({
       {body}
     </QuestionFrame>
   );
+}
+
+/** A measuring or ordering question. */
+export function MeasureCompareBoard(props: MeasureCompareBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

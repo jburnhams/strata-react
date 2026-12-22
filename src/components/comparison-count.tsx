@@ -57,8 +57,7 @@ function ItemPicture({ item, dimension }: { item: ComparisonCountItem; dimension
   return <PictureScene scene={[{ kind: item.label, items: item.items ?? 0 }]} alt={item.label} />;
 }
 
-/** A counting or comparing question. */
-export function ComparisonCountBoard({
+function Question({
   stimulus,
   value,
   onChange,
@@ -77,6 +76,9 @@ export function ComparisonCountBoard({
   const pairs = response.pairs ?? [];
   const ids = response.ids;
   const gaps = Math.max(flat.length - 1, 0);
+  // Totals go past 20 (four groups of ten). Rounded up to a ten past the whole scene, so the last key is not the answer.
+  const sum = scene.reduce((t, i) => t + (i.items ?? 0), 0);
+  const keys = sum <= 20 ? 20 : Math.ceil((sum + 1) / 10) * 10;
   const boxes = response.signs ?? Array.from({ length: gaps }, () => [] as string[]);
 
   const tapMatch = (id: string) => {
@@ -87,9 +89,7 @@ export function ComparisonCountBoard({
 
   let input: React.ReactNode = null;
   if (op === "count" || op === "total" || op === "make") {
-    input = (
-      <NumberKeys label="How many" value={response.n} disabled={off} onValue={(n) => set({ n })} max={20} min={0} />
-    );
+    input = <NumberKeys label="How many" value={response.n} disabled={off} onValue={(n) => set({ n })} max={keys} />;
   } else if (op === "compare") {
     const sides = stimulus.ids as readonly (readonly string[])[];
     const words = (k: number) => (sides[k] ?? []).map(name).join(" and ");
@@ -113,6 +113,7 @@ export function ComparisonCountBoard({
           <NumberKeys
             label="How many more or fewer"
             value={response.difference}
+            max={keys}
             disabled={off}
             onValue={(difference) => set({ ...response, difference })}
           />
@@ -221,4 +222,10 @@ export function ComparisonCountBoard({
       {input}
     </QuestionFrame>
   );
+}
+
+/** A counting or comparing question. */
+export function ComparisonCountBoard(props: ComparisonCountBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

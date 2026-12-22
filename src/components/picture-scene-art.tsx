@@ -23,6 +23,21 @@ const FILL: Record<SceneColour, string> = {
   white: "fill-card",
 };
 
+const STROKE: Record<SceneColour, string> = {
+  red: "stroke-tag-0",
+  orange: "stroke-tag-1",
+  yellow: "stroke-coin-gold",
+  green: "stroke-tag-3",
+  blue: "stroke-tag-5",
+  purple: "stroke-tag-6",
+  pink: "stroke-tag-7",
+  brown: "stroke-coin-copper",
+  grey: "stroke-muted-foreground",
+  black: "stroke-foreground",
+  // A white outline would not show on the card.
+  white: "stroke-muted-foreground",
+};
+
 // Each colour's mark, drawn over its fill: a different shape for each, readable without the colour.
 const MARKS: Partial<Record<SceneColour, string>> = {
   red: "M0 12L12 0",
@@ -270,9 +285,7 @@ function shapeArt(node: SceneNode, prefix: string): ReactNode {
   return (
     <g data-form={String(p.form)}>
       {colouredPath(d, p.fill === false ? undefined : colour, p.fill === false ? "fill-none" : tone, prefix, 3)}
-      {p.fill === false && colour && (
-        <path d={d} fill="none" strokeWidth={7} className={cn("stroke-muted-foreground")} />
-      )}
+      {p.fill === false && colour && <path d={d} fill="none" strokeWidth={7} className={STROKE[colour]} />}
     </g>
   );
 }

@@ -60,8 +60,7 @@ function Bar({ whole, parts }: { whole: number; parts: readonly (number | null)[
   );
 }
 
-/** Boxes, bonds and fact rows for splitting a whole; reports a response and never judges it. */
-export function PartWholeBoard({
+function Question({
   stimulus: s,
   value,
   onChange,
@@ -178,4 +177,10 @@ export function PartWholeBoard({
       <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );
+}
+
+/** Boxes, bonds and fact rows for splitting a whole; reports a response and never judges it. */
+export function PartWholeBoard(props: PartWholeBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

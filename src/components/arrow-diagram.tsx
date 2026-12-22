@@ -52,8 +52,7 @@ export function emptyArrowDiagramResponse(s: ArrowDiagramStimulus): ArrowDiagram
   };
 }
 
-/** Arrows between numbers with the blanks to fill; reports a response and never judges it. */
-export function ArrowDiagramBoard({
+function Question({
   stimulus: s,
   value,
   onChange,
@@ -66,6 +65,7 @@ export function ArrowDiagramBoard({
   const [response, setResponse] = useBoardValue(value, () => emptyArrowDiagramResponse(s), onChange);
   const blankNodes = s.numbers.flatMap((n, i) => (n === null ? [i] : []));
   const blankArrows = s.arrows.flatMap((a, i) => (a[2] === null ? [i] : []));
+  const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   const seen = new Set<number>();
 
@@ -91,7 +91,7 @@ export function ArrowDiagramBoard({
         label={`Missing number ${slot + 1}`}
         value={entered}
         status={statuses?.[slot]}
-        disabled={disabled}
+        disabled={off}
         onValue={(n) => setResponse({ ...response, values: response.values.map((v, j) => (j === slot ? n : v)) })}
       />
     );
@@ -119,13 +119,13 @@ export function ArrowDiagramBoard({
             size="lg"
             aria-label={`${name}: ${SIGN_WORD[o]}`}
             aria-pressed={sign === o}
-            disabled={disabled}
+            disabled={off}
             onPress={() => update([o, num])}
           >
             {o}
           </Button>
         ))}
-        <DigitBox label={`${name}: number`} value={num} disabled={disabled} onValue={(v) => update([sign, v])} />
+        <DigitBox label={`${name}: number`} value={num} disabled={off} onValue={(v) => update([sign, v])} />
       </span>
     );
   };
@@ -148,7 +148,13 @@ export function ArrowDiagramBoard({
           </li>
         ))}
       </ol>
-      <CheckRow value={response} onSubmit={onSubmit} disabled={disabled} />
+      <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );
+}
+
+/** Arrows between numbers with the blanks to fill; reports a response and never judges it. */
+export function ArrowDiagramBoard(props: ArrowDiagramBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

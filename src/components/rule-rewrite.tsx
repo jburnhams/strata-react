@@ -54,8 +54,7 @@ export function emptyRuleRewriteResponse(s: RuleRewriteStimulus): RuleRewriteRes
   };
 }
 
-/** A rule's table and tile rows to rewrite it; reports a response and never judges it. */
-export function RuleRewriteBoard({
+function Question({
   stimulus: s,
   value,
   onChange,
@@ -67,6 +66,7 @@ export function RuleRewriteBoard({
 }: RuleRewriteBoardProps) {
   const [response, setResponse] = useBoardValue(value, () => emptyRuleRewriteResponse(s), onChange);
   const [row, setRow] = React.useState(0);
+  const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   const blanks = s.table.flatMap((column, c) => column.flatMap((x, v) => (x === null ? [`${c},${v}`] : [])));
   const own = response.own ?? [];
@@ -102,7 +102,7 @@ export function RuleRewriteBoard({
                           label={`${name} in column ${c + 1}`}
                           value={response.values[slot]}
                           status={statuses?.[slot]}
-                          disabled={disabled}
+                          disabled={off}
                           onValue={(n) =>
                             setResponse({ ...response, values: response.values.map((x, j) => (j === slot ? n : x)) })
                           }
@@ -116,7 +116,7 @@ export function RuleRewriteBoard({
                     <DigitBox
                       label={`Your own ${name}`}
                       value={own[v]}
-                      disabled={disabled}
+                      disabled={off}
                       onValue={(n) =>
                         setResponse({ ...response, own: s.vars.map((_, j) => (j === v ? n : (own[j] ?? null))) })
                       }
@@ -135,7 +135,7 @@ export function RuleRewriteBoard({
             <li key={i}>
               <button
                 type="button"
-                disabled={disabled}
+                disabled={off}
                 aria-pressed={row === i}
                 aria-label={`Way ${i + 1}: ${form.map((t) => TILE_WORD[t] ?? t).join(" ") || "empty"}${status ? `, ${status}` : ""}`}
                 onClick={() => setRow(i)}
@@ -166,7 +166,7 @@ export function RuleRewriteBoard({
             variant="outline"
             size="lg"
             aria-label={`Tile ${TILE_WORD[tile] ?? tile}`}
-            disabled={disabled || current.length >= SLOTS}
+            disabled={off || current.length >= SLOTS}
             onPress={() => setForm(row, [...current, tile])}
           >
             {tile}
@@ -175,13 +175,19 @@ export function RuleRewriteBoard({
         <Button
           variant="outline"
           size="lg"
-          disabled={disabled || current.length === 0}
+          disabled={off || current.length === 0}
           onPress={() => setForm(row, current.slice(0, -1))}
         >
           Remove last tile
         </Button>
       </div>
-      <CheckRow value={response} onSubmit={onSubmit} disabled={disabled} />
+      <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>
   );
+}
+
+/** A rule's table and tile rows to rewrite it; reports a response and never judges it. */
+export function RuleRewriteBoard(props: RuleRewriteBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

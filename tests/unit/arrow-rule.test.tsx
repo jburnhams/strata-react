@@ -53,8 +53,8 @@ describe("ArrowDiagramBoard", () => {
       />,
     );
     expect(screen.getByRole("group", { name: "Arrow 1 label, correct" })).toBeInTheDocument();
-    press("Check");
-    expect(submit).toHaveBeenCalledWith({ values: [2], labels: [["+", 1]] });
+    // A marked board is finished: nothing more can be sent.
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
   });
 });
 

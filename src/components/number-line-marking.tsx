@@ -465,8 +465,7 @@ function LineSurface({
   );
 }
 
-/** Number lines to mark, label, colour, hop along or join cards to; reports a response and never judges it. */
-export function NumberLineMarkingBoard({
+function Question({
   stimulus,
   value,
   onChange,
@@ -490,6 +489,7 @@ export function NumberLineMarkingBoard({
   React.useEffect(() => {
     started.current ??= performance.now();
   }, []);
+  const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   const joining = task === "join-point" || task === "join-line";
 
@@ -584,7 +584,7 @@ export function NumberLineMarkingBoard({
               variant={tool === colour ? "secondary" : "outline"}
               size="lg"
               aria-pressed={tool === colour}
-              disabled={disabled}
+              disabled={off}
               onPress={() => setTool(colour)}
             >
               {colour}
@@ -614,7 +614,7 @@ export function NumberLineMarkingBoard({
                   size="lg"
                   aria-pressed={card === c.id}
                   aria-label={`Card ${String.fromCharCode(65 + n)}, ${c.label}, ${where}${status ? `, ${status}` : ""}`}
-                  disabled={disabled}
+                  disabled={off}
                   onPress={() => setCard(card === c.id ? null : c.id)}
                   className="h-12 touch-none"
                 >
@@ -625,7 +625,7 @@ export function NumberLineMarkingBoard({
                   <DigitBox
                     label={`Your result for ${c.label}`}
                     value={response.results?.[c.id]}
-                    disabled={disabled}
+                    disabled={off}
                     onValue={(v) => act("input", "key", { card: c.id }, v === null ? "" : String(v))}
                   />
                 )}
@@ -643,7 +643,7 @@ export function NumberLineMarkingBoard({
             entered={enteredFor(i)}
             arcs={arcsFor(i)}
             interactive={task !== "show"}
-            disabled={disabled}
+            disabled={off}
             status={joining ? undefined : statuses?.[i]}
             selected={selected?.line === i ? selected.value : null}
             onCommit={(v, pointer, swiping) => commit(i, v, pointer, swiping)}
@@ -653,7 +653,7 @@ export function NumberLineMarkingBoard({
               <DigitBox
                 label={`Number for mark ${Math.round((selected.value - line.start) / line.step) + 1} on line ${i + 1}`}
                 value={enteredFor(i)[selected.value]}
-                disabled={disabled}
+                disabled={off}
                 onValue={(v) => act("label", "key", selected, v === null ? "" : String(v))}
               />
             </div>
@@ -662,7 +662,7 @@ export function NumberLineMarkingBoard({
             <div className="flex justify-center">
               <Button
                 variant="outline"
-                disabled={disabled}
+                disabled={off}
                 onPress={() => setSelected({ line: i, value: line.end + line.step })}
               >
                 {`Extra box after ${line.end}`}
@@ -674,7 +674,7 @@ export function NumberLineMarkingBoard({
               <Button
                 variant="outline"
                 size="lg"
-                disabled={disabled || !response.jumps?.[i]?.length}
+                disabled={off || !response.jumps?.[i]?.length}
                 onPress={() => act("undo", "key", { line: i })}
               >
                 {`Undo jump on line ${i + 1}`}
@@ -688,7 +688,13 @@ export function NumberLineMarkingBoard({
           )}
         </div>
       ))}
-      {task !== "show" && <CheckRow value={response} onSubmit={onSubmit} disabled={disabled} />}
+      {task !== "show" && <CheckRow value={response} onSubmit={onSubmit} disabled={off} />}
     </div>
   );
+}
+
+/** Number lines to mark, label, colour, hop along or join cards to; reports a response and never judges it. */
+export function NumberLineMarkingBoard(props: NumberLineMarkingBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

@@ -74,8 +74,16 @@ export const Colours: Story = {
   render: () => <PositionOrdinalBoard stimulus={position.colours!} onSubmit={() => undefined} />,
 };
 
-/** memory, empty. */
+/** The memory pictures before they go (no timer, so the shot is steady). */
+export const MemoryShown: Story = {
+  render: () => (
+    <PositionOrdinalBoard stimulus={{ ...position.memory!, hide_after_s: null }} onSubmit={() => undefined} />
+  ),
+};
+
+/** memory, live: the pictures go after a few seconds. */
 export const Memory: Story = {
+  tags: ["no-visual"],
   render: () => <PositionOrdinalBoard stimulus={position.memory!} onSubmit={() => undefined} />,
 };
 

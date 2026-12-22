@@ -138,7 +138,11 @@ function ManipulativesEntry({ stimulus, value, onChange, onSubmit, verdict, disa
 function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, verdict, disabled }: MepBoardProps) {
   return (
     <div className="grid justify-items-center gap-4">
-      <PictureSceneBoard stimulus={stimulus as PictureSceneStimulus} onChange={onChange} disabled={disabled} />
+      <PictureSceneBoard
+        stimulus={stimulus as PictureSceneStimulus}
+        onChange={onChange}
+        disabled={disabled || !!verdict}
+      />
       {onSubmit && (
         <Button
           variant="default"

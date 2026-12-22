@@ -93,12 +93,22 @@ export function recordPoints(points: Stroke["points"]): CanvasPoint[] {
   return out;
 }
 
+const encoder = new TextEncoder();
+const sizes = new WeakMap<object, number>();
+function size(value: object): number {
+  let n = sizes.get(value);
+  if (n === undefined) sizes.set(value, (n = encoder.encode(JSON.stringify(value)).length + 1));
+  return n;
+}
+
 /** True when another event would take the response past what the server accepts. */
 export function canvasFull(events: readonly CanvasEvent[], next: NewCanvasEvent): boolean {
   if (events.length >= CANVAS_LIMITS.events) return true;
-  if (next.type !== "stroke") return false;
-  const points = events.reduce((n, e) => n + (e.type === "stroke" ? e.points.length : 0), next.points.length);
-  if (points > CANVAS_LIMITS.points) return true;
-  // About 24 bytes a point and 80 an event, a little over what JSON writes.
-  return points * 24 + events.length * 80 > CANVAS_LIMITS.bytes;
+  const points = events.reduce((n, e) => n + (e.type === "stroke" ? e.points.length : 0), 0);
+  if (next.type === "stroke" && points + next.points.length > CANVAS_LIMITS.points) return true;
+  // The response as JSON writes it, with the widest `seq`, `t` and `submittedAt` there can be.
+  const max = Number.MAX_SAFE_INTEGER;
+  const around = size({ kind: "canvas", version: 1, events: [], submittedAt: max });
+  const bytes = events.reduce((n, e) => n + size(e), around + size({ ...next, seq: max, t: max }));
+  return bytes > CANVAS_LIMITS.bytes;
 }

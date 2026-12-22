@@ -495,8 +495,7 @@ export type PictureSceneBoardProps = {
   className?: string;
 };
 
-/** A scene with its instruction above it. */
-export function PictureSceneBoard({ stimulus, onChange, verdict, disabled, className }: PictureSceneBoardProps) {
+function Question({ stimulus, onChange, verdict, disabled, className }: PictureSceneBoardProps) {
   return (
     <div className={cn("flex w-full flex-col gap-3", className)}>
       <p className="type-body">{stimulus.instruction}</p>
@@ -509,4 +508,10 @@ export function PictureSceneBoard({ stimulus, onChange, verdict, disabled, class
       />
     </div>
   );
+}
+
+/** A scene with its instruction above it. */
+export function PictureSceneBoard(props: PictureSceneBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }

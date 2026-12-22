@@ -35,8 +35,7 @@ export type EquationFromPictureBoardProps = {
   className?: string;
 };
 
-/** A picture and rows of tiles to write its number sentences. */
-export function EquationFromPictureBoard({
+function Question({
   stimulus: s,
   value,
   onChange,
@@ -67,4 +66,10 @@ export function EquationFromPictureBoard({
       <CheckRow value={response} onSubmit={onSubmit} disabled={disabled || !!verdict} />
     </div>
   );
+}
+
+/** A picture and rows of tiles to write its number sentences. */
+export function EquationFromPictureBoard(props: EquationFromPictureBoardProps) {
+  // Keyed by the question: the draft and what is picked up must not carry into the next one.
+  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
 }
