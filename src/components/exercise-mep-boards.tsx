@@ -69,6 +69,7 @@ export type MepBoardProps = {
   game?: ExerciseGame;
   label?: string;
   privacyGuaranteed?: boolean;
+  values?: Readonly<Record<string, string>>;
 };
 
 type Entry = {
@@ -81,7 +82,7 @@ type Entry = {
 type Loose = React.ComponentType<Record<string, unknown>>;
 const plain = (Board: unknown, saysVerdict: boolean): Entry => ({
   saysVerdict,
-  render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label }) => {
+  render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, values }) => {
     const B = Board as Loose;
     return (
       <B
@@ -92,6 +93,7 @@ const plain = (Board: unknown, saysVerdict: boolean): Entry => ({
         verdict={verdict}
         disabled={disabled}
         label={label}
+        values={values}
       />
     );
   },

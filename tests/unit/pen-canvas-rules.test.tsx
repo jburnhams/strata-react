@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vite-plus/test";
 import { PenCanvas, type PenCanvasStimulus } from "../../src/components/pen-canvas";
@@ -47,4 +47,33 @@ test("a blank sheet is asked about once before Done hands it in", async () => {
   expect(screen.getByText(/Nothing to colour\?/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Done" }));
   expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ events: [] }));
+});
+
+test.each([
+  { tap_crosses: true, to: 0, points: 5 },
+  { tap_crosses: true, to: 200, points: 2 },
+  { tap_crosses: false, to: 0, points: 1 },
+])("a tap crosses out only where the sheet asks: %o", ({ tap_crosses, to, points }) => {
+  const onChange = vi.fn();
+  render(<PenCanvas stimulus={{ ...stimulus, tools: ["pen"], tap_crosses }} onChange={onChange} />);
+  const sheet = screen.getByRole("img", { name: /^Worksheet/ });
+  const pointer = (type: string, x: number) =>
+    act(() => {
+      sheet.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          button: type === "pointermove" ? -1 : 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX: x,
+          clientY: 50,
+        }),
+      );
+    });
+  pointer("pointerdown", 50);
+  if (to) pointer("pointermove", 50 + to);
+  pointer("pointerup", 50 + to);
+  expect(onChange.mock.calls.at(-1)?.[0].events[0].points).toHaveLength(points);
 });
