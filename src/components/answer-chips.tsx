@@ -5,7 +5,7 @@ import { cn } from "../lib/utils";
 // number keys. Numbers are tapped, never typed, so no keyboard is needed on a tablet; every target is 48px.
 
 const CHIP =
-  "press min-h-12 min-w-12 cursor-pointer rounded-control border border-border bg-card px-3 type-label disabled:cursor-default selected:border-2 selected:border-primary selected:bg-info-subtle";
+  "press min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer rounded-control border border-border bg-card px-3 type-label disabled:cursor-default selected:border-2 selected:border-primary selected:bg-info-subtle";
 
 /** A chip that is on or off. */
 export function Chip({

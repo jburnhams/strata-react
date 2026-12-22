@@ -126,7 +126,7 @@ function Chain({ terms }: { terms: readonly React.ReactNode[] }) {
 }
 
 const Tile = ({ n }: { n: number }) => (
-  <span className="flex h-12 min-w-12 items-center justify-center rounded-control border border-border bg-muted px-3 type-title tabular-nums">
+  <span className="flex h-(--control-h-touch) min-w-(--control-h-touch) items-center justify-center rounded-control border border-border bg-muted px-3 type-title tabular-nums">
     {n}
   </span>
 );

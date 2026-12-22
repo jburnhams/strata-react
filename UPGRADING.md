@@ -13,7 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-22
 
-- `ExerciseBoard`: a verdict that is not correct with reason `answered`, `review`, `unsure` or `unscored` now shows as information ("Saved for someone to look at." and so on), not "Not quite"; update tests that looked for the old words.
+- `ExerciseBoard`: a verdict that is not correct with reason `answered`, `review`, `unsure` or `unscored` now shows as information ("Thank you.", "Finished. This one is not marked." and so on), not "Not quite"; update tests that looked for the old words. Built-in boards lock on such a verdict (`rubric` too); a `registry` renderer still gets the verdict and `onChange` and decides for itself.
 
 ## 2026-12-21
 

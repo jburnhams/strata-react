@@ -60,9 +60,13 @@ describe("ExerciseBoard with real strata_python.maths rounds", () => {
       const onSubmit = vi.fn();
       renderWithStrata(<ExerciseBoard stimulus={stimulusOf(round)} value={round.answer} onSubmit={onSubmit} />);
       const button = screen.queryAllByRole("button", { name: /^(check|done)$/i }).at(-1);
-      // Manipulatives, completion and game rounds submit through their own flow, covered in their board's tests.
-      if (!button || (button as HTMLButtonElement).disabled) return;
-      await userEvent.click(button);
+      // A game is checked once it is over and "I did it" has no Check: their own tests cover those flows.
+      const ownFlow =
+        round.stimulus.kind === "game_engine" || (round.stimulus as { input?: string }).input === "completion";
+      if (ownFlow) return;
+      expect(button, "no Check button").toBeDefined();
+      expect(button).toBeEnabled();
+      await userEvent.click(button!);
       if (round.stimulus.kind === "manipulatives") {
         // The generator's example names only the field it judges (zones or sticks); the board sends all of them.
         expect(onSubmit.mock.calls[0]![0]).toMatchObject(round.answer as object);

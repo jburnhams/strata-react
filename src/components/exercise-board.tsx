@@ -219,6 +219,8 @@ export type ExerciseBoardProps = {
   renderInput?: (ctx: ExerciseInputContext) => React.ReactNode;
   /** Plays a `game_engine` round: the server's latest view and where an action goes. Without it the board is read-only. */
   game?: ExerciseGame;
+  /** The app promises not to keep or log a private `rubric` answer, so the board may say it is not saved. */
+  privacyGuaranteed?: boolean;
   /** Optional custom board registry extending or overriding built-in `stimulus.kind` renderers. */
   registry?: ExerciseBoardRegistry;
   /** Custom fallback rendered when `stimulus.kind` is not in the registry or built-ins. */
@@ -1079,6 +1081,7 @@ export function ExerciseBoard({
   resetKey,
   label,
   game,
+  privacyGuaranteed,
   className,
 }: ExerciseBoardProps) {
   const Custom = lookupRegistry(registry, stimulus.kind);
@@ -1122,6 +1125,7 @@ export function ExerciseBoard({
           disabled: boardDisabled,
           game,
           label,
+          privacyGuaranteed,
         })}
       </React.Fragment>
     );
@@ -1130,9 +1134,10 @@ export function ExerciseBoard({
       <Custom
         stimulus={stimulus as CustomExerciseStimulus}
         value={current}
-        onChange={boardDisabled ? undefined : update}
-        verdict={boardVerdict}
-        disabled={boardDisabled}
+        // An app's own renderer keeps the verdict and decides about another try itself.
+        onChange={disabled ? undefined : update}
+        verdict={verdict}
+        disabled={disabled}
         label={label}
       />
     );
@@ -1309,7 +1314,12 @@ export function ExerciseBoard({
       {verdict && (!Mep?.saysVerdict || hidden) && <VerdictNotice verdict={verdict} />}
       {onSubmit && (Custom || BUILT_IN_STIMULUS_KINDS.includes(stimulus.kind as MepMathsStimulus["kind"])) && (
         <div className="flex justify-center">
-          <Button variant="default" size="lg" disabled={boardDisabled || !inputValid} onPress={() => onSubmit(current)}>
+          <Button
+            variant="default"
+            size="lg"
+            disabled={(Custom ? disabled : boardDisabled) || !inputValid}
+            onPress={() => onSubmit(current)}
+          >
             {submitLabel}
           </Button>
         </div>

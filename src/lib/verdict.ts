@@ -11,8 +11,20 @@ export function isUnjudged(verdict: { correct: boolean; reason?: string | null }
 
 /** What to say about an unjudged answer when the server sends no sentence of its own. */
 export function unjudgedMessage(reason: string | null | undefined): string {
-  if (reason === "review") return "Saved for someone to look at.";
-  if (reason === "unsure") return "Not sure about that one. Someone will look at it.";
+  // Nothing here says the answer was kept or that anyone will read it: only the app knows, and says so in `feedback`.
+  if (reason === "review") return "Thank you. This one is not marked yet.";
+  if (reason === "unsure") return "Not sure about that one.";
   if (reason === "unscored") return "Finished. This one is not marked.";
-  return "Your answer is saved.";
+  return "Thank you.";
+}
+
+/** The one sentence a board says for a verdict: the server's own, else right, neutral or not yet. */
+export function verdictSentence(verdict: {
+  correct: boolean;
+  reason?: string | null;
+  feedback?: string | null;
+}): string {
+  return (
+    verdict.feedback ?? (verdict.correct ? "Right" : isUnjudged(verdict) ? unjudgedMessage(verdict.reason) : "Not yet")
+  );
 }

@@ -515,7 +515,7 @@ export const Empty: Story = { args: { stimulus: family } };
 /** One row done, one started. */
 export const Filled: Story = {
   tags: ["visual-phone"],
-  args: { stimulus: family, value: { sentences: [["2", "+", "3", "=", "5"], ["5", "−"], [], []] } },
+  args: { stimulus: family, value: { sentences: [["2", "+", "5", "=", "7"], ["5", "−"], [], []] } },
 };
 
 /** Items taken away are struck through. */
@@ -528,7 +528,7 @@ export const Open: Story = { args: { stimulus: open } };
 export const Judged: Story = {
   args: {
     stimulus: family,
-    value: { sentences: [["2", "+", "3", "=", "5"], ["4", "+", "1", "=", "5"], [], []] },
+    value: { sentences: [["2", "+", "5", "=", "7"], ["4", "+", "1", "=", "5"], [], []] },
     verdict: {
       correct: false,
       score: 0.25,

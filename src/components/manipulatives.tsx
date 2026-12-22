@@ -7,6 +7,7 @@ import { Field, Input } from "./field";
 import { Money, moneyWords, type MoneyValue } from "./money";
 import { sceneNodeArt, scenePatterns } from "./picture-scene-art";
 import { Status } from "./status";
+import { useAdopt } from "./use-draft";
 import { usePickPlace } from "./use-pick-place";
 
 // Counters, coins, cards and matchsticks put into places (the `manipulatives` MEP component, `strata_python.manipulatives`).
@@ -80,6 +81,8 @@ export type ManipulativesVerdict = {
 /** Props of `ManipulativesBoard`. */
 export type ManipulativesBoardProps = {
   stimulus: ManipulativesStimulus;
+  /** The arrangement shown, when the app holds it: a change the board did not report replaces what is on screen. */
+  value?: ManipulativesResponse;
   /** An arrangement to start from (a review of a saved answer); read once, when the board appears. */
   defaultValue?: ManipulativesResponse;
   onChange?: (response: ManipulativesResponse) => void;
@@ -95,7 +98,7 @@ type Arrangement = { zones: Record<string, Record<string, number>>; sticks: stri
 
 function initial(stimulus: ManipulativesStimulus, from?: ManipulativesResponse): Arrangement {
   return {
-    zones: Object.fromEntries(stimulus.zones.map((z) => [z.id, { ...(from?.zones[z.id] ?? z.preset) }])),
+    zones: Object.fromEntries(stimulus.zones.map((z) => [z.id, { ...(from?.zones?.[z.id] ?? z.preset) }])),
     sticks: [...(from?.sticks ?? stimulus.sticks?.preset ?? [])],
     inputs: Object.fromEntries(Object.entries(from?.inputs ?? {}).map(([k, v]) => [k, String(v)])),
   };
@@ -214,7 +217,14 @@ function Sticks({
             data-full={full || undefined}
             className="cursor-pointer outline-offset-2"
             onPointerDown={(e) => {
-              press.current = full ? { slot: s.id, x: e.clientX, y: e.clientY, moved: false } : null;
+              // The hit strokes overlap, so the stick dragged is the nearest one to the press, as a tap's is.
+              const down = nearest(
+                e.clientX,
+                e.clientY,
+                slots.filter((o) => occupied.includes(o.id)),
+                full ? s.id : null,
+              );
+              press.current = down ? { slot: down, x: e.clientX, y: e.clientY, moved: false } : null;
             }}
             onClick={(e) => {
               if (press.current?.moved) {
@@ -253,6 +263,7 @@ function Sticks({
 /** Counters, coins, cards and matchsticks dragged or tapped into places; reports the arrangement and the events. */
 export function ManipulativesBoard({
   stimulus,
+  value,
   defaultValue,
   onChange,
   onSubmit,
@@ -263,12 +274,14 @@ export function ManipulativesBoard({
 }: ManipulativesBoardProps) {
   const locked = disabled || !!verdict?.correct;
   const signature = JSON.stringify(stimulus);
-  const [state, setState] = React.useState(() => initial(stimulus, defaultValue));
+  const [from] = React.useState(() => value ?? defaultValue);
+  const [state, setState] = React.useState(() => initial(stimulus, from));
   const current = React.useRef(state);
   const history = React.useRef<Arrangement[]>([]);
-  const events = React.useRef<ManipulativeEvent[]>([]);
-  const seq = React.useRef(0);
-  const count = React.useRef(0);
+  // A restored answer carries its log, which goes on where it stopped.
+  const events = React.useRef<ManipulativeEvent[]>([...(from?.events ?? [])]);
+  const seq = React.useRef(from?.events?.at(-1)?.seq ?? 0);
+  const count = React.useRef(seq.current);
   const start = React.useRef(now());
   const pointer = React.useRef<ManipulativeEvent["pointer"]>("mouse");
   const at = React.useRef<[number, number]>([0, 0]);
@@ -289,6 +302,17 @@ export function ManipulativesBoard({
     start.current = now();
     setStickHeld(null);
   }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const adopted = useAdopt(value, (next) => {
+    current.current = initial(stimulus, next);
+    setState(current.current);
+    history.current = [];
+    events.current = [...(next.events ?? [])];
+    seq.current = next.events?.at(-1)?.seq ?? 0;
+    count.current = seq.current;
+    setStickHeld(null);
+    pp.hold(null);
+  });
 
   const response = (s: Arrangement): ManipulativesResponse => ({
     zones: s.zones,
@@ -323,7 +347,9 @@ export function ManipulativesBoard({
     current.current = next;
     setState(next);
     log(event);
-    onChange?.(response(next));
+    const made = response(next);
+    adopted(made);
+    onChange?.(made);
   };
 
   const item = (kind: string) => stimulus.items.find((i) => i.kind === kind);
@@ -358,6 +384,11 @@ export function ManipulativesBoard({
     const { from, kind } = parse(source);
     const i = item(kind);
     if (!i) return false;
+    if (from !== "tray") {
+      // Only what the learner added can leave a box; a held thing may have been deleted since it was picked up.
+      const source_ = zone(from);
+      if (!source_ || removable(source_, kind) <= 0) return false;
+    }
     if (target === "tray") return from !== "tray";
     const to = zone(target.slice(5));
     if (!to || to.id === from || !room(to)) return false;
@@ -391,9 +422,15 @@ export function ManipulativesBoard({
 
   // Sticks.
   const spare = stimulus.items.find((i) => i.kind === "stick");
+  // A stick taken off the board goes back to the spares, so the count is what is down beyond the preset.
+  const spares = (s: Arrangement) =>
+    typeof spare?.supply === "number"
+      ? spare.supply - (s.sticks.length - (stimulus.sticks?.preset.length ?? 0))
+      : Infinity;
   const moveStick = (from: string, to: string | null) => {
     if (locked) return;
     const s = current.current;
+    if (from === "tray" && spares(s) <= 0) return;
     let sticks = s.sticks.filter((x) => x !== from);
     if (to) sticks = [...sticks, to];
     commit(
@@ -523,11 +560,11 @@ export function ManipulativesBoard({
         <div className="grid gap-2">
           {spare && (
             <AriaButton
-              isDisabled={locked}
+              isDisabled={locked || spares(state) <= 0}
               aria-pressed={stickHeld === "tray"}
               onPress={() => setStickHeld((h) => (h === "tray" ? null : "tray"))}
               className={cn(
-                "type-label min-h-12 justify-self-start rounded-control border-2 border-border bg-card px-4 outline-offset-2",
+                "type-label min-h-(--control-h-touch) justify-self-start rounded-control border-2 border-border bg-card px-4 outline-offset-2",
                 stickHeld === "tray" && "border-info bg-info-subtle",
               )}
             >
@@ -592,7 +629,7 @@ export function ManipulativesBoard({
                         ? `Add one to ${name}, it has ${total}`
                         : `${name}, ${total} in it`
                   }
-                  className="type-label min-h-12 cursor-pointer rounded-control outline-offset-2 hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                  className="type-label min-h-(--control-h-touch) cursor-pointer rounded-control outline-offset-2 hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
                 >
                   {z.label ?? (z.locked ? name : "Put here")}
                 </AriaButton>
@@ -620,7 +657,9 @@ export function ManipulativesBoard({
                                 aria-pressed={heldSource === source}
                                 onKeyDown={(e) => {
                                   if (e.key === "Delete" || e.key === "Backspace") {
-                                    if (removable(z, i.kind) > 0) move(source, "tray");
+                                    if (removable(z, i.kind) <= 0) return;
+                                    move(source, "tray");
+                                    pp.hold(null);
                                   }
                                 }}
                                 className={cn(

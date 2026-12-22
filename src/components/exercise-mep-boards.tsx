@@ -18,6 +18,7 @@ import { PartWholeBoard, type PartWholeStimulus } from "./part-whole";
 import { PathCountBoard, type PathCountStimulus } from "./path-count";
 import { PatternContinueBoard, type PatternContinueStimulus } from "./pattern-continue";
 import { PenCanvasBoard, type PenCanvasStimulus } from "./pen-canvas";
+import type { SceneEvent, SceneState } from "../lib/scene";
 import { PictureSceneBoard, type PictureSceneStimulus } from "./picture-scene";
 import { PositionOrdinalBoard, type PositionOrdinalStimulus } from "./position-ordinal";
 import { RuleRewriteBoard, type RuleRewriteStimulus } from "./rule-rewrite";
@@ -67,6 +68,7 @@ export type MepBoardProps = {
   disabled: boolean;
   game?: ExerciseGame;
   label?: string;
+  privacyGuaranteed?: boolean;
 };
 
 type Entry = {
@@ -109,15 +111,17 @@ function rubricVerdict(v: ExerciseVerdict | null): RubricVerdict | null {
   return { status, reason: v.reason, ...(v.feedback ? { feedback: v.feedback } : {}) };
 }
 
-function RubricEntry({ stimulus, value, onChange, onSubmit, verdict, disabled }: MepBoardProps) {
+function RubricEntry({ stimulus, value, onChange, onSubmit, verdict, disabled, privacyGuaranteed }: MepBoardProps) {
   return (
     <OpenAnswerBoard
       stimulus={stimulus as RubricStimulus}
-      defaultValue={value as RubricResponse | undefined}
+      value={value as RubricResponse | undefined}
+      privacyGuaranteed={privacyGuaranteed}
       onChange={onChange}
       onSubmit={onSubmit}
       verdict={rubricVerdict(verdict)}
-      disabled={disabled}
+      // Finished but not judged: the words are shown, and the answer cannot be changed or sent again.
+      disabled={disabled || isUnjudged(verdict)}
     />
   );
 }
@@ -126,7 +130,7 @@ function ManipulativesEntry({ stimulus, value, onChange, onSubmit, verdict, disa
   return (
     <ManipulativesBoard
       stimulus={stimulus as ManipulativesStimulus}
-      defaultValue={value as ManipulativesResponse | undefined}
+      value={value as ManipulativesResponse | undefined}
       onChange={onChange}
       onSubmit={onSubmit}
       verdict={verdict && { correct: verdict.correct, ...(verdict.feedback ? { message: verdict.feedback } : {}) }}
@@ -140,6 +144,7 @@ function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, v
     <div className="grid justify-items-center gap-4">
       <PictureSceneBoard
         stimulus={stimulus as PictureSceneStimulus}
+        value={value as { events: SceneEvent[]; state: SceneState } | undefined}
         onChange={onChange}
         disabled={disabled || !!verdict}
       />

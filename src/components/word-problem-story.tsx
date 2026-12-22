@@ -6,12 +6,13 @@ import type { ExerciseVerdict } from "./exercise-board";
 import { PictureScene } from "./picture-scene";
 import { CheckRow, DigitBox, statusClass } from "./rule-parts";
 import { SayAgain } from "./say-again";
+import { useAdopt } from "./use-draft";
 
 // A short read-aloud number story (`strata.maths.word_problem_story@1`). Shaped that way because:
 // - Every sentence has its own `SayAgain`, and the story is read once when it appears; nothing is printed that answers it.
 // - Counters are a thinking aid only: they are never part of the response.
 // - A part-filled answer is kept here and only finished steps and columns are reported, so blank stays different from 0.
-//   `value` is therefore where the board starts from, not a controlled value.
+//   A `value` the board did not report itself replaces the draft.
 
 /** `strata.maths.word_problem_story@1` stimulus payload. */
 export type WordProblemStoryStimulus = {
@@ -108,9 +109,12 @@ function Question({
   const off = disabled || !!verdict;
   const statuses = verdict?.item_statuses;
   useSayOnShow(s.text.join(" "));
+  const adopted = useAdopt(value, (next) => setDraft(start(s, next)));
   const update = (next: Draft) => {
     setDraft(next);
-    onChange?.(report(s, next));
+    const made = report(s, next);
+    adopted(made);
+    onChange?.(made);
   };
   const step = (id: string, patch: Partial<StepDraft>) =>
     update({ ...draft, steps: { ...draft.steps, [id]: { ...draft.steps[id]!, ...patch } } });
@@ -156,7 +160,7 @@ function Question({
             aria-pressed={draft.choice === i}
             disabled={off}
             className={cn(
-              "h-12 min-w-48 type-title tabular-nums",
+              "h-(--control-h-touch) min-w-48 type-title tabular-nums",
               draft.choice === i && "border-2 border-primary bg-info-subtle",
               draft.choice === i && verdict && statusClass(verdict.correct ? "correct" : "wrong"),
             )}
@@ -224,7 +228,7 @@ function Question({
                         aria-pressed={d.op === op}
                         disabled={off}
                         className={cn(
-                          "h-12 min-w-12 type-title",
+                          "h-(--control-h-touch) min-w-(--control-h-touch) type-title",
                           d.op === op && "border-2 border-primary bg-info-subtle",
                         )}
                         onPress={() => step(asked.id, { op })}
@@ -274,7 +278,7 @@ function Question({
           <div className="flex gap-2">
             <Button
               variant="outline"
-              className="h-12"
+              className="h-(--control-h-touch)"
               disabled={off || counters >= MAX_COUNTERS}
               onPress={() => setCounters(counters + 1)}
             >
@@ -282,7 +286,7 @@ function Question({
             </Button>
             <Button
               variant="outline"
-              className="h-12"
+              className="h-(--control-h-touch)"
               disabled={off || counters === 0}
               onPress={() => setCounters(counters - 1)}
             >

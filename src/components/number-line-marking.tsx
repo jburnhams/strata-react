@@ -616,7 +616,7 @@ function Question({
                   aria-label={`Card ${String.fromCharCode(65 + n)}, ${c.label}, ${where}${status ? `, ${status}` : ""}`}
                   disabled={off}
                   onPress={() => setCard(card === c.id ? null : c.id)}
-                  className="h-12 touch-none"
+                  className="h-(--control-h-touch) touch-none"
                 >
                   <span aria-hidden>{`${String.fromCharCode(65 + n)}: ${c.label}`}</span>
                 </Button>

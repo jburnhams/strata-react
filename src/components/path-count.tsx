@@ -2,10 +2,11 @@ import { Check, Flag } from "lucide-react";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
+import { verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SayAgain } from "./say-again";
-import { useDraft } from "./use-draft";
+import { useAdopt, useDraft } from "./use-draft";
 
 // Routes on a map (`strata.maths.path_count@1`): tap or trace roads, choose a route or a place, count. It reports node
 // ids and choices and never judges; lengths and counts are not in the stimulus. Considered first: `RouteBoard` moves a
@@ -310,7 +311,7 @@ export type PathCountBoardProps = {
 };
 
 const CHIP =
-  "press min-h-12 min-w-12 cursor-pointer rounded-control border border-border bg-card px-3 type-label disabled:cursor-default";
+  "press min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer rounded-control border border-border bg-card px-3 type-label disabled:cursor-default";
 const ON = "border-2 border-primary bg-info-subtle";
 
 function Stepper({
@@ -331,8 +332,9 @@ function Stepper({
       <AriaButton
         className={CHIP}
         aria-label={`One fewer ${label}`}
-        isDisabled={disabled || n <= 0}
-        onClick={() => onValue(n - 1)}
+        // With nothing chosen yet, "−" says nought.
+        isDisabled={disabled || (value !== null && value !== undefined && n <= 0)}
+        onClick={() => onValue(value === null || value === undefined ? 0 : n - 1)}
       >
         −
       </AriaButton>
@@ -361,8 +363,19 @@ function Question({
   label = "Route question",
   className,
 }: PathCountBoardProps) {
-  const [answer, setAnswer] = useDraft<PathCountResponse>(value, () => ({}), onChange);
-  const [drawing, setDrawing] = React.useState<string[]>([]);
+  // For one-route tasks the saved path is what is drawn on the map; kept routes are listed, not drawn.
+  const drawnIn = (r: PathCountResponse | undefined) =>
+    stimulus.task === "all-routes" ? [] : [...(r?.paths?.[0] ?? [])];
+  const [drawing, setDrawing] = React.useState<string[]>(() => drawnIn(value));
+  const adopted = useAdopt(value, (next) => setDrawing(drawnIn(next)));
+  const [answer, setAnswer] = useDraft<PathCountResponse>(
+    value,
+    () => ({}),
+    (next) => {
+      adopted(next);
+      onChange?.(next);
+    },
+  );
   const [note, setNote] = React.useState("");
   const off = disabled || !!verdict;
   const { task } = stimulus;
@@ -518,7 +531,7 @@ function Question({
           />
         </>
       )}
-      {verdict?.feedback && <p role="status">{verdict.feedback}</p>}
+      {verdict && <p role="status">{verdictSentence(verdict)}</p>}
       {onSubmit && (
         <Button variant="default" size="lg" disabled={off || !complete} onPress={() => onSubmit(answer)}>
           <Check aria-hidden />

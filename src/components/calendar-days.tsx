@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
+import { verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SayAgain } from "./say-again";
@@ -76,7 +77,7 @@ export function monthWeeks(year: number, month: number): (number | null)[][] {
 }
 
 const CHIP =
-  "press min-h-12 min-w-12 cursor-pointer rounded-control border border-border bg-card px-3 type-label disabled:cursor-default";
+  "press min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer rounded-control border border-border bg-card px-3 type-label disabled:cursor-default";
 const ON = "border-2 border-primary bg-info-subtle";
 
 function Chip({
@@ -146,7 +147,7 @@ function Month({
               const marked = marks.includes(iso(day));
               const name = `${day} ${MONTHS[month - 1]}${marked ? ", marked" : ""}`;
               const cls = cn(
-                "flex h-12 w-full items-center justify-center rounded-control tabular-nums",
+                "flex h-(--control-h-touch) w-full items-center justify-center rounded-control tabular-nums",
                 marked && "border-2 border-primary bg-info-subtle type-title",
                 chosen === day && "ring-2 ring-ring",
               );
@@ -191,7 +192,7 @@ function WeekStrip({ start, days, marks }: { start: string; days: number; marks:
             key={iso}
             aria-label={`${weekday} ${date.getUTCDate()}${marked ? ", marked" : ""}`}
             className={cn(
-              "grid min-h-12 justify-items-center rounded-control border border-border",
+              "grid min-h-(--control-h-touch) justify-items-center rounded-control border border-border",
               marked && "border-2 border-primary bg-info-subtle",
             )}
           >
@@ -494,7 +495,7 @@ function Question({
     const items = stimulus.items ?? [];
     input = (
       <>
-        <ol aria-label="Your order" className="flex min-h-12 flex-wrap justify-center gap-1">
+        <ol aria-label="Your order" className="flex min-h-(--control-h-touch) flex-wrap justify-center gap-1">
           {(list as string[]).map((n) => (
             <li key={n} className={cn(CHIP, "flex items-center")}>
               {n}
@@ -570,7 +571,7 @@ function Question({
         </ol>
       )}
       {input}
-      {verdict?.feedback && <p role="status">{verdict.feedback}</p>}
+      {verdict && <p role="status">{verdictSentence(verdict)}</p>}
       {onSubmit && (
         <Button variant="default" size="lg" disabled={off || answer === null} onPress={() => onSubmit(response)}>
           <Check aria-hidden />

@@ -109,7 +109,7 @@ function Piece({
       aria-pressed={pp.held === id}
       isDisabled={disabled}
       className={cn(
-        "press flex min-h-12 min-w-12 cursor-pointer touch-none items-center justify-center rounded-control border border-transparent p-1 disabled:cursor-default",
+        "press flex min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer touch-none items-center justify-center rounded-control border border-transparent p-1 disabled:cursor-default",
         pp.held === id && "border-2 border-primary bg-info-subtle",
       )}
     >
@@ -148,7 +148,7 @@ function Box({
       <span className="type-label">{name}</span>
       <div className="flex flex-wrap items-center justify-center gap-1">{children}</div>
       {!disabled && pp.held !== null ? (
-        <Button variant="outline" className="h-12" onPress={target.onClick}>
+        <Button variant="outline" className="h-(--control-h-touch)" onPress={target.onClick}>
           Put in {name}
         </Button>
       ) : null}
@@ -249,7 +249,7 @@ function Question({
         </div>
         <Button
           variant="outline"
-          className="h-12 self-center"
+          className="h-(--control-h-touch) self-center"
           disabled={off || groups.length >= Math.max(MAX_GROUPS, s.min_groups ?? 0)}
           onPress={() => setResponse({ groups: [...groups, []] })}
         >
@@ -401,14 +401,14 @@ function Question({
                 <span className="type-label">Join</span>
               </Piece>
               {!off && pp.held !== null && pp.held !== h.id ? (
-                <Button variant="outline" className="h-12" onPress={target.onClick}>
+                <Button variant="outline" className="h-(--control-h-touch)" onPress={target.onClick}>
                   Join with {name}
                 </Button>
               ) : null}
               {!off && pair >= 0 ? (
                 <Button
                   variant="outline"
-                  className="h-12"
+                  className="h-(--control-h-touch)"
                   onPress={() => setResponse({ ...response, pairs: pairs.filter((_, j) => j !== pair) })}
                 >
                   Unjoin {name}
@@ -440,7 +440,7 @@ function Question({
                   <Button
                     key={p}
                     variant="outline"
-                    className="h-12"
+                    className="h-(--control-h-touch)"
                     disabled={off || mine.length >= 30}
                     onPress={() => set([...mine, p])}
                   >
@@ -449,7 +449,7 @@ function Question({
                 ))}
                 <Button
                   variant="outline"
-                  className="h-12"
+                  className="h-(--control-h-touch)"
                   disabled={off || !mine.length}
                   onPress={() => set(mine.slice(0, -1))}
                 >

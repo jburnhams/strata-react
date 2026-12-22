@@ -2,7 +2,7 @@
 
 ## 2026-12-22
 
-**Picture-question boards for the MEP maths kinds (`claude/project-thread-fmni22`).** The top components of the CIMT MEP component specs were asked for, with shared code in strata-python and strata-react, many edge-case tests and visual baselines. The boards were first written apart and then wired together and rendered here, which found mismatches that only showed once drawn.
+**Picture-question boards for the MEP maths kinds (`claude/project-thread-fmni22`, #583).** The top components of the CIMT MEP component specs were asked for, with shared code in strata-python and strata-react, many edge-case tests and visual baselines. The boards were first written apart and then wired together and rendered here, which found mismatches that only showed once drawn.
 
 - **`src/components/{arrow-diagram,calendar-days,coin-model,comparison-count,equation-from-picture,game-board,inequality-set,measure-compare,number-line-marking,part-whole,path-count,pattern-continue,position-ordinal,rule-rewrite,sequence-rule,shape-attributes,word-problem-story,picture-scene,pen-canvas,manipulatives,open-answer}.tsx` (new):** one board for each kind, with `picture-scene-art.tsx`, `question-frame.tsx`, `rule-parts.tsx`, `answer-chips.tsx`, `equation-rows.tsx` and `use-draft.ts` (**new**) shared between them.
 - **`src/lib/scene.ts`, `src/lib/canvas-events.ts` (new):** scene geometry (the twin of `strata_python.scene`) and the `PenCanvas` event log.
@@ -12,6 +12,7 @@
 - **`src/components/sketch-pad.tsx`, `paint-pickers.tsx`:** `penNearMs`, `onePointer` and a wider state type; `SwatchPicker size`.
 - **`src/index.ts`, `README.md`, `UPGRADING.md`:** exports and component table rows.
 - **`tests/unit/exercise-board-contract.test.tsx`, `tests/unit/fixtures/mep-rounds.json` (new):** 134 rounds from the Python generators, each rendered through `ExerciseBoard` and its answer submitted unchanged; unit tests and stories for each board, with baselines.
+- **Review fixes (second pass):** boards with a draft of their own follow a controlled `value` (`useAdopt`; `OpenAnswerBoard`, `ManipulativesBoard`, `PenCanvas`, word problem, path count, `PictureScene response=`); a private `rubric` answer is not reported as a draft and `privacyGuaranteed` gates the "not saved" line; custom renderers keep their verdict; fallback verdict sentences (now neutral about saving); stamps drawn by kind and kept in their box; manipulatives source and spare-stick limits; `--control-h-touch`; story and contract-test corrections.
 
 ## 2026-12-21
 

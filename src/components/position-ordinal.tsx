@@ -194,7 +194,7 @@ function Question({
     const colour = colourOf(item.id);
     const style = place(layout, item, index, items.length);
     const cls = cn(
-      "grid min-h-12 min-w-12 justify-items-center gap-1 rounded-surface border border-border p-1 type-caption",
+      "grid min-h-(--control-h-touch) min-w-(--control-h-touch) justify-items-center gap-1 rounded-surface border border-border p-1 type-caption",
       layout === "seats" && "absolute w-20 -translate-x-1/2 -translate-y-1/2 bg-card",
       chosen && "border-2 border-primary bg-info-subtle",
       colour && PAINT[colour],

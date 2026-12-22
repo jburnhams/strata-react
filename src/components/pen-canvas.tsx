@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Eraser, PaintBucket, Pencil, Stamp as StampIcon, Undo2 } from "lucide-react";
 import {
+  CANVAS_LIMITS,
   canvasFull,
   recordPoints,
   replayCanvas,
@@ -19,6 +20,7 @@ import { SwatchPicker, TilePicker } from "./paint-pickers";
 import { isUnjudged, unjudgedMessage } from "../lib/verdict";
 import { SayAgain } from "./say-again";
 import { SketchPad } from "./sketch-pad";
+import { useAdopt } from "./use-draft";
 
 // A printed scene to work on with a pen, a finger or a mouse (the MEP `pen-canvas` component): draw,
 // colour, stamp, rub out. It records events and never judges; `strata_python.ink` replays them.
@@ -82,6 +84,8 @@ export type PenCanvasFeedback = { message: string; highlight?: readonly string[]
 /** Props of `PenCanvas`. */
 export type PenCanvasProps = {
   stimulus: PenCanvasStimulus;
+  /** The sheet shown, when the app holds it: a change the sheet did not report replaces what is on screen. */
+  value?: CanvasResponse;
   /** A saved response to carry on from. Read once. */
   defaultValue?: CanvasResponse;
   /** Called after every change with the whole response. */
@@ -144,9 +148,59 @@ function names(objects: readonly PenCanvasObject[]): Map<string, string> {
   );
 }
 
+// The outlines `strata_python.pen_canvas` draws its objects with, so a stamped star is the star asked for.
+function outline(kind: string): readonly SheetPoint[] | null {
+  const ring = (n: number, r: (i: number) => number) =>
+    Array.from({ length: n }, (_, i): SheetPoint => {
+      const a = (i * 2 * Math.PI) / n;
+      return [Math.sin(a) * r(i), -Math.cos(a) * r(i)];
+    });
+  if (kind === "star") return ring(10, (i) => (i % 2 ? 0.45 : 1));
+  if (kind === "square")
+    return [
+      [-0.85, -0.85],
+      [0.85, -0.85],
+      [0.85, 0.85],
+      [-0.85, 0.85],
+    ];
+  if (kind === "triangle")
+    return [
+      [0, -1],
+      [0.95, 0.75],
+      [-0.95, 0.75],
+    ];
+  if (kind === "heart")
+    return [
+      [0, 1],
+      [-1, 0],
+      [-0.95, -0.6],
+      [-0.5, -0.85],
+      [0, -0.4],
+      [0.5, -0.85],
+      [0.95, -0.6],
+      [1, 0],
+    ];
+  return null;
+}
+
+function StampArt({ id, kind, at: [x, y], fill }: { id: string; kind: string; at: SheetPoint; fill: string }) {
+  const shape = outline(kind);
+  return shape ? (
+    <polygon
+      data-stamp={id}
+      data-kind={kind}
+      points={points(shape.map(([dx, dy]) => [x + dx * 28, y + dy * 28]))}
+      fill={fill}
+    />
+  ) : (
+    <circle data-stamp={id} data-kind={kind} cx={x} cy={y} r={24} fill={fill} />
+  );
+}
+
 /** A printed scene to draw, colour, stamp and join on; it reports a `canvas` response and never marks it. */
 export function PenCanvas({
   stimulus,
+  value,
   defaultValue,
   onChange,
   onSubmit,
@@ -158,7 +212,7 @@ export function PenCanvas({
   className,
 }: PenCanvasProps) {
   const { scene, tools, inks, instruction, stamp } = stimulus;
-  const [events, setEvents] = React.useState<readonly CanvasEvent[]>(defaultValue?.events ?? []);
+  const [events, setEvents] = React.useState<readonly CanvasEvent[]>((value ?? defaultValue)?.events ?? []);
   const latest = React.useRef(events);
   const [tool, setTool] = React.useState<PenCanvasTool>(tools[0] ?? "pen");
   const [ink, setInk] = React.useState(inks[0] ?? "black");
@@ -177,10 +231,17 @@ export function PenCanvas({
     events: [...next],
     submittedAt: Date.now() - shown.current,
   });
+  const adopted = useAdopt(value, (next) => {
+    latest.current = next.events;
+    setEvents(next.events);
+    setFull(false);
+  });
   const commit = (next: readonly CanvasEvent[]) => {
     latest.current = next;
     setEvents(next);
-    onChange?.(respond(next));
+    const made = respond(next);
+    adopted(made);
+    onChange?.(made);
   };
   const record = (event: NewCanvasEvent, t = Date.now() - shown.current) => {
     const now = latest.current;
@@ -225,6 +286,21 @@ export function PenCanvas({
     let n = used.size + 1;
     while (used.has(`${prefix}${n}`)) n++;
     return `${prefix}${n}`;
+  };
+  /** A free place inside a region for a keyboard stamp: the middle first, then outwards on a grid. */
+  const spot = (polygon: readonly SheetPoint[]): SheetPoint => {
+    const [cx, cy] = centre(polygon);
+    const places: SheetPoint[] = [];
+    for (let i = -8; i <= 8; i++)
+      for (let j = -8; j <= 8; j++) {
+        const p = [cx + i * 30, cy + j * 30] as const;
+        if (inside(p, polygon)) places.push(p);
+      }
+    if (!places.length) return polygon[0]!;
+    const stamps = replayCanvas(latest.current).stamps;
+    const room = (p: SheetPoint) => Math.min(48, ...stamps.map((s) => Math.hypot(s.at[0] - p[0], s.at[1] - p[1])));
+    places.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy));
+    return places.reduce((best, p) => (room(p) > room(best) ? p : best));
   };
   const addStamp = ([x, y]: SheetPoint) =>
     stamp &&
@@ -409,14 +485,7 @@ export function PenCanvas({
                 );
               })}
               {sheet.stamps.map((s) => (
-                <circle
-                  key={s.seq}
-                  data-stamp={s.id}
-                  cx={s.at[0]}
-                  cy={s.at[1]}
-                  r={24}
-                  fill={INKS[s.ink ?? "black"] ?? "#1b1b1f"}
-                />
+                <StampArt key={s.seq} id={s.id} kind={s.kind} at={s.at} fill={INKS[s.ink ?? "black"] ?? "#1b1b1f"} />
               ))}
             </svg>
           }
@@ -447,12 +516,7 @@ export function PenCanvas({
                 <polygon
                   key={r.id}
                   points={points(r.polygon)}
-                  {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => {
-                    // Laid out in rows so keyboard stamps never pile on one spot.
-                    const n = replayCanvas(latest.current).stamps.length;
-                    const [cx, cy] = centre(r.polygon);
-                    addStamp([cx + ((n % 5) - 2) * 60, cy + (Math.floor(n / 5) - 1) * 60]);
-                  })}
+                  {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => addStamp(spot(r.polygon)))}
                 />
               ))}
             {(tool === "stamp" || tool === "eraser") &&
@@ -516,7 +580,16 @@ export function PenCanvas({
             cancel="Keep it"
             onConfirm={clear}
             trigger={
-              <Button variant="outline" disabled={!sheet.strokes.length && !sheet.stamps.length && !sheet.fills.size}>
+              <Button
+                variant="outline"
+                // A full log can leave nothing to see, and Clear is then the only way on.
+                disabled={
+                  !(full || events.length >= CANVAS_LIMITS.events) &&
+                  !sheet.strokes.length &&
+                  !sheet.stamps.length &&
+                  !sheet.fills.size
+                }
+              >
                 Clear
               </Button>
             }
@@ -538,11 +611,7 @@ export function PenCanvas({
   );
 }
 
-/** `PenCanvas` with the board registry's props; `value` seeds a new sheet and a new stimulus starts afresh. */
-export function PenCanvasBoard({
-  stimulus,
-  value,
-  ...props
-}: Omit<PenCanvasProps, "stimulus" | "defaultValue"> & { stimulus: PenCanvasStimulus; value?: CanvasResponse }) {
-  return <PenCanvas key={JSON.stringify(stimulus)} stimulus={stimulus} defaultValue={value} {...props} />;
+/** `PenCanvas` with the board registry's props; a new stimulus starts afresh. */
+export function PenCanvasBoard(props: Omit<PenCanvasProps, "defaultValue">) {
+  return <PenCanvas key={JSON.stringify(props.stimulus)} {...props} />;
 }

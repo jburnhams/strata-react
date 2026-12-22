@@ -165,7 +165,7 @@ function Question({
         <div className="flex justify-center">
           <Button
             variant="outline"
-            className={cn("h-12", impossible && "border-2 border-primary bg-info-subtle")}
+            className={cn("h-(--control-h-touch)", impossible && "border-2 border-primary bg-info-subtle")}
             aria-pressed={impossible}
             disabled={off}
             onPress={() => setResponse(impossible ? emptyPartWholeResponse(s) : { impossible: true })}

@@ -578,7 +578,7 @@ export function sceneNodeArt(scene: SceneData, node: SceneNode, prefix: string):
       return (
         <g>
           {line(`M${x} 0H${-x}`, 4)}
-          {Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + i * step).map((v) => (
+          {Array.from({ length: Math.floor((max - min) / step + 1e-9) + 1 }, (_, i) => min + i * step).map((v) => (
             <g key={v} data-tick={v}>
               {line(`M${at(v)} ${-h * 0.15}v${h * 0.3}`, 2.5)}
               {labelled.has(v) && text(at(v), h * 0.34, v, Math.min(30, h * 0.3))}

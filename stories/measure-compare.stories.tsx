@@ -67,7 +67,11 @@ export const Jugs: Story = {
 /** A board filled. */
 export const Filled: Story = {
   render: () => (
-    <MeasureCompareBoard stimulus={measure.order!} value={{ pairs: [["i1", "i2"]] }} onSubmit={() => undefined} />
+    <MeasureCompareBoard
+      stimulus={measure.order!}
+      value={{ rank: { i2: 1, i1: 2, i3: 3 } }}
+      onSubmit={() => undefined}
+    />
   ),
 };
 
@@ -76,7 +80,7 @@ export const Correct: Story = {
   render: () => (
     <MeasureCompareBoard
       stimulus={measure.order!}
-      value={{ pairs: [["i1", "i2"]] }}
+      value={{ rank: { i2: 1, i1: 2, i3: 3 } }}
       onSubmit={() => undefined}
       verdict={{ correct: true, score: 1 }}
     />
@@ -88,7 +92,7 @@ export const Wrong: Story = {
   render: () => (
     <MeasureCompareBoard
       stimulus={measure.order!}
-      value={{ pairs: [["i1", "i2"]] }}
+      value={{ rank: { i2: 1, i1: 2, i3: 3 } }}
       onSubmit={() => undefined}
       verdict={{ correct: false, score: 0, feedback: "Count them again." }}
     />
@@ -100,7 +104,7 @@ export const ReadOnly: Story = {
   render: () => (
     <MeasureCompareBoard
       stimulus={measure.order!}
-      value={{ pairs: [["i1", "i2"]] }}
+      value={{ rank: { i2: 1, i1: 2, i3: 3 } }}
       onSubmit={() => undefined}
       disabled
     />

@@ -66,7 +66,7 @@ export function DigitBox({
         const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
         onValue(digits === "" ? null : Number(digits));
       }}
-      className={cn("h-12 w-16 text-center type-title tabular-nums", statusClass(status), className)}
+      className={cn("h-(--control-h-touch) w-16 text-center type-title tabular-nums", statusClass(status), className)}
     />
   );
 }

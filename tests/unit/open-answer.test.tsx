@@ -92,6 +92,7 @@ describe("OpenAnswerBoard", () => {
       <OpenAnswerBoard
         stimulus={{ ...base, input: "completion", private: true }}
         completedBy="adult"
+        privacyGuaranteed
         onSubmit={onSubmit}
       />,
     );

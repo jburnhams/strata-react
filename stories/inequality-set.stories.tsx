@@ -44,7 +44,11 @@ export const Wrong: Story = {
 export const Coloured: Story = {
   render: () => (
     <InequalitySetBoard
-      stimulus={{ ...base, vars: [{ name: "a", input: "count", min: 0, max: 5, coloured: true }] }}
+      stimulus={{
+        ...base,
+        vars: [{ name: "a", input: "count", min: 0, max: 5, coloured: true }],
+        constraints: [{ left: "a", op: "<", right: 5 }],
+      }}
       value={{ values: { a: 4 }, coloured: { a: 2 } }}
     />
   ),

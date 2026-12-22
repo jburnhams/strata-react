@@ -94,7 +94,7 @@ function Figure({ figure, colour }: { figure: AttributeShape; colour?: string })
 }
 
 const PICK =
-  "press grid min-h-12 cursor-pointer justify-items-center gap-1 rounded-surface border border-border p-1 type-caption disabled:cursor-default";
+  "press grid min-h-(--control-h-touch) cursor-pointer justify-items-center gap-1 rounded-surface border border-border p-1 type-caption disabled:cursor-default";
 
 function Tile({
   figure,

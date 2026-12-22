@@ -6,6 +6,7 @@ import { Button } from "./button";
 import { Field, Input, NativeSelect } from "./field";
 import { PictureScene } from "./picture-scene";
 import { Status, type Tone } from "./status";
+import { useAdopt } from "./use-draft";
 
 // Own-choice and open answers (the `rubric-marker` MEP component, `strata_python.rubric`): choices, a typed or spoken
 // answer, a table of numbers, or "I did it". It collects and reports; the server marks. Shaped that way because:
@@ -13,7 +14,8 @@ import { Status, type Tone } from "./status";
 // - Speech recognition is not the board's: the app passes `renderSpeech`, which calls back with the words and how sure it
 //   is. Without one, or when the app cannot hear, the pupil types (and `offer_choices` shows the choices again).
 // - A spoken answer counts attempts so the server can ask once more before offering choices.
-// - A private question says nothing is saved.
+// - A private question's answer is never reported as a draft, only on Check. Whether it is then kept is the app's doing,
+//   so "Your answer is not saved" shows only when the app says so (`privacyGuaranteed`).
 // - `answered` and `unscored` thank and never judge; `incorrect` is "Not yet", never red.
 
 /** One blank in a table of numbers or words. */
@@ -46,8 +48,12 @@ export type RubricVerdict = {
 /** Props of `OpenAnswerBoard`. */
 export type OpenAnswerBoardProps = {
   stimulus: RubricStimulus;
+  /** The answer shown, when the app holds it: a change the board did not report replaces what is on screen. */
+  value?: RubricResponse;
   /** An answer to start from (a review of a saved one); read once, when the board appears. */
   defaultValue?: RubricResponse;
+  /** The app promises to neither keep nor log a private answer; only then does the board tell the pupil so. */
+  privacyGuaranteed?: boolean;
   onChange?: (response: RubricResponse) => void;
   onSubmit?: (response: RubricResponse) => void;
   verdict?: RubricVerdict | null;
@@ -69,12 +75,25 @@ const WORDS: Record<RubricVerdict["status"], [string, Tone]> = {
 };
 
 const CHOICE =
-  "type-body min-h-12 min-w-12 cursor-pointer rounded-control border-2 border-border bg-card px-4 text-card-foreground outline-offset-2 transition-state press selected:border-info selected:bg-info-subtle selected:ring-2 selected:ring-info disabled:cursor-default disabled:opacity-50";
+  "type-body min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer rounded-control border-2 border-border bg-card px-4 text-card-foreground outline-offset-2 transition-state press selected:border-info selected:bg-info-subtle selected:ring-2 selected:ring-info disabled:cursor-default disabled:opacity-50";
+
+const pickedOf = (r: RubricResponse | undefined) => (r?.input === "choice" ? r.selected : []);
+const textOf = (r: RubricResponse | undefined) => (r?.input === "number" || r?.input === "text" ? r.text : "");
+const saidOf = (r: RubricResponse | undefined) =>
+  r?.input === "speech" ? { text: r.text, confidence: r.confidence, attempt: r.attempt } : null;
+const cellsOf = (r: RubricResponse | undefined): Record<string, string> =>
+  r?.input === "slots"
+    ? Object.fromEntries(
+        r.rows.flatMap((row, i) => Object.entries(row).map(([id, v]) => [`${i}:${id}`, v === null ? "" : String(v)])),
+      )
+    : {};
 
 /** A question with a free or chosen answer: choices, typing, speech, a table of blanks or "I did it". */
 export function OpenAnswerBoard({
   stimulus,
+  value,
   defaultValue,
+  privacyGuaranteed = false,
   onChange,
   onSubmit,
   verdict,
@@ -85,24 +104,23 @@ export function OpenAnswerBoard({
 }: OpenAnswerBoardProps) {
   const locked = disabled || verdict?.status === "correct" || verdict?.status === "answered";
   const signature = JSON.stringify(stimulus);
-  const [picked, setPicked] = React.useState<string[]>(() =>
-    defaultValue?.input === "choice" ? defaultValue.selected : [],
-  );
-  const [text, setText] = React.useState(() =>
-    defaultValue?.input === "number" || defaultValue?.input === "text" ? defaultValue.text : "",
-  );
-  const [cells, setCells] = React.useState<Record<string, string>>(() =>
-    defaultValue?.input === "slots"
-      ? Object.fromEntries(
-          defaultValue.rows.flatMap((row, r) =>
-            Object.entries(row).map(([id, v]) => [`${r}:${id}`, v === null ? "" : String(v)]),
-          ),
-        )
-      : {},
-  );
-  const [said, setSaid] = React.useState<{ text: string; confidence: number; attempt: number } | null>(() =>
-    defaultValue?.input === "speech" ? defaultValue : null,
-  );
+  const [start] = React.useState(() => value ?? defaultValue);
+  const [picked, setPicked] = React.useState(() => pickedOf(start));
+  const [text, setText] = React.useState(() => textOf(start));
+  const [cells, setCells] = React.useState(() => cellsOf(start));
+  const [said, setSaid] = React.useState(() => saidOf(start));
+  const adopted = useAdopt(value, (next) => {
+    setPicked(pickedOf(next));
+    setText(textOf(next));
+    setCells(cellsOf(next));
+    setSaid(saidOf(next));
+  });
+  // A private answer leaves the board only when the pupil presses Check or "I did it": never as a draft.
+  const report = (next: RubricResponse) => {
+    if (stimulus.private) return;
+    adopted(next);
+    onChange?.(next);
+  };
   const attempts = React.useRef(0);
   const shownFor = React.useRef(signature);
   React.useEffect(() => {
@@ -147,7 +165,7 @@ export function OpenAnswerBoard({
   };
   const changed = (next: Parameters<typeof build>[0]) => {
     // Clearing is an edit too: the parent must not go on holding what was rubbed out.
-    onChange?.(build(next) ?? blank(next?.cells ?? cells));
+    report(build(next) ?? blank(next?.cells ?? cells));
   };
   const blank = (values: Record<string, string>): RubricResponse => {
     if (showChoices && stimulus.input === "choice") return { input: "choice", selected: [] };
@@ -159,7 +177,7 @@ export function OpenAnswerBoard({
     const next = { text: words.slice(0, 500), confidence, attempt: attempts.current };
     setSaid(next);
     setText("");
-    onChange?.({ input: "speech", ...next });
+    report({ input: "speech", ...next });
   };
   const response = build();
   const typing =
@@ -203,7 +221,7 @@ export function OpenAnswerBoard({
             inputMode={stimulus.input === "number" ? "numeric" : "text"}
             maxLength={500}
             autoComplete="off"
-            className="h-12"
+            className="h-(--control-h-touch)"
             onChange={(e) => {
               setText(e.target.value);
               setSaid(null);
@@ -237,7 +255,7 @@ export function OpenAnswerBoard({
                         disabled={locked}
                         inputMode={s.type === "word" ? "text" : "numeric"}
                         maxLength={40}
-                        className="h-12"
+                        className="h-(--control-h-touch)"
                         onChange={(e) => set(e.target.value)}
                       />
                     )}
@@ -256,14 +274,16 @@ export function OpenAnswerBoard({
           disabled={locked}
           onClick={() => {
             const done: RubricResponse = { input: "completion", done: true, by: completedBy };
-            onChange?.(done);
+            report(done);
             onSubmit?.(done);
           }}
         >
           I did it
         </Button>
       )}
-      {stimulus.private && <p className="type-body-sm text-muted-foreground">Your answer is not saved.</p>}
+      {stimulus.private && privacyGuaranteed && (
+        <p className="type-body-sm text-muted-foreground">Your answer is not saved.</p>
+      )}
       {verdict && (
         <div role="status" className="grid justify-items-start gap-1">
           <Status tone={WORDS[verdict.status][1]}>{WORDS[verdict.status][0]}</Status>

@@ -3,6 +3,7 @@ import { MathText } from "./math-text";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
+import { verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SayAgain } from "./say-again";
@@ -104,11 +105,9 @@ export type GameBoardProps = {
 export function GameBoard({ view, onAction, disabled = false, label = "Game board", className }: GameBoardProps) {
   const mine = view.players.find((p) => p.id === view.turn)?.control === "pupil";
   const off = disabled || view.over || !onAction || !mine;
-  const [piece, setPiece] = React.useState<string | null>(null);
   const supplied = view.board === "baskets" || view.board === "snails";
   const move = (to: string, from?: string | null) => {
-    const chosen = from && from !== SUPPLY ? from : (piece ?? undefined);
-    setPiece(null);
+    const chosen = from && from !== SUPPLY ? from : undefined;
     onAction?.(chosen ? { type: "move", to, piece: chosen } : { type: "move", to });
   };
   const pp = usePickPlace({ locked: off || view.phase !== "move", accepts: () => true, onDrop: (s, t) => move(t, s) });
@@ -233,10 +232,10 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
               top: `calc(${s.y * 100}% - ${same * 4}px)`,
             };
             const cls = cn(
-              "absolute flex size-7 after:absolute after:-inset-2.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border-2 border-foreground bg-primary type-caption text-primary-foreground motion-safe:transition-[left,top] motion-safe:duration-300",
+              "absolute flex size-7 touch-none after:absolute after:-inset-2.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border-2 border-foreground bg-primary type-caption text-primary-foreground motion-safe:transition-[left,top] motion-safe:duration-300",
               !own && "pointer-events-none",
               p.player !== view.players[0]?.id && "bg-card text-foreground",
-              piece === p.id && "ring-4 ring-ring",
+              pp.held === p.id && "ring-4 ring-ring",
             );
             const counter = `${who(view, p.player)} counter${p.id.includes(":") ? ` ${p.id.split(":")[1]}` : ""}`;
             // A counter that is not yours to move is a picture, not a control.
@@ -250,12 +249,8 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
               <AriaButton
                 key={p.id}
                 {...src}
-                onClick={() => {
-                  setPiece(p.id);
-                  src.onClick();
-                }}
                 aria-label={counter}
-                aria-pressed={piece === p.id}
+                aria-pressed={pp.held === p.id}
                 style={style}
                 className={cls}
               >
@@ -341,7 +336,7 @@ export function GameEngineBoard({
         <SayAgain text={stimulus.prompt} />
       </div>
       <GameBoard view={view} onAction={onAction} disabled={disabled || !!verdict} label={label} />
-      {verdict?.feedback && <p role="status">{verdict.feedback}</p>}
+      {verdict && <p role="status">{verdictSentence(verdict)}</p>}
       {onSubmit && (
         <Button
           variant={view.over ? "default" : "outline"}

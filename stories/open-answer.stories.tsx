@@ -52,6 +52,7 @@ export const DoneAndPrivate: Story = {
   render: () => (
     <OpenAnswerBoard
       stimulus={{ kind: "rubric", instruction: "Clap three times.", input: "completion", private: true }}
+      privacyGuaranteed
     />
   ),
 };

@@ -83,7 +83,7 @@ function NumberBox({
         inputMode="decimal"
         min={0}
         step="any"
-        className="h-12 w-28"
+        className="h-(--control-h-touch) w-28"
         disabled={disabled}
         value={value ?? ""}
         onChange={(e) => onValue(e.target.value === "" ? undefined : Number(e.target.value))}
@@ -120,7 +120,7 @@ function CmSlider({
       <Label className="type-label">
         {label}: <span className="tabular-nums">{value ?? "not set"}</span>
       </Label>
-      <SliderTrack className="relative mx-6 h-12 cursor-pointer before:absolute before:top-1/2 before:h-1 before:w-full before:-translate-y-1/2 before:rounded-pill before:bg-border">
+      <SliderTrack className="relative mx-6 h-(--control-h-touch) cursor-pointer before:absolute before:top-1/2 before:h-1 before:w-full before:-translate-y-1/2 before:rounded-pill before:bg-border">
         <SliderThumb className="top-1/2 size-12 rounded-pill border-2 border-primary bg-card" />
       </SliderTrack>
       {/* The marks to read the thumb against, where there are few enough to print. Inset by half the thumb's width. */}

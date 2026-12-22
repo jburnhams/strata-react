@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { cn } from "../lib/utils";
-import { isUnjudged, unjudgedMessage } from "../lib/verdict";
+import { verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SayAgain } from "./say-again";
@@ -48,8 +48,7 @@ export function QuestionFrame({
       {children}
       {verdict && (
         <p role="status" className="type-body">
-          {verdict.feedback ??
-            (verdict.correct ? "Right" : isUnjudged(verdict) ? unjudgedMessage(verdict.reason) : "Not yet")}
+          {verdictSentence(verdict)}
         </p>
       )}
       {submit && (

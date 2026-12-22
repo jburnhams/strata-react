@@ -21,6 +21,7 @@ import {
   type ScenePointerType,
   type SceneState,
 } from "../lib/scene";
+import { useAdopt } from "./use-draft";
 import { sceneNodeArt, scenePatterns } from "./picture-scene-art";
 
 // The pictures a question relies on (the MEP picture-scene component): a typed list of objects, coins, clocks, rulers,
@@ -50,6 +51,8 @@ export type PictureSceneProps = {
   alt: string;
   /** Where moved things are, to show a recorded answer (the scene then holds no state of its own). */
   state?: SceneState;
+  /** A saved or app-held answer: shown, and carried on from. A change the scene did not report replaces it. */
+  response?: { events: SceneEvent[]; state: SceneState };
   /** Each thing the learner did. */
   onEvent?: (event: SceneEvent) => void;
   /** All the events so far and where they leave things. */
@@ -123,6 +126,7 @@ export function PictureScene({
   scene: input,
   alt,
   state: shown,
+  response,
   onEvent,
   onChange,
   highlight,
@@ -138,17 +142,28 @@ export function PictureScene({
   const prefix = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [vw, vh] = scene.viewBox ?? SCENE_VIEW;
   const signature = React.useMemo(() => JSON.stringify(scene), [scene]);
-  const [own, setOwn] = React.useState<SceneState>({});
+  const [own, setOwn] = React.useState<SceneState>(() => response?.state ?? {});
   const [preview, setPreview] = React.useState<{ id: string; at: ScenePoint; rotate?: number } | null>(null);
   const [held, setHeld] = React.useState<string | null>(null);
   const root = React.useRef<HTMLDivElement>(null);
-  const events = React.useRef<SceneEvent[]>([]);
+  const events = React.useRef<SceneEvent[]>([...(response?.events ?? [])]);
   const active = React.useRef<Active | null>(null);
   const penDown = React.useRef(false);
-  const start = React.useRef(now());
+  // Times go on from the restored log's last.
+  const start = React.useRef(now() - (response?.events.at(-1)?.t ?? 0));
+  const adopted = useAdopt(response, (next) => {
+    events.current = [...next.events];
+    start.current = now() - (next.events.at(-1)?.t ?? 0);
+    setOwn(next.state);
+    setPreview(null);
+    setHeld(null);
+  });
 
   // A new scene is a new question.
+  const shownFor = React.useRef(signature);
   React.useEffect(() => {
+    if (shownFor.current === signature) return;
+    shownFor.current = signature;
     events.current = [];
     active.current = null;
     start.current = now();
@@ -188,6 +203,7 @@ export function PictureScene({
       };
     setOwn(next);
     onEvent?.(event);
+    adopted({ events: events.current, state: next });
     onChange?.({ events: events.current, state: next });
   };
   const time = () => Math.round(now() - start.current);
@@ -466,7 +482,7 @@ export function PictureScene({
                 width: `${((x1 - x0) / vw) * 100}%`,
                 height: `${((y1 - y0) / vh) * 100}%`,
               }}
-              className="pointer-events-none absolute min-h-12 min-w-12 -translate-x-1/2 -translate-y-1/2 rounded-control focus-visible:outline-2 focus-visible:outline-ring"
+              className="pointer-events-none absolute min-h-(--control-h-touch) min-w-(--control-h-touch) -translate-x-1/2 -translate-y-1/2 rounded-control focus-visible:outline-2 focus-visible:outline-ring"
             />
           );
         })}
@@ -485,6 +501,8 @@ export type PictureSceneStimulus = {
 /** Props of `PictureSceneBoard`. */
 export type PictureSceneBoardProps = {
   stimulus: PictureSceneStimulus;
+  /** A saved or app-held answer to show and carry on from. */
+  value?: { events: SceneEvent[]; state: SceneState };
   /** All events so far and where they leave things; the scene scores nothing, so there is no submit. */
   onChange?: (response: { events: SceneEvent[]; state: SceneState }) => void;
   /** Accepted for the board dispatcher's shape; the consuming question has the Check button. */
@@ -495,13 +513,14 @@ export type PictureSceneBoardProps = {
   className?: string;
 };
 
-function Question({ stimulus, onChange, verdict, disabled, className }: PictureSceneBoardProps) {
+function Question({ stimulus, value, onChange, verdict, disabled, className }: PictureSceneBoardProps) {
   return (
     <div className={cn("flex w-full flex-col gap-3", className)}>
       <p className="type-body">{stimulus.instruction}</p>
       <PictureScene
         scene={stimulus.scene}
         alt={stimulus.alt ?? "Picture for the question"}
+        response={value}
         onChange={onChange}
         statuses={verdict?.statuses}
         disabled={disabled || !!verdict}
