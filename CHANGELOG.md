@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+**Purse values and stamped game actions (claude/project-thread-fmni22, PR #583).** `coin-model.tsx` draws a coinless holder's value; `game-board.tsx` sends `player` and `turn` when the view has `turn_number` (`StampedGameAction`, exported in `index.ts`), so a late retry is dropped. Tests in `game-board.test.tsx` and **new** `coin-model-holders.test.tsx`.
+
 **Picture-question boards for the MEP maths kinds (`claude/project-thread-fmni22`, #583).** The top components of the CIMT MEP component specs were asked for, with shared code in strata-python and strata-react, many edge-case tests and visual baselines. The boards were first written apart and then wired together and rendered here, which found mismatches that only showed once drawn.
 
 - **`src/components/{arrow-diagram,calendar-days,coin-model,comparison-count,equation-from-picture,game-board,inequality-set,measure-compare,number-line-marking,part-whole,path-count,pattern-continue,position-ordinal,rule-rewrite,sequence-rule,shape-attributes,word-problem-story,picture-scene,pen-canvas,manipulatives,open-answer}.tsx` (new):** one board for each kind, with `picture-scene-art.tsx`, `question-frame.tsx`, `rule-parts.tsx`, `answer-chips.tsx`, `equation-rows.tsx` and `use-draft.ts` (**new**) shared between them.

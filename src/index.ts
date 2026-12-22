@@ -1496,6 +1496,7 @@ export {
   type GameSpace,
   type GameView,
   type GameAction,
+  type StampedGameAction,
   type GameEngineStimulus,
   type GameEngineResponse,
   type GameBoardProps,

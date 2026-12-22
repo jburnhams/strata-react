@@ -22,7 +22,7 @@ export type CoinModelStimulus = {
   task: "group" | "pair" | "match" | "add" | "move" | "split" | "share" | "left";
   instruction: string;
   coins?: readonly CoinModelCoin[];
-  holders?: readonly { id: string; label?: string | null; coins: readonly CoinModelCoin[] }[];
+  holders?: readonly { id: string; label?: string | null; coins: readonly CoinModelCoin[]; value?: number }[];
   rows?: readonly { id: string; coins: readonly CoinModelCoin[]; target: number }[];
   addable?: readonly MoneyValue[];
   worked?: readonly string[];
@@ -346,7 +346,7 @@ function Question({
       const h = holders[n]!;
       return (
         <Piece key={id} pp={pp} id={id} name={h.label ?? `Amount ${n + 1}`} disabled={off}>
-          {h.coins.length ? plain(h.coins) : <span className="type-title">{h.label}</span>}
+          {h.coins.length ? plain(h.coins) : <span className="type-title">{h.label ?? `${h.value}p`}</span>}
         </Piece>
       );
     };
@@ -390,7 +390,7 @@ function Question({
                 {name}
                 {pair >= 0 ? ` · pair ${pair + 1}` : ""}
               </span>
-              {plain(h.coins)}
+              {h.coins.length ? plain(h.coins) : <span className="type-title">{h.label ?? `${h.value}p`}</span>}
               <DigitBox
                 label={`${name} total in pence`}
                 value={totals[h.id]}

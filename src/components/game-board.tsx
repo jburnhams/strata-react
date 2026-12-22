@@ -43,6 +43,7 @@ export type GameView = {
   goals: Readonly<Record<string, string>>;
   pieces: readonly { id: string; player: string; at: string }[];
   turn: string;
+  turn_number?: number;
   phase: "draw" | "move" | "over";
   drawn: readonly number[] | null;
   can_move: boolean | null;
@@ -58,6 +59,9 @@ export type GameAction =
   | { type: "pass" }
   | { type: "quit" }
   | { type: "move"; to: string; piece?: string };
+
+/** An action as sent: who and which turn it was chosen for, so the server drops a late retry. */
+export type StampedGameAction = GameAction & { player?: string; turn?: number };
 
 /** `strata.maths.game_engine@1` stimulus payload. */
 export type GameEngineStimulus = { kind: "game_engine"; prompt: string; seed: number; view: GameView };
@@ -95,7 +99,7 @@ function spaceName(view: GameView, s: GameSpace): string {
 export type GameBoardProps = {
   view: GameView;
   /** The player did something; the app sends it to the server and passes back the new view. */
-  onAction?: (action: GameAction) => void;
+  onAction?: (action: StampedGameAction) => void;
   disabled?: boolean;
   label?: string;
   className?: string;
@@ -105,10 +109,12 @@ export type GameBoardProps = {
 export function GameBoard({ view, onAction, disabled = false, label = "Game board", className }: GameBoardProps) {
   const mine = view.players.find((p) => p.id === view.turn)?.control === "pupil";
   const off = disabled || view.over || !onAction || !mine;
+  const send = (action: GameAction) =>
+    onAction?.(view.turn_number === undefined ? action : { ...action, player: view.turn, turn: view.turn_number });
   const supplied = view.board === "baskets" || view.board === "snails";
   const move = (to: string, from?: string | null) => {
     const chosen = from && from !== SUPPLY ? from : undefined;
-    onAction?.(chosen ? { type: "move", to, piece: chosen } : { type: "move", to });
+    send(chosen ? { type: "move", to, piece: chosen } : { type: "move", to });
   };
   const pp = usePickPlace({ locked: off || view.phase !== "move", accepts: () => true, onDrop: (s, t) => move(t, s) });
   const glow = new Set(view.legal.map((m) => m.to));
@@ -273,12 +279,12 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
           variant={view.over ? "outline" : "default"}
           size="lg"
           disabled={off || view.phase !== "draw"}
-          onPress={() => onAction?.({ type: "draw" })}
+          onPress={() => send({ type: "draw" })}
         >
           <Dices aria-hidden />
           {view.dice ? "Throw" : "Take a card"}
         </Button>
-        <Button size="lg" disabled={off || view.phase !== "move"} onPress={() => onAction?.({ type: "pass" })}>
+        <Button size="lg" disabled={off || view.phase !== "move"} onPress={() => send({ type: "pass" })}>
           I can't go
         </Button>
       </div>
@@ -295,7 +301,7 @@ export type GameEngineBoardProps = {
   /** The view after the last action; the opening one from the stimulus until then. */
   view?: GameView;
   /** Sends an action to the server (`games.engine.play`), which answers with the next `view`. */
-  onAction?: (action: GameAction) => void;
+  onAction?: (action: StampedGameAction) => void;
   onChange?: (next: GameEngineResponse) => void;
   onSubmit?: (response: GameEngineResponse) => void;
   verdict?: ExerciseVerdict | null;

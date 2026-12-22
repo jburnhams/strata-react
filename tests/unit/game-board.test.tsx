@@ -7,6 +7,13 @@ import { gameViews } from "../../stories/fixtures/game-views";
 const track: GameView = { ...gameViews.turtles, over: false, phase: "move", drawn: [3], turn: "p1" };
 
 describe("GameBoard", () => {
+  it("stamps an action with the turn it was chosen for", () => {
+    const onAction = vi.fn();
+    renderWithStrata(<GameBoard view={{ ...track, phase: "draw", drawn: null, turn_number: 3 }} onAction={onAction} />);
+    fireEvent.click(screen.getByRole("button", { name: /throw|take a card/i }));
+    expect(onAction).toHaveBeenCalledWith({ type: "draw", player: track.turn, turn: 3 });
+  });
+
   it("asks for a card before a move", () => {
     const onAction = vi.fn();
     renderWithStrata(<GameBoard view={{ ...track, phase: "draw", drawn: null }} onAction={onAction} />);
