@@ -76,7 +76,8 @@
     "dist",
     "bin",
     "README.md",
-    "UPGRADING.md"
+    "UPGRADING.md",
+    "NOTICE"
   ],
   "scripts": {
     "clean": "node scripts/clean.mjs",

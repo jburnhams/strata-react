@@ -2,6 +2,12 @@
 
 ## 2026-12-22
 
+**Numbers written by hand into answer cells (branch `claude/project-thread-zfows0`).** Jonathan asked for the gaps in the MEP boards to be closed, using the reader strata-pen added.
+- **`src/lib/handwriting/` (new):** strata-pen's printed letter and number reader (network, drawing and grouping code, weights), loaded as its own chunk on first use; attribution in **`NOTICE` (new)**, shipped in the package. Trained and measured on adults' writing only (87% of characters), not yet on a child's.
+- **`src/components/handwriting-box.tsx` (new):** `HandwritingBox`.
+- **`src/components/equation-rows.tsx`** and its three boards: a number tile can be written instead of tapped. Signs are still tiles: the reader has none.
+- **`tests/unit/handwriting.test.tsx` (new)**, story and baseline.
+
 **Keyboard lines are in the pen recording (branch `claude/project-thread-fmni22`).** Found while saving recordings in Flashtap.
 - **`src/components/pen-canvas.tsx`:** a line drawn with the keyboard pencil was on the sheet but not in the `recorder`.
 - **`tests/unit/pen-canvas.test.tsx`:** it is now.

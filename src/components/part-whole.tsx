@@ -120,6 +120,7 @@ function Question({
           </div>
         ) : null}
         <EquationRows
+          writing
           templates={facts.map(() => ["_", "_", "_", "_", "_"])}
           values={facts}
           tiles={[...new Set([String(a), String(b), String(whole)]), "+", "−", "="]}

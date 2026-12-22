@@ -62,6 +62,7 @@ function Question({
       <p className="type-body">{s.instruction}</p>
       <PictureScene scene={s.scene} alt={s.alt} disabled />
       <EquationRows
+        writing
         templates={s.slots.map((slot) => slot.template)}
         values={response.sentences}
         tiles={s.tiles}
