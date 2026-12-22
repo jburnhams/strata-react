@@ -15,6 +15,9 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 - `CalendarDaysBoard`, `PositionOrdinalBoard`: ordering is now card then numbered place ("Place 1: empty") or a drag, not tap-to-append; an `order` answer holds `""` for an empty place until all are filled. Update tests that tapped card names only.
 - `CalendarDaysBoard`, `ComparisonCountBoard`, `PositionOrdinalBoard`, `InequalitySetBoard`: with a judged `verdict` they now show the counting (and say it aloud); baselines of verdict states, the calendar wheel and year view, comparison lengths and "make", and inequality counters change. Calendar `onSubmit` events end with a `submit` event.
+- MEP boards (`ShapeAttributesBoard`, `NumberLineMarkingBoard`, `PathCountBoard`, `MeasureCompareBoard`, `PenCanvas`): new hints, pictures (cut strip, ruler, blank maps) and a say button beside the verdict sentence; update visual baselines and tests that match the old hint text.
+- `PenCanvas`: the pencil tool has a focusable keyboard pencil (role `application`), and a verdict with reason `empty` shows as information, not as wrong.
+- `NumberLineMarkingBoard`: clearing a wrong verdict that has `item_statuses` removes the wrong items and reports it through `onChange`.
 - `ExerciseBoard`: a verdict that is not correct with reason `answered`, `review`, `unsure` or `unscored` now shows as information ("Thank you.", "Finished. This one is not marked." and so on), not "Not quite"; update tests that looked for the old words. Built-in boards lock on such a verdict (`rubric` too); a `registry` renderer still gets the verdict and `onChange` and decides for itself.
 
 ## 2026-12-21

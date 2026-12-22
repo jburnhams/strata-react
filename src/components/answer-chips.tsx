@@ -14,8 +14,11 @@ export function Chip({
   onPress,
   disabled = false,
   className,
+  gesture,
   children,
 }: {
+  /** Names the chip for drawn joins (`data-gesture`). */
+  gesture?: string;
   on?: boolean;
   label?: string;
   onPress?: () => void;
@@ -30,6 +33,7 @@ export function Chip({
       isDisabled={disabled}
       aria-label={label}
       className={cn(CHIP, className)}
+      {...(gesture ? { "data-gesture": gesture } : {})}
     >
       {children}
     </ToggleButton>

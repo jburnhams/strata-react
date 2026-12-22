@@ -267,6 +267,54 @@
   to { scale: 0 1; }
 }
 
+/* Feedback motion on the picture boards (MEP specs). Each ends where the element rests, so a screenshot with
+   animations finished shows the whole thing; reduced motion collapses duration and delay. Stagger with an inline
+   `animationDelay`. `shake`: a choice that cannot be taken. `draw-on`: a line drawn along itself (give it
+   `pathLength={1}`). `appear`: a count arriving. `slide-home`: from `--from-x` / `--from-y` to where it rests. */
+@utility shake {
+  animation: strata-shake 300ms var(--ease-effects) 1;
+}
+@keyframes strata-shake {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -0.25rem 0; }
+  75% { translate: 0.25rem 0; }
+}
+@utility draw-on {
+  stroke-dasharray: 1 1;
+  animation: strata-draw-on var(--motion-moment) linear both;
+}
+@keyframes strata-draw-on {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@utility appear {
+  animation: strata-appear var(--motion-effects) var(--ease-effects) both;
+}
+@keyframes strata-appear {
+  from { opacity: 0; scale: 0.6; }
+  to { opacity: 1; scale: 1; }
+}
+@utility slide-home {
+  animation: strata-slide-home calc(var(--motion-moment) * 2) var(--ease-moment) both;
+}
+@keyframes strata-slide-home {
+  from { translate: var(--from-x, 0) var(--from-y, 0); }
+  to { translate: 0 0; }
+}
+@utility fold-over {
+  /* The resting state is folded over, so it holds with animations off. */
+  transform: var(--fold);
+  transform-origin: 0 0;
+  animation: strata-fold-over calc(var(--motion-moment) * 2) var(--ease-moment) both;
+}
+@keyframes strata-fold-over {
+  from { transform: matrix(1, 0, 0, 1, 0, 0); }
+  to { transform: var(--fold); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-delay: 0s !important; }
+}
+
 /* Stacking, once, for every floating thing, so an app never writes a z-index. A bar (the undo
    bar, toasts) sits above panes and sticky headers; overlays (dialogs, popovers, menus) above
    bars; a tooltip above everything, since it can name a control inside an overlay. */

@@ -162,11 +162,12 @@ describe("NumberLineMarkingBoard", () => {
     renderWithStrata(<NumberLineMarkingBoard stimulus={stimulus} onChange={change} />);
     rect(surface(1), 360, 100);
     vi.spyOn(surface(2), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 200, 360, 100));
-    fireEvent.pointerUp(screen.getByRole("button", { name: "Card A, x, not joined" }), {
-      clientX: 100,
-      clientY: 250,
-      pointerType: "touch",
-    });
+    const card = screen.getByRole("button", { name: "Card A, x, not joined" });
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(80, 400, 48, 48));
+    const at = (clientX: number, clientY: number) => ({ clientX, clientY, pointerId: 1, pointerType: "touch" });
+    fireEvent.pointerDown(card, at(100, 420));
+    fireEvent.pointerMove(card, at(100, 330));
+    fireEvent.pointerUp(card, at(100, 250));
     expect(change).toHaveBeenLastCalledWith({ joins: [{ card: "c1", line: "L2" }] });
   });
 
