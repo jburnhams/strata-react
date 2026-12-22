@@ -1,0 +1,208 @@
+import * as React from "react";
+import { Check } from "lucide-react";
+import { isUnjudged } from "../lib/verdict";
+import { ArrowDiagramBoard, type ArrowDiagramStimulus } from "./arrow-diagram";
+import { Button } from "./button";
+import { CalendarDaysBoard, type CalendarDaysStimulus } from "./calendar-days";
+import { CoinModelBoard, type CoinModelStimulus } from "./coin-model";
+import { ComparisonCountBoard, type ComparisonCountStimulus } from "./comparison-count";
+import { EquationFromPictureBoard, type EquationFromPictureStimulus } from "./equation-from-picture";
+import type { ExerciseVerdict } from "./exercise-board";
+import { GameEngineBoard, type GameAction, type GameEngineStimulus, type GameView } from "./game-board";
+import { InequalitySetBoard, type InequalitySetStimulus } from "./inequality-set";
+import { ManipulativesBoard, type ManipulativesResponse, type ManipulativesStimulus } from "./manipulatives";
+import { MeasureCompareBoard, type MeasureCompareStimulus } from "./measure-compare";
+import { NumberLineMarkingBoard, type NumberLineMarkingStimulus } from "./number-line-marking";
+import { OpenAnswerBoard, type RubricResponse, type RubricStimulus, type RubricVerdict } from "./open-answer";
+import { PartWholeBoard, type PartWholeStimulus } from "./part-whole";
+import { PathCountBoard, type PathCountStimulus } from "./path-count";
+import { PatternContinueBoard, type PatternContinueStimulus } from "./pattern-continue";
+import { PenCanvasBoard, type PenCanvasStimulus } from "./pen-canvas";
+import { PictureSceneBoard, type PictureSceneStimulus } from "./picture-scene";
+import { PositionOrdinalBoard, type PositionOrdinalStimulus } from "./position-ordinal";
+import { RuleRewriteBoard, type RuleRewriteStimulus } from "./rule-rewrite";
+import { SequenceRuleBoard, type SequenceRuleStimulus } from "./sequence-rule";
+import { ShapeAttributesBoard, type ShapeAttributesStimulus } from "./shape-attributes";
+import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-problem-story";
+
+// The picture, pen and game boards behind `ExerciseBoard`. Unlike the nine slot boards, each of these owns its own
+// Check button and draws its own marks, so this file only adapts their props to the dispatcher's one shape. Which of
+// them say the verdict's sentence themselves is recorded here, so the dispatcher says it exactly once.
+
+/** Union of the stimulus payloads drawn by the picture, pen and game boards. */
+export type MepBoardStimulus =
+  | ArrowDiagramStimulus
+  | CalendarDaysStimulus
+  | CoinModelStimulus
+  | ComparisonCountStimulus
+  | EquationFromPictureStimulus
+  | GameEngineStimulus
+  | InequalitySetStimulus
+  | ManipulativesStimulus
+  | MeasureCompareStimulus
+  | NumberLineMarkingStimulus
+  | PartWholeStimulus
+  | PathCountStimulus
+  | PatternContinueStimulus
+  | PenCanvasStimulus
+  | (PictureSceneStimulus & { kind: "picture_scene" })
+  | PositionOrdinalStimulus
+  | RubricStimulus
+  | RuleRewriteStimulus
+  | SequenceRuleStimulus
+  | ShapeAttributesStimulus
+  | WordProblemStoryStimulus;
+
+/** How an app plays a `game_engine` round: the server's latest view, and where a player's action goes. */
+export type ExerciseGame = { view?: GameView; onAction?: (action: GameAction) => void };
+
+/** What `ExerciseBoard` hands one of these boards. */
+export type MepBoardProps = {
+  stimulus: unknown;
+  value: unknown;
+  onChange: (next: unknown) => void;
+  onSubmit: ((response: unknown) => void) | undefined;
+  submitLabel: string;
+  verdict: ExerciseVerdict | null;
+  disabled: boolean;
+  game?: ExerciseGame;
+  label?: string;
+};
+
+type Entry = {
+  /** True when the board prints `verdict.feedback` (or its own Right / Not yet) itself. */
+  saysVerdict: boolean;
+  render: (props: MepBoardProps) => React.ReactNode;
+};
+
+// The dispatcher's contract is `unknown` in, `unknown` out; the server has already validated the payload against `kind`.
+type Loose = React.ComponentType<Record<string, unknown>>;
+const plain = (Board: unknown, saysVerdict: boolean): Entry => ({
+  saysVerdict,
+  render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label }) => {
+    const B = Board as Loose;
+    return (
+      <B
+        stimulus={stimulus}
+        value={value}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        verdict={verdict}
+        disabled={disabled}
+        label={label}
+      />
+    );
+  },
+});
+
+function rubricVerdict(v: ExerciseVerdict | null): RubricVerdict | null {
+  if (!v) return null;
+  const status: RubricVerdict["status"] = v.correct
+    ? "correct"
+    : v.reason === "answered" || v.reason === "unsure" || v.reason === "unscored"
+      ? v.reason
+      : v.reason === "review"
+        ? "unsure"
+        : v.score > 0
+          ? "partial"
+          : "incorrect";
+  return { status, reason: v.reason, ...(v.feedback ? { feedback: v.feedback } : {}) };
+}
+
+function RubricEntry({ stimulus, value, onChange, onSubmit, verdict, disabled }: MepBoardProps) {
+  return (
+    <OpenAnswerBoard
+      stimulus={stimulus as RubricStimulus}
+      defaultValue={value as RubricResponse | undefined}
+      onChange={onChange}
+      onSubmit={onSubmit}
+      verdict={rubricVerdict(verdict)}
+      disabled={disabled}
+    />
+  );
+}
+
+function ManipulativesEntry({ stimulus, value, onChange, onSubmit, verdict, disabled }: MepBoardProps) {
+  return (
+    <ManipulativesBoard
+      stimulus={stimulus as ManipulativesStimulus}
+      defaultValue={value as ManipulativesResponse | undefined}
+      onChange={onChange}
+      onSubmit={onSubmit}
+      verdict={verdict && { correct: verdict.correct, ...(verdict.feedback ? { message: verdict.feedback } : {}) }}
+      disabled={disabled}
+    />
+  );
+}
+
+function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, verdict, disabled }: MepBoardProps) {
+  return (
+    <div className="grid justify-items-center gap-4">
+      <PictureSceneBoard stimulus={stimulus as PictureSceneStimulus} onChange={onChange} disabled={disabled} />
+      {onSubmit && (
+        <Button
+          variant="default"
+          size="lg"
+          disabled={disabled || !!verdict}
+          onPress={() => onSubmit(value ?? { events: [], state: {} })}
+        >
+          <Check aria-hidden />
+          {submitLabel}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** `stimulus.kind` → board, for every kind that is not one of the nine slot boards. */
+export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
+  arrow_diagram: plain(ArrowDiagramBoard, false),
+  calendar_days: plain(CalendarDaysBoard, true),
+  coin_model: plain(CoinModelBoard, false),
+  comparison_count: plain(ComparisonCountBoard, true),
+  equation_from_picture: plain(EquationFromPictureBoard, false),
+  game_engine: {
+    saysVerdict: true,
+    render: ({ stimulus, onChange, onSubmit, verdict, disabled, game, label }) => (
+      <GameEngineBoard
+        stimulus={stimulus as GameEngineStimulus}
+        view={game?.view}
+        onAction={game?.onAction}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        verdict={verdict}
+        disabled={disabled}
+        label={label}
+      />
+    ),
+  },
+  inequality_set: plain(InequalitySetBoard, false),
+  manipulatives: { saysVerdict: true, render: (p) => <ManipulativesEntry {...p} /> },
+  measure_compare: plain(MeasureCompareBoard, true),
+  number_line_marking: plain(NumberLineMarkingBoard, false),
+  part_whole: plain(PartWholeBoard, false),
+  path_count: plain(PathCountBoard, true),
+  pattern_continue: plain(PatternContinueBoard, false),
+  pen_canvas: plain(PenCanvasBoard, true),
+  picture_scene: { saysVerdict: false, render: (p) => <PictureSceneEntry {...p} /> },
+  position_ordinal: plain(PositionOrdinalBoard, true),
+  rubric: { saysVerdict: true, render: (p) => <RubricEntry {...p} /> },
+  rule_rewrite: plain(RuleRewriteBoard, false),
+  sequence_rule: plain(SequenceRuleBoard, false),
+  shape_attributes: plain(ShapeAttributesBoard, true),
+  word_problem_story: plain(WordProblemStoryBoard, false),
+};
+
+/** Every `stimulus.kind` of the picture, pen and game boards (`rubric` is `strata.maths.rubric_marker@1`). */
+export const MEP_BOARD_KINDS = Object.keys(MEP_BOARDS) as readonly MepBoardStimulus["kind"][];
+
+/** The entry for a kind, or `undefined`; `kind` is server data, so inherited object keys are refused. */
+export function mepBoard(kind: string): Entry | undefined {
+  return Object.hasOwn(MEP_BOARDS, kind) ? MEP_BOARDS[kind as MepBoardStimulus["kind"]] : undefined;
+}
+
+/** True when a board's own words would call an unjudged answer wrong, so the dispatcher hides the verdict from it. */
+export function hidesVerdict(kind: string, verdict: ExerciseVerdict | null): boolean {
+  // The open-answer board has words of its own for each unjudged status, so it keeps the verdict.
+  return kind !== "rubric" && isUnjudged(verdict);
+}

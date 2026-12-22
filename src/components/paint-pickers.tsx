@@ -39,12 +39,24 @@ function Chooser({ label, value, onChange, className, children }: ChooserProps &
 export type Swatch = { value: string; label: string };
 
 /** Big round colour buttons, one chosen. */
-export function SwatchPicker({ colours, ...props }: ChooserProps & { colours: readonly Swatch[] }) {
+export function SwatchPicker({
+  colours,
+  size = "md",
+  ...props
+}: ChooserProps & { colours: readonly Swatch[]; size?: "md" | "lg" }) {
   return (
     <Chooser {...props}>
       {colours.map((c) => (
-        <Radio key={c.value} value={c.value} aria-label={c.label} className={cn(ring, "size-12 rounded-pill")}>
-          <span className="size-9 rounded-pill border border-muted-foreground" style={{ backgroundColor: c.value }} />
+        <Radio
+          key={c.value}
+          value={c.value}
+          aria-label={c.label}
+          className={cn(ring, size === "lg" ? "size-16" : "size-12", "rounded-pill")}
+        >
+          <span
+            className={cn(size === "lg" ? "size-12" : "size-9", "rounded-pill border border-muted-foreground")}
+            style={{ backgroundColor: c.value }}
+          />
         </Radio>
       ))}
     </Chooser>

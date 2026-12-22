@@ -184,3 +184,25 @@ export const CustomRegistryAndFallback: Story = {
     </div>
   ),
 };
+
+/** A picture-question kind dispatched by `stimulus.kind`: the board brings its own Check button. */
+export const DispatchedPartWhole: Story = {
+  render: () => (
+    <ExerciseBoard
+      stimulus={{ kind: "part_whole", mode: "bridge", instruction: "Split the jump.", start: 8, change: 9 }}
+      onSubmit={() => undefined}
+    />
+  ),
+};
+
+/** A verdict nobody has decided yet (`review`) is locked and said neutrally, never as wrong. */
+export const UnjudgedAnswer: Story = {
+  render: () => (
+    <ExerciseBoard
+      stimulus={{ kind: "part_whole", mode: "bridge", instruction: "Split the jump.", start: 8, change: 9 }}
+      value={{ rows: [[5, 4]] }}
+      verdict={{ correct: false, score: 0, reason: "review" }}
+      onSubmit={() => undefined}
+    />
+  ),
+};

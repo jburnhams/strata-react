@@ -1,0 +1,150 @@
+import * as React from "react";
+import { cn } from "../lib/utils";
+import { Button } from "./button";
+import { statusClass, type ItemStatus } from "./rule-parts";
+
+// Rows of number sentence tiles, shared by the equation-from-picture and part-whole fact boards. Shaped that way because:
+// - Two taps and no drag, as `RuleRewriteBoard`: choose a row, tap tiles to fill it, "Remove last tile" to take one back.
+//   (Its row is not reused: it has a fixed five boxes and no printed tiles.)
+// - A template with a printed tile fixes the row's length and those tiles; a template of blanks grows as tiles are added;
+//   a template with no blank is a printed worked example and cannot be changed.
+// - A row that has nothing entered reports `[]`, and unfilled blanks report `"_"`, which the server rejects as unfinished.
+
+const TILE_WORD: Record<string, string> = { "+": "plus", "−": "take away", "=": "equals", _: "blank" };
+
+/** Says a tile for a screen reader. */
+export function tileWord(tile: string): string {
+  return TILE_WORD[tile] ?? tile;
+}
+
+/** Props of `EquationRows`. */
+export type EquationRowsProps = {
+  /** One template per row: `"_"` is a blank, anything else is printed. */
+  templates: readonly (readonly string[])[];
+  /** The sentence in each row, printed tiles included; `[]` for an empty row. */
+  values: readonly (readonly string[])[];
+  tiles: readonly string[];
+  onChange: (next: string[][]) => void;
+  statuses?: readonly ItemStatus[];
+  messages?: readonly (string | undefined)[];
+  /** The most tiles a free row takes. */
+  maxTiles?: number;
+  disabled?: boolean;
+  className?: string;
+};
+
+const isFree = (template: readonly string[]) => template.every((t) => t === "_");
+const isExample = (template: readonly string[]) => !template.includes("_");
+
+/** The tiles the learner has put in a row, without the printed ones. */
+function entered(template: readonly string[], value: readonly string[]): string[] {
+  if (isFree(template)) return [...value];
+  return template.flatMap((t, i) => (t === "_" && value[i] !== undefined && value[i] !== "_" ? [value[i]] : []));
+}
+
+function sentence(template: readonly string[], tiles: readonly string[]): string[] {
+  if (isFree(template)) return [...tiles];
+  if (!tiles.length) return [];
+  let next = 0;
+  return template.map((t) => (t === "_" ? (tiles[next++] ?? "_") : t));
+}
+
+function boxes(template: readonly string[], value: readonly string[], max: number): { text: string; blank: boolean }[] {
+  if (isFree(template)) {
+    const shown = value.map((text) => ({ text, blank: true }));
+    return value.length < max ? [...shown, { text: "", blank: true }] : shown;
+  }
+  const mine = entered(template, value);
+  let next = 0;
+  return template.map((t) => (t === "_" ? { text: mine[next++] ?? "", blank: true } : { text: t, blank: false }));
+}
+
+/** Number sentence rows filled from tiles. */
+export function EquationRows({
+  templates,
+  values,
+  tiles,
+  onChange,
+  statuses,
+  messages,
+  maxTiles = 9,
+  disabled = false,
+  className,
+}: EquationRowsProps) {
+  const first = Math.max(
+    0,
+    templates.findIndex((t) => !isExample(t)),
+  );
+  const [active, setActive] = React.useState(first);
+  const template = templates[active] ?? [];
+  const mine = entered(template, values[active] ?? []);
+  const room = isFree(template) ? maxTiles : template.filter((t) => t === "_").length;
+  const set = (tileRow: string[]) =>
+    onChange(templates.map((_, i) => (i === active ? sentence(template, tileRow) : [...(values[i] ?? [])])));
+
+  return (
+    <div className={cn("flex w-full flex-col items-center gap-3", className)}>
+      <ol aria-label="Number sentences" className="flex w-full flex-col items-center gap-2">
+        {templates.map((t, i) => {
+          const value = values[i] ?? [];
+          const status = statuses?.[i];
+          const message = messages?.[i];
+          const shown = isExample(t) ? t.map((text) => ({ text, blank: false })) : boxes(t, value, maxTiles);
+          const words = shown.map((b) => (b.text ? tileWord(b.text) : "blank")).join(" ");
+          return (
+            <li key={i} className="flex max-w-full flex-col items-center gap-1">
+              <button
+                type="button"
+                disabled={disabled || isExample(t)}
+                aria-pressed={active === i && !isExample(t)}
+                aria-label={`${isExample(t) ? "Example" : `Sentence ${i + 1}`}: ${words}${status ? `, ${status}` : ""}`}
+                onClick={() => setActive(i)}
+                className={cn(
+                  "flex min-h-12 max-w-full flex-wrap justify-center gap-1 rounded-surface border border-border p-2",
+                  active === i && !disabled && !isExample(t) && "ring-2 ring-primary",
+                  statusClass(status),
+                )}
+              >
+                {shown.map((b, k) => (
+                  <span
+                    key={k}
+                    aria-hidden
+                    className={cn(
+                      "flex h-12 min-w-10 items-center justify-center rounded-control px-1 type-title tabular-nums",
+                      b.blank ? "border-2 border-dashed border-foreground" : "bg-muted",
+                    )}
+                  >
+                    {b.text}
+                  </span>
+                ))}
+              </button>
+              {message ? <p className="type-body-sm text-center">{message}</p> : null}
+            </li>
+          );
+        })}
+      </ol>
+      <div role="group" aria-label="Tiles" className="flex flex-wrap justify-center gap-2">
+        {tiles.map((tile) => (
+          <Button
+            key={tile}
+            variant="outline"
+            aria-label={`Tile ${tileWord(tile)}`}
+            className="h-12 min-w-12 type-title"
+            disabled={disabled || isExample(template) || mine.length >= room}
+            onPress={() => set([...mine, tile])}
+          >
+            {tile}
+          </Button>
+        ))}
+        <Button
+          variant="outline"
+          className="h-12"
+          disabled={disabled || mine.length === 0}
+          onPress={() => set(mine.slice(0, -1))}
+        >
+          Remove last tile
+        </Button>
+      </div>
+    </div>
+  );
+}
