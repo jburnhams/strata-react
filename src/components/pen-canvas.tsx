@@ -302,6 +302,11 @@ function KeyboardPencil({
   const [at, setAt] = React.useState<SheetPoint>([500, 350]);
   const [line, setLine] = React.useState<readonly SheetPoint[] | null>(null);
   const [focused, setFocused] = React.useState(false);
+  const tip = React.useRef<SVGCircleElement>(null);
+  // On a paged sheet the pencil can be moved out of sight: the sheet follows it.
+  React.useEffect(() => {
+    if (focused) tip.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [at, focused]);
   const lift = () => {
     // A pencil put down and lifted in one place leaves nothing, unless a tap means something.
     if (line && (line.length > 1 || dots)) onLine(line);
@@ -346,6 +351,7 @@ function KeyboardPencil({
       {line && <polyline data-pencil-line points={points(line)} fill="none" stroke={colour} strokeWidth={LINE_WIDTH} />}
       {focused && (
         <circle
+          ref={tip}
           data-pencil={line ? "down" : "up"}
           cx={at[0]}
           cy={at[1]}
@@ -455,12 +461,13 @@ export function PenCanvas({
   const respond = (next: readonly CanvasEvent[]): CanvasResponse => {
     const t = Date.now() - shown.current;
     let seq = next.at(-1)?.seq ?? 0;
-    const said = readings(stimulus, replayCanvas(next), model)
-      .filter((r) => r.text)
+    const events = [...next];
+    for (const { task, text, strokes } of readings(stimulus, replayCanvas(next), model)) {
+      const said = { type: "read" as const, task, text, strokes };
       // A full log takes no more: the writing is then left unread rather than the whole answer refused.
-      .slice(0, Math.max(0, CANVAS_LIMITS.events - next.length))
-      .map(({ task, text, strokes }) => ({ type: "read" as const, task, text, strokes, seq: ++seq, t }));
-    return { kind: "canvas", version: 1, events: [...next, ...said], submittedAt: t };
+      if (text && !canvasFull(events, said)) events.push({ ...said, seq: ++seq, t });
+    }
+    return { kind: "canvas", version: 1, events, submittedAt: t };
   };
   const adopted = useAdopt(value, (next) => {
     latest.current = marks(next.events);

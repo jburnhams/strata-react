@@ -86,10 +86,10 @@ export function replayCanvas(events: readonly CanvasEvent[]): CanvasSheet {
   return sheet;
 }
 
-/** The event Undo would take back: the latest that is not an undo and not already undone. */
+/** The event Undo would take back: the latest mark that is not already undone. A reading is not a mark. */
 export function undoable(events: readonly CanvasEvent[]): number | undefined {
   const skip = undone(events);
-  return events.findLast((e) => e.type !== "undo" && !skip.has(e.seq))?.seq;
+  return events.findLast((e) => e.type !== "undo" && e.type !== "read" && !skip.has(e.seq))?.seq;
 }
 
 const one = (n: number, max: number) => Math.round(Math.max(0, Math.min(max, n)) * 10) / 10;

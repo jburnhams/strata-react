@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useButton } from "react-aria";
 import { Button as AriaButton } from "react-aria-components";
 import {
   boxAt,
@@ -659,6 +660,36 @@ function figureCorners(side: number, [row, i]: FigureCell): [number, number][] {
     : [at(row, c), at(row, c + 1), at(row + 1, c + 1)];
 }
 
+/** A unit triangle as a toggle: React Aria's `useButton`, since its `Button` cannot be drawn inside an SVG. */
+function FigureTriangle({
+  label,
+  corners,
+  pressed,
+  off,
+  onPress,
+}: {
+  label: string;
+  corners: readonly (readonly [number, number])[];
+  pressed: boolean;
+  off: boolean;
+  onPress: () => void;
+}) {
+  const ref = React.useRef<SVGPolygonElement>(null);
+  const { buttonProps } = useButton(
+    { elementType: "polygon", isDisabled: off, onPress, "aria-label": label, "aria-pressed": pressed },
+    ref as unknown as React.RefObject<Element>,
+  );
+  return (
+    <polygon
+      {...(buttonProps as React.SVGProps<SVGPolygonElement>)}
+      ref={ref}
+      points={corners.map((p) => p.join(",")).join(" ")}
+      strokeWidth={0.03}
+      className={cn("cursor-pointer stroke-foreground", pressed ? "fill-primary" : "fill-card")}
+    />
+  );
+}
+
 /** One picture of the triangle of unit triangles, shaded by tapping or by scribbling over it. */
 function FigurePicture({
   side,
@@ -705,24 +736,14 @@ function FigurePicture({
       {(dragged) => (
         <svg ref={svg} viewBox={view.join(" ")} role="group" aria-label={name} className="w-full">
           {cells.map((cell) => (
-            <polygon
+            <FigureTriangle
               key={cell.join("-")}
-              role="button"
-              tabIndex={off ? -1 : 0}
-              aria-label={`${name}, row ${cell[0] + 1}, triangle ${cell[1] + 1}`}
-              aria-pressed={has(cell)}
-              points={figureCorners(side, cell)
-                .map((p) => p.join(","))
-                .join(" ")}
-              strokeWidth={0.03}
-              className={cn("cursor-pointer stroke-foreground", has(cell) ? "fill-primary" : "fill-card")}
-              onClick={() => {
+              label={`${name}, row ${cell[0] + 1}, triangle ${cell[1] + 1}`}
+              corners={figureCorners(side, cell)}
+              pressed={has(cell)}
+              off={off}
+              onPress={() => {
                 if (!dragged()) press(cell);
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" && e.key !== " ") return;
-                e.preventDefault();
-                press(cell);
               }}
             />
           ))}
@@ -734,16 +755,11 @@ function FigurePicture({
 
 /** As many pictures as triangles are asked for, each to shade one in. */
 function Figures({ side, positions, response, set, off }: Part & { side: number; positions: number }) {
-  // Kept by picture here: the response lists only the shaded ones, and a shape must not jump to another picture.
-  const [pictures, setPictures] = React.useState<FigureCell[][]>(() => {
-    const got = positions === 1 ? [response.cells ?? []] : (response.triangles ?? []);
-    return Array.from({ length: positions }, (_, k) => (got[k] ?? []) as FigureCell[]);
-  });
-  const shade = (k: number, cells: FigureCell[]) => {
-    const next = pictures.map((p, j) => (j === k ? cells : p));
-    setPictures(next);
-    set(positions === 1 ? { cells } : { triangles: next.filter((p) => p.length) });
-  };
+  // A picture's place in the list is its name, so the draft keeps the empty ones; they are left out on submit.
+  const got = positions === 1 ? [response.cells ?? []] : (response.triangles ?? []);
+  const pictures = Array.from({ length: positions }, (_, k) => (got[k] ?? []) as FigureCell[]);
+  const shade = (k: number, cells: FigureCell[]) =>
+    set(positions === 1 ? { cells } : { triangles: pictures.map((p, j) => (j === k ? cells : p)) });
   return (
     <div className="flex flex-wrap justify-center gap-4">
       {pictures.map((shaded, k) => (
@@ -1173,8 +1189,9 @@ function Question({
     ready = squares.length > 0 && areas.every((a) => a !== null);
     body = <Squares grid={grid} {...part} />;
   } else if (constraint === "triangle" && stimulus.figure === "triangle") {
-    ready =
-      stimulus.positions === 1 ? !!response.cells?.length : (response.triangles?.length ?? 0) >= stimulus.positions;
+    const shaded = (response.triangles ?? []).filter((t) => t.length);
+    if (response.triangles) out = { triangles: shaded };
+    ready = stimulus.positions === 1 ? !!response.cells?.length : shaded.length >= stimulus.positions;
     body = <Figures side={stimulus.side ?? 3} positions={stimulus.positions} {...part} />;
   } else if (constraint === "triangle") {
     body = <Triangles grid={grid} positions={stimulus.positions} {...part} />;

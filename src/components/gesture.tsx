@@ -111,6 +111,12 @@ export function TileTarget({
     <span
       ref={t.ref}
       onClick={t.onClick}
+      // A text box makes no click of Enter, so a held tile is put in from here.
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || pp.held === null || !(e.target instanceof HTMLInputElement)) return;
+        e.preventDefault();
+        t.onClick();
+      }}
       data-over={t["data-over"]}
       data-tile-target={id}
       className={cn("inline-flex rounded-control data-[over]:ring-4 data-[over]:ring-primary", className)}

@@ -154,6 +154,8 @@ function Find({ stimulus, response, set, off }: Part) {
   };
   const remove = (i: number) => {
     setWriting(null);
+    // What was held is named by its place in the list, which now means another shape.
+    pick.hold(null);
     set({ placements: placements.filter((_, k) => k !== i) });
   };
   const pick = usePickPlace({
@@ -451,6 +453,8 @@ function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: strin
   const { cols = 1, rows = 1, pieces = [] } = stimulus;
   const placed = response.pieces ?? {};
   const [back, setBack] = React.useState<DragReturn | null>(null);
+  // A piece put down is a new button: the one that was pressed is gone, and focus must not go with it.
+  const landed = React.useRef<string | null>(null);
   const take = (id: string, square: string | null) => {
     // One square holds one piece: what was there goes back.
     const rest = Object.entries(placed).filter(([p, s]) => p !== id && s !== square);
@@ -458,7 +462,10 @@ function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: strin
   };
   const pick = usePickPlace({
     locked: off,
-    onDrop: (id, square) => take(id, square),
+    onDrop: (id, square) => {
+      landed.current = id;
+      take(id, square);
+    },
     onMiss: (id, at, from) => (placed[id] ? take(id, null) : setBack(dragReturn(id, at, from))),
   });
   const picture = (id: string) => {
@@ -473,6 +480,11 @@ function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: strin
   const piece = (id: string) => (
     <AriaButton
       key={id}
+      ref={(el: HTMLButtonElement | null) => {
+        if (!el || landed.current !== id) return;
+        landed.current = null;
+        el.focus();
+      }}
       isDisabled={off}
       aria-pressed={pick.held === id}
       className={cn(PICK, "enter-moment size-16 min-w-16 p-1")}
@@ -565,7 +577,7 @@ function Question({
       out.placements!.length > 0 &&
       (!stimulus.write || out.placements!.every((p) => p.written?.every((n) => n !== null)));
   } else if (stimulus.task === "path") {
-    out = { points: response.points ?? [[...stimulus.start!] as [number, number]] };
+    out = { points: response.points ?? [[...(stimulus.start ?? [0, 0])] as [number, number]] };
     ready = out.points!.length > 1;
   } else {
     out = { pieces: response.pieces ?? {} };

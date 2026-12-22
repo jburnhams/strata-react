@@ -148,8 +148,9 @@ function Zone({
   );
 }
 
-// Where the things not yet placed are.
+// Where the things not yet placed are. Groups are targets under their own prefix, so no group id can be the tray's.
 const TRAY = "tray";
+const GROUP = "group:";
 
 function Ways({
   stimulus: s,
@@ -180,14 +181,14 @@ function Ways({
       setAgain(null);
       if (coins) {
         const [from, what] = source.split(":") as [string, string];
-        if (from === "coin" && target === "way" && purse.length < 100) setPurse([...purse, Number(what)]);
+        if (from === "coin" && target === `${GROUP}way` && purse.length < 100) setPurse([...purse, Number(what)]);
         if (from === "held" && target === TRAY) setPurse(purse.filter((_, i) => i !== Number(what)));
         return;
       }
       setPlace((p) => {
         const next = { ...p };
         if (target === TRAY) delete next[source];
-        else next[source] = target;
+        else next[source] = target.slice(GROUP.length);
         return next;
       });
     },
@@ -269,7 +270,14 @@ function Ways({
       </Zone>
       <div className="flex w-full flex-wrap justify-center gap-3">
         {groups.map((g) => (
-          <Zone key={g.id} id={g.id} label={g.label} action={`Put it in ${g.label}`} pp={pp} disabled={stopped}>
+          <Zone
+            key={g.id}
+            id={`${GROUP}${g.id}`}
+            label={g.label}
+            action={`Put it in ${g.label}`}
+            pp={pp}
+            disabled={stopped}
+          >
             {coins
               ? purse.map((c, i) => (
                   <Piece key={i} id={`held:${i}`} name={`${c}p in the purse`} pp={pp} disabled={stopped}>

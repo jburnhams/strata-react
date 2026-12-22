@@ -6,7 +6,7 @@ import { useSayOnShow } from "../query/clips";
 import { DragGhost } from "./drag-ghost";
 import type { ExerciseVerdict } from "./exercise-board";
 import { usePenGuard } from "./gesture";
-import { GrowingPieceArt, growingPieceName, type GrowingPiece } from "./growing-pieces";
+import { GrowingPieceArt, growingPieceName, growingPieceShape, type GrowingPiece } from "./growing-pieces";
 import { RuleChips, RuleWalk, type RuleStep } from "./growing-rule";
 import { DrawSlot } from "./pattern-continue";
 import { CheckRow, useBoardValue } from "./rule-parts";
@@ -90,7 +90,9 @@ function firstFailing(row: readonly (string | null)[], bank: readonly GrowingPie
   for (let i = 0; i + 1 < row.length; i++) {
     const [a, b] = [bank.find((p) => p.id === row[i]), bank.find((p) => p.id === row[i + 1])];
     if (!a || !b) continue;
-    const changes = (["shape", "colour", "size"] as const).filter((k) => a[k] !== b[k]).length;
+    const changes = [growingPieceShape(a) !== growingPieceShape(b), a.colour !== b.colour, a.size !== b.size].filter(
+      Boolean,
+    ).length;
     if (changes !== 1) return { at: i, changes };
   }
   return null;
@@ -201,7 +203,8 @@ function Question({
         {marks ? (
           <DrawSlot
             label={name}
-            value={token}
+            // The mark as the reader names it, or the slot would not know its own drawing and would print the token.
+            value={Object.keys(DRAWN).find((m) => DRAWN[m]!.includes(token ?? "")) ?? token}
             disabled={off}
             chosen={chosen}
             tone={cn(CELL, SLOT)}
@@ -273,7 +276,7 @@ function Question({
     body = (
       <div role="group" aria-label="Numbers" className="flex max-w-full flex-wrap justify-center gap-y-3">
         {Array.from({ length: count }, (_, i) => (
-          <span key={i} className="grid grid-cols-[4rem_4rem] items-start justify-items-center gap-y-1">
+          <span key={i} className="grid w-32 grid-cols-2 items-start justify-items-center gap-y-1">
             {i < row.shown.length ? (
               <span className="flex h-(--control-h-touch) items-center type-title tabular-nums">{row.shown[i]}</span>
             ) : (

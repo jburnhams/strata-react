@@ -18,7 +18,13 @@ export function WriteNumber({ into, onUse, disabled }: WriteNumberProps) {
   const [open, setOpen] = React.useState(false);
   return (
     <div className="grid w-full justify-items-center gap-2">
-      <Button variant="ghost" className="h-12" aria-expanded={open} disabled={disabled} onPress={() => setOpen(!open)}>
+      <Button
+        variant="ghost"
+        className="h-(--control-h-touch)"
+        aria-expanded={open}
+        disabled={disabled}
+        onPress={() => setOpen(!open)}
+      >
         Write by hand
       </Button>
       {open &&

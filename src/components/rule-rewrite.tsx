@@ -167,6 +167,7 @@ function Question({
       <DigitBox
         label="The number in the rule"
         value={response.k}
+        status={statuses?.[blanks.length + owns(s)]}
         disabled={off}
         onValue={(n) => setResponse({ ...response, k: n })}
       />

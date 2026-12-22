@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useMove } from "react-aria";
 import type { CanvasResponse } from "../lib/canvas-events";
 import type { ExerciseVerdict } from "./exercise-board";
 import { PenCanvas, type PenCanvasStimulus, type SheetPoint } from "./pen-canvas";
@@ -65,15 +66,23 @@ function Ruler({ strip, unit, off }: { strip: { open: Line }; unit: number; off:
   const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
   const length = Math.max(1, Math.floor(960 / unit));
   const [at, setAt] = React.useState<SheetPoint>([20, Math.min(560, Math.max(a[1], b[1]) + 110)]);
-  const held = React.useRef<{ id: number; dx: number; dy: number } | null>(null);
-  const inSheet = (e: React.PointerEvent<SVGElement>): SheetPoint => {
-    const box = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
-    const k = box.width ? 1000 / box.width : 1;
-    return [(e.clientX - box.left) * k, (e.clientY - box.top) * k];
-  };
-  const put = (x: number, y: number) => setAt([Math.max(0, Math.min(980, x)), Math.max(0, Math.min(570, y))]);
+  const sheet = React.useRef<SVGSVGElement>(null);
+  // Moves arrive faster than renders, so they add up here.
+  const to = React.useRef(at);
+  const { moveProps } = useMove({
+    onMove: ({ deltaX, deltaY, pointerType, shiftKey }) => {
+      const width = sheet.current?.getBoundingClientRect().width;
+      // An arrow key moves 1: a centimetre is too coarse to line up with, so 10 units, or 2 with Shift.
+      const k = pointerType === "keyboard" ? (shiftKey ? 2 : 10) : width ? 1000 / width : 1;
+      to.current = [
+        Math.max(0, Math.min(980, to.current[0] + deltaX * k)),
+        Math.max(0, Math.min(570, to.current[1] + deltaY * k)),
+      ];
+      setAt(to.current);
+    },
+  });
   return (
-    <svg viewBox="0 0 1000 700" className="pointer-events-none absolute inset-0 size-full">
+    <svg ref={sheet} viewBox="0 0 1000 700" className="pointer-events-none absolute inset-0 size-full">
       <g data-ruler transform={`translate(${at[0]} ${at[1]}) rotate(${angle})`}>
         <rect x={-10} width={length * unit + 20} height={60} rx={6} fill="#fff3c4" fillOpacity={0.9} stroke="#8a6d1b" />
         {Array.from({ length: length + 1 }, (_, cm) => (
@@ -95,26 +104,7 @@ function Ruler({ strip, unit, off }: { strip: { open: Line }; unit: number; off:
           r={30}
           className="pointer-events-auto cursor-grab touch-none fill-primary/40 stroke-primary focus-visible:stroke-ring focus-visible:outline-none"
           strokeWidth={6}
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            const p = inSheet(e);
-            held.current = { id: e.pointerId, dx: at[0] - p[0], dy: at[1] - p[1] };
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (held.current?.id !== e.pointerId) return;
-            const p = inSheet(e);
-            put(p[0] + held.current.dx, p[1] + held.current.dy);
-          }}
-          onPointerUp={() => (held.current = null)}
-          onPointerCancel={() => (held.current = null)}
-          onKeyDown={(e) => {
-            const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-            if (!move) return;
-            e.preventDefault();
-            const step = e.shiftKey ? 2 : 10;
-            put(at[0] + move[0]! * step, at[1] + move[1]! * step);
-          }}
+          {...moveProps}
         />
       )}
     </svg>

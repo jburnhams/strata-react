@@ -66,7 +66,8 @@ export function CoinArt({ value }: { value: number }) {
       aria-hidden
       className="flex size-11 items-center justify-center rounded-pill border-2 border-foreground bg-muted type-label tabular-nums"
     >
-      {value}p
+      {/* No space: British pence are written "5p". */}
+      {format.integer(value)}p
     </span>
   );
 }

@@ -2,7 +2,15 @@
 
 ## 2026-12-22
 
-**Boards for the grid, mirror and handwriting marking (branch `agent/pen-boards`).** The board side of the MEP gap specs `handwriting`, `grid-and-shapes` and `mirror-and-fold`; strata-python marks them.
+**Review of the grid, mirror and table boards (branch `claude/project-thread-zfows0`, PR #599).** CodeRabbit's findings, checked and fixed.
+- **`grid-work.tsx`:** removing a shape drops what was held; a placed piece keeps focus; a path with no `start` draws.
+- **`growing-pattern.tsx`, `growing-pieces.tsx`:** shapes told apart however they are described (sides or name, rectangles drawn); a stick drawn as `|` stays drawn.
+- **`pen-canvas.tsx`, `canvas-events.ts`, `handwriting/load.ts`:** readings keep within the byte limit, Undo skips them, a hanging reader stops being waited for, a paged sheet follows the keyboard pencil.
+- **`shape-attributes.tsx`:** triangle pictures keep their places in drafts and follow a replaced `value`; React Aria's `useButton`. **`mirror-fold.tsx`:** the ruler moves with `useMove`.
+- **`rule-rewrite.tsx`, `combinations.tsx`, `gesture.tsx`:** the rule's number is marked; a group called `tray` works; Enter puts a held tile in a box.
+- **`tests/unit/review-599.test.tsx` (new).**
+
+**Boards for the grid, mirror and handwriting marking (branch `agent/pen-boards`, PR #599).** The board side of the MEP gap specs `handwriting`, `grid-and-shapes` and `mirror-and-fold`; strata-python marks them.
 - **`src/components/grid-work.tsx` (new):** `GridWorkBoard`: drag or tap shapes onto a grid and write in them, drag or tap a path dot to dot, place picture pieces.
 - **`src/components/mirror-fold.tsx` (new):** `MirrorFoldBoard` over `PenCanvas`: the fold stays over the ink, a movable ruler for ribbons, the given half folds over once marked right.
 - **`src/components/pen-canvas.tsx`, `src/lib/canvas-events.ts`:** `copyrow`, `write` and `shapes` sheets: traced signs, ruled lines, writing read on the device and sent as `read` events, sideways paging when cells would be under 64px; `foreground`, `minWidth` and the `taps` stimulus field.
@@ -12,7 +20,7 @@
 - **`tests/unit/pen-boards.test.tsx` (new), `exercise-board-contract.test.tsx`, `fixtures/mep-rounds.json`:** rounds built by strata-python; the contract test waits for the reader and compares a pen answer without its time and readings.
 - **`stories/pen-boards.stories.tsx` (new)** and baselines.
 
-**Boards for combinations, growing patterns and long rule tables (branch `agent/table-boards`).** The board side of the MEP specs `tables-and-combinations` and `growing-patterns`; strata-python marks them.
+**Boards for combinations, growing patterns and long rule tables (branch `agent/table-boards`, PR #599).** The board side of the MEP specs `tables-and-combinations` and `growing-patterns`; strata-python marks them.
 - **`src/components/combinations.tsx`, `combinations-art.tsx`, `combinations-chain.tsx` (new):** `CombinationsBoard`: drag or tap-then-tap into baskets and purses, keep ways (repeats and the printed one refused), "Cannot be done", take-away chains a step at a time.
 - **`src/components/growing-pattern.tsx`, `growing-pieces.tsx`, `growing-rule.tsx` (new):** `GrowingPatternBoard`: every mode, drawing sticks and circles, differences under the gaps, rule chips and a number pad, shading; `DrawSlot` in `pattern-continue.tsx` is exported for it.
 - **`src/components/rule-rewrite.tsx`:** `own_columns` (up to four), `ask_k`, tables over eleven columns wrapped into blocks of eight.
