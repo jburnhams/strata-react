@@ -76,7 +76,13 @@ export function useJoining({
   ink,
   record,
   pointer,
-}: Ink & { record: (event: NewCanvasEvent) => boolean; pointer: () => "pen" | "touch" | "mouse" }) {
+  values,
+}: Ink & {
+  record: (event: NewCanvasEvent) => boolean;
+  pointer: () => "pen" | "touch" | "mouse";
+  /** What the learner typed in the boxes a card may print (`labelFrom`). */
+  values?: Readonly<Record<string, string>>;
+}) {
   const [card, setCard] = React.useState<string | null>(null);
   const [line, setLine] = React.useState<number | null>(null);
   const [chosen, setChosen] = React.useState<readonly string[]>([]);
@@ -93,6 +99,9 @@ export function useJoining({
     setLine(null);
   };
 
+  // Scene units per CSS pixel, as the sheet was last touched.
+  const scale = React.useRef(1);
+
   // Holding a card reads what is printed on it, and that press is then neither a tap nor a mark.
   const { say } = useClips();
   const held = React.useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
@@ -108,8 +117,10 @@ export function useJoining({
       release();
       const rect = e.currentTarget.getBoundingClientRect();
       const k = rect.width ? 1000 / rect.width : 1;
+      scale.current = k;
       const at: SheetPoint = [(e.clientX - rect.left) * k, (e.clientY - rect.top) * k];
-      const text = cards.findLast((o) => o.label && inside(at, o.shape))?.label;
+      const under = cards.findLast((o) => inside(at, o.shape) && labelOf(o, values));
+      const text = under && labelOf(under, values);
       if (!text) return;
       const timer = setTimeout(() => {
         heard.current = true;
@@ -167,10 +178,9 @@ export function useJoining({
     const short = first && stroke.points.every(([x, y]) => Math.hypot(x - first[0], y - first[1]) < TAP);
     if (!first || !short) return !lines;
     const at: SheetPoint = [first[0], first[1]];
-    // The pad gives no screen size, so the reach is that of a sheet on a phone held sideways.
     const hit = cards
       .map((o) => ({ o, d: edgeDistance(at, o) }))
-      .filter(({ d }) => d <= CARD_REACH_PX)
+      .filter(({ d }) => d <= CARD_REACH_PX * scale.current)
       .sort((a, b) => a.d - b.d)[0]?.o;
     if (hit && diagram?.nodes?.some((n) => n.id === hit.id)) setNode(hit.id);
     else if (hit && (lines || slots)) pick(hit.id);
@@ -187,6 +197,7 @@ export function useJoining({
   return {
     stimulus,
     sheet,
+    values,
     cards,
     byId,
     slots,
@@ -265,18 +276,8 @@ export function DiagramValues({ stimulus, sheet }: { stimulus: PenCanvasStimulus
 }
 
 /** Arrow heads, printed arrows, what is picked, and the cards as keyboard buttons. */
-export function JoinMarks({
-  join,
-  active,
-  label,
-  values,
-}: {
-  join: Join;
-  active: boolean;
-  label: string;
-  values?: Readonly<Record<string, string>>;
-}) {
-  const { sheet, byId, directed, given, card, line, chosen, node, lines, slots, diagram } = join;
+export function JoinMarks({ join, active, label }: { join: Join; active: boolean; label: string }) {
+  const { values, sheet, byId, directed, given, card, line, chosen, node, lines, slots, diagram } = join;
   if (!lines && !slots && !diagram) return null;
   const named = names(join.stimulus.scene.objects);
   const name = (o: PenCanvasObject) => {
@@ -380,7 +381,10 @@ export function JoinMarks({
 /** What goes under the sheet: the bin, the choices kept, and the number keys. */
 export function JoinControls({ join }: { join: Join }) {
   const { slots, chosen, sheet, byId, diagram, node, line } = join;
-  const text = (id: string) => byId.get(id)?.label ?? names(join.stimulus.scene.objects).get(id) ?? id;
+  const text = (id: string) => {
+    const object = byId.get(id);
+    return (object && labelOf(object, join.values)) || (names(join.stimulus.scene.objects).get(id) ?? id);
+  };
   const typed = diagram?.nodes?.filter((n) => n.given === undefined) ?? [];
   const at = typed.findIndex((n) => n.id === node);
   return (

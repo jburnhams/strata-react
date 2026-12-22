@@ -63,3 +63,19 @@ test("a tile is dragged onto a line and dragged off again", () => {
   drag(screen.getByRole("button", { name: /^Sentence 1/ }).querySelector("span")!, 5000);
   expect(onChange.mock.calls.at(-1)?.[0].sentences[0]).toEqual([]);
 });
+
+test("a saved answer with only some fields is filled out, and a line of words alone stays open", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(
+    <EquationFromPictureBoard
+      stimulus={stimulus}
+      value={{ sentences: [[], []], words: ["", "two more"] }}
+      onChange={onChange}
+    />,
+  );
+  expect(screen.getByLabelText("Line 2 in words")).toHaveProperty("value", "two more");
+  expect(screen.getByRole("button", { name: /^Sentence 1: blank equals 12/ })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "? is 5" }));
+  expect(onChange.mock.calls.at(-1)?.[0]).toMatchObject({ choices: [5], links: [["", ""]] });
+});

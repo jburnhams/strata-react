@@ -9,8 +9,9 @@
 
 **Mixed scenes on the counting board (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `mixed-scene`; strata-python lays the picture out.
 - **`src/components/comparison-mixed.tsx` (new), `comparison-count.tsx`:** a `picture` stimulus draws every thing in one scene with no groups or counts; tap to mark what is counted (`marks`); counts, comparisons and most/fewest.
-- **`src/components/picture-scene-art.tsx`:** an object with `href` is drawn from that picture.
+- **`src/components/picture-scene.tsx`, `picture-scene-art.tsx`:** an `art` prop draws the app's own picture for an object (never an address named by the scene data); a `pressed` prop tells a screen reader which tap nodes are on.
 - **`tests/unit/comparison-mixed.test.tsx` (new)**, story and baselines `mixed-scene`.
+- **Review fixes:** a saved composer answer may hold only some fields and lines of words alone stay open; the fixed side is read with its sentence; a tap on a card or line leaves no ink; a card is read and listed by the label it prints; the 32px card reach is converted to the drawn size.
 
 **Joining cards, choosing sets and line sums on the pen canvas (branch `claude/project-thread-zfows0`).** The board side of the MEP gap spec `link-cards`; strata-python marks it.
 - **`src/components/pen-canvas-join.tsx` (new):** a line by drawing or by tapping two cards, arrows and printed arrows, tap a line then bin it, one card from each slot with the choices listed, numbers on a line-sum diagram, hold a card to hear it, cards as keyboard buttons.

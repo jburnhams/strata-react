@@ -408,7 +408,8 @@ export function PenCanvas({
     history: { canUndo: events.length > 0 },
     fit: () => {},
     add: (stroke: Stroke) => {
-      if (join.tapped(stroke)) return true;
+      // Refused, so the pad wipes the live ink: a tap leaves no mark, and a line it makes is recorded by the join.
+      if (join.tapped(stroke)) return false;
       const recorded = recordPoints(crossed(stroke.points));
       return record(
         { type: "stroke", pointer: pointer.current, ink, points: recorded },
@@ -450,7 +451,7 @@ export function PenCanvas({
       ink,
     });
   const colour = (object: string) => record({ type: "fill", object, ink });
-  const join = useJoining({ stimulus, sheet, record, ink, pointer: () => pointer.current });
+  const join = useJoining({ stimulus, sheet, values, record, ink, pointer: () => pointer.current });
 
   /** What a tap at `at` does with the tool in hand; `reach` is half a touch target in scene units. */
   const tap = (at: SheetPoint, reach: number) => {
@@ -755,7 +756,7 @@ export function PenCanvas({
               ))}
           </svg>
         )}
-        <JoinMarks join={join} active={active} label={label} values={values} />
+        <JoinMarks join={join} active={active} label={label} />
         {active && tool === "pen" && join.draws && (
           <KeyboardPencil
             dots={stimulus.tap_crosses}

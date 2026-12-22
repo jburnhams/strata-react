@@ -32,14 +32,7 @@ export function MixedQuestion({
   const shown = useWalk(judged && words.length > 0, words);
   const scene = {
     ...picture!,
-    nodes: picture!.nodes.map((n) => {
-      const href = art?.(String(n.props?.kind));
-      return {
-        ...n,
-        interactive: stimulus.mark ? ("tap" as const) : ("none" as const),
-        ...(href ? { props: { ...n.props, href } } : {}),
-      };
-    }),
+    nodes: picture!.nodes.map((n) => ({ ...n, interactive: stimulus.mark ? ("tap" as const) : ("none" as const) })),
   };
   const name = (id: string) => groups.find((g) => g.id === id)?.label ?? id;
   // Every thing could be counted, so the last key is not the answer.
@@ -66,6 +59,8 @@ export function MixedQuestion({
         scene={scene}
         alt="The picture"
         disabled={off || !stimulus.mark}
+        art={art && ((n) => art(String(n.props?.kind)))}
+        pressed={stimulus.mark ? marks : undefined}
         highlight={judged ? counting.slice(Math.max(shown - 1, 0), shown) : marks}
         numbered={judged ? counting.slice(0, shown) : undefined}
         onEvent={(e) => e.type === "tap" && set({ ...response, marks: toggled(marks, e.node) })}

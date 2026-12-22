@@ -249,17 +249,18 @@ function colouredPath(d: string, colour: SceneColour | undefined, tone: string, 
   );
 }
 
-function objectArt(node: SceneNode, prefix: string): ReactNode {
+function objectArt(node: SceneNode, prefix: string, href?: string): ReactNode {
   const s = node.size ?? 80;
   const p = node.props ?? {};
   const kind = KINDS[String(p.kind)] ?? UNKNOWN;
   const colour = p.colour as SceneColour | undefined;
   const state = p.state as string | undefined;
-  // A picture of the app's own, for a kind that has none here.
-  if (typeof p.href === "string")
+  // A picture of the app's own, for a kind that has none here. Only the app's resolver names it, never the scene data,
+  // which would otherwise choose what address the browser asks.
+  if (href)
     return (
       <g data-kind={String(p.kind)}>
-        <image href={p.href} x={-s / 2} y={-s / 2} width={s} height={s} />
+        <image href={href} x={-s / 2} y={-s / 2} width={s} height={s} />
       </g>
     );
   return (
@@ -358,7 +359,7 @@ function cubesArt(node: SceneNode): ReactNode {
 }
 
 /** A node's picture, centred on the origin and unrotated (a line is in scene coordinates). */
-export function sceneNodeArt(scene: SceneData, node: SceneNode, prefix: string): ReactNode {
+export function sceneNodeArt(scene: SceneData, node: SceneNode, prefix: string, href?: string): ReactNode {
   const p = node.props ?? {};
   const [w, h] = sceneDims(node, scene.unit_cm);
   const x = -w / 2;
@@ -371,7 +372,7 @@ export function sceneNodeArt(scene: SceneData, node: SceneNode, prefix: string):
   );
   switch (node.type) {
     case "object":
-      return objectArt(node, prefix);
+      return objectArt(node, prefix, href);
     case "shape":
       return shapeArt(node, prefix);
     case "coin":

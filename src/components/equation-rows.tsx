@@ -149,7 +149,7 @@ export function EquationRows({
           const status = statuses?.[i];
           const message = messages?.[i];
           const shown = isExample(t) ? t.map((text) => ({ text, blank: false })) : boxes(t, value, maxTiles);
-          const words = shown.map((b) => (b.text ? tileWord(b.text) : "blank")).join(" ");
+          const words = [...shown.map((b) => (b.text ? tileWord(b.text) : "blank")), ...suffix.map(tileWord)].join(" ");
           return (
             <li key={i} ref={drag.target(String(i)).ref} className="flex max-w-full flex-col items-center gap-1">
               <AriaButton

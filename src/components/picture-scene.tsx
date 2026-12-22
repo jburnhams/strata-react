@@ -60,6 +60,10 @@ export type PictureSceneProps = {
   onEvent?: (event: SceneEvent) => void;
   /** All the events so far and where they leave things. */
   onChange?: (response: { events: SceneEvent[]; state: SceneState }) => void;
+  /** An app's own picture for an object node, for a kind drawn here as unknown. */
+  art?: (node: SceneNode) => string | undefined;
+  /** Nodes that toggle when tapped and are on, so a screen reader says so. */
+  pressed?: readonly string[];
   /** Nodes ringed, for feedback. */
   highlight?: readonly string[];
   /** Nodes numbered in order, to count along. */
@@ -132,6 +136,8 @@ export function PictureScene({
   response,
   onEvent,
   onChange,
+  art,
+  pressed,
   highlight,
   numbered,
   statuses,
@@ -407,7 +413,7 @@ export function PictureScene({
               <g
                 transform={`translate(${node.at[0]} ${node.at[1]}) rotate(${node.rotate ?? 0})${node.flip ? " scale(-1 1)" : ""}`}
               >
-                {sceneNodeArt(drawn, node, prefix)}
+                {sceneNodeArt(drawn, node, prefix, art?.(node))}
               </g>
             )}
           </g>
@@ -488,7 +494,9 @@ export function PictureScene({
             <AriaButton
               key={node.id}
               aria-label={held === node.id ? `${name}, picked up` : name}
-              aria-pressed={node.interactive === "drag" ? held === node.id : undefined}
+              aria-pressed={
+                node.interactive === "drag" ? held === node.id : pressed ? pressed.includes(node.id) : undefined
+              }
               onPress={() => press(node)}
               onKeyDown={onKeyDown(node)}
               data-node-button={node.id}

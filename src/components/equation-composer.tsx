@@ -56,17 +56,20 @@ export function EquationComposer({
   className,
 }: Omit<EquationFromPictureBoardProps, "stimulus"> & { stimulus: EquationComposerStimulus }) {
   const chooses = s.panels.some((p) => p.choose);
-  const [response, set] = useBoardValue<EquationFromPictureResponse>(
-    value,
-    () => ({
-      sentences: s.slots.map(() => []),
-      ...(chooses && { choices: s.panels.map(() => null) }),
-      ...(s.annotate && { links: Array.from({ length: s.annotate }, (): [string, string] => ["", ""]) }),
-      ...(s.words && { words: s.slots.map(() => "") }),
+  // An app's saved answer may hold only some fields, or fewer lines than the sheet has room for.
+  const complete = (held?: Partial<EquationFromPictureResponse>): EquationFromPictureResponse => ({
+    ...held,
+    sentences: s.slots.map((_, i) => held?.sentences?.[i] ?? []),
+    ...(chooses && { choices: s.panels.map((_, i) => held?.choices?.[i] ?? null) }),
+    ...(s.annotate && {
+      links: Array.from({ length: s.annotate }, (_, i): [string, string] => held?.links?.[i] ?? ["", ""]),
     }),
-    onChange,
-  );
-  const used = response.sentences.reduce((n, row, i) => (row.length ? i + 1 : n), 0);
+    ...(s.words && { words: s.slots.map((_, i) => held?.words?.[i] ?? "") }),
+  });
+  const [held, set] = useBoardValue<EquationFromPictureResponse>(value, () => complete(), onChange);
+  const response = complete(held);
+  // A line with only its words written is in use too.
+  const used = response.sentences.reduce((n, row, i) => (row.length || response.words?.[i] ? i + 1 : n), 0);
   const [added, setAdded] = React.useState(s.lines);
   const shown = Math.min(s.slots.length, Math.max(added, used));
   const off = disabled || !!verdict;

@@ -36,8 +36,10 @@ test("things are marked and taken back, and the marks go with the answer", async
   const [first] = screen.getAllByRole("button", { name: /duck/ });
   await user.click(first!);
   expect(onChange).toHaveBeenLastCalledWith({ marks: ["o1"] });
+  expect(screen.getAllByRole("button", { pressed: true }).length).toBe(1);
   await user.click(screen.getByRole("button", { name: "Clear the marks" }));
   expect(onChange).toHaveBeenLastCalledWith({ marks: [] });
+  expect(screen.queryAllByRole("button", { pressed: true }).length).toBe(0);
   await user.click(screen.getByRole("button", { name: "How many 2" }));
   expect(onChange).toHaveBeenLastCalledWith({ marks: [], n: 2 });
 });
