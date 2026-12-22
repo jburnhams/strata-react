@@ -362,6 +362,9 @@ describe("a sheet on the exercise board", () => {
     render(<ExerciseBoard stimulus={stimulus} recorder={recorder} />);
     screen.getByRole("application", { name: /pencil/ }).focus();
     await userEvent.keyboard(" {ArrowRight}{ArrowRight} ");
-    expect(recorder.take().events.map((e) => e.type)).toEqual(["stroke"]);
+    const events = recorder.take().events;
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: "stroke", pointer: "mouse", tool: "draw", end: "up" });
+    expect((events[0] as { samples: unknown[] }).samples.length).toBeGreaterThan(1);
   });
 });
