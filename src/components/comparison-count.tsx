@@ -1,14 +1,26 @@
+import { Button as AriaButton } from "react-aria-components";
+import { sceneFromGroups, type SceneColour, type SceneData } from "../lib/scene";
+import { isUnjudged } from "../lib/verdict";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
+import { PairUp, WideSign } from "./comparison-feedback";
+import { TAP_STROKE } from "./order-slots";
+import { usePickPlace } from "./use-pick-place";
+import { useWalk } from "./use-walk";
 import { LengthBar } from "./length-bar";
 import { PictureScene } from "./picture-scene";
 import { MathText } from "./math-text";
 import { QuestionFrame, type QuestionBoardProps } from "./question-frame";
 import { useDraft } from "./use-draft";
+import { X } from "lucide-react";
 import * as React from "react";
+import { cn } from "../lib/utils";
+import { StepMark } from "./step-mark";
 
 // Counting and comparing drawn groups and lengths (`strata.maths.comparison_count@1`). Groups are `PictureScene`s so
-// they can be counted and never print a number; sizes are `LengthBar`s on one scale. It reports what was chosen and
-// never judges.
+// they can be counted and never print a number; sizes are `LengthBar`s on one scale, in a column or row so their
+// starts line up. Groups are joined by dragging or two taps, and a set is made by dragging or tapping things into a
+// box. Once judged it shows the counting: one by one, sides paired off, the start line, and each sign's wide opening.
+// It reports what was chosen and never judges.
 
 /** One thing or group in a comparison-count scene. */
 export type ComparisonCountItem = {
@@ -31,6 +43,10 @@ export type ComparisonCountStimulus = {
   ids: readonly string[] | readonly (readonly string[])[];
   difference: boolean;
   signs: readonly string[];
+  where?: Readonly<Record<string, string>> | null;
+  target?: number | null;
+  /** `make`: the answer is one of the pictured groups, not one built. */
+  choose?: boolean;
 };
 
 /** `strata.maths.comparison_count@1` response: which fields depends on `op`. */
@@ -47,14 +63,168 @@ export type ComparisonCountResponse = {
 /** Props of `ComparisonCountBoard`. */
 export type ComparisonCountBoardProps = QuestionBoardProps<ComparisonCountStimulus, ComparisonCountResponse>;
 
-function ItemPicture({ item, dimension }: { item: ComparisonCountItem; dimension: string }) {
+const COLOURS: readonly string[] = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "pink",
+  "brown",
+  "grey",
+  "black",
+  "white",
+];
+
+/** A group's picture, coloured when the item says so. */
+function groupScene(item: ComparisonCountItem): SceneData {
+  const scene = sceneFromGroups([{ kind: item.label, items: item.items ?? 0 }]);
+  const colour = item.attributes.colour;
+  if (!colour || !COLOURS.includes(colour)) return scene;
+  return { ...scene, nodes: scene.nodes.map((n) => ({ ...n, props: { ...n.props, colour: colour as SceneColour } })) };
+}
+
+function ItemPicture({
+  item,
+  dimension,
+  numbered,
+  highlight,
+}: {
+  item: ComparisonCountItem;
+  dimension: string;
+  numbered?: readonly string[];
+  highlight?: readonly string[];
+}) {
   const size = item.magnitude?.[dimension as "length"];
   if (dimension !== "count" && size !== undefined)
     return (
       <LengthBar length={size} max={100} upright={dimension === "height"} label={item.label} className="max-w-40" />
     );
   if (item.items === 0) return <p className="type-caption">No {item.label}</p>;
-  return <PictureScene scene={[{ kind: item.label, items: item.items ?? 0 }]} alt={item.label} />;
+  return <PictureScene scene={groupScene(item)} alt={item.label} numbered={numbered} highlight={highlight} />;
+}
+
+/** The ids of an item's pictures, as `sceneFromGroups` names them. */
+const nodeIds = (item: ComparisonCountItem) => groupScene(item).nodes.map((n) => n.id);
+
+/** Build a set: drag a thing into the box or tap it; tap or drag one out to take it back. */
+function SetBuilder({
+  item,
+  count,
+  disabled,
+  onCount,
+  numbered,
+}: {
+  item: ComparisonCountItem;
+  count: number | undefined;
+  disabled: boolean;
+  onCount: (n: number) => void;
+  numbered: number;
+}) {
+  const n = count ?? 0;
+  const one = (
+    <PictureScene
+      alt={item.label}
+      className="pointer-events-none w-12"
+      scene={{
+        viewBox: [100, 100],
+        nodes: [{ id: "thing", type: "object", at: [50, 50], size: 84, props: { kind: item.label } }],
+      }}
+    />
+  );
+  const pp = usePickPlace({
+    locked: disabled,
+    start: TAP_STROKE,
+    accepts: (source, target) => (source === "supply") === (target === "box"),
+    onDrop: (_, target) => onCount(target === "box" ? Math.min(n + 1, 20) : Math.max(n - 1, 0)),
+  });
+  const box = pp.target("box");
+  const tray = pp.target("tray");
+  const supply = pp.source("supply");
+  return (
+    <div role="group" aria-label={`Make a set of ${item.label}`} className="grid w-full justify-items-center gap-2">
+      <div
+        ref={tray.ref}
+        data-over={tray["data-over"]}
+        className="rounded-surface border border-border p-2 data-[over]:ring-4 data-[over]:ring-primary"
+      >
+        <AriaButton
+          {...supply}
+          onClick={() => !pp.dragged() && onCount(Math.min(n + 1, 20))}
+          isDisabled={disabled || n >= 20}
+          aria-label={`Add a ${item.label}`}
+          className="press grid cursor-pointer touch-none place-items-center rounded-control p-1"
+        >
+          {one}
+        </AriaButton>
+      </div>
+      <div
+        ref={box.ref}
+        data-over={box["data-over"]}
+        aria-label={`Your set: ${n}`}
+        role="group"
+        className="flex min-h-24 w-full max-w-md flex-wrap content-start justify-center gap-1 rounded-surface border-2 border-dashed border-foreground p-2 data-[over]:ring-4 data-[over]:ring-primary"
+      >
+        {Array.from({ length: n }, (_, i) => (
+          <AriaButton
+            key={i}
+            {...pp.source(`in-${i}`)}
+            onClick={() => !pp.dragged() && onCount(n - 1)}
+            isDisabled={disabled}
+            aria-label={`Take out ${item.label} ${i + 1}`}
+            className="press relative cursor-pointer touch-none rounded-control"
+          >
+            {one}
+            {i < numbered && <StepMark n={i + 1} current={i + 1 === numbered} />}
+          </AriaButton>
+        ))}
+      </div>
+      <Act disabled={disabled} onPress={() => onCount(0)}>
+        None
+      </Act>
+    </div>
+  );
+}
+
+/** Lines between the middles of joined groups. */
+function JoinLines({
+  root,
+  pairs,
+}: {
+  root: React.RefObject<HTMLUListElement | null>;
+  pairs: readonly (readonly [string, string])[];
+}) {
+  const [lines, setLines] = React.useState<{ x1: number; y1: number; x2: number; y2: number }[]>([]);
+  React.useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      const middle = (id: string) => {
+        const r = el.querySelector(`[data-join="${CSS.escape(id)}"]`)!.getBoundingClientRect();
+        return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top] as const;
+      };
+      setLines(
+        pairs.map(([a, b]) => {
+          const [x1, y1] = middle(a);
+          const [x2, y2] = middle(b);
+          return { x1, y1, x2, y2 };
+        }),
+      );
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [root, pairs]);
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-0 size-full">
+      {lines.map((l, i) => (
+        <line key={i} data-join-line {...l} strokeWidth={4} strokeLinecap="round" className="stroke-primary" />
+      ))}
+    </svg>
+  );
 }
 
 function Question({
@@ -81,14 +251,55 @@ function Question({
   const keys = sum <= 20 ? 20 : Math.ceil((sum + 1) / 10) * 10;
   const boxes = response.signs ?? Array.from({ length: gaps }, () => [] as string[]);
 
+  const join = (a: string, b: string) => {
+    const made = pairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+    if (a !== b && !made) set({ pairs: [...pairs, [a, b]] });
+  };
   const tapMatch = (id: string) => {
     if (first === null) return setFirst(id);
-    if (first !== id) set({ pairs: [...pairs, [first, id]] });
+    join(first, id);
     setFirst(null);
   };
+  const drag = usePickPlace({ locked: off || op !== "match", start: TAP_STROKE, onDrop: join });
+  const list = React.useRef<HTMLUListElement>(null);
+
+  // Feedback, once judged.
+  const judged = !!verdict && !isUnjudged(verdict);
+  const where = Object.entries(stimulus.where ?? {});
+  const counted = scene.filter((i) => flat.includes(i.id) && where.every(([k, v]) => i.attributes[k] === v));
+  const building = op === "make" && !stimulus.choose;
+  // The things to count one by one: the items asked about, or the set that was made.
+  const toCount =
+    op === "count" || op === "total" || op === "possible"
+      ? counted.flatMap((i) => nodeIds(i).map((node) => ({ item: i.id, node })))
+      : (op === "extreme" || op === "relative") && dimension === "count"
+        ? scene.filter((i) => flat.includes(i.id)).flatMap((i) => nodeIds(i).map((node) => ({ item: i.id, node })))
+        : [];
+  const limit = op === "possible" ? Math.min(toCount.length, stimulus.target ?? 0) : toCount.length;
+  // Sets being compared for size are each counted from one.
+  const perGroup = op === "extreme" || op === "relative";
+  const words = building
+    ? Array.from({ length: response.n ?? 0 }, (_, i) => String(i + 1))
+    : toCount
+        .slice(0, limit)
+        .map((t, i) => String(perGroup ? toCount.slice(0, i + 1).filter((x) => x.item === t.item).length : i + 1));
+  const shown = useWalk(judged && words.length > 0, words);
+  // `PictureScene` numbers by place in this list, so another picture's things keep their place as blanks: a total
+  // counts on from one picture to the next.
+  const marks = (item: ComparisonCountItem) => {
+    const done = toCount.slice(0, shown).filter((t) => !perGroup || t.item === item.id);
+    const numbered = done.map((t) => (t.item === item.id ? t.node : ""));
+    return { numbered, latest: numbered.slice(-1).filter(Boolean) };
+  };
+  const rest = op === "total" && typeof stimulus.target === "number" ? stimulus.target - toCount.length : null;
 
   let input: React.ReactNode = null;
-  if (op === "count" || op === "total" || op === "make") {
+  if (building) {
+    const kind = scene.find((i) => i.id === flat[0]) ?? scene[0]!;
+    input = <SetBuilder item={kind} count={response.n} disabled={off} numbered={shown} onCount={(n) => set({ n })} />;
+  } else if (op === "make") {
+    input = null;
+  } else if (op === "count" || op === "total") {
     input = <NumberKeys label="How many" value={response.n} disabled={off} onValue={(n) => set({ n })} max={keys} />;
   } else if (op === "compare") {
     const sides = stimulus.ids as readonly (readonly string[])[];
@@ -169,7 +380,7 @@ function Question({
               label={`Remove join ${name(a)} to ${name(b)}`}
               onPress={() => set({ pairs: pairs.filter((_, j) => j !== k) })}
             >
-              {name(a)} to {name(b)} ✕
+              {name(a)} to {name(b)} <X aria-hidden className="inline size-4" />
             </Act>
           </li>
         ))}
@@ -177,7 +388,7 @@ function Question({
     );
   }
 
-  const choosable = op === "extreme" || op === "relative" || op === "match";
+  const choosable = op === "extreme" || op === "relative";
   const ready =
     op === "compare"
       ? response.side !== undefined && (!stimulus.difference || response.difference !== undefined)
@@ -195,30 +406,124 @@ function Question({
       submit={onSubmit && (() => onSubmit(op === "signs" ? { signs: boxes } : response))}
       className={className}
     >
-      <ul
-        aria-label="Pictures"
-        className="grid w-full grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"
-      >
-        {scene.map((item) => (
-          <li
-            key={item.id}
-            className="grid content-start justify-items-center gap-1 rounded-surface border border-border p-2"
-          >
-            <ItemPicture item={item} dimension={dimension} />
-            {choosable ? (
-              <Chip
-                on={op === "match" ? first === item.id : !!ids?.includes(item.id)}
-                disabled={off}
-                onPress={() => (op === "match" ? tapMatch(item.id) : set({ ids: toggled(ids ?? [], item.id) }))}
+      <div className="relative w-full">
+        <ul
+          ref={list}
+          aria-label="Pictures"
+          className={cn(
+            "grid w-full gap-2",
+            // Lengths are compared from one start line: a column for length and width, a row for height.
+            dimension === "length" || dimension === "width"
+              ? "grid-cols-1 justify-items-start"
+              : dimension === "height"
+                ? "grid-flow-col items-end justify-center"
+                : "grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]",
+          )}
+        >
+          {scene.map((item) => {
+            const { numbered, latest } = marks(item);
+            const chosen =
+              op === "match"
+                ? (drag.held ?? first) === item.id
+                : op === "make"
+                  ? response.n === item.items
+                  : !!ids?.includes(item.id);
+            const target = drag.target(item.id);
+            return (
+              <li
+                key={item.id}
+                className={cn(
+                  "grid content-start gap-1 rounded-surface border border-border p-2",
+                  dimension === "length" || dimension === "width"
+                    ? "w-full max-w-md justify-items-start"
+                    : "justify-items-center",
+                )}
               >
-                {item.label}
-              </Chip>
-            ) : (
-              <span className="type-label">{item.label}</span>
+                <ItemPicture item={item} dimension={dimension} numbered={numbered} highlight={latest} />
+                {op === "match" ? (
+                  <AriaButton
+                    {...drag.source(item.id)}
+                    ref={target.ref}
+                    data-join={item.id}
+                    data-over={target["data-over"]}
+                    onClick={() => {
+                      if (drag.dragged()) return;
+                      tapMatch(item.id);
+                    }}
+                    isDisabled={off}
+                    aria-pressed={chosen}
+                    className="press relative z-10 min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer touch-none rounded-control border border-border bg-card px-3 type-label aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-info-subtle data-[over]:ring-4 data-[over]:ring-primary"
+                  >
+                    {item.label}
+                  </AriaButton>
+                ) : choosable || (op === "make" && !building) ? (
+                  <Chip
+                    on={chosen}
+                    disabled={off}
+                    onPress={() =>
+                      op === "make" ? set({ n: item.items ?? 0 }) : set({ ids: toggled(ids ?? [], item.id) })
+                    }
+                  >
+                    {item.label}
+                  </Chip>
+                ) : (
+                  <span className="type-label">{item.label}</span>
+                )}
+                {Object.entries(item.attributes)
+                  .filter(([k]) => k !== "colour")
+                  .map(([k, v]) => (
+                    <span key={k} className="type-caption">
+                      {v}
+                    </span>
+                  ))}
+              </li>
+            );
+          })}
+        </ul>
+        {op === "match" && <JoinLines root={list} pairs={pairs} />}
+        {judged && dimension !== "count" && (
+          <span
+            aria-hidden
+            data-start-line
+            className={cn(
+              "enter-moment absolute bg-primary",
+              dimension === "height" ? "inset-x-0 bottom-10 h-0.5" : "inset-y-0 left-3 w-0.5",
             )}
-          </li>
-        ))}
-      </ul>
+          />
+        )}
+      </div>
+      {judged && dimension !== "count" && <p className="type-body-sm">The starts are lined up.</p>}
+      {judged && rest !== null && rest > 0 && shown >= limit && (
+        <p className="type-body-sm">
+          {rest} more to make {stimulus.target}.
+        </p>
+      )}
+      {judged && op === "compare" && dimension === "count" && (
+        <PairUp
+          names={
+            (stimulus.ids as readonly (readonly string[])[]).map((side) => side.map(name).join(" and ")) as [
+              string,
+              string,
+            ]
+          }
+          counts={
+            (stimulus.ids as readonly (readonly string[])[]).map((side) =>
+              side.reduce((t, id) => t + (scene.find((i) => i.id === id)?.items ?? 0), 0),
+            ) as [number, number]
+          }
+        />
+      )}
+      {judged &&
+        op === "signs" &&
+        flat.slice(1).map((right, i) => {
+          const value = (id: string) => {
+            const item = scene.find((x) => x.id === id)!;
+            return dimension === "count" ? (item.items ?? 0) : (item.magnitude?.[dimension] ?? 0);
+          };
+          return (
+            <WideSign key={right} left={name(flat[i]!)} right={name(right)} a={value(flat[i]!)} b={value(right)} />
+          );
+        })}
       {input}
     </QuestionFrame>
   );

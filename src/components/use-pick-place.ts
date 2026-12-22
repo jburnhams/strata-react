@@ -29,6 +29,8 @@ export type PickPlaceOptions = {
   locked?: boolean;
   /** A source was picked up (a tap, or the start of a drag), for an app that says its word then. Not called when it is put down. */
   onHold?: (source: string) => void;
+  /** How far a press moves, in px, before it is a drag; `DRAG_START` by default. A shorter stroke is a tap. */
+  start?: number;
 };
 
 /** What `usePickPlace` returns. */
@@ -58,7 +60,13 @@ export type PickPlace = {
 };
 
 /** The tap-tap and drag gesture for moving one thing to a place: held source, the target under the pointer, and the props that wire a control to them. */
-export function usePickPlace({ onDrop, accepts, locked = false, onHold }: PickPlaceOptions): PickPlace {
+export function usePickPlace({
+  onDrop,
+  accepts,
+  locked = false,
+  onHold,
+  start = DRAG_START,
+}: PickPlaceOptions): PickPlace {
   const [held, setHeld] = React.useState<string | null>(null);
   const [drag, setDrag] = React.useState<PickPlace["drag"]>(null);
   const targets = React.useRef(new Map<string, HTMLElement>());
@@ -102,7 +110,7 @@ export function usePickPlace({ onDrop, accepts, locked = false, onHold }: PickPl
     const moved = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
       if (!began) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_START) return;
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < start) return;
         began = true;
         ignoreClick.current = true;
         const r = el.getBoundingClientRect();

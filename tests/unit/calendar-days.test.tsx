@@ -85,10 +85,12 @@ describe("CalendarDaysBoard", () => {
     const onChange = vi.fn();
     renderWithStrata(<CalendarDaysBoard stimulus={q("order", { items: ["Tuesday", "Monday"] })} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: "Monday" }));
+    fireEvent.click(screen.getByRole("button", { name: "Place 1: empty" }));
     fireEvent.click(screen.getByRole("button", { name: "Tuesday" }));
+    fireEvent.click(screen.getByRole("button", { name: "Place 2: empty" }));
     expect(answered(onChange)).toEqual(["Monday", "Tuesday"]);
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(answered(onChange)).toEqual(["Monday"]);
+    expect(answered(onChange)).toEqual(["Monday", ""]);
   });
 
   it("asks a month, never a date of birth, and locks after a verdict", () => {

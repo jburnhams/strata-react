@@ -29,6 +29,7 @@ export type BalanceProps = {
 const TILT = 14; // degrees: plain to see, and the pans still clear the base
 const ARM = 60; // the pans (32 either side of the beam's end) stay inside the view
 const PIVOT: [number, number] = [100, 62];
+const SWING = "motion-safe:transition-transform motion-safe:duration-500";
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** A balance with a picture in each pan, tipped toward the heavier side or level. */
@@ -44,30 +45,40 @@ export function Balance({ left, right, down, label, className }: BalanceProps) {
   const said =
     label ??
     `A balance: ${left} on the left, ${right} on the right, ${down === "level" ? "level" : `the ${down} side down`}`;
-  const pan = (x: number, y: number, thing: string, side: string) => (
-    <g data-side={side}>
-      <path
-        d={`M${x} ${y} L${x - 28} ${y + 52} M${x} ${y} L${x + 28} ${y + 52}`}
-        strokeWidth={2}
-        className="stroke-muted-foreground"
-      />
-      <text
-        x={x}
-        y={y + 36}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize={thing.length > 2 ? 14 : 34}
-        className="fill-foreground font-sans"
+  // Pans are drawn level and moved to the beam's ends, and the beam is turned, so a change of tilt swings
+  // (motion-safe only; reduced motion jumps).
+  const degrees = down === "left" ? -TILT : down === "right" ? TILT : 0;
+  const pan = (x: number, y: number, thing: string, side: -1 | 1) => {
+    const x0 = PIVOT[0] + side * ARM;
+    return (
+      <g
+        data-side={side < 0 ? "left" : "right"}
+        className={SWING}
+        style={{ transform: `translate(${round(x - x0)}px, ${round(y - PIVOT[1])}px)` }}
       >
-        {thing}
-      </text>
-      <path
-        d={`M${x - 32} ${y + 52} Q${x} ${y + 72} ${x + 32} ${y + 52} Z`}
-        strokeWidth={3}
-        className="fill-card stroke-foreground"
-      />
-    </g>
-  );
+        <path
+          d={`M${x0} ${PIVOT[1]} L${x0 - 28} ${PIVOT[1] + 52} M${x0} ${PIVOT[1]} L${x0 + 28} ${PIVOT[1] + 52}`}
+          strokeWidth={2}
+          className="stroke-muted-foreground"
+        />
+        <text
+          x={x0}
+          y={PIVOT[1] + 36}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={thing.length > 2 ? 14 : 34}
+          className="fill-foreground font-sans"
+        >
+          {thing}
+        </text>
+        <path
+          d={`M${x0 - 32} ${PIVOT[1] + 52} Q${x0} ${PIVOT[1] + 72} ${x0 + 32} ${PIVOT[1] + 52} Z`}
+          strokeWidth={3}
+          className="fill-card stroke-foreground"
+        />
+      </g>
+    );
+  };
   return (
     <svg
       viewBox="0 0 200 200"
@@ -82,10 +93,15 @@ export function Balance({ left, right, down, label, className }: BalanceProps) {
           strokeWidth={5}
           className="stroke-foreground"
         />
-        <path d={`M${lx} ${ly} L${rx} ${ry}`} strokeWidth={5} className="stroke-foreground" />
+        <path
+          d={`M${PIVOT[0] - ARM} ${PIVOT[1]} L${PIVOT[0] + ARM} ${PIVOT[1]}`}
+          strokeWidth={5}
+          className={cn("stroke-foreground", SWING)}
+          style={{ transform: `rotate(${degrees}deg)`, transformOrigin: `${PIVOT[0]}px ${PIVOT[1]}px` }}
+        />
         <circle cx={PIVOT[0]} cy={PIVOT[1]} r={6} className="fill-primary" />
-        {pan(lx, ly, left, "left")}
-        {pan(rx, ry, right, "right")}
+        {pan(lx, ly, left, -1)}
+        {pan(rx, ry, right, 1)}
       </g>
     </svg>
   );
