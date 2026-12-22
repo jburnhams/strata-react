@@ -1,7 +1,7 @@
 import * as React from "react";
 import { BRUSHES } from "../lib/drawing";
 import { LINES, read, written } from "../lib/handwriting/letters";
-import { type Model, type PackedModel, unpack } from "../lib/handwriting/model";
+import { useReader } from "../lib/handwriting/load";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { useDrawing } from "./drawing";
@@ -15,19 +15,6 @@ import { SketchPad } from "./sketch-pad";
 // - It reads printed characters with a gap between them; it has no signs and no dictionary.
 
 const SHEET = { width: 800, height: 400, strokes: [] };
-
-let loading: Promise<Model> | undefined;
-/** The reader's weights, unpacked once for the page. */
-function loadReader(): Promise<Model> {
-  loading ??= import("../lib/handwriting/letters.json").then(
-    (file) => unpack(file.default as unknown as PackedModel),
-    (error: unknown) => {
-      loading = undefined;
-      throw error;
-    },
-  );
-  return loading;
-}
 
 /** Props of `HandwritingBox`. */
 export type HandwritingBoxProps = {
@@ -45,16 +32,7 @@ export type HandwritingBoxProps = {
 
 /** A box to write a number or word in by hand, read on the device. */
 export function HandwritingBox({ kind, label, onUse, accepts, disabled = false, className }: HandwritingBoxProps) {
-  const [model, setModel] = React.useState<Model | null>(null);
-  const [failed, setFailed] = React.useState(false);
-  React.useEffect(() => {
-    let live = true;
-    loadReader().then(
-      (m) => live && setModel(m),
-      () => live && setFailed(true),
-    );
-    return () => void (live = false);
-  }, []);
+  const { model, failed } = useReader();
   const state = useDrawing({ initial: SHEET });
   const strokes = state.drawing.strokes;
   const found = React.useMemo(

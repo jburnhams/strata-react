@@ -1453,6 +1453,15 @@ export { nextCount, type MediaNext, type MediaNextChoice } from "./components/me
 
 /** A box to print a number or word in by hand, read on the device. */
 export { HandwritingBox, type HandwritingBoxProps } from "./components/handwriting-box";
+export {
+  GridWorkBoard,
+  type GridAt,
+  type GridPlacement,
+  type GridWorkBoardProps,
+  type GridWorkResponse,
+  type GridWorkStimulus,
+} from "./components/grid-work";
+export { MirrorFoldBoard, type MirrorFoldBoardProps, type MirrorFoldStimulus } from "./components/mirror-fold";
 /** A sheet to draw on with a pen, finger or mouse, painted on canvas so the ink keeps up with the hand. */
 export { SketchPad, eraserBrush, type SketchPadProps, type SketchStamp } from "./components/sketch-pad";
 export { drawingToPng, loadStamp, paintStroke } from "./lib/ink";
@@ -1737,6 +1746,7 @@ export {
   ShapeAttributesBoard,
   type AttributeShape,
   type ShapeCell,
+  type FigureCell,
 } from "./components/shape-attributes";
 /** A story read aloud with boxes, sum choices or sharing columns. */
 export {

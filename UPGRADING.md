@@ -13,6 +13,9 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-22
 
+- `CanvasEvent` has a new type, `read` (what the device read of a `write` task): an app that switches over every type must handle it. `replayCanvas` ignores it.
+- `ShapeAttributesResponse.cells` and `triangles` may hold `[row, place]` pairs (`FigureCell`) as well as `[column, row, colour]`.
+- `MEP_BOARD_KINDS` also has `grid_work` and `mirror_fold`.
 - `EquationFromPictureStimulus` is one of two shapes of an `equation_from_picture` round (the other has `mode: "compose"`): narrow on `mode` before reading `scene`.
 - `CanvasEvent` has two new types, `value` and `combo`: an app that switches over every type must handle them.
 - MEP boards: feedback that counts aloud now waits for each word to be said before the next step (fake speech in a test must fire `onend`, or allow 5 s a step).

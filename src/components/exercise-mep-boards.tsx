@@ -9,9 +9,11 @@ import { ComparisonCountBoard, type ComparisonCountStimulus } from "./comparison
 import { EquationFromPictureBoard, type EquationFromPictureStimulus } from "./equation-from-picture";
 import type { ExerciseVerdict } from "./exercise-board";
 import { GameEngineBoard, type GameAction, type GameEngineStimulus, type GameView } from "./game-board";
+import { GridWorkBoard, type GridWorkStimulus } from "./grid-work";
 import { InequalitySetBoard, type InequalitySetStimulus } from "./inequality-set";
 import { ManipulativesBoard, type ManipulativesResponse, type ManipulativesStimulus } from "./manipulatives";
 import { MeasureCompareBoard, type MeasureCompareStimulus } from "./measure-compare";
+import { MirrorFoldBoard, type MirrorFoldStimulus } from "./mirror-fold";
 import { NumberLineMarkingBoard, type NumberLineMarkingStimulus } from "./number-line-marking";
 import { OpenAnswerBoard, type RubricResponse, type RubricStimulus, type RubricVerdict } from "./open-answer";
 import { PartWholeBoard, type PartWholeStimulus } from "./part-whole";
@@ -39,9 +41,11 @@ export type MepBoardStimulus =
   | ComparisonCountStimulus
   | EquationFromPictureStimulus
   | GameEngineStimulus
+  | GridWorkStimulus
   | InequalitySetStimulus
   | ManipulativesStimulus
   | MeasureCompareStimulus
+  | MirrorFoldStimulus
   | NumberLineMarkingStimulus
   | PartWholeStimulus
   | PathCountStimulus
@@ -202,9 +206,11 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
       />
     ),
   },
+  grid_work: plain(GridWorkBoard, true),
   inequality_set: plain(InequalitySetBoard, false),
   manipulatives: { saysVerdict: true, render: (p) => <ManipulativesEntry {...p} /> },
   measure_compare: plain(MeasureCompareBoard, true),
+  mirror_fold: plain(MirrorFoldBoard, true),
   number_line_marking: plain(NumberLineMarkingBoard, false),
   part_whole: plain(PartWholeBoard, false),
   path_count: plain(PathCountBoard, true),

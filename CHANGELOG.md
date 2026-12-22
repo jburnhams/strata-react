@@ -2,6 +2,16 @@
 
 ## 2026-12-22
 
+**Boards for the grid, mirror and handwriting marking (branch `agent/pen-boards`).** The board side of the MEP gap specs `handwriting`, `grid-and-shapes` and `mirror-and-fold`; strata-python marks them.
+- **`src/components/grid-work.tsx` (new):** `GridWorkBoard`: drag or tap shapes onto a grid and write in them, drag or tap a path dot to dot, place picture pieces.
+- **`src/components/mirror-fold.tsx` (new):** `MirrorFoldBoard` over `PenCanvas`: the fold stays over the ink, a movable ruler for ribbons, the given half folds over once marked right.
+- **`src/components/pen-canvas.tsx`, `src/lib/canvas-events.ts`:** `copyrow`, `write` and `shapes` sheets: traced signs, ruled lines, writing read on the device and sent as `read` events, sideways paging when cells would be under 64px; `foreground`, `minWidth` and the `taps` stimulus field.
+- **`src/lib/handwriting/load.ts` (new), `handwriting-box.tsx`:** the reader's loading, shared.
+- **`src/components/shape-attributes.tsx`:** the side-3 triangle figure with a picture for each triangle, and shapes to copy shown beside the grid.
+- **`src/components/exercise-mep-boards.tsx`, `src/index.ts`:** `grid_work` and `mirror_fold` kinds.
+- **`tests/unit/pen-boards.test.tsx` (new), `exercise-board-contract.test.tsx`, `fixtures/mep-rounds.json`:** rounds built by strata-python; the contract test waits for the reader and compares a pen answer without its time and readings.
+- **`stories/pen-boards.stories.tsx` (new)** and baselines.
+
 **Numbers written by hand into answer cells (branch `claude/project-thread-zfows0`).** Jonathan asked for the gaps in the MEP boards to be closed, using the reader strata-pen added.
 - **`src/lib/handwriting/` (new):** strata-pen's printed letter and number reader (network, drawing and grouping code, weights), loaded as its own chunk on first use; attribution in **`NOTICE` (new)**, shipped in the package. Trained and measured on adults' writing only (87% of characters), not yet on a child's.
 - **`src/components/handwriting-box.tsx` (new):** `HandwritingBox`.
