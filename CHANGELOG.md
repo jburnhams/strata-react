@@ -12,6 +12,14 @@
 - **`tests/unit/pen-boards.test.tsx` (new), `exercise-board-contract.test.tsx`, `fixtures/mep-rounds.json`:** rounds built by strata-python; the contract test waits for the reader and compares a pen answer without its time and readings.
 - **`stories/pen-boards.stories.tsx` (new)** and baselines.
 
+**Boards for combinations, growing patterns and long rule tables (branch `agent/table-boards`).** The board side of the MEP specs `tables-and-combinations` and `growing-patterns`; strata-python marks them.
+- **`src/components/combinations.tsx`, `combinations-art.tsx`, `combinations-chain.tsx` (new):** `CombinationsBoard`: drag or tap-then-tap into baskets and purses, keep ways (repeats and the printed one refused), "Cannot be done", take-away chains a step at a time.
+- **`src/components/growing-pattern.tsx`, `growing-pieces.tsx`, `growing-rule.tsx` (new):** `GrowingPatternBoard`: every mode, drawing sticks and circles, differences under the gaps, rule chips and a number pad, shading; `DrawSlot` in `pattern-continue.tsx` is exported for it.
+- **`src/components/rule-rewrite.tsx`:** `own_columns` (up to four), `ask_k`, tables over eleven columns wrapped into blocks of eight.
+- **`src/components/write-number.tsx` (new):** number boxes of chains, patterns and long or asked-number tables can be written by hand.
+- **`src/components/exercise-mep-boards.tsx`, `src/index.ts`, `README.md`:** the two new `stimulus.kind`s.
+- **`tests/unit/table-boards.test.tsx` (new)**, rounds built by strata-python added to `fixtures/mep-rounds.json`, `stories/table-boards.stories.tsx` and `stories/fixtures/table-rounds.json` (new), baselines `table-boards`.
+
 **Numbers written by hand into answer cells (branch `claude/project-thread-zfows0`).** Jonathan asked for the gaps in the MEP boards to be closed, using the reader strata-pen added.
 - **`src/lib/handwriting/` (new):** strata-pen's printed letter and number reader (network, drawing and grouping code, weights), loaded as its own chunk on first use; attribution in **`NOTICE` (new)**, shipped in the package. Trained and measured on adults' writing only (87% of characters), not yet on a child's.
 - **`src/components/handwriting-box.tsx` (new):** `HandwritingBox`.

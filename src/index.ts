@@ -1647,6 +1647,25 @@ export {
   type PatternContinueBoardProps,
   PatternContinueBoard,
 } from "./components/pattern-continue";
+/** Keep different ways of sharing, picking, paying or splitting, or write take-away chains. */
+export {
+  type CombinationWay,
+  type CombinationsStimulus,
+  type CombinationsResponse,
+  type CombinationsBoardProps,
+  CombinationsBoard,
+} from "./components/combinations";
+export { type CombinationItem, combinationItemName } from "./components/combinations-art";
+export { type ChainRow } from "./components/combinations-chain";
+/** Patterns that grow, change one thing at a time, follow a rule or are one's own. */
+export {
+  type GrowingPatternStimulus,
+  type GrowingPatternResponse,
+  type GrowingPatternBoardProps,
+  GrowingPatternBoard,
+} from "./components/growing-pattern";
+export { type GrowingPiece, growingPieceName } from "./components/growing-pieces";
+export { type RuleStep } from "./components/growing-rule";
 /** A printed scene to draw, colour, stamp, ring and join on. */
 export {
   type PenCanvasObject,

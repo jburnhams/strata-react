@@ -134,7 +134,7 @@ function shownUnit(shown: readonly (PatternItem | null)[]): number {
 }
 
 /** A slot to draw a mark in; a tap (no line) is the slot's own press. */
-function DrawSlot({
+export function DrawSlot({
   label,
   value,
   disabled,

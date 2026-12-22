@@ -5,6 +5,8 @@ import { ArrowDiagramBoard, type ArrowDiagramStimulus } from "./arrow-diagram";
 import { Button } from "./button";
 import { CalendarDaysBoard, type CalendarDaysStimulus } from "./calendar-days";
 import { CoinModelBoard, type CoinModelStimulus } from "./coin-model";
+import { CombinationsBoard, type CombinationsStimulus } from "./combinations";
+import { GrowingPatternBoard, type GrowingPatternStimulus } from "./growing-pattern";
 import { ComparisonCountBoard, type ComparisonCountStimulus } from "./comparison-count";
 import { EquationFromPictureBoard, type EquationFromPictureStimulus } from "./equation-from-picture";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -38,6 +40,8 @@ export type MepBoardStimulus =
   | ArrowDiagramStimulus
   | CalendarDaysStimulus
   | CoinModelStimulus
+  | CombinationsStimulus
+  | GrowingPatternStimulus
   | ComparisonCountStimulus
   | EquationFromPictureStimulus
   | GameEngineStimulus
@@ -189,6 +193,7 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   arrow_diagram: plain(ArrowDiagramBoard, false),
   calendar_days: plain(CalendarDaysBoard, true),
   coin_model: plain(CoinModelBoard, false),
+  combinations: plain(CombinationsBoard, false),
   comparison_count: plain(ComparisonCountBoard, true),
   equation_from_picture: plain(EquationFromPictureBoard, false),
   game_engine: {
@@ -207,6 +212,7 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
     ),
   },
   grid_work: plain(GridWorkBoard, true),
+  growing_pattern: plain(GrowingPatternBoard, false),
   inequality_set: plain(InequalitySetBoard, false),
   manipulatives: { saysVerdict: true, render: (p) => <ManipulativesEntry {...p} /> },
   measure_compare: plain(MeasureCompareBoard, true),
