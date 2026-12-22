@@ -8,6 +8,10 @@
 - **`src/components/equation-rows.tsx`** and its three boards: a number tile can be written instead of tapped. Signs are still tiles: the reader has none.
 - **`tests/unit/handwriting.test.tsx` (new)**, story and baseline.
 
+**Keyboard lines are in the pen recording (branch `claude/project-thread-fmni22`).** Found while saving recordings in Flashtap.
+- **`src/components/pen-canvas.tsx`:** a line drawn with the keyboard pencil was on the sheet but not in the `recorder`.
+- **`tests/unit/pen-canvas.test.tsx`:** it is now.
+
 **The exercise board passes a pen recorder on (branch `claude/project-thread-fmni22`).** Jonathan asked for pen recordings to be saved.
 - **`src/components/exercise-board.tsx`, `exercise-mep-boards.tsx`:** a `recorder` prop, handed to the `pen_canvas` sheet, so an app can keep what was drawn.
 - **`tests/unit/pen-canvas.test.tsx`:** the recorder sees what happens on the board's sheet.
