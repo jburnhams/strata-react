@@ -1704,8 +1704,8 @@ function useCaptions(
   const fallback = defaultOn ? (tracks[0]?.src ?? null) : null;
   const shown =
     chosen === null ? null : chosen === undefined ? fallback : (tracks.find((t) => t.src === chosen)?.src ?? fallback);
-  const latest = React.useRef({ shown, onChange });
-  latest.current = { shown, onChange };
+  const latest = React.useRef({ shown, onChange, native });
+  latest.current = { shown, onChange, native };
   const choose = React.useCallback((src: string | null) => {
     const was = latest.current.shown;
     latest.current.shown = src;
@@ -1718,8 +1718,10 @@ function useCaptions(
   });
   useElementListeners(ref, (el) => {
     const list = el.textTracks;
-    if (!native || !list?.addEventListener) return () => {};
+    if (!list?.addEventListener) return () => {};
     const on = () => {
+      // Read at the change: `controls` can switch while the element stays.
+      if (!latest.current.native) return;
       const ours = [...el.querySelectorAll("track")];
       if (ours.length === 0) return;
       choose(ours.find((t) => t.track?.mode === "showing")?.getAttribute("src") ?? null);

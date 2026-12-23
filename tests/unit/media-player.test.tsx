@@ -970,6 +970,19 @@ describe("MediaPlayer captions", () => {
     expect(mode(container)).toBe("showing");
   });
 
+  it("follows the browser's menu, also after switching to its controls", () => {
+    const list = new EventTarget();
+    Object.defineProperty(HTMLMediaElement.prototype, "textTracks", { configurable: true, get: () => list });
+    const onChange = vi.fn();
+    const props = { label: "Talk", kind: "video", src: "/a.mp4", tracks, onCaptionsChange: onChange } as const;
+    const { container, rerender } = render(<MediaPlayer {...props} controls="strata" />);
+    rerender(<MediaPlayer {...props} controls="native" />);
+    container.querySelector("track")!.track.mode = "showing";
+    act(() => void list.dispatchEvent(new Event("change")));
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    delete (HTMLMediaElement.prototype as { textTracks?: unknown }).textTracks;
+  });
+
   it("draws no button without tracks or for audio", () => {
     render(<MediaPlayer label="Talk" controls="strata" src="/a.mp3" tracks={tracks} />);
     expect(screen.queryByRole("button", { name: /captions/ })).toBeNull();
