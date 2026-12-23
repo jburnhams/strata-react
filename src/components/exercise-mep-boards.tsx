@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Check } from "lucide-react";
 import { isUnjudged } from "../lib/verdict";
+import { ArrangePiecesBoard, type ArrangePiecesStimulus } from "./arrange-pieces-board";
 import { ArrowDiagramBoard, type ArrowDiagramStimulus } from "./arrow-diagram";
 import { Button } from "./button";
 import { CalendarDaysBoard, type CalendarDaysStimulus } from "./calendar-days";
@@ -15,6 +16,8 @@ import { ClockSetBoard, type ClockSetStimulus } from "./clock-set";
 import { CubeBuildBoard, type CubesStimulus } from "./cube-build";
 import { RodBuildBoard, type RodsStimulus } from "./rod-build";
 import type { GuessAction, GuessView } from "./guess-board";
+import { DrawCutBoard, type DrawCutStimulus } from "./draw-cut-board";
+import { RulerBoard, type RulerStimulus } from "./ruler-board";
 import { GridWorkBoard, type GridWorkStimulus } from "./grid-work";
 import { InequalitySetBoard, type InequalitySetStimulus } from "./inequality-set";
 import { ManipulativesBoard, type ManipulativesResponse, type ManipulativesStimulus } from "./manipulatives";
@@ -41,7 +44,10 @@ import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-pro
 
 /** Union of the stimulus payloads drawn by the picture, pen and game boards. */
 export type MepBoardStimulus =
+  | ArrangePiecesStimulus
   | ArrowDiagramStimulus
+  | DrawCutStimulus
+  | RulerStimulus
   | CalendarDaysStimulus
   | ClockSetStimulus
   | CoinModelStimulus
@@ -219,12 +225,14 @@ function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, v
 
 /** `stimulus.kind` → board, for every kind that is not one of the nine slot boards. */
 export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
+  arrange_pieces: plain(ArrangePiecesBoard, true),
   arrow_diagram: plain(ArrowDiagramBoard, false),
   calendar_days: plain(CalendarDaysBoard, true),
   clock_set: plain(ClockSetBoard, true),
   coin_model: plain(CoinModelBoard, false),
   combinations: plain(CombinationsBoard, false),
   comparison_count: plain(ComparisonCountBoard, true),
+  draw_cut: plain(DrawCutBoard, true),
   equation_from_picture: plain(EquationFromPictureBoard, false),
   game_engine: {
     saysVerdict: true,
@@ -254,6 +262,7 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   pen_canvas: plain(PenCanvasBoard, true),
   picture_scene: { saysVerdict: false, render: (p) => <PictureSceneEntry {...p} /> },
   position_ordinal: plain(PositionOrdinalBoard, true),
+  ruler: plain(RulerBoard, true),
   rubric: { saysVerdict: true, render: (p) => <RubricEntry {...p} /> },
   rule_rewrite: plain(RuleRewriteBoard, false),
   sequence_rule: plain(SequenceRuleBoard, false),

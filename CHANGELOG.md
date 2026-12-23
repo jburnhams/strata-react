@@ -2,6 +2,15 @@
 
 ## 2026-12-23
 
+**Boards for the ruler, draw-and-cut, arrange-pieces and symmetry-design tasks (branch `agent/geo-boards`).** The board side of the MEP specs `ruler`, `draw-and-cut`, `arrange-pieces` and `symmetry-design`; strata-python marks them.
+- **`src/components/geo-sheet.tsx` (new):** the sheet, event log, Undo and frame the four share; every drawing move also has a keyboard pencil.
+- **`src/components/ruler-board.tsx` (new):** a ruler that drags and turns (snapping within 3 degrees of a line), straight lines along its edge, ticks, part inking, placing, and estimates locked before the ruler appears.
+- **`src/components/draw-cut-board.tsx` (new):** sides between dots, straight cuts with pieces to colour (they drift apart once right), edges to ink.
+- **`src/components/arrange-pieces-board.tsx` (new):** drag, turn (handle, buttons, two fingers, R), flip and snap; kept shapes; a floor to tile.
+- **`src/components/symmetry-board.tsx` (new), `mirror-fold.tsx`:** the `axes`, `design` and `piece` tasks; `half` with coloured parts and two mirror lines. The logic-set rabbit is this library's own drawing.
+- **`exercise-mep-boards.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** the new kinds and exports.
+- **`tests/unit/geo-boards.test.tsx` (new)**, rounds built by strata-python in `fixtures/mep-rounds.json`; **`stories/geo-boards.stories.tsx`, `stories/fixtures/geo-rounds.json` (new)** and baselines `data-geoboards`.
+
 **Review of the five boards (branch `fix-601`, PR #601).** CodeRabbit's and strata-agent's findings, checked and fixed.
 - **`cube-build.tsx`:** a moved cube is one Undo (two `undo` entries, as the server replays); a second button holds nothing; a held press is dropped when the board locks.
 - **`use-pick-place.ts` (`usePalmGuard`), `cube-build.tsx`, `rod-build.tsx`, `guess-board.tsx`:** a resting hand's click is swallowed while a pen is down.
