@@ -1643,6 +1643,17 @@ export {
   OpenAnswerBoard,
 } from "./components/open-answer";
 export { type DrawnStroke } from "./components/drawing-answer";
+/** A script's spoken questions, said into the microphone or confirmed by an adult. */
+export {
+  type SpokenTurnStimulus,
+  type SpokenAnswerStimulus,
+  type SpokenTurnResponse,
+  type SpokenEvent,
+  type SpokenAnswerResponse,
+  type SpokenTurnResult,
+  type SpokenAnswerBoardProps,
+  SpokenAnswerBoard,
+} from "./components/spoken-answer";
 /** Split a whole into parts and write its facts. */
 export {
   type PartWholeStimulus,

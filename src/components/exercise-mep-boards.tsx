@@ -45,6 +45,13 @@ import { PictureSceneBoard, type PictureSceneStimulus } from "./picture-scene";
 import { PositionOrdinalBoard, type PositionOrdinalStimulus } from "./position-ordinal";
 import { RuleRewriteBoard, type RuleRewriteStimulus } from "./rule-rewrite";
 import { SequenceRuleBoard, type SequenceRuleStimulus } from "./sequence-rule";
+import {
+  SpokenAnswerBoard,
+  type SpokenAnswerBoardProps,
+  type SpokenAnswerResponse,
+  type SpokenAnswerStimulus,
+  type SpokenTurnResult,
+} from "./spoken-answer";
 import { ShapeAttributesBoard, type ShapeAttributesStimulus } from "./shape-attributes";
 import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-problem-story";
 
@@ -92,6 +99,7 @@ export type MepBoardStimulus =
   | PositionOrdinalStimulus
   | RubricStimulus
   | RuleRewriteStimulus
+  | SpokenAnswerStimulus
   | SequenceRuleStimulus
   | ShapeAttributesStimulus
   | WordProblemStoryStimulus;
@@ -118,6 +126,7 @@ export type MepBoardProps = {
   art?: (id: string) => string | undefined;
   recorder?: InkRecorder;
   onUnavailable?: () => void;
+  recognise?: SpokenAnswerBoardProps["recognise"];
 };
 
 type Entry = {
@@ -307,6 +316,25 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   position_ordinal: plain(PositionOrdinalBoard, true),
   ruler: plain(RulerBoard, true),
   rubric: { saysVerdict: true, render: (p) => <RubricEntry {...p} /> },
+  spoken_answer: {
+    // The board marks each turn; the dispatcher says the verdict's own sentence, so a turn does not say it again.
+    saysVerdict: false,
+    render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, recognise }) => (
+      <SpokenAnswerBoard
+        stimulus={stimulus as SpokenAnswerStimulus}
+        value={value as SpokenAnswerResponse | undefined}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        // `maths_feedback` puts each turn's mark beside the verdict.
+        results={(verdict as { turns?: readonly SpokenTurnResult[] } | null)?.turns?.map((t) =>
+          t.feedback === verdict?.feedback ? { ...t, feedback: undefined } : t,
+        )}
+        disabled={disabled || !!verdict}
+        label={label}
+        recognise={recognise}
+      />
+    ),
+  },
   rule_rewrite: plain(RuleRewriteBoard, false),
   sequence_rule: plain(SequenceRuleBoard, false),
   shape_attributes: plain(ShapeAttributesBoard, true),
@@ -323,7 +351,7 @@ export function mepBoard(kind: string): Entry | undefined {
 
 /** True when a board's own words would call an unjudged answer wrong, so the dispatcher hides the verdict from it. */
 export function hidesVerdict(kind: string, verdict: ExerciseVerdict | null): boolean {
-  // The open-answer board has words of its own for each unjudged status, so it keeps the verdict.
+  // The open-answer and spoken boards have words of their own for each unjudged status, so they keep the verdict.
   // An open pattern asks "What is your rule?" of an unjudged answer.
-  return kind !== "rubric" && kind !== "pattern_continue" && isUnjudged(verdict);
+  return kind !== "rubric" && kind !== "spoken_answer" && kind !== "pattern_continue" && isUnjudged(verdict);
 }
