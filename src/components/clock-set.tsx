@@ -118,6 +118,9 @@ function Question({
         value={{ hours: response.hour, minutes: response.minute }}
         onChange={change}
         step={stimulus.step_minutes}
+        numbers={
+          stimulus.clock.numerals.length === 0 ? "none" : stimulus.clock.numerals.length === 4 ? "quarters" : "all"
+        }
         moves={stimulus.hands === "hour" || stimulus.step_minutes >= 60 ? "hour" : "both"}
         isDisabled={off}
         label="Clock"

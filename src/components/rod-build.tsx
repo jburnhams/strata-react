@@ -5,7 +5,7 @@ import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import type { StickSlot } from "./manipulatives";
 import { DigitBox } from "./rule-parts";
-import { penIsDown } from "./use-pick-place";
+import { penIsDown, usePalmGuard } from "./use-pick-place";
 import { useAdopt } from "./use-draft";
 import { verdictSentence } from "../lib/verdict";
 
@@ -290,6 +290,7 @@ function Question({
     window.addEventListener("pointercancel", end);
   };
 
+  const palm = usePalmGuard();
   const undo = () => {
     const was = history.current.pop();
     if (was) commit(was, { action: "undo" }, false);
@@ -302,9 +303,11 @@ function Question({
     <section
       aria-label={label}
       className={cn("grid min-w-0 justify-items-center gap-4", className)}
-      onPointerDownCapture={(e) =>
-        (pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse")
-      }
+      onClickCapture={palm.onClickCapture}
+      onPointerDownCapture={(e) => {
+        if (palm.onPointerDownCapture(e)) return;
+        pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
+      }}
       onKeyDownCapture={() => (pointer.current = "key")}
     >
       {stimulus.model && (

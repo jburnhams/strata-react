@@ -5,7 +5,7 @@ import { cn } from "../lib/utils";
 import { useSayOnShow } from "../query/clips";
 import { Button } from "./button";
 import { SayAgain } from "./say-again";
-import { penIsDown } from "./use-pick-place";
+import { usePalmGuard } from "./use-pick-place";
 import { gestureBoxes, LiveStroke, useStroke } from "./use-stroke";
 
 // "I am thinking of a number / a shape" (`strata_python.games.guess`, the `guess` rules of `game_engine@1`). It draws
@@ -156,7 +156,13 @@ export function GuessBoard({ view, onAction, disabled = false, label = "Guessing
     const s = view.shapes?.find((x) => x.id === c);
     return s ? `${s.size} ${s.colour} ${s.shape}` : String(c);
   };
-  const crossed = new Set(view.crossed);
+  // A second crossing-out sent before the server answers the first must carry both: the set replaces the set.
+  const [pending, setPending] = React.useState<{ from: GuessView["crossed"]; next: (number | string)[] } | null>(null);
+  const palm = usePalmGuard();
+  const marks = pending?.from === view.crossed ? pending.next : view.crossed;
+  const crossed = new Set(marks);
+  // A question about one of them is waiting for a tap; the others are answered by their own buttons.
+  const pointing = !!picking && NEEDS_CANDIDATE.includes(picking);
   const wrong = new Set(view.wrong_guesses);
   const ask = (value: [GuessQuestion] | [GuessQuestion, number | string]) => {
     setPicking(null);
@@ -165,10 +171,12 @@ export function GuessBoard({ view, onAction, disabled = false, label = "Guessing
   };
   const toggle = (ids: readonly (number | string)[], on: boolean) => {
     const next = candidates.filter((c) => (ids.includes(c) ? on : crossed.has(c)));
-    if (next.length !== view.crossed.length || next.some((c) => !crossed.has(c))) send({ type: "mark", value: next });
+    if (next.length === marks.length && next.every((c) => crossed.has(c))) return;
+    setPending({ from: view.crossed, next });
+    send({ type: "mark", value: next });
   };
   const tap = (c: number | string) => {
-    if (picking) return ask([picking, c]);
+    if (pointing) return ask([picking, c]);
     if (knowing) {
       setKnowing(false);
       return send({ type: "guess", value: [c] });
@@ -194,7 +202,7 @@ export function GuessBoard({ view, onAction, disabled = false, label = "Guessing
       }
       if (hit.length) toggle(hit, !crossed.has(hit[0]!));
     },
-    off || !!picking || knowing,
+    off || pointing || knowing,
   );
   const asked = view.events.filter((e) => e["type"] === "ask" || e["type"] === "guess");
   const sentence = (e: Record<string, unknown>) => {
@@ -211,12 +219,9 @@ export function GuessBoard({ view, onAction, disabled = false, label = "Guessing
     <section
       aria-label={label}
       className={cn("grid min-w-0 justify-items-center gap-3", className)}
+      onClickCapture={palm.onClickCapture}
       onPointerDownCapture={(e) => {
-        if (e.pointerType === "touch" && penIsDown()) {
-          e.stopPropagation();
-          e.preventDefault();
-          return;
-        }
+        if (palm.onPointerDownCapture(e)) return;
         input.current = e.pointerType === "pen" ? "pen" : "touch";
       }}
     >
@@ -263,7 +268,7 @@ export function GuessBoard({ view, onAction, disabled = false, label = "Guessing
                   "press relative flex min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer items-center justify-center rounded-control border border-border bg-card type-title tabular-nums disabled:cursor-default",
                   (out || gone) && "opacity-50",
                   gone && "border-danger",
-                  (picking || knowing) && "border-2 border-primary",
+                  (pointing || knowing) && "border-2 border-primary",
                   view.secret === c && view.over && "border-2 border-success bg-success-subtle",
                 )}
               >
@@ -299,7 +304,7 @@ export function GuessBoard({ view, onAction, disabled = false, label = "Guessing
               </Button>
             ))}
           </div>
-          {picking && !NEEDS_CANDIDATE.includes(picking) && (
+          {picking && !pointing && (
             <div role="group" aria-label={WORDS[picking]} className="flex flex-wrap justify-center gap-2">
               {values(picking).map((v) => (
                 <Button key={v} size="lg" variant="outline" disabled={off} onPress={() => ask([picking, v])}>
@@ -309,7 +314,7 @@ export function GuessBoard({ view, onAction, disabled = false, label = "Guessing
             </div>
           )}
           <p role="status" className="type-caption">
-            {picking && NEEDS_CANDIDATE.includes(picking)
+            {pointing
               ? `Now tap the ${view.domain === "number" ? "number" : "shape"} to ask about.`
               : knowing
                 ? "Tap the one you think it is."

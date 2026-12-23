@@ -285,7 +285,8 @@ export function SetClock({
           isDisabled={isDisabled || moves === "hour"}
           handRef={minuteRef}
           onStep={(d) => set(stepMinuteHand(time, d * step, geared))}
-          onPage={(d) => set(stepMinuteHand(time, d * 15, geared))}
+          // A quarter of an hour, or the next whole number of steps up: a page never leaves the minutes the clock takes.
+          onPage={(d) => set(stepMinuteHand(time, d * Math.ceil(15 / step) * step, geared))}
         >
           <ClockHand which="minute" style={parts.hands} angle={angle.minute} />
         </HandSlider>

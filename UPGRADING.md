@@ -14,8 +14,10 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 ## 2026-12-22
 
 - `NumberLineMarkingResponse.labels` rows may be `{tick: value}` objects and `joins` may hold `[a, b]` pairs: narrow before reading them. `NumberLineTask` has `join-pairs` and `steps`, `PathCountStimulus["task"]` has `exits`, and the events of both boards have new actions.
-- `GameEngineStimulus.view` and `ExerciseGame.view` may be a `GuessView`, and `ExerciseGame.onAction` also receives `ask`, `mark` and `guess` actions, which go to `games.guess.play`.
+- `GameEngineStimulus.view` and `ExerciseGame.view` may be a `GuessView`, and `ExerciseGame.onAction` and `GameEngineBoard.onAction` also receive `ask`, `mark`, `guess` and (from a guess view) `quit` actions, which go to `games.guess.play`: route by the round's `rules`, and widen a handler typed `(action: StampedGameAction) => void`.
 - `MEP_BOARD_KINDS` also has `clock_set`.
+- `CalendarDaysBoard`: a month or week view with nothing marked, no `start` and no `month` now draws the year (a `weekday_nth` week strip, for one); update its tests and baselines.
+- `SetClock`: with a `step` that does not divide 15, Page Up and Page Down on the minute hand move the next whole number of steps.
 - `NumberLineSpec.ask` may be `"landings"`: check it is an array before using it as one.
 - `NumberLineMarkingBoard`: each drawn jump has a "Remove jump a to b" button, and a long line that is drawn on scrolls; update tests that count buttons and baselines of the jumps state.
 - `CanvasEvent` has a new type, `read` (what the device read of a `write` task): an app that switches over every type must handle it. `replayCanvas` ignores it.

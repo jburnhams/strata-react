@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { CalendarDaysBoard, type CalendarDaysStimulus } from "../../src/components/calendar-days";
 import { ClockSetBoard, type ClockSetStimulus } from "../../src/components/clock-set";
 import { CubeBuildBoard, cubePicture, type CubesStimulus } from "../../src/components/cube-build";
@@ -13,7 +13,7 @@ import {
   type NumberLineMarkingStimulus,
 } from "../../src/components/number-line-marking";
 import { PathCountBoard, type PathCountStimulus } from "../../src/components/path-count";
-import { replayRodEvents, RodBuildBoard, type RodsStimulus } from "../../src/components/rod-build";
+import { replayRodEvents, RodBuildBoard, type RodsResponse, type RodsStimulus } from "../../src/components/rod-build";
 import { numberWord } from "../../src/lib/number-words";
 import { renderWithStrata } from "../../src/testing";
 import rounds from "../../stories/fixtures/five-rounds.json";
@@ -156,7 +156,7 @@ describe("GuessBoard", () => {
     tap("2");
     expect(last(onAction)).toMatchObject({ type: "mark", value: [1, 2] });
     tap("1, crossed out");
-    expect(last(onAction)).toMatchObject({ type: "mark", value: [] });
+    expect(last(onAction)).toMatchObject({ type: "mark", value: [2] });
     tap("I know");
     tap("3");
     expect(last(onAction)).toMatchObject({ type: "guess", value: [3] });
@@ -234,9 +234,7 @@ describe("RodBuildBoard", () => {
     tap("Undo");
     type("How many rods?", "2");
     tap("Check");
-    const sent = last(onSubmit) as Parameters<typeof replayRodEvents>[0] extends never
-      ? never
-      : { sticks: unknown; inputs: unknown; events: Parameters<typeof replayRodEvents>[0] };
+    const sent = last(onSubmit) as RodsResponse;
     expect(sent.sticks).toEqual([
       { slot: "h-0-0", colour: "blue" },
       { slot: "v-0-0", colour: "blue" },
@@ -270,6 +268,8 @@ describe("CubeBuildBoard", () => {
     cell(2, 1);
     tap("Check");
     expect(last(onSubmit)).toMatchObject({ heights: rounds.cubes_from_top_view.answer!.heights, total: 5 });
+    const { events } = last(onSubmit) as { events: { action: string }[] };
+    expect(events.map((e) => e.action)).toEqual([...Array<string>(6).fill("drop"), "remove", "check"]);
   });
 
   it("sends only the number for a count", () => {
@@ -282,6 +282,8 @@ describe("CubeBuildBoard", () => {
 });
 
 describe("long number lines", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("draws the printed jumps, takes the rest and a number for each landing", () => {
     const onChange = vi.fn();
     const stimulus = nl("number_line_printed_jumps_and_landings");
@@ -348,7 +350,6 @@ describe("long number lines", () => {
     const after = scroller.scrollLeft;
     act(() => vi.advanceTimersByTime(90));
     expect(scroller.scrollLeft).toBe(after);
-    vi.useRealTimers();
   });
 });
 
@@ -367,5 +368,147 @@ describe("a month with nothing marked", () => {
     renderWithStrata(<CalendarDaysBoard stimulus={stimulus} />);
     expect(screen.getByRole("table", { name: "June 2018" })).toBeDefined();
     expect(screen.getAllByRole("table")).toHaveLength(1);
+  });
+});
+
+describe("review of PR 601", () => {
+  afterEach(() => vi.useRealTimers());
+  const q = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+  const cell = (r: number, c: number) => screen.getByRole("button", { name: new RegExp(`Row ${r}, column ${c},`) });
+  const box = (el: Element, left: number) => {
+    el.getBoundingClientRect = () => ({ left, top: 0, right: left + 50, bottom: 50, width: 50, height: 50 }) as DOMRect;
+  };
+  const down = { pointerId: 1, isPrimary: true, pointerType: "touch", button: 0 };
+
+  it("pages the minute hand by whole steps", () => {
+    const onChange = vi.fn();
+    const stimulus = { ...round<ClockSetStimulus>("clock_set_to_9"), step_minutes: 30, hands: "both" as const };
+    renderWithStrata(<ClockSetBoard stimulus={stimulus} onChange={onChange} />);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Minute hand" }), { key: "PageUp" });
+    expect(last(onChange)).toMatchObject({ minute: 30 });
+  });
+
+  it("draws only the numerals sent", () => {
+    renderWithStrata(<ClockSetBoard stimulus={round<ClockSetStimulus>("clock_set_to_9")} />);
+    expect([...document.querySelectorAll("svg text")].map((t) => t.textContent)).toEqual(["3", "6", "9", "12"]);
+  });
+
+  it("undoes a moved cube in one step, as the server would replay it", () => {
+    const onChange = vi.fn();
+    renderWithStrata(<CubeBuildBoard stimulus={round<CubesStimulus>("cubes_from_top_view")} onChange={onChange} />);
+    fireEvent.click(cell(1, 1));
+    const [from, to] = [cell(1, 1), cell(1, 2)];
+    // The layout shims give every element a box: put the other squares out of the way.
+    screen.getAllByRole("button", { name: /^Row / }).forEach((b) => box(b, 1000));
+    box(from, 0);
+    box(to, 100);
+    fireEvent.pointerDown(from, { ...down, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { ...down, clientX: 110, clientY: 10 });
+    fireEvent.pointerUp(window, { ...down, clientX: 110, clientY: 10 });
+    expect(to).toHaveAccessibleName("Row 1, column 2, 1 cube");
+    tap("Undo");
+    expect(cell(1, 1)).toHaveAccessibleName("Row 1, column 1, 1 cube");
+    const { events } = last(onChange) as { events: { action: string }[] };
+    expect(events.map((e) => e.action)).toEqual(["drop", "remove", "drop", "undo", "undo"]);
+  });
+
+  it("takes no cube for a second button, or for a press held as the board locks", () => {
+    const stimulus = round<CubesStimulus>("cubes_from_top_view");
+    const onChange = vi.fn();
+    const { rerender } = renderWithStrata(<CubeBuildBoard stimulus={stimulus} onChange={onChange} />);
+    fireEvent.click(cell(1, 1));
+    vi.useFakeTimers();
+    fireEvent.pointerDown(cell(1, 1), { ...down, pointerType: "mouse", button: 2 });
+    act(() => vi.advanceTimersByTime(600));
+    fireEvent.pointerDown(cell(1, 1), down);
+    rerender(<CubeBuildBoard stimulus={stimulus} onChange={onChange} disabled />);
+    act(() => vi.advanceTimersByTime(600));
+    fireEvent.pointerUp(window, down);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores the click of a hand resting while a pen is down", () => {
+    const onChange = vi.fn();
+    renderWithStrata(<RodBuildBoard stimulus={round<RodsStimulus>("build_with_rods")} onChange={onChange} />);
+    fireEvent.pointerDown(window, { pointerId: 9, pointerType: "pen" });
+    fireEvent.pointerDown(q('[data-slot="h-0-0"]'), down);
+    fireEvent.click(q('[data-slot="h-0-0"]'), { detail: 1 });
+    fireEvent.pointerUp(window, { pointerId: 9, pointerType: "pen" });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.pointerDown(q('[data-slot="h-0-0"]'), down);
+    fireEvent.click(q('[data-slot="h-0-0"]'), { detail: 1 });
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks about a tapped shape only when the question is about one, and sends every crossing", () => {
+    const onAction = vi.fn();
+    const view = (rounds.guess_a_shape.stimulus as unknown as { view: GuessView }).view;
+    renderWithStrata(<GuessBoard view={view} onAction={onAction} />);
+    const shapes = () => screen.getByRole("group", { name: "Shapes" }).querySelectorAll("button");
+    tap("Which colour?");
+    fireEvent.click(shapes()[0]!);
+    fireEvent.click(shapes()[1]!);
+    expect(onAction.mock.calls.map((c) => c[0] as { type: string; value: unknown })).toMatchObject([
+      { type: "mark", value: [view.shapes![0]!.id] },
+      { type: "mark", value: [view.shapes![0]!.id, view.shapes![1]!.id] },
+    ]);
+  });
+
+  it("keeps a start picked up by the press that its click ends", () => {
+    const onSubmit = vi.fn();
+    const stimulus = round<PathCountStimulus>("path_count_exits");
+    renderWithStrata(<PathCountBoard stimulus={stimulus} onSubmit={onSubmit} />);
+    const node = (id: string) => q(`[aria-label="Map"] [data-node="${id}"]`);
+    const map = q('[aria-label="Map"]');
+    map.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 300, bottom: 300, width: 300, height: 300 }) as DOMRect;
+    const press = (id: string) => {
+      const { x, y } = stimulus.nodes.find((n) => n.id === id)!;
+      const at = { ...down, clientX: x * 300, clientY: y * 300 };
+      fireEvent.pointerDown(node(id), at);
+      fireEvent.pointerUp(node(id), at);
+      fireEvent.click(node(id), { detail: 1 });
+    };
+    press("s0");
+    expect(node("s0")).toHaveAttribute("aria-pressed", "true");
+    press("g0");
+    expect(screen.queryByText("Begin at the start.")).toBeNull();
+    expect(node("g0")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("goes to the ends of a long line and hides the number that is the answer", () => {
+    const first = renderWithStrata(<NumberLineMarkingBoard stimulus={nl("number_line_join_on_a_long_line")} />);
+    const stop = (n: number) => screen.getByRole("button", { name: `Line 1, number ${numberWord(n) ?? n}` });
+    fireEvent.keyDown(stop(0), { key: "End" });
+    expect(stop(110)).toHaveFocus();
+    fireEvent.keyDown(stop(110), { key: "Home" });
+    expect(stop(0)).toHaveFocus();
+    first.unmount();
+    renderWithStrata(<NumberLineMarkingBoard stimulus={nl("number_line_label_asked_ticks")} />);
+    const surface = q("[data-line]");
+    surface.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 672, bottom: 110, width: 672, height: 110 }) as DOMRect;
+    fireEvent.pointerDown(surface, { ...down, clientX: 20 + (3 * 632) / 20, clientY: 65 });
+    expect(screen.getByRole("img", { name: "Magnified line" })).toBeInTheDocument();
+    expect(q("[data-magnifier]").textContent).toBe("");
+  });
+
+  it("logs what pressed to take a jump off, and adds no hop", () => {
+    const onEvent = vi.fn();
+    const onChange = vi.fn();
+    renderWithStrata(
+      <NumberLineMarkingBoard
+        stimulus={nl("number_line_jumps_of_unequal_size")}
+        value={{ jumps: [[[7, 10]]] }}
+        onChange={onChange}
+        onEvent={onEvent}
+      />,
+    );
+    const off = screen.getByRole("button", { name: "Remove jump 7 to 10" });
+    off.focus();
+    fireEvent.keyDown(off, { key: "Enter" });
+    fireEvent.keyUp(off, { key: "Enter" });
+    expect(onEvent.mock.calls.map((c) => c[0] as object)).toMatchObject([{ action: "unhop", pointer: "key" }]);
+    expect(last(onChange)).toEqual({ jumps: [[]] });
   });
 });

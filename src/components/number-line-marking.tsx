@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Button as AriaButton, type PressEvent } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { TAP_SLOP_PX } from "../lib/gesture";
 import { numberWord } from "../lib/number-words";
@@ -330,6 +331,11 @@ export function replayNumberLineEvents(
   return [...events]
     .sort((a, b) => a.seq - b.seq)
     .reduce((r, e) => applyNumberLineEvent(stimulus, r, e), emptyNumberLineResponse(stimulus));
+}
+
+/** How a press was made, for the event log. A screen reader's press counts as a key. */
+function pressedBy(type: PressEvent["pointerType"]): NumberLineEvent["pointer"] {
+  return type === "keyboard" || type === "virtual" ? "key" : type;
 }
 
 const WIDTH = 360;
@@ -871,7 +877,8 @@ function LineSurface({
               style={{ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` }}
               onFocus={() => setFocus(i)}
               onKeyDown={(e) => {
-                const delta = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, Home: -99, End: 99 }[e.key];
+                const all = stops.length;
+                const delta = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, Home: -all, End: all }[e.key];
                 if (delta === undefined) return;
                 e.preventDefault();
                 step(i, delta);
@@ -888,19 +895,16 @@ function LineSurface({
           const x = (x1 + x2) / 2;
           const y = (y1 + y2) / 2 + bend(from, to)[1] / 2;
           return (
-            <button
+            <AriaButton
               key={`off-${i}`}
-              type="button"
               aria-label={`Remove ${pairs ? "pair" : "jump"} ${from} to ${to}`}
-              className="absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill border border-border bg-card type-caption"
+              className="absolute flex size-(--control-h-sm) -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border border-border bg-card type-caption"
               style={{ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` }}
-              // The surface under it would take the press for a hop.
-              onPointerDown={(e) => e.stopPropagation()}
-              onPointerUp={(e) => e.stopPropagation()}
-              onClick={() => onRemoveArc(i, "mouse")}
+              // The surface under it would take the press for a hop (React Aria stops the pointer events itself).
+              onPress={(e) => onRemoveArc(i, pressedBy(e.pointerType))}
             >
               ×
-            </button>
+            </AriaButton>
           );
         })}
       {shown !== null && (
@@ -910,7 +914,12 @@ function LineSurface({
           className="pointer-events-none absolute -top-10 -translate-x-1/2 rounded-control border border-border bg-card px-3 py-1 type-title"
           style={{ left: `${(places[shown]![0] / width) * 100}%` }}
         >
-          {line.snap || landings ? <Loupe stops={stops} index={shown} ticks={ticks} /> : stops[shown]}
+          {/* No number where the number is the answer. */}
+          {line.snap || line.ask || task === "label" ? (
+            <Loupe stops={stops} index={shown} ticks={ticks} />
+          ) : (
+            stops[shown]
+          )}
         </output>
       )}
     </div>
@@ -1006,7 +1015,7 @@ function Walker({
           aria-label={`Lay a step for ${walker.name}, hold to take one back`}
           className="h-(--control-h-touch) select-none"
           onPressStart={(e) => {
-            pointer.current = e.pointerType === "keyboard" ? "key" : e.pointerType === "pen" ? "pen" : "touch";
+            pointer.current = pressedBy(e.pointerType);
             long.current = false;
             held.current = setTimeout(() => {
               long.current = true;
@@ -1025,7 +1034,7 @@ function Walker({
           variant="outline"
           disabled={disabled || laid === 0}
           aria-label={`Take a step back for ${walker.name}`}
-          onPress={() => onUnstep("mouse")}
+          onPress={(e) => onUnstep(pressedBy(e.pointerType))}
         >
           Back
         </Button>

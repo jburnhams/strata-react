@@ -50,6 +50,30 @@ if (typeof window !== "undefined") {
 /** Whether a pen is down now, so a touch is a resting hand. */
 export const penIsDown = () => pens.size > 0;
 
+// A refused press still ends in a click, which would press whatever the palm lay on. Spread on the board's root: the
+// click is swallowed there, before a control sees it. A pen's click and a key's (`detail` 0) pass.
+/** Keeps a resting hand's taps off a board while a pen is down; `onPointerDownCapture` returns true for a refused press. */
+export function usePalmGuard() {
+  const palm = React.useRef(false);
+  return {
+    onPointerDownCapture: (e: React.PointerEvent) => {
+      if (e.pointerType === "pen") return false;
+      palm.current = e.pointerType === "touch" && penIsDown();
+      if (palm.current) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      return palm.current;
+    },
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!palm.current || e.detail === 0 || (e.nativeEvent as PointerEvent).pointerType === "pen") return;
+      palm.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+  };
+}
+
 /** What `usePickPlace` returns. */
 export type PickPlace = {
   /** The source picked up, by tap or drag. */

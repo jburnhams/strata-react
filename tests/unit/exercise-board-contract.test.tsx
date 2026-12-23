@@ -72,7 +72,12 @@ describe("ExerciseBoard with real strata_python.maths rounds", () => {
       const mode = (round.stimulus as { mode?: string }).mode;
       if (round.stimulus.kind === "clock_set" || mode === "rods" || mode === "cubes") {
         const { events: _, ...expected } = round.answer as Record<string, unknown>;
-        expect(onSubmit.mock.calls[0]![0]).toMatchObject(expected);
+        const sent = onSubmit.mock.calls[0]![0] as { events?: { type?: string; action?: string }[] };
+        expect(sent).toMatchObject(expected);
+        // A count is a number alone; everything built or set says it was handed in.
+        const last = sent.events?.at(-1);
+        if ((round.stimulus as { task?: string }).task !== "count")
+          expect(last?.action ?? last?.type).toBe(round.stimulus.kind === "clock_set" ? "done" : "check");
         return;
       }
       if (round.stimulus.kind === "manipulatives") {

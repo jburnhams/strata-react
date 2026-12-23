@@ -8,7 +8,7 @@ import type { ExerciseVerdict } from "./exercise-board";
 import { DragGhost } from "./drag-ghost";
 import { DigitBox } from "./rule-parts";
 import { useAdopt } from "./use-draft";
-import { penIsDown, usePickPlace } from "./use-pick-place";
+import { usePalmGuard, usePickPlace } from "./use-pick-place";
 
 // Unit cubes (`strata.maths.manipulatives@1`, `variant="cubes"`, `strata_python.building`): copy a drawn solid, count
 // its cubes, build from a numbered top view or build any solid of so many cubes. It reports the height grid (or, for
@@ -161,7 +161,8 @@ function Question({
   const [total, setTotal] = React.useState<number | null>(value?.total ?? null);
   const [removing, setRemoving] = React.useState(false);
   const events = React.useRef<CubeEvent[]>([...(value?.events ?? [])]);
-  const history = React.useRef<number[][][]>([]);
+  // Each step of Undo, with how many log entries it took: the server's replay undoes one entry at a time.
+  const history = React.useRef<{ grid: number[][]; entries: number }[]>([]);
   const seq = React.useRef(value?.events?.at(-1)?.seq ?? 0);
   const shown = React.useRef<number | null>(null);
   const pointer = React.useRef<CubeEvent["pointer"]>("mouse");
@@ -172,6 +173,7 @@ function Question({
     return () => clearTimeout(held.current);
   }, []);
   const adopted = useAdopt(value, (next) => {
+    clearTimeout(held.current);
     current.current = next.heights ?? empty();
     setHeights(current.current);
     setTotal(next.total ?? null);
@@ -179,6 +181,11 @@ function Question({
     seq.current = next.events?.at(-1)?.seq ?? 0;
     history.current = [];
   });
+  const palm = usePalmGuard();
+  // A press being held when the board locks must not take its cube afterwards.
+  React.useEffect(() => {
+    if (off) clearTimeout(held.current);
+  }, [off]);
   const log = (event: Omit<CubeEvent, "seq" | "t_ms" | "pointer">) => {
     events.current = [
       ...events.current,
@@ -196,7 +203,7 @@ function Question({
   };
   const commit = (next: number[][], logged: Omit<CubeEvent, "seq" | "t_ms" | "pointer">[], remember = true) => {
     // One move is one step of Undo, though it is logged as a take and a put.
-    if (remember) history.current.push(current.current);
+    if (remember) history.current.push({ grid: current.current, entries: logged.length });
     current.current = next;
     logged.forEach(log);
     setHeights(next);
@@ -225,9 +232,11 @@ function Question({
       if (source === "cube") return add(r, c);
       const [a, b] = cell(source);
       if (current.current[a]![b]! <= 0) return;
-      // Two steps, as `replay_cubes` reads the log: the take, then the put.
-      take(a, b);
-      add(r, c);
+      // Two entries, as `replay_cubes` reads the log (the take, then the put), and one step of Undo.
+      commit(change(change(current.current, a, b, -1), r, c, 1), [
+        { action: "remove", target: { cell: [a, b] } },
+        { action: "drop", target: { cell: [r, c] } },
+      ]);
     },
     onMiss: (source) => {
       if (source !== "cube") take(...cell(source));
@@ -238,12 +247,9 @@ function Question({
     <section
       aria-label={label}
       className={cn("grid min-w-0 justify-items-center gap-4", className)}
+      onClickCapture={palm.onClickCapture}
       onPointerDownCapture={(e) => {
-        if (e.pointerType === "touch" && penIsDown()) {
-          e.stopPropagation();
-          e.preventDefault();
-          return;
-        }
+        if (palm.onPointerDownCapture(e)) return;
         pointer.current = e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
       }}
       onKeyDownCapture={() => (pointer.current = "key")}
@@ -299,7 +305,7 @@ function Question({
                     className="touch-none"
                     onPointerDownCapture={(e) => {
                       long.current = false;
-                      if (off || h === 0) return;
+                      if (off || h === 0 || e.button > 0 || e.isPrimary === false) return;
                       pp.source(id).onPointerDown(e);
                       const { clientX: x, clientY: y } = e;
                       clearTimeout(held.current);
@@ -381,7 +387,12 @@ function Question({
             disabled={off}
             onPress={() => {
               const was = history.current.pop();
-              if (was) commit(was, [{ action: "undo" }], false);
+              if (was)
+                commit(
+                  was.grid,
+                  Array.from({ length: was.entries }, () => ({ action: "undo" as const })),
+                  false,
+                );
             }}
           >
             <Undo2 aria-hidden />

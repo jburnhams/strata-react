@@ -206,6 +206,8 @@ export function PathMap({
     if (id) setShaking(id);
   };
   const dragging = React.useRef<string[] | null>(null);
+  // The start this press picked up: its own click must not then take it off again.
+  const grabbed = React.useRef<string | null>(null);
   const moved = React.useRef(false);
   const name = (n: PathNode, i: number) =>
     [
@@ -266,7 +268,9 @@ export function PathMap({
             Math.hypot(n.x * box.width + box.left - e.clientX, n.y * box.height + box.top - e.clientY) <= SNAP_RADIUS
           );
         });
-        dragging.current = [...((start && onGrab?.(start)) || path)];
+        const taken = start ? onGrab?.(start) : undefined;
+        grabbed.current = taken ? start! : null;
+        dragging.current = [...(taken ?? path)];
         moved.current = false;
       }}
       onPointerMoveCapture={follow}
@@ -399,7 +403,9 @@ export function PathMap({
             aria-pressed={on}
             onAnimationEnd={() => setShaking(null)}
             onClick={(e) => {
-              if (moved.current) {
+              const held = grabbed.current === n.id && e.detail !== 0;
+              grabbed.current = null;
+              if (moved.current || held) {
                 moved.current = false;
                 return;
               }

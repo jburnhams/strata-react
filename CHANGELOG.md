@@ -1,8 +1,19 @@
 # Changelog
 
+## 2026-12-23
+
+**Review of the five boards (branch `fix-601`, PR #601).** CodeRabbit's and strata-agent's findings, checked and fixed.
+- **`cube-build.tsx`:** a moved cube is one Undo (two `undo` entries, as the server replays); a second button holds nothing; a held press is dropped when the board locks.
+- **`use-pick-place.ts` (`usePalmGuard`), `cube-build.tsx`, `rod-build.tsx`, `guess-board.tsx`:** a resting hand's click is swallowed while a pen is down.
+- **`guess-board.tsx`:** only a question about one candidate takes a tap on the line; crossings made before the view returns are all sent.
+- **`path-count.tsx`:** the click after picking up a start no longer takes it off.
+- **`number-line-marking.tsx`:** Home and End reach the ends; no number in the magnifier where it is the answer; arc removal is a React Aria button at the control height; event logs keep the real pointer.
+- **`set-clock.tsx`, `clock-set.tsx`:** page keys keep the step; the numerals sent are the ones drawn.
+- **`tests/unit/five-boards.test.tsx`, `exercise-board-contract.test.tsx`, `UPGRADING.md`.**
+
 ## 2026-12-22
 
-**Boards for number-line drawing, the clock and calendar, guessing games, mazes and building (branch `agent/five-boards`).** The board side of the MEP specs `number-line-drawing`, `clock-and-calendar`, `board-games`, `routes-and-mazes` and `stick-and-build`; strata-python marks them.
+**Boards for number-line drawing, the clock and calendar, guessing games, mazes and building (branch `agent/five-boards`, PR #601).** The board side of the MEP specs `number-line-drawing`, `clock-and-calendar`, `board-games`, `routes-and-mazes` and `stick-and-build`; strata-python marks them.
 - **`src/components/number-line-marking.tsx`:** unequal and backward jumps with a remove button on each arc, `ask` boxes, pictures, arcs on `join-line`, `join-pairs`, `steps`; long drawn lines scroll.
 - **`src/components/clock-set.tsx` (new), `set-clock.tsx`:** `ClockSetBoard`; `SetClock` takes `moves="hour"`.
 - **`src/components/calendar-days.tsx`:** `weekday_of`, `today`, `needs_today`; a date that must not be marked shows its year.
