@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+**`PitchLadder` can be answered by ear (branch `feat/ladder-by-ear`).** `byEar` draws no rungs and leaves the sounds' qualities out of the button names: in a listening question the tallest rung gave the answer away.
+
 **A marked book cover keeps its drawing (branch `fix/pen-shows-cover`).** `BookScene`'s yellow pen is see-through over a cover or spine: solid, it hid the art, so a marked front and back cover looked the same.
 
 **Globe, daylight model and sound mixer (claude/project-thread-4wiov0).** The last learning-research science,

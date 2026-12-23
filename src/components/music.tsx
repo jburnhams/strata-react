@@ -250,6 +250,8 @@ export type PitchLadderProps = {
   /** Names the Hear button ("Hear sound 2"); default "Hear". */
   hearLabel?: string;
   locked?: boolean;
+  /** The question is answered by listening: no rung is drawn and no name says what a sound is like, so neither gives it away. */
+  byEar?: boolean;
   className?: string;
 };
 
@@ -268,6 +270,7 @@ export function PitchLadder({
   muted = false,
   hearLabel = "Hear",
   locked = false,
+  byEar = false,
   className,
 }: PitchLadderProps) {
   if (tones.length < 2) throw new RangeError("PitchLadder needs at least two sounds");
@@ -282,18 +285,20 @@ export function PitchLadder({
         const height = hi === lo ? 50 : 20 + (80 * (t.frequency - lo)) / (hi - lo);
         return (
           <div key={t.key} data-state={st} className="flex flex-col items-center gap-2">
-            <div className="flex h-28 items-end">
-              <div
-                aria-hidden
-                data-rung
-                style={{
-                  height: `${height}%`,
-                  width: `${Math.round(8 + 32 * (t.ms / longest))}px`,
-                  opacity: 0.35 + 0.65 * Math.min(1, t.volume),
-                }}
-                className="rounded-control bg-primary"
-              />
-            </div>
+            {byEar ? null : (
+              <div className="flex h-28 items-end">
+                <div
+                  aria-hidden
+                  data-rung
+                  style={{
+                    height: `${height}%`,
+                    width: `${Math.round(8 + 32 * (t.ms / longest))}px`,
+                    opacity: 0.35 + 0.65 * Math.min(1, t.volume),
+                  }}
+                  className="rounded-control bg-primary"
+                />
+              </div>
+            )}
             <Button
               variant="outline"
               onClick={() => !muted && playTone(t.frequency, t.ms, t.volume)}
@@ -304,7 +309,7 @@ export function PitchLadder({
             <AriaButton
               isDisabled={locked}
               onPress={() => onPick(t.key)}
-              aria-label={`Pick ${name.toLowerCase()}, ${pitchWords(t.frequency)}, ${loudWords(t.volume)} and ${durationWords(t.ms, longest)}${st === "open" ? "" : `: ${marks[st]}`}`}
+              aria-label={`Pick ${name.toLowerCase()}${byEar ? "" : `, ${pitchWords(t.frequency)}, ${loudWords(t.volume)} and ${durationWords(t.ms, longest)}`}${st === "open" ? "" : `: ${marks[st]}`}`}
               className={cn(
                 "transition-state press rounded-control border px-4 py-2",
                 st === "picked" && "border-info bg-info-subtle",
