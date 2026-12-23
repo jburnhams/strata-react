@@ -2,6 +2,12 @@
 
 ## 2026-12-23
 
+**Globe, daylight model and sound mixer (claude/project-thread-4wiov0).** The last learning-research science,
+geography and music games without boards; marked by strata-python `geography`, `science` and `sound_desk`.
+
+- **new** `globe.tsx`, `world-land.ts` (Natural Earth land, public domain), `daylight-model.tsx`, `sound-mix.tsx`;
+  exports, README row, stories, tests and baselines.
+
 **Late review findings on merged PRs (branch `agent/late`; #591, #603, #607).** All three checked and right.
 - **`src/lib/speech.ts`, `src/query/clips.tsx`:** leaving the screen stopped whoever was talking. `useSpeech`, `useSayOnShow` and the boards' own prompts now stop only what they started.
 - **`src/components/pen-canvas.tsx`, `pen-canvas-join.tsx`, `geo-sheet.tsx`, `use-walk.ts`:** their prompts stop when they go; before, they ran on unless something else happened to cancel them.
