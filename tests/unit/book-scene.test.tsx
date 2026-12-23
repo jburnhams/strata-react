@@ -94,6 +94,24 @@ describe("BookScene", () => {
     expect(onChoose).toHaveBeenCalledWith("word-1-2");
     expect(screen.getByRole("button", { name: "Full stop at the end of line 1" })).toBeInTheDocument();
   });
+  it("lets a cover's drawing show through the pen, and keeps it strong over text", () => {
+    const opacity = (view: "closed" | "open", highlight: string) => {
+      const { container, unmount } = renderWithStrata(
+        <BookScene
+          label="Which"
+          view={view}
+          text={view === "open" ? text : []}
+          highlight={highlight}
+          onChoose={() => {}}
+        />,
+      );
+      const out = container.querySelector<SVGPolygonElement>("[data-highlight] polygon")!.style.opacity;
+      unmount();
+      return out;
+    };
+    expect(opacity("closed", "front")).toBe("0.55");
+    expect(opacity("open", "word-1-1")).toBe("0.88");
+  });
   it("marks a part with the pen and draws the way the words go, by the line's ends and the head", () => {
     const draw = (arrow: "left-to-right" | "right-to-left") => {
       const { container, unmount } = renderWithStrata(

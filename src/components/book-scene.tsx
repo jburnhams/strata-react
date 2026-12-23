@@ -321,7 +321,8 @@ function Marker({ part, filter }: { part: Part; filter: string }) {
     const d = Math.hypot(x - cx, y - cy) || 1;
     return [x + ((x - cx) / d) * grow, y + ((y - cy) / d) * grow];
   });
-  // Over text the pen lets the ink through (multiply), so a marked letter stays readable; over a cover it is solid.
+  // Over text the pen lets the ink through (multiply), so a marked letter stays readable; over a cover it is see-through,
+  // so what is drawn there still shows: solid, a marked front cover and a marked back cover looked the same.
   const onText = part.kind === "word" || part.kind === "letter" || part.kind === "stop";
   return (
     <g data-highlight={part.id} filter={`url(#${filter})`} style={onText ? { mixBlendMode: "multiply" } : undefined}>
@@ -329,7 +330,11 @@ function Marker({ part, filter }: { part: Part; filter: string }) {
         points={points(pushed)}
         strokeWidth={2.4}
         strokeLinejoin="round"
-        style={{ fill: "var(--highlighter, #ffe600)", stroke: "var(--highlighter, #ffe600)", opacity: 0.88 }}
+        style={{
+          fill: "var(--highlighter, #ffe600)",
+          stroke: "var(--highlighter, #ffe600)",
+          opacity: onText ? 0.88 : 0.55,
+        }}
       />
     </g>
   );
