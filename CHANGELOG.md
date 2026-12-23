@@ -2,6 +2,11 @@
 
 ## 2026-12-23
 
+**Four science boards (branch `claude/project-thread-4wiov0`).** More specced components from learning-research, outside the CIMT MEP specs: the circuit bench of `nature_museum_dispatch` and the food web, branching key and particle model of `museum_evidence_desk`. Marking is strata-python `science`. The circuit draws only what the app says is lit, so it cannot answer the prediction for the learner.
+- **`src/components/link-board.tsx` (new):** joining things in pairs by two taps, keys or a drag (`usePickPlace`), with a remove button on each join; internal.
+- **`src/components/circuit-bench.tsx`, `food-web.tsx`, `branching-key.tsx`, `particle-model.tsx` (new)**, `src/index.ts`, `src/styles/strata.bare.css` (`particle-vibrate`, `-slide`, `-fly`), `README.md`.
+- **`tests/unit/science-boards.test.tsx`, `stories/science-boards.stories.tsx` (new)** and baselines `data-scienceboards`.
+
 **Gaps left in the MEP mixed-scene and link-cards boards (branch `agent/gaps`, PR #605).** The specs were checked against what was built: the mixed board showed no server marks, a person's action was not drawn and join cards could be drawn under 64px. The review's findings are fixed in the same PR.
 - **`src/components/comparison-mixed.tsx`:** shows the server's marks on the taps as they were sent, counts only the right ones and rings the one a second miss offers.
 - **`src/components/picture-scene-art.tsx`, `picture-scene.tsx`, `comparison-count.tsx`:** a person is drawn and named by what they are doing; `art` is asked for a picture's own name before its kind.

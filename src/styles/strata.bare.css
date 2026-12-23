@@ -301,6 +301,33 @@
   from { translate: var(--from-x, 0) var(--from-y, 0); }
   to { translate: 0 0; }
 }
+/* A particle's movement in a particle model: jiggle on the spot, slide past neighbours, fly about. Each starts and ends
+   at rest, so a screenshot with animations finished shows the particles where they sit. */
+@utility particle-vibrate {
+  animation: strata-particle-vibrate 240ms linear infinite;
+}
+@keyframes strata-particle-vibrate {
+  0%, 100% { translate: 0 0; }
+  25% { translate: 0.8px -0.8px; }
+  75% { translate: -0.8px 0.8px; }
+}
+@utility particle-slide {
+  animation: strata-particle-slide 2400ms ease-in-out infinite;
+}
+@keyframes strata-particle-slide {
+  0%, 100% { translate: 0 0; }
+  33% { translate: 6px 2px; }
+  66% { translate: -5px -2px; }
+}
+@utility particle-fly {
+  animation: strata-particle-fly 1600ms linear infinite;
+}
+@keyframes strata-particle-fly {
+  0%, 100% { translate: 0 0; }
+  25% { translate: 16px -12px; }
+  50% { translate: -6px -18px; }
+  75% { translate: -16px 8px; }
+}
 @utility fold-over {
   /* The resting state is folded over, so it holds with animations off. */
   transform: var(--fold);
