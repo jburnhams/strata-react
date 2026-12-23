@@ -2,6 +2,9 @@
 
 ## 2026-12-23
 
+**Captions are a split button (`claude/captions-menu`).** Where a video has several tracks the Captions button gets a menu (Off and each track); `preferredCaptions` and `onCaptionsChange(on, track)` let an app remember the choice.
+- **`src/components/media-player.tsx`**, **`tests/unit/media-player.test.tsx`**.
+
 **`MediaPlayer` shows captions (`claude/media-captions`).** Tubes needs subtitles. `tracks` takes WebVTT files, drawn by the browser as `<track>`s so they follow full screen and the browser's caption settings; Strata's controls get a Captions button and the `c` key, and the browser's own controls list them in their menu. No dependency added.
 - **`src/components/media-player.tsx`:** `MediaTextTrack`, `tracks`, `defaultCaptions`, `onCaptionsChange`, `useCaptions`.
 - **`src/styles/strata.bare.css`:** `::cue` colours for `yellow`, `cyan` and `lime`, the classes broadcast subtitles use to name speakers.

@@ -956,10 +956,10 @@ describe("MediaPlayer captions", () => {
     expect(mode(container)).toBe("disabled");
     await userEvent.click(screen.getByRole("button", { name: "Show captions" }));
     expect(mode(container)).toBe("showing");
-    expect(onChange).toHaveBeenLastCalledWith(true);
+    expect(onChange).toHaveBeenLastCalledWith(true, tracks[0]);
     await userEvent.keyboard("c");
     expect(mode(container)).toBe("disabled");
-    expect(onChange).toHaveBeenLastCalledWith(false);
+    expect(onChange).toHaveBeenLastCalledWith(false, tracks[0]);
   });
 
   it("starts on when asked, also for tracks that arrive late", () => {
@@ -979,8 +979,35 @@ describe("MediaPlayer captions", () => {
     rerender(<MediaPlayer {...props} controls="native" />);
     container.querySelector("track")!.track.mode = "showing";
     act(() => void list.dispatchEvent(new Event("change")));
-    expect(onChange).toHaveBeenLastCalledWith(true);
+    expect(onChange).toHaveBeenLastCalledWith(true, tracks[0]);
     delete (HTMLMediaElement.prototype as { textTracks?: unknown }).textTracks;
+  });
+
+  it("offers a menu of several, starting from the preferred one, and remembers it through off", async () => {
+    const two = [...tracks, { src: "/sdh.vtt", srclang: "en", label: "English (SDH)" }];
+    const onChange = vi.fn();
+    const { container } = render(
+      <MediaPlayer
+        label="Talk"
+        kind="video"
+        controls="strata"
+        src="/a.mp4"
+        tracks={two}
+        preferredCaptions="English (SDH)"
+        onCaptionsChange={onChange}
+      />,
+    );
+    const modes = () => [...container.querySelectorAll("track")].map((t) => t.track.mode);
+    await userEvent.click(screen.getByRole("button", { name: "Show captions" }));
+    expect(modes()).toEqual(["disabled", "showing"]);
+    await userEvent.click(screen.getByRole("button", { name: "Choose captions" }));
+    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "English" }));
+    expect(modes()).toEqual(["showing", "disabled"]);
+    expect(onChange).toHaveBeenLastCalledWith(true, two[0]);
+    await userEvent.click(screen.getByRole("button", { name: "Choose captions" }));
+    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Off" }));
+    expect(modes()).toEqual(["disabled", "disabled"]);
+    expect(onChange).toHaveBeenLastCalledWith(false, two[0]);
   });
 
   it("draws no button without tracks or for audio", () => {

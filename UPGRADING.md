@@ -13,6 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-23
 
+- `MediaPlayer` `onCaptionsChange` is now `(on, track)` and also runs when the track changes; with several tracks the Captions button toggles the chosen one and a "Choose captions" menu picks.
 - `useSpeech` and `useSayOnShow` stop only what they started when they unmount (or are muted). To silence speech from `speak` or `useClips().say` on leaving a screen, call `stopSpeaking()` in your own cleanup.
 - `EquationFromPictureBoardProps` of a union of stimuli is now a union of props: narrow the stimulus before passing it with a `value` or callbacks.
 - `MEP_BOARD_KINDS` also has `spoken_answer`; pass `ExerciseBoard` a `recognise` to let it listen.
