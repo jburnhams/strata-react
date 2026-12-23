@@ -101,7 +101,11 @@ export function useOwnedSay(): (text: string) => boolean {
   // `parts` changes whenever the provider's `split` or `describe` is a new function (an inline one is, each render); the
   // callback must not change with it, or a prompt on show would be said again.
   const latest = React.useRef({ parts, lang });
-  latest.current = { parts, lang };
+  // Only committed settings reach the stable callback: a render that suspends must not change what the
+  // board on screen says.
+  React.useLayoutEffect(() => {
+    latest.current = { parts, lang };
+  });
   const [own] = React.useState(ownSpeech);
   React.useEffect(() => () => own.stop(), [own]);
   return React.useCallback((text) => own.speak(latest.current.parts(text), { lang: latest.current.lang }), [own]);
@@ -120,7 +124,11 @@ export type SayOnShowOptions = {
 export function useSayOnShow(text: string | null | undefined, { muted = false }: SayOnShowOptions = {}): void {
   const { ready, parts, lang } = useClips();
   const latest = React.useRef({ parts, lang });
-  latest.current = { parts, lang };
+  // Only committed settings reach the stable callback: a render that suspends must not change what the
+  // board on screen says.
+  React.useLayoutEffect(() => {
+    latest.current = { parts, lang };
+  });
   React.useEffect(() => {
     if (muted || !ready || !text) return;
     const own = ownSpeech();
