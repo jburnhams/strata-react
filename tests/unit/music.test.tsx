@@ -157,6 +157,26 @@ describe("PitchLadder", () => {
   });
 });
 
+describe("PitchLadder by ear", () => {
+  it("draws no rung and names no quality, so the sound has to be heard", () => {
+    const tones = [
+      { key: "a", frequency: 220, volume: 0.1, ms: 300 },
+      { key: "b", frequency: 880, volume: 0.8, ms: 900 },
+    ];
+    const { container } = renderWithStrata(
+      <PitchLadder
+        label="Which is higher?"
+        tones={tones}
+        byEar
+        onPick={() => {}}
+        marks={{ picked: "P", right: "R", wrong: "W" }}
+      />,
+    );
+    expect(container.querySelector("[data-rung]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Pick sound 2" })).toBeInTheDocument();
+  });
+});
+
 describe("review fixes", () => {
   it("keeps the beat clock when muted changes mid-run", () => {
     vi.useFakeTimers();
