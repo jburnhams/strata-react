@@ -14,7 +14,6 @@ function context(): AudioContext | null {
   if (typeof AudioContext === "undefined") return null;
   try {
     shared ??= new AudioContext();
-    if (shared.state === "suspended") void shared.resume();
     return shared;
   } catch {
     return null;
@@ -56,39 +55,75 @@ function thud(audio: AudioContext, at: number, seconds: number, from: number, to
   return osc;
 }
 
-function sound(audio: AudioContext, kind: EffectSound, at: number): AudioScheduledSourceNode[] {
-  if (kind === "clap") return [burst(audio, at, 0.03, 1500, 1, 0.7), burst(audio, at + 0.012, 0.12, 1200, 0.8, 0.9)];
-  if (kind === "stamp") return [thud(audio, at, 0.18, 140, 55, 0.9), burst(audio, at, 0.08, 300, 0.7, 0.5)];
-  return [thud(audio, at, 0.09, 620, 430, 0.6), burst(audio, at, 0.03, 900, 6, 0.8)];
+function sound(audio: AudioContext, kind: EffectSound, at: number, kept: AudioScheduledSourceNode[]) {
+  const parts: (() => AudioScheduledSourceNode)[] =
+    kind === "clap"
+      ? [() => burst(audio, at, 0.03, 1500, 1, 0.7), () => burst(audio, at + 0.012, 0.12, 1200, 0.8, 0.9)]
+      : kind === "stamp"
+        ? [() => thud(audio, at, 0.18, 140, 55, 0.9), () => burst(audio, at, 0.08, 300, 0.7, 0.5)]
+        : [() => thud(audio, at, 0.09, 620, 430, 0.6), () => burst(audio, at, 0.03, 900, 6, 0.8)];
+  return parts.map((make) => {
+    const node = make();
+    kept.push(node);
+    return node;
+  });
 }
 
 /** Sounds now being played. */
 export type Playing = { stop: () => void };
 
 /**
- * Play `kind` once at each of `times` (ms from now), then call `onEnd`. `null` when this browser cannot make sound, so
- * the caller can say so rather than show a picture instead.
+ * Play `kind` once at each of `times` (ms from now). `onEnd` is called when the last of them has sounded, `onFail` when
+ * they never will (the browser would not start its audio). `null` when this browser cannot make sound, so the caller can
+ * say so rather than show a picture instead.
  */
-export function playSounds(kind: EffectSound, times: readonly number[], onEnd?: () => void): Playing | null {
+export function playSounds(
+  kind: EffectSound,
+  times: readonly number[],
+  onEnd?: () => void,
+  onFail?: () => void,
+): Playing | null {
   const audio = context();
   if (!audio) return null;
+  const nodes: AudioScheduledSourceNode[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let over = false;
+  const stop = () => {
+    over = true;
+    clearTimeout(timer);
+    for (const node of nodes) {
+      try {
+        node.stop();
+      } catch {
+        // Already over.
+      }
+    }
+  };
+  const fail = () => {
+    if (over) return;
+    stop();
+    onFail?.();
+  };
   try {
+    if (audio.state !== "running") audio.resume().catch(fail);
     const start = audio.currentTime + 0.05;
-    const nodes = times.flatMap((ms) => sound(audio, kind, start + ms / 1000));
-    const timer = setTimeout(() => onEnd?.(), Math.max(0, ...times) + 350);
-    return {
-      stop: () => {
-        clearTimeout(timer);
-        for (const node of nodes) {
-          try {
-            node.stop();
-          } catch {
-            // Already over.
-          }
-        }
-      },
+    let left = 0;
+    // The sources say when they are done: a clock would also count time the audio stood still.
+    const ended = () => {
+      if (--left > 0 || over) return;
+      over = true;
+      clearTimeout(timer);
+      onEnd?.();
     };
+    for (const ms of times)
+      for (const node of sound(audio, kind, start + ms / 1000, nodes)) {
+        left++;
+        node.onended = ended;
+      }
+    timer = setTimeout(fail, Math.max(0, ...times) + 2000);
+    return { stop };
   } catch {
+    stop();
     return null;
   }
 }

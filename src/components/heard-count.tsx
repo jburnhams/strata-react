@@ -63,18 +63,27 @@ function Board({
       playing.current?.stop();
     };
   }, []);
+  const unavailable = () => {
+    playing.current = null;
+    // Once heard, a replay that fails takes nothing away.
+    if (wasHeard) return setState("heard");
+    setState("unavailable");
+    onUnavailable?.();
+  };
   const play = () => {
     playing.current?.stop();
-    playing.current = playSounds(s.sound, s.times_ms, () => {
-      playing.current = null;
-      setWasHeard(true);
-      setState("heard");
-    });
+    playing.current = playSounds(
+      s.sound,
+      s.times_ms,
+      () => {
+        playing.current = null;
+        setWasHeard(true);
+        setState("heard");
+      },
+      unavailable,
+    );
     if (playing.current) setState("playing");
-    else {
-      setState("unavailable");
-      onUnavailable?.();
-    }
+    else unavailable();
   };
   const boxOff = off || !wasHeard;
   return (

@@ -88,19 +88,25 @@ const name = (t: string) =>
             ? "divided by"
             : tileWord(t);
 
-/** Which tiles sit in each gap of a written line, or all empty when it is not this template's. */
+/**
+ * Which tiles sit in each gap of a written line, or all empty when it is not this template's. The whole line must fit, so
+ * a gap never takes a sign or number the sheet prints.
+ */
 function gapsOf(template: readonly string[], line: readonly string[], tiles: readonly string[]): string[][] {
-  const gaps: string[][] = [];
-  let at = 0;
-  for (const want of template) {
-    if (want === "?" || want === "_") {
-      const held: string[] = [];
-      while (at < line.length && tiles.includes(line[at]!) && held.length < (want === "?" ? 1 : 2))
-        held.push(line[at++]!);
-      gaps.push(held);
-    } else at++;
-  }
-  return gaps;
+  const fit = (n: number, at: number): string[][] | null => {
+    const want = template[n];
+    if (want === undefined) return at === line.length ? [] : null;
+    if (want !== "?" && want !== "_") return line[at] === want ? fit(n + 1, at + 1) : null;
+    // One tile first, then none, then two.
+    for (const size of want === "?" ? [1, 0] : [1, 0, 2]) {
+      const held = line.slice(at, at + size);
+      if (held.length < size || !held.every((t) => tiles.includes(t))) continue;
+      const rest = fit(n + 1, at + size);
+      if (rest) return [held, ...rest];
+    }
+    return null;
+  };
+  return fit(0, 0) ?? template.filter((t) => t === "?" || t === "_").map(() => []);
 }
 
 function sentenceOf(template: readonly string[], gaps: readonly (readonly string[])[]): string[] {
@@ -257,7 +263,7 @@ function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
                 <Button
                   variant="outline"
                   aria-label={`Tile ${name(tile)}`}
-                  className="h-12 min-w-12 type-title"
+                  className="h-(--control-h-touch) min-w-12 type-title"
                   onPress={() => !drag.dragged() && put(i, gap, tile)}
                 >
                   <Tile tile={tile} />
@@ -266,7 +272,7 @@ function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
             ))}
             <Button
               variant="outline"
-              className="h-12"
+              className="h-(--control-h-touch)"
               disabled={!(lines[i] ?? []).length}
               onPress={() =>
                 template(i)
@@ -280,7 +286,12 @@ function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
               Remove last tile
             </Button>
             {s.tiles.some(isDigit) && (
-              <Button variant="ghost" className="h-12" aria-expanded={pad} onPress={() => setPad(!pad)}>
+              <Button
+                variant="ghost"
+                className="h-(--control-h-touch)"
+                aria-expanded={pad}
+                onPress={() => setPad(!pad)}
+              >
                 Write a number
               </Button>
             )}

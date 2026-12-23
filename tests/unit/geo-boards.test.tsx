@@ -73,8 +73,9 @@ describe("ruler", () => {
     expect(container.querySelector("[data-ruler]")).not.toBeNull();
     type("Line a measured", "4");
     expect(last<GeoResponse>(onChange).inputs).toEqual({ "len.a": 4 });
-    // Locked estimates cannot be taken back.
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    // Locked estimates stay, and the task offers nothing that would take them back.
+    expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
+    expect(last<GeoResponse>(onChange).events).toHaveLength(3);
   });
 
   it("draws along the ruler's edge and ticks the line", () => {
@@ -156,10 +157,16 @@ describe("ruler", () => {
     expect(events(last<GeoResponse>(onChange))).toEqual([
       { type: "place", object: "flower", line: "l1", at: [700, 200] },
     ]);
+    // The same thing on the same row is moved, not doubled.
+    sheet(/Ruler sheet/).tap([720, 205]);
+    expect(events(last<GeoResponse>(onChange))).toEqual([
+      { type: "place", object: "flower", line: "l1", at: [720, 200] },
+    ]);
     const paper = screen.getByRole("group", { name: /Ruler sheet/ });
     fireEvent.keyDown(paper, { key: "ArrowDown" });
     fireEvent.keyDown(paper, { key: "Enter" });
-    // The same thing on the same row is moved, not doubled.
+    // On another row it is a second one.
+    expect(last<GeoResponse>(onChange).events).toHaveLength(2);
     expect(events(last<GeoResponse>(onChange)).at(-1)).toEqual({
       type: "place",
       object: "flower",
@@ -303,7 +310,12 @@ describe("arrange pieces", () => {
     press("Keep this shape");
     expect(last<ArrangePiecesResponse>(onChange).attempts).toHaveLength(1);
     press("Check");
-    expect(last<ArrangePiecesResponse>(onSubmit).attempts![0]!.poses).toHaveLength(2);
+    const kept = last<ArrangePiecesResponse>(onSubmit).attempts![0]!.poses;
+    expect(kept).toHaveLength(2);
+    expect(kept.find((p) => p.piece === "t-1")).toEqual(
+      last<ArrangePiecesResponse>(onChange).attempts![0]!.poses.find((p) => p.piece === "t-1"),
+    );
+    expect(kept.find((p) => p.piece === "t-1")).toMatchObject({ turn: 210, flip: true });
     press("Remove kept shape 1");
     expect(last<ArrangePiecesResponse>(onChange).attempts).toEqual([]);
   });

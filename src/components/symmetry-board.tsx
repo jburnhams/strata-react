@@ -20,6 +20,7 @@ import {
 } from "./geo-sheet";
 import { reflectionMatrix } from "./shape-motion";
 import { ToggleGroup } from "./toggle";
+import { isUnjudged } from "../lib/verdict";
 
 // The open symmetry tasks of `strata.maths.mirror_fold@1`: find every mirror line, make symmetrical designs and lay the
 // mirror image of a piece (`half` with colours stays on `MirrorFoldBoard`). Shaped that way because:
@@ -142,6 +143,7 @@ function frameProps({ log, onSubmit, verdict, disabled, className }: Common) {
     onUndo: log.undo,
     canUndo: log.canUndo,
     onClear: log.clear,
+    hint: log.full,
   };
 }
 
@@ -156,7 +158,7 @@ function Axes(props: Common & { stimulus: SymmetryAxesStimulus }) {
     <GeoFrame
       prompt={stimulus.prompt}
       {...frameProps(props)}
-      hint={hint}
+      hint={log.full ?? hint}
       removeLabel="Remove the line"
       onRemove={
         chosen === null
@@ -169,6 +171,7 @@ function Axes(props: Common & { stimulus: SymmetryAxesStimulus }) {
     >
       <Sheet
         label={label}
+        epoch={log.cleared}
         disabled={locked}
         minWidth={Math.min(1600, Math.ceil(160000 / least))}
         ink="#1f5fbf"
@@ -299,7 +302,9 @@ function Design(props: Common & { stimulus: SymmetryDesignStimulus }) {
   const view = [x0 - 10, y0 - 10, x1 - x0 + 20, y1 - y0 + 20] as const;
   const width = grid ? Math.ceil((32 * view[2]) / grid.cell) : 160;
 
-  const fill = (name: string, cell: Cell) => log.add({ type: "fill", item: name, ink, ...cell.where });
+  const fill = (name: string, cell: Cell) => {
+    if (!locked) log.add({ type: "fill", item: name, ink, ...cell.where });
+  };
   const art = (cell: Cell, colour: string | undefined) => (
     <polygon
       points={svgPoints(cell.polygon)}
@@ -313,7 +318,7 @@ function Design(props: Common & { stimulus: SymmetryDesignStimulus }) {
     <GeoFrame
       prompt={stimulus.prompt}
       {...frameProps(props)}
-      hint={hint}
+      hint={log.full ?? hint}
       removeLabel="Remove the line"
       onRemove={
         chosen === null
@@ -366,6 +371,7 @@ function Design(props: Common & { stimulus: SymmetryDesignStimulus }) {
           return (
             <div key={name} data-box={name} className="grid max-w-full gap-1" style={{ width: Math.max(width, 280) }}>
               <Sheet
+                epoch={log.cleared}
                 label={`${label}: design ${n + 1}`}
                 view={view}
                 disabled={locked}
@@ -490,17 +496,18 @@ function Piece(props: Common & { stimulus: SymmetryPieceStimulus }) {
     >
       <Sheet
         label={label}
+        epoch={log.cleared}
         disabled={locked}
         minWidth={480}
         grab={(from, target) => {
           if (!last || !target.closest("[data-mine]")) return null;
           let moved = false;
-          return (at, done) => {
+          return (at, done, cancelled) => {
             const to: GeoPoint = [last.at[0] + at[0] - from[0], last.at[1] + at[1] - from[1]];
             moved ||= distance(from, at) > 4;
             if (!done) return setDrag(to);
             setDrag(null);
-            if (moved) change({ at: to });
+            if (moved && !cancelled) change({ at: to });
           };
         }}
       >
@@ -540,6 +547,7 @@ function Piece(props: Common & { stimulus: SymmetryPieceStimulus }) {
               transition: drag ? undefined : "transform var(--motion-moment) var(--ease-moment)",
             }}
             onKeyDown={(e) => {
+              if (locked) return;
               const k = e.shiftKey ? 2 : 10;
               const move = { ArrowLeft: [-k, 0], ArrowRight: [k, 0], ArrowUp: [0, -k], ArrowDown: [0, k] }[e.key];
               if (move) change({ at: [last.at[0] + move[0]!, last.at[1] + move[1]!] });
@@ -580,7 +588,12 @@ function Piece(props: Common & { stimulus: SymmetryPieceStimulus }) {
 function Question(props: SymmetryBoardProps) {
   const { stimulus, value, onChange, verdict, disabled = false } = props;
   const log = useGeoLog(value, onChange);
-  const common = { ...props, log, locked: disabled || !!verdict?.correct, flagged: marked(verdict) };
+  const common = {
+    ...props,
+    log,
+    locked: disabled || !!verdict?.correct || isUnjudged(verdict),
+    flagged: marked(verdict),
+  };
   if (stimulus.task === "axes") return <Axes {...common} stimulus={stimulus} />;
   if (stimulus.task === "design") return <Design {...common} stimulus={stimulus} />;
   return <Piece {...common} stimulus={stimulus} />;

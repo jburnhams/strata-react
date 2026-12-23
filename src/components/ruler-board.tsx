@@ -21,6 +21,7 @@ import {
   useGeoLog,
 } from "./geo-sheet";
 import { ToggleGroup } from "./toggle";
+import { isUnjudged } from "../lib/verdict";
 
 // A centimetre ruler over the sheet (`strata.maths.ruler@1`). Shaped that way because:
 // - A scene centimetre is `units_per_cm` of the sheet, so the ruler reads true at any width; the sheet pages sideways
@@ -185,7 +186,7 @@ function Question({
 }: RulerBoardProps) {
   const { task, lines = [], shapes = [], rows = [], objects = [], units_per_cm: unit } = stimulus;
   const log = useGeoLog(value, onChange);
-  const locked = disabled || !!verdict?.correct;
+  const locked = disabled || !!verdict?.correct || isUnjudged(verdict);
   const cm = Math.max(2, Math.min(20, Math.floor(880 / unit)));
   const [ruler, setRuler] = React.useState<Place>({ x: 40, y: task === "place" ? 560 : 600, angle: 0 });
   const rule = React.useRef(ruler);
@@ -257,11 +258,11 @@ function Question({
     if (token && !locked) {
       const [line, thing] = token.split(" ") as [string, string];
       let moved = false;
-      return (at: GeoPoint, done: boolean) => {
+      return (at: GeoPoint, done: boolean, cancelled?: boolean) => {
         moved ||= distance(from, at) > 12;
         if (!done) return setDrag({ object: thing, line, at });
         setDrag(null);
-        if (moved) place(thing, at);
+        if (moved && !cancelled) place(thing, at);
       };
     }
     if (target.closest("[data-ruler-turn]")) {
@@ -297,6 +298,7 @@ function Question({
       verdict={verdict}
       disabled={disabled}
       className={className}
+      hint={log.full}
       onSubmit={onSubmit && !estimating ? () => onSubmit(log.now()) : undefined}
       onUndo={task === "draw" || task === "ink_part" || task === "place" ? log.undo : undefined}
       canUndo={log.canUndo}
@@ -321,6 +323,7 @@ function Question({
     >
       <Sheet
         label={label}
+        epoch={log.cleared}
         minWidth={Math.min(1600, Math.ceil(32000 / unit))}
         disabled={locked}
         onLine={onLine}

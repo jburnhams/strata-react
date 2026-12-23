@@ -39,6 +39,8 @@ export function RouteNet({
   const drawing = React.useRef<number | null>(null);
   // The click that ends a drawing stroke must not add its last place twice.
   const drew = React.useRef(false);
+  // Where the finger went down, the first place of a way drawn from it.
+  const from = React.useRef<string | undefined>(undefined);
   const latest = React.useRef(path);
   latest.current = path;
   const by = new Map(nodes.map((n) => [n.id, n]));
@@ -70,16 +72,24 @@ export function RouteNet({
         if (!disabled && e.button === 0) {
           drawing.current = e.pointerId;
           drew.current = false;
+          from.current = under(e)?.id;
         }
       }}
       onPointerMove={(e) => {
         if (drawing.current !== e.pointerId) return;
-        const n = under(e);
-        // Only a finger that moves on to a second place is drawing.
-        if (n && latest.current.at(-1) !== n.id) {
-          drew.current = true;
-          step(n.id, false);
+        if (disabled) {
+          drawing.current = null;
+          return;
         }
+        const n = under(e);
+        if (!n) return;
+        // Only a finger that moves on to a second place is drawing.
+        if (!drew.current) {
+          if (n.id === from.current) return;
+          drew.current = true;
+          if (from.current !== undefined) step(from.current, false);
+        }
+        step(n.id, false);
       }}
       onPointerUp={() => (drawing.current = null)}
       onPointerCancel={() => (drawing.current = null)}

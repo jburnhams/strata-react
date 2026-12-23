@@ -102,12 +102,34 @@ function TallyCell({
     return [((e.clientX - r.left) * 1000) / (r.width || 1000), ((e.clientY - r.top) * 700) / (r.height || 700)];
   };
   const rub = (p: [number, number]) => {
-    const near = (q: readonly number[]) => Math.hypot(q[0]! - p[0], q[1]! - p[1]) < 70;
-    const hit =
-      sheet.stamps.findLast((s) => near(s.at)) ?? sheet.strokes.findLast((s) => s.points.some((q) => near(q)));
+    // The nearest line under the finger, anywhere along it (between a stroke's samples too): marks stand close together.
+    const away = (a: readonly number[], b: readonly number[]) => {
+      const [dx, dy] = [b[0]! - a[0]!, b[1]! - a[1]!];
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]!) * dx + (p[1] - a[1]!) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(a[0]! + t * dx - p[0], a[1]! + t * dy - p[1]);
+    };
+    const marks = [
+      ...sheet.stamps.map((s) => ({ seq: s.seq, d: away([s.at[0], s.at[1] - 420], [s.at[0], s.at[1] + 60]) })),
+      ...sheet.strokes.map((s) => ({
+        seq: s.seq,
+        d: Math.min(...s.points.map((q, i) => away(q, s.points[i + 1] ?? q))),
+      })),
+    ];
+    const hit = marks.filter((m) => m.d < 70).sort((a, b) => a.d - b.d)[0];
     if (hit) add({ type: "erase", targets: [hit.seq] });
   };
+  React.useEffect(() => {
+    if (!off) return;
+    stroke.current = null;
+    setLive([]);
+  }, [off]);
   const last = undoable(events);
+  // The first place with no mark on it: rubbing one out leaves a gap.
+  const free = () => {
+    let n = 0;
+    while (n < 19 && sheet.stamps.some((s) => s.at[0] === stampAt(n)[0])) n++;
+    return stampAt(sheet.stamps.some((s) => s.at[0] === stampAt(n)[0]) ? sheet.stamps.length : n);
+  };
   return (
     <div className="grid gap-1">
       <svg
@@ -132,7 +154,7 @@ function TallyCell({
         }}
         onPointerUp={(e) => {
           const s = stroke.current;
-          if (!s || s.id !== e.pointerId) return;
+          if (off || !s || s.id !== e.pointerId) return;
           stroke.current = null;
           setLive([]);
           const points = recordPoints(s.points.map(([x, y, t, p]) => [x, y, p, t] as const));
@@ -190,9 +212,7 @@ function TallyCell({
           variant="outline"
           aria-label={`${name}: add one mark`}
           disabled={off}
-          onPress={() =>
-            add({ type: "stamp", id: `s${events.length + 1}`, kind: "tally", at: stampAt(sheet.stamps.length) })
-          }
+          onPress={() => add({ type: "stamp", id: `s${events.length + 1}`, kind: "tally", at: free() })}
         >
           <Plus aria-hidden />1
         </Button>
@@ -528,7 +548,16 @@ function Strip({
   onWay: (next: ChanceWay) => void;
   off: boolean;
 }) {
-  const block = way && !Array.isArray(way) && typeof way !== "string" ? (way as Block) : null;
+  // A plain list of numbers, as the server also takes it, is the blocks and the sizes written in them.
+  const plain =
+    Array.isArray(way) && way.every((v) => v !== null) && way.reduce<number>((a, v) => a + v!, 0) === total
+      ? (way as number[])
+      : null;
+  const block = plain
+    ? { blocks: plain, sizes: plain }
+    : way && !Array.isArray(way) && typeof way !== "string"
+      ? (way as Block)
+      : null;
   const blocks = block?.blocks ?? [total];
   const sizes = block?.sizes ?? [];
   const cuts = cutsOf(blocks);
@@ -555,7 +584,7 @@ function Strip({
           if (!off) press.current = { x: e.clientX, y: e.clientY };
         }}
         onPointerUp={(e) => {
-          const from = press.current;
+          const from = off ? null : press.current;
           press.current = null;
           const r = e.currentTarget.getBoundingClientRect();
           // A line drawn down across the strip, near an edge between cells.

@@ -19,6 +19,7 @@ import {
   useGeoLog,
 } from "./geo-sheet";
 import { ToggleGroup } from "./toggle";
+import { isUnjudged } from "../lib/verdict";
 
 // Draw and cut (`strata.maths.draw_cut@1`): straight sides between dots, straight cuts across a shape, and edges gone
 // over in an ink. Shaped that way because:
@@ -84,6 +85,16 @@ function inside([x, y]: GeoPoint, poly: readonly GeoPoint[]): boolean {
   return found;
 }
 
+/** Whether a stroke cuts a shape: it ends up mostly inside, or crosses it from side to side. */
+function cuts([a, b]: Segment, outline: readonly GeoPoint[]): boolean {
+  const side = (p: GeoPoint, q: GeoPoint, r: GeoPoint) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const crossed = outline.filter((c, i) => {
+    const d = outline[(i + 1) % outline.length]!;
+    return side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
+  });
+  return crossed.length >= 2 || inside(middle([a, b]), outline);
+}
+
 /** A convex shape cut along the lines through each cut's ends. */
 export function cutPieces(outline: readonly GeoPoint[], cuts: readonly Segment[]): GeoPoint[][] {
   let pieces: GeoPoint[][] = [[...outline]];
@@ -123,7 +134,7 @@ function Question({
 }: DrawCutBoardProps) {
   const { task, items = [], edges = [], grid } = stimulus;
   const log = useGeoLog(value, onChange);
-  const locked = disabled || !!verdict?.correct;
+  const locked = disabled || !!verdict?.correct || isUnjudged(verdict);
   const inks = stimulus.inks ?? ["black"];
   const [ink, setInk] = React.useState(inks[0]!);
   const [figure, setFigure] = React.useState(items[0]?.id ?? "");
@@ -142,7 +153,7 @@ function Question({
   ];
   const cutsOf = (item: Item, outline: GeoPoint[]) =>
     lines
-      .filter((l) => l.item === item.id || (!l.item && inside(middle([l.path[0]!, l.path.at(-1)!]), outline)))
+      .filter((l) => l.item === item.id || (!l.item && cuts([l.path[0]!, l.path.at(-1)!], outline)))
       .map((l): Segment => [l.path[0]!, l.path.at(-1)!]);
 
   const dot = (p: GeoPoint): GeoPoint => {
@@ -206,7 +217,12 @@ function Question({
       onSubmit={onSubmit && (() => onSubmit(log.now()))}
       onUndo={log.undo}
       canUndo={log.canUndo}
-      onClear={log.clear}
+      onClear={() => {
+        setFrom(null);
+        setChosen(null);
+        log.clear();
+      }}
+      hint={log.full}
       onRemove={
         chosen === null
           ? undefined
@@ -249,6 +265,7 @@ function Question({
     >
       <Sheet
         label={label}
+        epoch={log.cleared}
         disabled={locked}
         minWidth={minWidth}
         step={step}

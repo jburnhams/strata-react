@@ -58,8 +58,8 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
               value={digits[i]}
               disabled={off}
               status={failed.has(i) ? "wrong" : undefined}
-              // The last key typed wins, so a square is overtyped without erasing.
-              onValue={(n) => put(i, n === null ? null : n % 10)}
+              single
+              onValue={(n) => put(i, n)}
               className="h-14 w-14"
             />
           </div>

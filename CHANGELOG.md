@@ -2,7 +2,12 @@
 
 ## 2026-12-23
 
-**Boards for tallies and lists, sorting, small interactions, product puzzles, × ÷ sentences and ring-groups (branch `agent/list-boards`).** The board side of the MEP specs `ring-groups`, `chance-and-lists`, `sort-by-own-rule`, `other-interactions`, `product-puzzles` and `times-divide-composer`; strata-python marks them.
+**Review fixes for the geometry and list boards (#603).** Every finding of the two reviewers checked and, where right, fixed with a test.
+- **Gestures and locks:** a second finger or a lock cancels what is held without changing the answer; unjudged verdicts lock the geometry boards; Undo keeps typed boxes; Start again drops a half-drawn line; a drawn route keeps its first place.
+- **Answers and types:** restored times gaps, step partitions, empty joins and replaced arrangements read as written; `mirror_fold` and `times` props carry their own response types.
+- **Sound:** heard-count opens its box only when the sounds have ended, and reports `onUnavailable` when audio never plays.
+
+**Boards for tallies and lists, sorting, small interactions, product puzzles, × ÷ sentences and ring-groups (branch `agent/list-boards`, #603).** The board side of the MEP specs `ring-groups`, `chance-and-lists`, `sort-by-own-rule`, `other-interactions`, `product-puzzles` and `times-divide-composer`; strata-python marks them.
 - **`src/components/chance-lists.tsx` (new):** `ChanceListsBoard`: tally cells that record pen strokes and "+1" stamps as pen-canvas events, coin, die and marble throws, and lists of stair climbs, shape orders and dice pairs.
 - **`src/components/own-sort.tsx` (new):** `OwnSortBoard`: drag or tap cards into unlabelled boxes, once or two different ways.
 - **`src/components/heard-count.tsx`, `src/lib/sound-effects.ts` (new):** `HeardCountBoard`, with claps, stamps and knocks made by Web Audio.
@@ -14,7 +19,7 @@
 - **`tests/unit/list-boards.test.tsx` (new), `fixtures/mep-rounds.json`:** rounds built by strata-python. `exercise-board-contract.test.tsx` no longer counts the server's own question ("Cross the wrong ones") as a verdict.
 - **`stories/list-boards.stories.tsx`, `stories/fixtures/list-rounds.json` (new)** and baselines `data-listboards`.
 
-**Boards for the ruler, draw-and-cut, arrange-pieces and symmetry-design tasks (branch `agent/geo-boards`).** The board side of the MEP specs `ruler`, `draw-and-cut`, `arrange-pieces` and `symmetry-design`; strata-python marks them.
+**Boards for the ruler, draw-and-cut, arrange-pieces and symmetry-design tasks (branch `agent/geo-boards`, #603).** The board side of the MEP specs `ruler`, `draw-and-cut`, `arrange-pieces` and `symmetry-design`; strata-python marks them.
 - **`src/components/geo-sheet.tsx` (new):** the sheet, event log, Undo and frame the four share; every drawing move also has a keyboard pencil; two fingers slide a sheet wider than the screen.
 - **`src/components/ruler-board.tsx` (new):** a ruler that drags and turns (snapping within 3 degrees of a line), straight lines along its edge, ticks, part inking, placing, and estimates locked before the ruler appears.
 - **`src/components/draw-cut-board.tsx` (new):** sides between dots, straight cuts with pieces to colour (they drift apart once right), edges to ink.

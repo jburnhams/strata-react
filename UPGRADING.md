@@ -13,10 +13,10 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-22
 
-- `MirrorFoldBoardProps["stimulus"]` now also takes the `SymmetryStimulus` tasks (`axes`, `design`, `piece`): narrow by `task` before reading `items` or `strip` from it.
-- `EquationFromPictureBoardProps.stimulus` may be a `TimesStimulus` (`mode: "times"`, which has no `alt`): narrow on `mode`.
 - `PenCanvasTask.type` may be `group`, whose `given` holds printed loops rather than arrow pairs.
-- `MEP_BOARD_KINDS` also has `chance_lists`, `own_sort`, `heard_count`, `mark_correct`, `basket_additions`, `number_crossword`, `round_route` and `product_puzzles`.
+- `MirrorFoldBoard` and `EquationFromPictureBoard` are generic on the stimulus: the `symmetry` tasks answer with `GeoResponse` and a `times` sheet with `TimesResponse`. Their props types without a type argument are unchanged.
+- Send the new `mirror_fold` and `times` variants only to apps on this version: an older `ExerciseBoard` knows the kind but cannot draw them.
+- `MEP_BOARD_KINDS` also has `arrange_pieces`, `draw_cut`, `ruler`, `chance_lists`, `own_sort`, `heard_count`, `mark_correct`, `basket_additions`, `number_crossword`, `round_route` and `product_puzzles`.
 - `NumberLineMarkingResponse.labels` rows may be `{tick: value}` objects and `joins` may hold `[a, b]` pairs: narrow before reading them. `NumberLineTask` has `join-pairs` and `steps`, `PathCountStimulus["task"]` has `exits`, and the events of both boards have new actions.
 - `GameEngineStimulus.view` and `ExerciseGame.view` may be a `GuessView`, and `ExerciseGame.onAction` and `GameEngineBoard.onAction` also receive `ask`, `mark`, `guess` and (from a guess view) `quit` actions, which go to `games.guess.play`: route by the round's `rules`, and widen a handler typed `(action: StampedGameAction) => void`.
 - `MEP_BOARD_KINDS` also has `clock_set`.

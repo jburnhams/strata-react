@@ -80,17 +80,28 @@ export function strokeEvent(path: readonly GeoPoint[], ink: string, pointer: str
   };
 }
 
+/** The server refuses more events than this. */
+const MAX_EVENTS = 2000;
+
 /** A response held here, or handed in, with Undo. */
-export function useGeoState<R>(value: R | undefined, initial: () => R, onChange?: (next: R) => void) {
+export function useGeoState<R>(
+  value: R | undefined,
+  initial: () => R,
+  onChange?: (next: R) => void,
+  /** What Undo leaves as it is now. */
+  keep?: (before: R, now: R) => R,
+) {
   const [own, setOwn] = React.useState<R>(() => value ?? initial());
   const [past, setPast] = React.useState<readonly R[]>([]);
   const latest = React.useRef(own);
   latest.current = own;
-  const adopted = useAdopt(value, (next) => {
+  /** Takes on an answer from outside: nothing is reported, and Undo cannot reach behind it. */
+  const reset = (next: R) => {
     latest.current = next;
     setOwn(next);
     setPast([]);
-  });
+  };
+  const adopted = useAdopt(value, reset);
   const show = (next: R) => {
     latest.current = next;
     setOwn(next);
@@ -107,12 +118,13 @@ export function useGeoState<R>(value: R | undefined, initial: () => R, onChange?
       if (undoable) setPast((p) => [...p.slice(-60), before]);
       show(next);
     },
+    reset,
     canUndo: past.length > 0,
     undo: () => {
       const before = past.at(-1);
       if (before === undefined) return;
       setPast(past.slice(0, -1));
-      show(before);
+      show(keep ? keep(before, latest.current) : before);
     },
   };
 }
@@ -120,7 +132,9 @@ export function useGeoState<R>(value: R | undefined, initial: () => R, onChange?
 /** The log of a drawing sheet and the boxes beside it. */
 export function useGeoLog(value: GeoResponse | undefined, onChange?: (next: GeoResponse) => void) {
   const empty = (): GeoResponse => ({ kind: "canvas", version: 1, events: [], inputs: {} });
-  const held = useGeoState(value, empty, onChange);
+  // Boxes are typed outside the drawing's history, so Undo leaves them.
+  const held = useGeoState(value, empty, onChange, (before, now) => ({ ...before, inputs: now.inputs }));
+  const [cleared, setCleared] = React.useState(0);
   const started = React.useRef(Date.now());
   const events = held.state.events;
   const stamp = (list: GeoEvent[], added: GeoEventInput[]): GeoEvent[] => {
@@ -130,14 +144,17 @@ export function useGeoLog(value: GeoResponse | undefined, onChange?: (next: GeoR
   return {
     ...held,
     events,
+    /** How often Start again has been pressed, so a sheet drops a line it had half begun. */
+    cleared,
+    /** Said when no more can be drawn. */
+    full: events.length >= MAX_EVENTS ? "The sheet is full. Use Undo or Start again." : undefined,
     inputs: held.state.inputs ?? {},
     of: (type: string) => events.filter((e) => e.type === type),
     /** Adds events, after taking away those `drop` picks. */
     add: (added: GeoEventInput | GeoEventInput[], drop?: (e: GeoEvent) => boolean) => {
       const now = held.now();
       const kept = drop ? now.events.filter((e) => !drop(e)) : now.events;
-      // The server refuses more than 2000 events.
-      const next = stamp(kept, Array.isArray(added) ? added : [added]).slice(0, 2000);
+      const next = stamp(kept, Array.isArray(added) ? added : [added]).slice(0, MAX_EVENTS);
       held.set({ ...now, events: next });
     },
     remove: (drop: (e: GeoEvent) => boolean) => {
@@ -148,6 +165,7 @@ export function useGeoLog(value: GeoResponse | undefined, onChange?: (next: GeoR
     clear: () => {
       const now = held.now();
       held.set({ ...now, events: now.events.filter((e) => e.type === "estimate") });
+      setCleared((n) => n + 1);
     },
     setInput: (id: string, text: string) => {
       const now = held.now();
@@ -197,6 +215,9 @@ export function AnswerBox({
 const TAP = 12;
 const PEN_NEAR_MS = 2000;
 
+/** A held thing's moves; a cancelled one (a second finger, the board locking) must change nothing. */
+export type Drag = (at: GeoPoint, done: boolean, cancelled?: boolean) => void;
+
 /** Props of `Sheet`. */
 export type SheetProps = {
   label: string;
@@ -204,7 +225,9 @@ export type SheetProps = {
   onLine?: (path: GeoPoint[], pointer: string) => void;
   onTap?: (at: GeoPoint, pointer: string) => void;
   /** Takes over a press that starts on something held; return handlers, or null to draw. */
-  grab?: (at: GeoPoint, target: Element) => ((at: GeoPoint, done: boolean) => void) | null;
+  grab?: (at: GeoPoint, target: Element) => Drag | null;
+  /** Changes when a half-drawn line should be dropped. */
+  epoch?: number;
   /** Two fingers turned by this many degrees. */
   onTwist?: (degrees: number) => void;
   disabled?: boolean;
@@ -228,6 +251,7 @@ export function Sheet({
   onTap,
   grab,
   onTwist,
+  epoch,
   disabled,
   step = 20,
   start = [500, 350],
@@ -239,7 +263,7 @@ export function Sheet({
   const press = React.useRef<{
     id: number;
     path: GeoPoint[];
-    drag: ((at: GeoPoint, done: boolean) => void) | null;
+    drag: Drag | null;
     moved: boolean;
   } | null>(null);
   const fingers = React.useRef(new Map<number, GeoPoint>());
@@ -251,6 +275,18 @@ export function Sheet({
   const [down, setDown] = React.useState<GeoPoint | null>(null);
   const [focused, setFocused] = React.useState(false);
   const active = !disabled && !!(onLine || onTap || grab);
+  const drop = () => {
+    const p = press.current;
+    press.current = null;
+    setLive(null);
+    p?.drag?.(p.path.at(-1)!, true, true);
+  };
+  React.useEffect(() => {
+    if (active) return;
+    drop();
+    setDown(null);
+  }, [active]);
+  React.useEffect(() => setDown(null), [epoch]);
 
   const at = (e: React.PointerEvent<SVGSVGElement>): GeoPoint => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -270,8 +306,9 @@ export function Sheet({
     press.current = null;
     setLive(null);
     const here = at(e);
-    if (p.drag) return p.drag(cancelled ? p.path.at(-1)! : here, true);
-    if (cancelled) return;
+    const off = cancelled || !active;
+    if (p.drag) return p.drag(off ? p.path.at(-1)! : here, true, off);
+    if (off) return;
     if (p.moved) onLine?.([...p.path, here], e.pointerType);
     else onTap?.(here, e.pointerType);
   };
@@ -298,8 +335,7 @@ export function Sheet({
           screenX.current.set(e.pointerId, e.clientX);
           if (fingers.current.size === 2) {
             // The first finger was not drawing after all.
-            press.current?.drag?.(press.current.path.at(-1)!, true);
-            press.current = null;
+            drop();
             twisting.current = true;
             return;
           }
@@ -322,7 +358,7 @@ export function Sheet({
           return;
         }
         const p = press.current;
-        if (!p || p.id !== e.pointerId) return;
+        if (!active || !p || p.id !== e.pointerId) return;
         const here = at(e);
         p.path.push(here);
         if (distance(p.path[0]!, here) >= TAP) p.moved = true;

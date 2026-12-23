@@ -40,18 +40,28 @@ export type MirrorFoldStimulus = {
   units_per_cm?: number;
 };
 
-/** Props of `MirrorFoldBoard`. */
-export type MirrorFoldBoardProps = {
-  /** `half`, `dots` and `strip`, or the `axes`, `design` and `piece` tasks of `SymmetryBoard`. */
-  stimulus: MirrorFoldStimulus | SymmetryStimulus;
-  value?: CanvasResponse;
-  onChange?: (response: CanvasResponse) => void;
-  onSubmit?: (response: CanvasResponse) => void;
+type Shared = {
   verdict?: ExerciseVerdict | null;
   disabled?: boolean;
   label?: string;
   className?: string;
 };
+
+type Answering<S, R> = Shared & {
+  stimulus: S;
+  value?: R;
+  onChange?: (response: R) => void;
+  onSubmit?: (response: R) => void;
+};
+
+type ResponseTo<S> = S extends SymmetryStimulus ? GeoResponse : CanvasResponse;
+
+/** Props of `MirrorFoldBoard`. The response follows the stimulus: `half`, `dots` and `strip` report pencil logs; the
+ * `axes`, `design` and `piece` tasks of `SymmetryBoard` report drawing events. */
+export type MirrorFoldBoardProps<S extends MirrorFoldStimulus | SymmetryStimulus = MirrorFoldStimulus> = Answering<
+  S,
+  ResponseTo<S>
+>;
 
 /** The least an item may be wide, in CSS px. */
 const ITEM_PX = 160;
@@ -148,7 +158,7 @@ function Question({
   disabled = false,
   label = "Worksheet",
   className,
-}: Omit<MirrorFoldBoardProps, "stimulus"> & { stimulus: MirrorFoldStimulus }) {
+}: MirrorFoldBoardProps) {
   const { task, items = [], strip, units_per_cm: unit = 40 } = stimulus;
   const printed = (
     <>
@@ -248,19 +258,13 @@ function Question({
 }
 
 /** A half picture, dots or a ribbon to finish with the pencil; it reports a `canvas` response and never marks it. */
-export function MirrorFoldBoard(props: MirrorFoldBoardProps) {
-  const { stimulus, value, onChange, onSubmit, ...rest } = props;
-  if (stimulus.task === "axes" || stimulus.task === "design" || stimulus.task === "piece") {
-    return (
-      <SymmetryBoard
-        {...rest}
-        stimulus={stimulus}
-        value={value as GeoResponse | undefined}
-        onChange={onChange as ((r: GeoResponse) => void) | undefined}
-        onSubmit={onSubmit as ((r: GeoResponse) => void) | undefined}
-      />
-    );
-  }
+export function MirrorFoldBoard<S extends MirrorFoldStimulus | SymmetryStimulus = MirrorFoldStimulus>(
+  props: MirrorFoldBoardProps<S>,
+) {
+  const { task } = props.stimulus;
+  if (task === "axes" || task === "design" || task === "piece")
+    return <SymmetryBoard {...(props as unknown as Answering<SymmetryStimulus, GeoResponse>)} />;
+  const half = props as unknown as Answering<MirrorFoldStimulus, CanvasResponse>;
   // Keyed by the question: ink and the ruler must not carry into the next one.
-  return <Question key={JSON.stringify(stimulus)} {...props} stimulus={stimulus} />;
+  return <Question key={JSON.stringify(half.stimulus)} {...half} />;
 }

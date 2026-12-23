@@ -79,7 +79,8 @@ function MoneyBoxes({
 function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = false, label, className, art }: Props) {
   const [response, set] = useBoardValue<BasketResponse>(value, () => ({}), onChange);
   const [back, setBack] = React.useState<DragReturn | null>(null);
-  const [extra, setExtra] = React.useState<Record<string, number>>({});
+  // The addition as laid out, blanks and all; the answer keeps only the numbers written.
+  const [drafts, setDrafts] = React.useState<Record<string, (Money | null)[]>>({});
   const { marked, off } = judged(verdict, disabled);
   const pounds = [
     ...s.items.map((i) => i.p),
@@ -87,25 +88,36 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
   ].some((p) => p >= 100);
   const box = (id: string): BasketBoxValue => response[id] ?? { items: [], terms: [], total: null };
   const put = (id: string, next: BasketBoxValue) => set({ ...response, [id]: next });
+  const written = (terms: readonly (Money | null)[]) => terms.filter((x): x is Money => x != null);
+  const slots = (id: string): (Money | null)[] => {
+    const draft = drafts[id];
+    const { terms } = box(id);
+    const same = draft && JSON.stringify(written(draft)) === JSON.stringify(terms);
+    const shown: (Money | null)[] = same ? draft : [...terms];
+    const length = Math.max(2, shown.length, draft?.length ?? 0);
+    return Array.from({ length }, (_, i) => shown[i] ?? null);
+  };
   const add = (id: string, item: string) => put(id, { ...box(id), items: [...box(id).items, item] });
   const take = (id: string, at: number) => put(id, { ...box(id), items: box(id).items.filter((_, i) => i !== at) });
-  // Sources are `new:<item>` in the shop and `in:<box>:<place>:<item>` in a box.
+  // Sources are `new:<item>` in the shop and `in:<box>:<place>:<item>` in a box; ids are escaped, as they may hold ":".
+  const enc = encodeURIComponent;
+  const dec = decodeURIComponent;
   const drag = usePickPlace({
     locked: off,
     onDrop: (source, target) => {
-      const [from, a, at, item] = source.split(":");
-      if (from === "new") add(target, a!);
+      const [from, a = "", at, item = ""] = source.split(":").map(dec);
+      if (from === "new") add(target, a);
       else if (target !== a) {
         const out = box(a!);
         set({
           ...response,
           [a!]: { ...out, items: out.items.filter((_, i) => i !== Number(at)) },
-          [target]: { ...box(target), items: [...box(target).items, item!] },
+          [target]: { ...box(target), items: [...box(target).items, item] },
         });
       }
     },
     onMiss: (source, where, from) => {
-      const [kind, id, at] = source.split(":");
+      const [kind, id, at] = source.split(":").map(dec);
       if (kind === "in") take(id!, Number(at));
       else setBack(dragReturn(source, where, from));
     },
@@ -132,12 +144,12 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
       <p className="type-body">{s.prompt}</p>
       <div role="group" aria-label="Things to buy" className="flex flex-wrap justify-center gap-2">
         {s.items.map((it) => {
-          const source = drag.source(`new:${it.id}`);
+          const source = drag.source(`new:${enc(it.id)}`);
           return (
             <span key={it.id} onPointerDownCapture={source.onPointerDown} className="flex touch-none">
               <AriaButton
                 aria-label={`${it.art}, ${coinText(it.p)}`}
-                aria-pressed={drag.held === `new:${it.id}`}
+                aria-pressed={drag.held === `new:${enc(it.id)}`}
                 isDisabled={off}
                 onPress={source.onClick}
                 className={tile}
@@ -181,7 +193,7 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
               {mine.items.map((id, at) => (
                 <span
                   key={at}
-                  onPointerDownCapture={drag.source(`in:${b.id}:${at}:${id}`).onPointerDown}
+                  onPointerDownCapture={drag.source(`in:${enc(b.id)}:${at}:${enc(id)}`).onPointerDown}
                   className="flex touch-none enter-moment"
                 >
                   <AriaButton
@@ -198,7 +210,7 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
                 <Button
                   variant="outline"
                   onPress={() => {
-                    add(b.id, drag.held!.slice(4));
+                    add(b.id, dec(drag.held!.slice(4)));
                     drag.hold(null);
                   }}
                 >
@@ -207,10 +219,7 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
               )}
             </div>
             <div role="group" aria-label={`Addition for ${name}`} className="flex flex-wrap items-center gap-1">
-              {Array.from(
-                { length: Math.max(2, mine.terms.length) + (extra[b.id] ?? 0) },
-                (_, i) => mine.terms[i] ?? null,
-              ).map((t, i) => (
+              {slots(b.id).map((t, i) => (
                 <React.Fragment key={i}>
                   {i > 0 && <span className="type-title">+</span>}
                   <MoneyBoxes
@@ -219,18 +228,17 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
                     pounds={pounds}
                     disabled={off}
                     onValue={(v) => {
-                      // Only written numbers are kept: a blank box is not a term.
-                      const terms: (Money | null)[] = [...mine.terms];
-                      terms[i] = v;
-                      put(b.id, { ...mine, terms: terms.filter((x): x is Money => x != null) });
+                      const next = slots(b.id).map((x, k) => (k === i ? v : x));
+                      setDrafts({ ...drafts, [b.id]: next });
+                      put(b.id, { ...mine, terms: written(next) });
                     }}
                   />
                 </React.Fragment>
               ))}
               <Button
                 variant="ghost"
-                disabled={off || mine.terms.length >= 40}
-                onPress={() => setExtra({ ...extra, [b.id]: (extra[b.id] ?? 0) + 1 })}
+                disabled={off || slots(b.id).length >= 40}
+                onPress={() => setDrafts({ ...drafts, [b.id]: [...slots(b.id), null] })}
               >
                 Add a number
               </Button>
@@ -247,7 +255,7 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
         );
       })}
       <DragGhost drag={drag.drag} back={back} onReturned={() => setBack(null)}>
-        {(id) => picture(id.split(":").at(-1)!)}
+        {(id) => picture(dec(id.split(":").at(-1)!))}
       </DragGhost>
       <CheckRow value={response} onSubmit={onSubmit} disabled={off} />
     </div>

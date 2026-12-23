@@ -122,8 +122,10 @@ describe("heard count", () => {
     frequency = { value: 0, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
     gain = { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
     Q = { value: 0 };
+    onended: (() => void) | null = null;
     connect = (next: Node) => next;
-    start = vi.fn();
+    // A source sounds, then says it has ended.
+    start = () => setTimeout(() => this.onended?.(), 500);
     stop = vi.fn();
   }
   class Audio {

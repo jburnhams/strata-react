@@ -310,6 +310,8 @@ function Shapes({ stimulus: s, value, set, marked, off }: Inner) {
     shapes.flatMap((x, i) => placed(x.id).flatMap((p) => covered(x.id, p.at).map((c) => [key(c), i] as const))),
   );
   const [active, setActive] = React.useState<[string, number, number] | null>(null);
+  // The box being written in, while its shape is still on the grid.
+  const chosenBox = active && placed(active[0])[active[1]] ? active : null;
   const number = (id: string, i: number, k: number, n: number | null) => {
     const mine = placed(id);
     const numbers = covered(id, mine[i]!.at).map((_, j) => (j === k ? n : (mine[i]!.numbers?.[j] ?? null)));
@@ -398,12 +400,13 @@ function Shapes({ stimulus: s, value, set, marked, off }: Inner) {
               <Button
                 variant="ghost"
                 disabled={off}
-                onPress={() =>
+                onPress={() => {
+                  setActive(null);
                   write(
                     x.id,
                     placed(x.id).filter((_, k) => k !== j),
-                  )
-                }
+                  );
+                }}
               >
                 Take off {name.toLowerCase()}
               </Button>
@@ -413,9 +416,9 @@ function Shapes({ stimulus: s, value, set, marked, off }: Inner) {
       )}
       {!s.every && (
         <WriteNumber
-          into={active ? "the chosen box" : null}
+          into={chosenBox ? "the chosen box" : null}
           disabled={off}
-          onUse={(d) => number(active![0], active![1], active![2], Number(d))}
+          onUse={(d) => number(chosenBox![0], chosenBox![1], chosenBox![2], Number(d))}
         />
       )}
       <DragGhost drag={drag.drag} back={back} onReturned={() => setBack(null)}>

@@ -31,6 +31,8 @@ import { InequalitySetBoard, type InequalitySetStimulus } from "./inequality-set
 import { ManipulativesBoard, type ManipulativesResponse, type ManipulativesStimulus } from "./manipulatives";
 import { MeasureCompareBoard, type MeasureCompareStimulus } from "./measure-compare";
 import { MirrorFoldBoard, type MirrorFoldStimulus } from "./mirror-fold";
+import type { SymmetryStimulus } from "./symmetry-board";
+import type { TimesStimulus } from "./times-composer";
 import { NumberLineMarkingBoard, type NumberLineMarkingStimulus } from "./number-line-marking";
 import { OpenAnswerBoard, type RubricResponse, type RubricStimulus, type RubricVerdict } from "./open-answer";
 import { PartWholeBoard, type PartWholeStimulus } from "./part-whole";
@@ -79,6 +81,8 @@ export type MepBoardStimulus =
   | CubesStimulus
   | MeasureCompareStimulus
   | MirrorFoldStimulus
+  | SymmetryStimulus
+  | TimesStimulus
   | NumberLineMarkingStimulus
   | PartWholeStimulus
   | PathCountStimulus

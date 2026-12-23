@@ -17,6 +17,7 @@ import {
   useGeoState,
 } from "./geo-sheet";
 import { useAdopt } from "./use-draft";
+import { isUnjudged } from "../lib/verdict";
 
 // Rigid pieces (`strata.maths.arrange_pieces@1`): join two into different shapes, fill out a bigger copy, give each
 // rabbit its second ear, or tile a floor. Shaped that way because:
@@ -163,7 +164,8 @@ function read(stimulus: ArrangePiecesStimulus, value: ArrangePiecesResponse | un
     attempts: value?.attempts ?? [],
     tiles: value?.tiles ?? [],
     inputs: value?.inputs ?? {},
-    raw: value,
+    // A restored join with nothing kept counts its layout, as a fresh board does.
+    raw: stimulus.task === "join" && !value?.attempts?.length ? undefined : value,
   };
 }
 
@@ -223,14 +225,18 @@ function Question({
     () => read(stimulus, value),
     (s) => onChange?.(write(stimulus, s)),
   );
-  const reported = useAdopt(value, (next) => history.set(read(stimulus, next), false));
+  const stimulusValue = React.useRef(value);
+  const reported = useAdopt(value, (next) => {
+    stimulusValue.current = next;
+    history.reset(read(stimulus, next));
+  });
   const state = history.state;
   const edit = (next: Partial<State>) => {
     const made = { ...history.now(), ...next, raw: undefined };
     reported(write(stimulus, made));
     history.set(made);
   };
-  const locked = disabled || !!verdict?.correct;
+  const locked = disabled || !!verdict?.correct || isUnjudged(verdict);
   const flagged = marked(verdict);
   const [selected, setSelected] = React.useState<string | null>(null);
   const [drag, setDrag] = React.useState<PiecePose | null>(null);
@@ -239,7 +245,6 @@ function Question({
   const [hint, setHint] = React.useState("");
   const twist = React.useRef(0);
 
-  const stimulusValue = React.useRef(value);
   const art = (id: string) => pieces.find((p) => p.id === id)!;
   const poseOf = (id: string) => history.now().poses.find((p) => p.piece === id)!;
   const put = (next: PiecePose) => edit({ poses: history.now().poses.map((p) => (p.piece === next.piece ? next : p)) });
@@ -276,7 +281,7 @@ function Question({
       const start = poseOf(selected);
       const c = onSheet(start, middle(art(selected).polygon));
       const angle = (p: GeoPoint) => (Math.atan2(p[1] - c[1], p[0] - c[0]) * 180) / Math.PI;
-      return (at: GeoPoint, done: boolean) => {
+      return (at: GeoPoint, done: boolean, cancelled?: boolean) => {
         const next = repose(
           start,
           art(selected),
@@ -285,7 +290,7 @@ function Question({
         );
         if (!done) return setDrag(next);
         setDrag(null);
-        if (next.turn !== start.turn) put(next);
+        if (!cancelled && next.turn !== start.turn) put(next);
       };
     }
     const id = target.closest("[data-piece]")?.getAttribute("data-piece");
@@ -296,7 +301,7 @@ function Question({
     setSelected(id);
     const start = poseOf(id);
     let moved = false;
-    return (at: GeoPoint, done: boolean) => {
+    return (at: GeoPoint, done: boolean, cancelled?: boolean) => {
       // The piece's middle stays on the paper.
       const c = onSheet(start, middle(art(id).polygon));
       const held = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
@@ -307,7 +312,7 @@ function Question({
       moved ||= distance(from, at) > 4;
       if (!done) return moved ? setDrag({ ...start, at: to }) : undefined;
       setDrag(null);
-      if (moved) drop({ ...start, at: to });
+      if (moved && !cancelled) drop({ ...start, at: to });
     };
   };
 
@@ -408,11 +413,12 @@ function Question({
           onTap={(p) => tapCell(at(p))}
           onLine={(path) => lay(rect(at(path[0]!), at(path.at(-1)!)))}
           grab={(from) => {
-            if (history.now().tiles.some((t) => covers(t, at(from)))) return (_, done) => done && tapCell(at(from));
-            return (p, done) => {
+            if (history.now().tiles.some((t) => covers(t, at(from))))
+              return (_, done, cancelled) => done && !cancelled && tapCell(at(from));
+            return (p, done, cancelled) => {
               if (!done) return setCorner({ a: from, b: p });
               setCorner(null);
-              lay(rect(at(from), at(p)));
+              if (!cancelled) lay(rect(at(from), at(p)));
             };
           }}
         >
@@ -554,6 +560,7 @@ function Question({
             }}
             onFocus={() => setSelected(p.piece)}
             onKeyDown={(e) => {
+              if (locked) return;
               const k = e.shiftKey ? 2 : 10;
               const move = { ArrowLeft: [-k, 0], ArrowRight: [k, 0], ArrowUp: [0, -k], ArrowDown: [0, k] }[e.key];
               const now = poseOf(p.piece);
