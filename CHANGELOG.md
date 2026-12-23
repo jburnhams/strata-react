@@ -2,6 +2,13 @@
 
 ## 2026-12-23
 
+**Late review findings on merged PRs (branch `agent/late`; #591, #603, #607).** All three checked and right.
+- **`src/lib/speech.ts`, `src/query/clips.tsx`:** leaving the screen stopped whoever was talking. `useSpeech`, `useSayOnShow` and the boards' own prompts now stop only what they started.
+- **`src/components/pen-canvas.tsx`, `pen-canvas-join.tsx`, `geo-sheet.tsx`, `use-walk.ts`:** their prompts stop when they go; before, they ran on unless something else happened to cancel them.
+- **`src/components/spoken-answer.tsx`:** a take is dropped in the layout phase, so a recogniser settling between a lock or unmount and its passive effects reports nothing.
+- **`src/components/equation-from-picture.tsx`, `stories/list-boards.stories.tsx`:** a union of stimuli could be paired with the wrong response; the whole props type now splits by response.
+- **`tests/unit/`:** `equation-from-picture-types.test.tsx` (new), `app-plumbing`, `pen-canvas-rules`, `spoken-answer`.
+
 **Science boards: review findings (claude/project-thread-4wiov0, #609).**
 
 - `link-board.tsx`: a hidden list says every join (fixed, locked and wrong ones too), unambiguous keys, the two remove

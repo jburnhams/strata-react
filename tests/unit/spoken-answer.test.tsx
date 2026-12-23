@@ -158,6 +158,37 @@ describe("SpokenAnswerBoard", () => {
     expect(screen.queryByText("Listening")).toBeNull();
   });
 
+  it.each(["locks", "leaves"])("drops a take that settles as the board %s, before its effects run", async (how) => {
+    let finish!: (heard: { text: string; confidence: number }) => void;
+    const recognise = vi.fn(() => new Promise<{ text: string; confidence: number }>((resolve) => (finish = resolve)));
+    const onTurn = vi.fn();
+    let close!: () => void;
+    function Board() {
+      const [closed, setClosed] = React.useState(false);
+      close = () => setClosed(true);
+      // Runs in the commit, so the recogniser's answer is a microtask ahead of every passive effect.
+      React.useLayoutEffect(() => {
+        if (closed) finish({ text: "one", confidence: 0.9 });
+      }, [closed]);
+      if (closed && how === "leaves") return null;
+      return <SpokenAnswerBoard stimulus={stimulus} recognise={recognise} onTurn={onTurn} disabled={closed} />;
+    }
+    renderWithStrata(<Board />, { microphone: fakeMicrophone() });
+    await say();
+    await waitFor(() => expect(recognise).toHaveBeenCalled());
+    // Outside `act`, which would run the effects before the answer arrived.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const was = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      close();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = was;
+    }
+    expect(onTurn).not.toHaveBeenCalled();
+  });
+
   it("asks the adult when the recogniser does not answer", async () => {
     renderWithStrata(
       <SpokenAnswerBoard stimulus={stimulus} recognise={() => new Promise(() => {})} recogniseSeconds={0.05} />,

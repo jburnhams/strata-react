@@ -49,14 +49,14 @@ type Answering<S, R> = Shared & {
 };
 
 type Sentences = EquationFromPictureStimulus | EquationComposerStimulus;
-type ResponseTo<S> = S extends TimesStimulus ? TimesResponse : EquationFromPictureResponse;
 
 /** Props of `EquationFromPictureBoard`. The response follows the stimulus: a `times` sheet answers with
- * `TimesResponse`, the others with sentences. */
-export type EquationFromPictureBoardProps<S extends Sentences | TimesStimulus = Sentences> = Answering<
-  S,
-  ResponseTo<S>
->;
+ * `TimesResponse`, the others with sentences. A union of stimuli gives a union of props, so the two cannot be crossed. */
+export type EquationFromPictureBoardProps<S extends Sentences | TimesStimulus = Sentences> =
+  | ([Exclude<S, TimesStimulus>] extends [never]
+      ? never
+      : Answering<Exclude<S, TimesStimulus>, EquationFromPictureResponse>)
+  | ([Extract<S, TimesStimulus>] extends [never] ? never : Answering<Extract<S, TimesStimulus>, TimesResponse>);
 
 function Question({
   stimulus: s,

@@ -220,6 +220,23 @@ export function stopSpeaking(): void {
   setTurn(0);
 }
 
+// Speech is one channel, so `stopSpeaking` cuts whoever is talking. Something leaving the screen may only take its own
+// words with it (#591): an owner remembers the last turn it started and stops that one, if it is still the one talking.
+export function ownSpeech() {
+  let mine = 0;
+  return {
+    speak(saying: Saying, options?: SpeakOptions): boolean {
+      const before = turns;
+      const started = speak(saying, options);
+      if (turns !== before) mine = turns;
+      return started;
+    },
+    stop(): void {
+      if (mine !== 0 && turn === mine) stopSpeaking();
+    },
+  };
+}
+
 /** Options for `useSpeech`. */
 export type UseSpeechOptions = Pick<SpeakOptions, "lang" | "rate"> & {
   /** The person has turned speech off: `say` does nothing. Keep the choice where the app keeps its settings. */
@@ -238,12 +255,13 @@ export type Speech = {
 };
 
 /**
- * Speech for a screen: `const { say, supported } = useSpeech({ lang })`. Waits for voices that load late (`voiceschanged`), cancels on unmount so a
- * prompt does not keep talking after its screen is gone, and does nothing where there is no speech or the person muted it.
+ * Speech for a screen: `const { say, supported } = useSpeech({ lang })`. Waits for voices that load late (`voiceschanged`), stops on unmount what it is
+ * saying (not another component's words) so a prompt does not keep talking after its screen is gone, and does nothing where there is no speech or the person muted it.
  */
 export function useSpeech({ lang, rate, muted = false }: UseSpeechOptions = {}): Speech {
   const supported = canSpeak() && !muted;
   const [speaking, setSpeaking] = React.useState(false);
+  const [own] = React.useState(ownSpeech);
   // Voices arrive late on some browsers; a re-read keeps `say` using the right one without the caller doing anything.
   const [, setVoicesVersion] = React.useState(0);
   React.useEffect(() => {
@@ -252,20 +270,20 @@ export function useSpeech({ lang, rate, muted = false }: UseSpeechOptions = {}):
     synth?.addEventListener?.("voiceschanged", onVoices);
     return () => {
       synth?.removeEventListener?.("voiceschanged", onVoices);
-      stopSpeaking();
+      own.stop();
     };
-  }, []);
+  }, [own]);
   // Muting while something is being said stops it: the control disappears with `supported`, so it could not be stopped otherwise.
   React.useEffect(() => {
     if (muted) {
-      stopSpeaking();
+      own.stop();
       setSpeaking(false);
     }
-  }, [muted]);
+  }, [muted, own]);
   const say = React.useCallback(
     (saying: Saying) => {
       if (muted) return false;
-      const spoken = speak(saying, {
+      const spoken = own.speak(saying, {
         lang,
         rate,
         onEnd: () => setSpeaking(false),
@@ -273,7 +291,7 @@ export function useSpeech({ lang, rate, muted = false }: UseSpeechOptions = {}):
       setSpeaking(spoken);
       return spoken;
     },
-    [muted, lang, rate],
+    [muted, lang, rate, own],
   );
   const stop = React.useCallback(() => {
     stopSpeaking();
