@@ -233,7 +233,9 @@ describe("MirrorFoldBoard", () => {
 
   it("records a dot made from the keyboard", async () => {
     const changed = vi.fn();
-    renderWithStrata(<MirrorFoldBoard stimulus={stimulus("mirror_fold dots")} onChange={changed} />);
+    renderWithStrata(
+      <MirrorFoldBoard stimulus={stimulus<MirrorFoldStimulus>("mirror_fold dots")} onChange={changed} />,
+    );
     const pencil = screen.getByRole("application", { name: /pencil/ });
     fireEvent.keyDown(pencil, { key: " " });
     fireEvent.keyDown(pencil, { key: " " });
@@ -241,7 +243,9 @@ describe("MirrorFoldBoard", () => {
   });
 
   it("gives a ribbon a ruler that the arrow keys move", () => {
-    const { container } = renderWithStrata(<MirrorFoldBoard stimulus={stimulus("mirror_fold strip")} />);
+    const { container } = renderWithStrata(
+      <MirrorFoldBoard stimulus={stimulus<MirrorFoldStimulus>("mirror_fold strip")} />,
+    );
     const at = () => container.querySelector("[data-ruler]")!.getAttribute("transform");
     const before = at();
     fireEvent.keyDown(press(/Move the ruler/), { key: "ArrowRight" });

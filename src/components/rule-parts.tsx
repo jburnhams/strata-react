@@ -45,9 +45,12 @@ export function DigitBox({
   disabled,
   status,
   className,
+  single = false,
 }: {
   label: string;
   value: number | null | undefined;
+  /** One digit, and the one just typed replaces it wherever the caret is. */
+  single?: boolean;
   onValue: (next: number | null) => void;
   disabled?: boolean;
   status?: ItemStatus;
@@ -63,7 +66,11 @@ export function DigitBox({
       disabled={disabled}
       value={value ?? ""}
       onChange={(e) => {
-        const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+        let digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+        if (single && digits.length > 1) {
+          const typed = (e.nativeEvent as InputEvent).data?.match(/\d$/)?.[0];
+          digits = typed ?? digits.replace(String(value ?? ""), "").slice(-1);
+        }
         onValue(digits === "" ? null : Number(digits));
       }}
       className={cn("h-(--control-h-touch) w-16 text-center type-title tabular-nums", statusClass(status), className)}

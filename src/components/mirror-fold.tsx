@@ -3,8 +3,11 @@ import { useMove } from "react-aria";
 import type { CanvasResponse } from "../lib/canvas-events";
 import type { ExerciseVerdict } from "./exercise-board";
 import { PenCanvas, type PenCanvasStimulus, type SheetPoint } from "./pen-canvas";
+import { INK_HEX } from "./geo-sheet";
 import { points } from "./pen-canvas-shapes";
 import { reflectionMatrix } from "./shape-motion";
+import { SymmetryBoard, type SymmetryStimulus } from "./symmetry-board";
+import type { GeoResponse } from "./geo-sheet";
 
 // Mirror and fold (`strata.maths.mirror_fold@1`): draw the other half, put the matching dots, finish or cut a ribbon.
 // The answer is a pen canvas's log, so this is `PenCanvas` with the question printed on it. Shaped that way because:
@@ -12,6 +15,8 @@ import { reflectionMatrix } from "./shape-motion";
 // - A ribbon comes with a ruler, moved by its grip (or arrow keys) so that the pencil can run beside it.
 // - Once marked right, the half that was given folds over onto what was drawn. A wrong sheet stays open, so nothing
 //   shows where the answer is.
+// - A half with colours is crayoned in the inks sent, across one or two mirror lines; the symmetry-design tasks
+//   (`axes`, `design`, `piece`) are `SymmetryBoard`'s, chosen here by `task`.
 
 type Line = readonly SheetPoint[];
 
@@ -21,23 +26,42 @@ export type MirrorFoldStimulus = {
   task: "half" | "dots" | "strip";
   prompt: string;
   instruction: string;
-  items?: readonly { id: string; axis: readonly [SheetPoint, SheetPoint]; given?: readonly Line[]; dots?: Line }[];
+  inks?: readonly string[];
+  items?: readonly {
+    id: string;
+    axis: readonly [SheetPoint, SheetPoint];
+    second_axis?: readonly [SheetPoint, SheetPoint];
+    given?: readonly Line[];
+    dots?: Line;
+    fills?: readonly { polygon: Line; ink: string }[];
+  }[];
   strip?: { fixed: Line; open: Line };
   mode?: "extend" | "cut";
   units_per_cm?: number;
 };
 
-/** Props of `MirrorFoldBoard`. */
-export type MirrorFoldBoardProps = {
-  stimulus: MirrorFoldStimulus;
-  value?: CanvasResponse;
-  onChange?: (response: CanvasResponse) => void;
-  onSubmit?: (response: CanvasResponse) => void;
+type Shared = {
   verdict?: ExerciseVerdict | null;
   disabled?: boolean;
   label?: string;
   className?: string;
 };
+
+type Answering<S, R> = Shared & {
+  stimulus: S;
+  value?: R;
+  onChange?: (response: R) => void;
+  onSubmit?: (response: R) => void;
+};
+
+type ResponseTo<S> = S extends SymmetryStimulus ? GeoResponse : CanvasResponse;
+
+/** Props of `MirrorFoldBoard`. The response follows the stimulus: `half`, `dots` and `strip` report pencil logs; the
+ * `axes`, `design` and `piece` tasks of `SymmetryBoard` report drawing events. */
+export type MirrorFoldBoardProps<S extends MirrorFoldStimulus | SymmetryStimulus = MirrorFoldStimulus> = Answering<
+  S,
+  ResponseTo<S>
+>;
 
 /** The least an item may be wide, in CSS px. */
 const ITEM_PX = 160;
@@ -116,7 +140,9 @@ function sheetOf(stimulus: MirrorFoldStimulus): PenCanvasStimulus {
     kind: "pen_canvas",
     scene: { size: [1000, 700], objects: [], regions: [] },
     tools: ["pen", "eraser"],
-    inks: ["black"],
+    inks: stimulus.inks ?? ["black"],
+    // Wide enough to colour a part in.
+    line_width: stimulus.items?.some((i) => i.fills?.length) ? 18 : undefined,
     instruction: stimulus.prompt,
     tasks: [],
     taps: stimulus.task === "dots",
@@ -138,6 +164,9 @@ function Question({
     <>
       {items.map((item) => (
         <g key={item.id} data-item={item.id}>
+          {item.fills?.map((f, i) => (
+            <polygon key={i} data-fill points={points(f.polygon)} fill={INK_HEX[f.ink]} />
+          ))}
           {item.given?.map((path, i) => (
             <polyline
               key={i}
@@ -171,35 +200,42 @@ function Question({
   const over = (
     <>
       <svg aria-hidden viewBox="0 0 1000 700" className="pointer-events-none absolute inset-0 size-full">
-        {items.map((item) => (
-          <line
-            key={item.id}
-            data-axis={item.id}
-            x1={item.axis[0][0]}
-            y1={item.axis[0][1]}
-            x2={item.axis[1][0]}
-            y2={item.axis[1][1]}
-            stroke="#1f5fbf"
-            strokeWidth={4}
-            strokeDasharray="16 12"
-          />
-        ))}
+        {items.flatMap((item) =>
+          [item.axis, ...(item.second_axis ? [item.second_axis] : [])].map((axis, i) => (
+            <line
+              key={`${item.id}-${i}`}
+              data-axis={item.id}
+              x1={axis[0][0]}
+              y1={axis[0][1]}
+              x2={axis[1][0]}
+              y2={axis[1][1]}
+              stroke="#1f5fbf"
+              strokeWidth={4}
+              strokeDasharray="16 12"
+            />
+          )),
+        )}
         {verdict?.correct &&
-          items.map((item) => (
-            <g
-              key={item.id}
-              data-fold-over={item.id}
-              className="fold-over"
-              style={{ "--fold": reflectionMatrix([...item.axis[0]], [...item.axis[1]]) } as React.CSSProperties}
-            >
-              {item.given?.map((path, i) => (
-                <polyline key={i} points={points(path)} strokeWidth={8} className="fill-primary/20 stroke-primary" />
-              ))}
-              {item.dots?.map(([x, y], i) => (
-                <circle key={i} cx={x} cy={y} r={16} className="fill-primary/60" />
-              ))}
-            </g>
-          ))}
+          items.flatMap((item) =>
+            [item.axis, ...(item.second_axis ? [item.second_axis] : [])].map((axis, n) => (
+              <g
+                key={`${item.id}-${n}`}
+                data-fold-over={item.id}
+                className="fold-over"
+                style={{ "--fold": reflectionMatrix([...axis[0]], [...axis[1]]) } as React.CSSProperties}
+              >
+                {item.fills?.map((f, i) => (
+                  <polygon key={i} points={points(f.polygon)} fill={INK_HEX[f.ink]} fillOpacity={0.3} />
+                ))}
+                {item.given?.map((path, i) => (
+                  <polyline key={i} points={points(path)} strokeWidth={8} className="fill-primary/20 stroke-primary" />
+                ))}
+                {item.dots?.map(([x, y], i) => (
+                  <circle key={i} cx={x} cy={y} r={16} className="fill-primary/60" />
+                ))}
+              </g>
+            )),
+          )}
       </svg>
       {task === "strip" && strip && <Ruler strip={strip} unit={unit} off={disabled || !!verdict?.correct} />}
     </>
@@ -222,7 +258,13 @@ function Question({
 }
 
 /** A half picture, dots or a ribbon to finish with the pencil; it reports a `canvas` response and never marks it. */
-export function MirrorFoldBoard(props: MirrorFoldBoardProps) {
+export function MirrorFoldBoard<S extends MirrorFoldStimulus | SymmetryStimulus = MirrorFoldStimulus>(
+  props: MirrorFoldBoardProps<S>,
+) {
+  const { task } = props.stimulus;
+  if (task === "axes" || task === "design" || task === "piece")
+    return <SymmetryBoard {...(props as unknown as Answering<SymmetryStimulus, GeoResponse>)} />;
+  const half = props as unknown as Answering<MirrorFoldStimulus, CanvasResponse>;
   // Keyed by the question: ink and the ruler must not carry into the next one.
-  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
+  return <Question key={JSON.stringify(half.stimulus)} {...half} />;
 }

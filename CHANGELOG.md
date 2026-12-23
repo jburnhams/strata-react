@@ -2,6 +2,32 @@
 
 ## 2026-12-23
 
+**Review fixes for the geometry and list boards (#603).** Every finding of the two reviewers checked and, where right, fixed with a test.
+- **Gestures and locks:** a second finger or a lock cancels what is held without changing the answer; unjudged verdicts lock the geometry boards; Undo keeps typed boxes; Start again drops a half-drawn line; a drawn route keeps its first place.
+- **Answers and types:** restored times gaps, step partitions, empty joins and replaced arrangements read as written; `mirror_fold` and `times` props carry their own response types.
+- **Sound:** heard-count opens its box only when the sounds have ended, and reports `onUnavailable` when audio never plays.
+
+**Boards for tallies and lists, sorting, small interactions, product puzzles, × ÷ sentences and ring-groups (branch `agent/list-boards`, #603).** The board side of the MEP specs `ring-groups`, `chance-and-lists`, `sort-by-own-rule`, `other-interactions`, `product-puzzles` and `times-divide-composer`; strata-python marks them.
+- **`src/components/chance-lists.tsx` (new):** `ChanceListsBoard`: tally cells that record pen strokes and "+1" stamps as pen-canvas events, coin, die and marble throws, and lists of stair climbs, shape orders and dice pairs.
+- **`src/components/own-sort.tsx` (new):** `OwnSortBoard`: drag or tap cards into unlabelled boxes, once or two different ways.
+- **`src/components/heard-count.tsx`, `src/lib/sound-effects.ts` (new):** `HeardCountBoard`, with claps, stamps and knocks made by Web Audio.
+- **`src/components/mark-correct.tsx`, `basket-additions.tsx`, `number-crossword.tsx`, `round-route.tsx`, `route-net.tsx`, `list-parts.tsx` (new):** the other small interactions; `route-net.tsx` is the drawn graph the two route boards share.
+- **`src/components/product-puzzles.tsx` (new):** `ProductPuzzlesBoard`: fill boxes, drag or colour shapes onto a number grid, draw a product route or say there is none.
+- **`src/components/times-composer.tsx` (new), `equation-from-picture.tsx`:** the `times` mode: digits run into numbers, sign gaps, a table of your own, colouring first.
+- **`src/components/pen-canvas.tsx`, `pen-canvas-join.tsx`:** `group` sheets: printed loops and coins, coin stamps, a keyboard way to put a coin beside a drawn line.
+- **`src/components/exercise-mep-boards.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** (`ExerciseBoard` passes `onUnavailable` to heard-count, so an app can skip a round it cannot play) the eight new `stimulus.kind`s and exports.
+- **`tests/unit/list-boards.test.tsx` (new), `fixtures/mep-rounds.json`:** rounds built by strata-python. `exercise-board-contract.test.tsx` no longer counts the server's own question ("Cross the wrong ones") as a verdict.
+- **`stories/list-boards.stories.tsx`, `stories/fixtures/list-rounds.json` (new)** and baselines `data-listboards`.
+
+**Boards for the ruler, draw-and-cut, arrange-pieces and symmetry-design tasks (branch `agent/geo-boards`, #603).** The board side of the MEP specs `ruler`, `draw-and-cut`, `arrange-pieces` and `symmetry-design`; strata-python marks them.
+- **`src/components/geo-sheet.tsx` (new):** the sheet, event log, Undo and frame the four share; every drawing move also has a keyboard pencil; two fingers slide a sheet wider than the screen.
+- **`src/components/ruler-board.tsx` (new):** a ruler that drags and turns (snapping within 3 degrees of a line), straight lines along its edge, ticks, part inking, placing, and estimates locked before the ruler appears.
+- **`src/components/draw-cut-board.tsx` (new):** sides between dots, straight cuts with pieces to colour (they drift apart once right), edges to ink.
+- **`src/components/arrange-pieces-board.tsx` (new):** drag, turn (handle, buttons, two fingers, R), flip and snap; kept shapes; a floor to tile.
+- **`src/components/symmetry-board.tsx` (new), `mirror-fold.tsx`:** the `axes`, `design` and `piece` tasks; `half` with coloured parts and two mirror lines. The logic-set rabbit is this library's own drawing.
+- **`exercise-mep-boards.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** the new kinds and exports.
+- **`tests/unit/geo-boards.test.tsx` (new)**, rounds built by strata-python in `fixtures/mep-rounds.json`; **`stories/geo-boards.stories.tsx`, `stories/fixtures/geo-rounds.json` (new)** and baselines `data-geoboards`.
+
 **Review of the five boards (branch `fix-601`, PR #601).** CodeRabbit's and strata-agent's findings, checked and fixed.
 - **`cube-build.tsx`:** a moved cube is one Undo (two `undo` entries, as the server replays); a second button holds nothing; a held press is dropped when the board locks.
 - **`use-pick-place.ts` (`usePalmGuard`), `cube-build.tsx`, `rod-build.tsx`, `guess-board.tsx`:** a resting hand's click is swallowed while a pen is down.

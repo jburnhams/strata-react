@@ -202,7 +202,7 @@ export function useJoining({
     draws: !slots && !diagram,
     lines,
     directed: joins.some((t) => t.directed),
-    given: joins.flatMap((t) => t.given ?? []),
+    given: joins.flatMap((t) => (t.given ?? []) as readonly (readonly [string, string])[]),
     card,
     // A picked line that was since undone or rubbed out is not picked any more.
     line: sheet.strokes.some((s) => s.seq === line) ? line : null,

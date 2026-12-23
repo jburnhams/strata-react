@@ -236,6 +236,8 @@ export type ExerciseBoardProps = {
   art?: (id: string) => string | undefined;
   /** Keeps the raw pen recording of a `pen_canvas` sheet (`createInkRecorder`); reset it for each new round. */
   recorder?: InkRecorder;
+  /** Sound cannot be made here (`heard_count`), so the app should skip the round. */
+  onUnavailable?: () => void;
   /** Optional custom board registry extending or overriding built-in `stimulus.kind` renderers. */
   registry?: ExerciseBoardRegistry;
   /** Custom fallback rendered when `stimulus.kind` is not in the registry or built-ins. */
@@ -1100,6 +1102,7 @@ export function ExerciseBoard({
   values,
   art,
   recorder,
+  onUnavailable,
   className,
 }: ExerciseBoardProps) {
   const Custom = lookupRegistry(registry, stimulus.kind);
@@ -1147,6 +1150,7 @@ export function ExerciseBoard({
           values,
           art,
           recorder,
+          onUnavailable,
         })}
       </React.Fragment>
     );

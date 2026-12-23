@@ -1,6 +1,15 @@
 import * as React from "react";
 import { Check } from "lucide-react";
 import { isUnjudged } from "../lib/verdict";
+import { ArrangePiecesBoard, type ArrangePiecesStimulus } from "./arrange-pieces-board";
+import { BasketAdditionsBoard, type BasketStimulus } from "./basket-additions";
+import { ChanceListsBoard, type ChanceListsStimulus } from "./chance-lists";
+import { HeardCountBoard, type HeardCountResponse, type HeardCountStimulus } from "./heard-count";
+import { MarkCorrectBoard, type MarkCorrectStimulus } from "./mark-correct";
+import { NumberCrosswordBoard, type CrosswordStimulus } from "./number-crossword";
+import { OwnSortBoard, type OwnSortStimulus } from "./own-sort";
+import { ProductPuzzlesBoard, type ProductPuzzleStimulus } from "./product-puzzles";
+import { RoundRouteBoard, type RoundRouteStimulus } from "./round-route";
 import { ArrowDiagramBoard, type ArrowDiagramStimulus } from "./arrow-diagram";
 import { Button } from "./button";
 import { CalendarDaysBoard, type CalendarDaysStimulus } from "./calendar-days";
@@ -15,11 +24,15 @@ import { ClockSetBoard, type ClockSetStimulus } from "./clock-set";
 import { CubeBuildBoard, type CubesStimulus } from "./cube-build";
 import { RodBuildBoard, type RodsStimulus } from "./rod-build";
 import type { GuessAction, GuessView } from "./guess-board";
+import { DrawCutBoard, type DrawCutStimulus } from "./draw-cut-board";
+import { RulerBoard, type RulerStimulus } from "./ruler-board";
 import { GridWorkBoard, type GridWorkStimulus } from "./grid-work";
 import { InequalitySetBoard, type InequalitySetStimulus } from "./inequality-set";
 import { ManipulativesBoard, type ManipulativesResponse, type ManipulativesStimulus } from "./manipulatives";
 import { MeasureCompareBoard, type MeasureCompareStimulus } from "./measure-compare";
 import { MirrorFoldBoard, type MirrorFoldStimulus } from "./mirror-fold";
+import type { SymmetryStimulus } from "./symmetry-board";
+import type { TimesStimulus } from "./times-composer";
 import { NumberLineMarkingBoard, type NumberLineMarkingStimulus } from "./number-line-marking";
 import { OpenAnswerBoard, type RubricResponse, type RubricStimulus, type RubricVerdict } from "./open-answer";
 import { PartWholeBoard, type PartWholeStimulus } from "./part-whole";
@@ -41,7 +54,18 @@ import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-pro
 
 /** Union of the stimulus payloads drawn by the picture, pen and game boards. */
 export type MepBoardStimulus =
+  | ArrangePiecesStimulus
   | ArrowDiagramStimulus
+  | DrawCutStimulus
+  | RulerStimulus
+  | BasketStimulus
+  | ChanceListsStimulus
+  | HeardCountStimulus
+  | MarkCorrectStimulus
+  | CrosswordStimulus
+  | OwnSortStimulus
+  | ProductPuzzleStimulus
+  | RoundRouteStimulus
   | CalendarDaysStimulus
   | ClockSetStimulus
   | CoinModelStimulus
@@ -57,6 +81,8 @@ export type MepBoardStimulus =
   | CubesStimulus
   | MeasureCompareStimulus
   | MirrorFoldStimulus
+  | SymmetryStimulus
+  | TimesStimulus
   | NumberLineMarkingStimulus
   | PartWholeStimulus
   | PathCountStimulus
@@ -91,6 +117,7 @@ export type MepBoardProps = {
   values?: Readonly<Record<string, string>>;
   art?: (id: string) => string | undefined;
   recorder?: InkRecorder;
+  onUnavailable?: () => void;
 };
 
 type Entry = {
@@ -219,12 +246,36 @@ function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, v
 
 /** `stimulus.kind` → board, for every kind that is not one of the nine slot boards. */
 export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
+  arrange_pieces: plain(ArrangePiecesBoard, true),
   arrow_diagram: plain(ArrowDiagramBoard, false),
+  basket_additions: plain(BasketAdditionsBoard, false),
+  chance_lists: plain(ChanceListsBoard, false),
+  heard_count: {
+    saysVerdict: false,
+    render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, onUnavailable }) => (
+      <HeardCountBoard
+        stimulus={stimulus as HeardCountStimulus}
+        value={value as HeardCountResponse | undefined}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        onUnavailable={onUnavailable}
+        verdict={verdict}
+        disabled={disabled}
+        label={label}
+      />
+    ),
+  },
+  mark_correct: plain(MarkCorrectBoard, false),
+  number_crossword: plain(NumberCrosswordBoard, false),
+  own_sort: plain(OwnSortBoard, false),
+  product_puzzles: plain(ProductPuzzlesBoard, false),
+  round_route: plain(RoundRouteBoard, false),
   calendar_days: plain(CalendarDaysBoard, true),
   clock_set: plain(ClockSetBoard, true),
   coin_model: plain(CoinModelBoard, false),
   combinations: plain(CombinationsBoard, false),
   comparison_count: plain(ComparisonCountBoard, true),
+  draw_cut: plain(DrawCutBoard, true),
   equation_from_picture: plain(EquationFromPictureBoard, false),
   game_engine: {
     saysVerdict: true,
@@ -254,6 +305,7 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   pen_canvas: plain(PenCanvasBoard, true),
   picture_scene: { saysVerdict: false, render: (p) => <PictureSceneEntry {...p} /> },
   position_ordinal: plain(PositionOrdinalBoard, true),
+  ruler: plain(RulerBoard, true),
   rubric: { saysVerdict: true, render: (p) => <RubricEntry {...p} /> },
   rule_rewrite: plain(RuleRewriteBoard, false),
   sequence_rule: plain(SequenceRuleBoard, false),

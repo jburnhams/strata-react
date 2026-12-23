@@ -1461,6 +1461,37 @@ export {
   type GridWorkResponse,
   type GridWorkStimulus,
 } from "./components/grid-work";
+export {
+  /** Pieces to drag, turn and flip, or a floor to tile. */
+  ArrangePiecesBoard,
+  type ArrangePiecesBoardProps,
+  type ArrangePiecesResponse,
+  type ArrangePiecesStimulus,
+  type FloorTile,
+  type PiecePose,
+} from "./components/arrange-pieces-board";
+export {
+  /** Dots to join, shapes to cut and edges to colour. */
+  DrawCutBoard,
+  type DrawCutBoardProps,
+  type DrawCutStimulus,
+} from "./components/draw-cut-board";
+export {
+  /** A centimetre ruler to drag and turn over lines and shapes. */
+  RulerBoard,
+  type RulerBoardProps,
+  type RulerStimulus,
+} from "./components/ruler-board";
+export {
+  /** Mirror lines to draw, designs to colour and a piece to mirror. */
+  SymmetryBoard,
+  type SymmetryBoardProps,
+  type SymmetryStimulus,
+  type SymmetryAxesStimulus,
+  type SymmetryDesignStimulus,
+  type SymmetryPieceStimulus,
+} from "./components/symmetry-board";
+export type { GeoEvent, GeoPoint, GeoResponse } from "./components/geo-sheet";
 export { MirrorFoldBoard, type MirrorFoldBoardProps, type MirrorFoldStimulus } from "./components/mirror-fold";
 /** A sheet to draw on with a pen, finger or mouse, painted on canvas so the ink keeps up with the hand. */
 export { SketchPad, eraserBrush, type SketchPadProps, type SketchStamp } from "./components/sketch-pad";
@@ -1815,3 +1846,23 @@ export {
   type CubeEvent,
   type CubePicture,
 } from "./components/cube-build";
+
+// Lists, small interactions and product puzzles (MEP).
+export { BasketAdditionsBoard, type BasketStimulus, type BasketResponse } from "./components/basket-additions";
+export { ChanceListsBoard, type ChanceListsStimulus, type ChanceListsResponse } from "./components/chance-lists";
+export { HeardCountBoard, type HeardCountStimulus, type HeardCountResponse } from "./components/heard-count";
+export { MarkCorrectBoard, type MarkCorrectStimulus, type MarkCorrectResponse } from "./components/mark-correct";
+export { NumberCrosswordBoard, type CrosswordStimulus, type CrosswordResponse } from "./components/number-crossword";
+export { OwnSortBoard, type OwnSortStimulus, type OwnSortResponse } from "./components/own-sort";
+export {
+  ProductPuzzlesBoard,
+  type ProductPuzzleStimulus,
+  type ProductPuzzleResponse,
+} from "./components/product-puzzles";
+export { RoundRouteBoard, type RoundRouteStimulus, type RoundRouteResponse } from "./components/round-route";
+export {
+  TimesComposer,
+  type TimesComposerProps,
+  type TimesStimulus,
+  type TimesResponse,
+} from "./components/times-composer";

@@ -89,7 +89,18 @@ export type PenCanvasObject = {
 /** What the board must know to take one task's answer. Never which answer is right. */
 export type PenCanvasTask = {
   id: string;
-  type: "colour" | "place" | "join" | "select" | "trace" | "route" | "linesum" | "copyrow" | "write" | "shapes";
+  type:
+    | "colour"
+    | "place"
+    | "join"
+    | "select"
+    | "trace"
+    | "route"
+    | "linesum"
+    | "copyrow"
+    | "write"
+    | "shapes"
+    | "group";
   /** The region a `write` or `shapes` task is done in. */
   region?: string;
   /** What a `write` task's writing can be read as; absent when the reader cannot help (signs, a mixture). */
@@ -102,10 +113,12 @@ export type PenCanvasTask = {
     traced: boolean;
     paths?: readonly (readonly SheetPoint[])[];
   }[];
+  /** The things a `group` task puts loops round. */
+  targets?: readonly string[];
   /** A join whose lines are arrows, from where the line starts to where it ends. */
   directed?: boolean;
-  /** Arrows the sheet prints already, as pairs of object ids. */
-  given?: readonly (readonly [string, string])[];
+  /** Arrows the sheet prints already, as pairs of object ids; on a `group` task, the loops already drawn (locked). */
+  given?: readonly (readonly [string, string])[] | readonly { loop: readonly SheetPoint[]; coin: boolean }[];
   /** Cards to choose from, one of each slot, for each choice. */
   slots?: readonly (readonly string[])[];
   /** The places of a line-sum diagram. */
@@ -400,7 +413,22 @@ function outline(kind: string): readonly SheetPoint[] | null {
   return null;
 }
 
+/** A stamp of a coin: "2p", "£1". */
+const COIN = /^(£\d+|\d+p)$/;
+
+function CoinStamp({ id, kind, at: [x, y] }: { id?: string; kind: string; at: SheetPoint }) {
+  return (
+    <g data-stamp={id} data-kind={kind} className="origin-center enter-moment" style={{ transformBox: "fill-box" }}>
+      <circle cx={x} cy={y} r={28} fill="#e9d9a8" stroke="#1b1b1f" strokeWidth={4} />
+      <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={24} fill="#1b1b1f">
+        {kind}
+      </text>
+    </g>
+  );
+}
+
 function StampArt({ id, kind, at: [x, y], fill }: { id: string; kind: string; at: SheetPoint; fill: string }) {
+  if (COIN.test(kind)) return <CoinStamp id={id} kind={kind} at={[x, y]} />;
   const shape = outline(kind);
   return shape ? (
     <polygon
@@ -731,7 +759,11 @@ export function PenCanvas({
   const toolTiles = {
     pen: { value: "pen", label: "Pencil", picture: <Pencil /> },
     fill: { value: "fill", label: "Colour in", picture: <PaintBucket /> },
-    stamp: { value: "stamp", label: "Stamp", picture: <StampIcon /> },
+    stamp: {
+      value: "stamp",
+      label: stamp && COIN.test(stamp.kind) ? `${stamp.kind} coin` : "Stamp",
+      picture: <StampIcon />,
+    },
     eraser: { value: "eraser", label: "Rubber", picture: <Eraser /> },
   } as const;
 
@@ -884,6 +916,21 @@ export function PenCanvas({
                     </text>
                   );
                 })}
+                {stimulus.tasks.flatMap((t) =>
+                  t.type === "group"
+                    ? ((t.given ?? []) as readonly { loop: readonly SheetPoint[]; coin: boolean }[]).map((g, i) => {
+                        const box = bounds(g.loop);
+                        return (
+                          <g key={`${t.id}:${i}`} data-given-loop={i}>
+                            <polygon points={points(g.loop)} fill="none" stroke="#1b1b1f" strokeWidth={4} />
+                            {g.coin && stamp && (
+                              <CoinStamp kind={stamp.kind} at={[box.x + box.w + 34, box.y + box.h / 2]} />
+                            )}
+                          </g>
+                        );
+                      })
+                    : [],
+                )}
                 {sheet.stamps.map((s) => (
                   <StampArt key={s.seq} id={s.id} kind={s.kind} at={s.at} fill={INKS[s.ink ?? "black"] ?? "#1b1b1f"} />
                 ))}
@@ -921,6 +968,24 @@ export function PenCanvas({
                     {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => addStamp(spot(r.polygon)))}
                   />
                 ))}
+              {tool === "stamp" &&
+                stamp &&
+                !scene.regions.length &&
+                sheet.strokes.map((e, i) => {
+                  const xs = e.points.map((p) => p[0]);
+                  const ys = e.points.map((p) => p[1]);
+                  // Beside the line just drawn, for a keyboard: the server says whether it is nearest its own loop.
+                  const at: SheetPoint = [Math.min(970, Math.max(...xs) + 32), (Math.min(...ys) + Math.max(...ys)) / 2];
+                  return (
+                    <circle
+                      key={e.seq}
+                      cx={at[0]}
+                      cy={at[1]}
+                      r={22}
+                      {...button(`Put a ${stamp.kind} beside line ${i + 1}`, () => addStamp(at))}
+                    />
+                  );
+                })}
               {(tool === "stamp" || tool === "eraser") &&
                 sheet.stamps.map((s, i) => (
                   <circle

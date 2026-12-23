@@ -3,6 +3,7 @@ import type { SceneData } from "../lib/scene";
 import type { ExerciseVerdict } from "./exercise-board";
 import { EquationComposer, type EquationComposerStimulus } from "./equation-composer";
 import { EquationRows } from "./equation-rows";
+import { TimesComposer, type TimesStimulus, type TimesResponse } from "./times-composer";
 import { PictureScene } from "./picture-scene";
 import { CheckRow, useBoardValue } from "./rule-parts";
 
@@ -30,17 +31,32 @@ export type EquationFromPictureResponse = {
   words?: string[];
 };
 
-/** Props of `EquationFromPictureBoard`. */
-export type EquationFromPictureBoardProps = {
-  stimulus: EquationFromPictureStimulus | EquationComposerStimulus;
-  value?: EquationFromPictureResponse;
-  onChange?: (next: EquationFromPictureResponse) => void;
-  onSubmit?: (response: EquationFromPictureResponse) => void;
+/** What the board reports: sentences, or for a `times` sheet its lines, columns and colouring. */
+export type EquationFromPictureAnswer = EquationFromPictureResponse | TimesResponse;
+
+type Shared = {
   verdict?: ExerciseVerdict | null;
   disabled?: boolean;
   label?: string;
   className?: string;
 };
+
+type Answering<S, R> = Shared & {
+  stimulus: S;
+  value?: R;
+  onChange?: (next: R) => void;
+  onSubmit?: (response: R) => void;
+};
+
+type Sentences = EquationFromPictureStimulus | EquationComposerStimulus;
+type ResponseTo<S> = S extends TimesStimulus ? TimesResponse : EquationFromPictureResponse;
+
+/** Props of `EquationFromPictureBoard`. The response follows the stimulus: a `times` sheet answers with
+ * `TimesResponse`, the others with sentences. */
+export type EquationFromPictureBoardProps<S extends Sentences | TimesStimulus = Sentences> = Answering<
+  S,
+  ResponseTo<S>
+>;
 
 function Question({
   stimulus: s,
@@ -51,7 +67,7 @@ function Question({
   disabled = false,
   label,
   className,
-}: Omit<EquationFromPictureBoardProps, "stimulus"> & { stimulus: EquationFromPictureStimulus }) {
+}: Answering<EquationFromPictureStimulus, EquationFromPictureResponse>) {
   const [response, setResponse] = useBoardValue<EquationFromPictureResponse>(
     value,
     () => ({ sentences: s.slots.map(() => []) }),
@@ -77,10 +93,14 @@ function Question({
 }
 
 /** A picture and rows of tiles to write its number sentences. */
-export function EquationFromPictureBoard(props: EquationFromPictureBoardProps) {
+export function EquationFromPictureBoard<S extends Sentences | TimesStimulus = Sentences>(
+  props: EquationFromPictureBoardProps<S>,
+) {
   // Keyed by the question: the draft and what is picked up must not carry into the next one.
   const key = JSON.stringify(props.stimulus);
-  const { stimulus } = props;
-  if (stimulus.mode !== "compose") return <Question key={key} {...props} stimulus={stimulus} />;
-  return <EquationComposer key={key} {...props} stimulus={stimulus} />;
+  if (props.stimulus.mode === "times")
+    return <TimesComposer key={key} {...(props as unknown as Answering<TimesStimulus, TimesResponse>)} />;
+  const { stimulus, ...rest } = props as unknown as Answering<Sentences, EquationFromPictureResponse>;
+  if (stimulus.mode !== "compose") return <Question key={key} {...rest} stimulus={stimulus} />;
+  return <EquationComposer key={key} {...rest} stimulus={stimulus} />;
 }
