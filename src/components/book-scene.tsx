@@ -330,7 +330,11 @@ function Marker({ part, filter }: { part: Part; filter: string }) {
         points={points(pushed)}
         strokeWidth={2.4}
         strokeLinejoin="round"
-        style={{ fill: "var(--highlighter, #ffe600)", stroke: "var(--highlighter, #ffe600)", opacity: onText ? 0.88 : 0.55 }}
+        style={{
+          fill: "var(--highlighter, #ffe600)",
+          stroke: "var(--highlighter, #ffe600)",
+          opacity: onText ? 0.88 : 0.55,
+        }}
       />
     </g>
   );

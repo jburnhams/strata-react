@@ -97,7 +97,13 @@ describe("BookScene", () => {
   it("lets a cover's drawing show through the pen, and keeps it strong over text", () => {
     const opacity = (view: "closed" | "open", highlight: string) => {
       const { container, unmount } = renderWithStrata(
-        <BookScene label="Which" view={view} text={view === "open" ? text : []} highlight={highlight} onChoose={() => {}} />,
+        <BookScene
+          label="Which"
+          view={view}
+          text={view === "open" ? text : []}
+          highlight={highlight}
+          onChoose={() => {}}
+        />,
       );
       const out = container.querySelector<SVGPolygonElement>("[data-highlight] polygon")!.style.opacity;
       unmount();
