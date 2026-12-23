@@ -3,7 +3,7 @@
 ## 2026-12-23
 
 **Boards for the ruler, draw-and-cut, arrange-pieces and symmetry-design tasks (branch `agent/geo-boards`).** The board side of the MEP specs `ruler`, `draw-and-cut`, `arrange-pieces` and `symmetry-design`; strata-python marks them.
-- **`src/components/geo-sheet.tsx` (new):** the sheet, event log, Undo and frame the four share; every drawing move also has a keyboard pencil.
+- **`src/components/geo-sheet.tsx` (new):** the sheet, event log, Undo and frame the four share; every drawing move also has a keyboard pencil; two fingers slide a sheet wider than the screen.
 - **`src/components/ruler-board.tsx` (new):** a ruler that drags and turns (snapping within 3 degrees of a line), straight lines along its edge, ticks, part inking, placing, and estimates locked before the ruler appears.
 - **`src/components/draw-cut-board.tsx` (new):** sides between dots, straight cuts with pieces to colour (they drift apart once right), edges to ink.
 - **`src/components/arrange-pieces-board.tsx` (new):** drag, turn (handle, buttons, two fingers, R), flip and snap; kept shapes; a floor to tile.

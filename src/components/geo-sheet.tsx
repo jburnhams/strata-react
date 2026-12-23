@@ -244,6 +244,7 @@ export function Sheet({
   } | null>(null);
   const fingers = React.useRef(new Map<number, GeoPoint>());
   const twisting = React.useRef(false);
+  const screenX = React.useRef(new Map<number, number>());
   const penAt = React.useRef(-Infinity);
   const [live, setLive] = React.useState<GeoPoint[] | null>(null);
   const [cursor, setCursor] = React.useState<GeoPoint>(start);
@@ -262,6 +263,7 @@ export function Sheet({
   };
   const end = (e: React.PointerEvent<SVGSVGElement>, cancelled: boolean) => {
     fingers.current.delete(e.pointerId);
+    screenX.current.delete(e.pointerId);
     if (!fingers.current.size) twisting.current = false;
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
@@ -293,7 +295,8 @@ export function Sheet({
         const here = at(e);
         if (e.pointerType === "touch") {
           fingers.current.set(e.pointerId, here);
-          if (onTwist && fingers.current.size === 2) {
+          screenX.current.set(e.pointerId, e.clientX);
+          if (fingers.current.size === 2) {
             // The first finger was not drawing after all.
             press.current?.drag?.(press.current.path.at(-1)!, true);
             press.current = null;
@@ -310,6 +313,10 @@ export function Sheet({
         if (e.pointerType === "pen") penAt.current = e.timeStamp;
         if (twisting.current && fingers.current.has(e.pointerId)) {
           const before = angle();
+          // The sheet takes every touch, so two fingers are also how a wide one is slid across.
+          const pager = e.currentTarget.closest("[data-pager]");
+          if (pager) pager.scrollLeft -= (e.clientX - screenX.current.get(e.pointerId)!) / 2;
+          screenX.current.set(e.pointerId, e.clientX);
           fingers.current.set(e.pointerId, at(e));
           onTwist?.(((angle() - before + 540) % 360) - 180);
           return;
@@ -371,7 +378,7 @@ export function Sheet({
   );
   if (!minWidth) return svg;
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div data-pager className="max-w-full overflow-x-auto">
       <div style={{ minWidth }}>{svg}</div>
     </div>
   );

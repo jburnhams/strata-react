@@ -98,6 +98,31 @@ describe("ruler", () => {
     expect(last<GeoResponse>(onChange).events[0]!.type).toBe("stroke");
   });
 
+  it("slides a wide sheet with two fingers and draws nothing", () => {
+    const onChange = vi.fn();
+    const { container } = renderWithStrata(
+      <RulerBoard stimulus={stimulus<RulerStimulus>("ruler_draw")} onChange={onChange} />,
+    );
+    const { svg } = sheet(/Ruler sheet/);
+    const pager = container.querySelector("[data-pager]")!;
+    pager.scrollLeft = 100;
+    const finger = (pointerId: number, clientX: number) => ({
+      pointerId,
+      clientX,
+      clientY: 100,
+      button: 0,
+      pointerType: "touch",
+    });
+    fireEvent.pointerDown(svg, finger(1, 300));
+    fireEvent.pointerDown(svg, finger(2, 400));
+    fireEvent.pointerMove(svg, finger(1, 260));
+    fireEvent.pointerMove(svg, finger(2, 360));
+    fireEvent.pointerUp(svg, finger(1, 260));
+    fireEvent.pointerUp(svg, finger(2, 360));
+    expect(pager.scrollLeft).toBe(140);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("moves and turns the ruler from the keyboard", () => {
     const { container } = renderWithStrata(<RulerBoard stimulus={stimulus<RulerStimulus>("ruler_draw")} />);
     const ruler = () => container.querySelector("[data-ruler]")!.getAttribute("transform");
