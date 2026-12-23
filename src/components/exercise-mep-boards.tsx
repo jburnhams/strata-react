@@ -45,6 +45,13 @@ import { PictureSceneBoard, type PictureSceneStimulus } from "./picture-scene";
 import { PositionOrdinalBoard, type PositionOrdinalStimulus } from "./position-ordinal";
 import { RuleRewriteBoard, type RuleRewriteStimulus } from "./rule-rewrite";
 import { SequenceRuleBoard, type SequenceRuleStimulus } from "./sequence-rule";
+import {
+  SpokenAnswerBoard,
+  type SpokenAnswerBoardProps,
+  type SpokenAnswerResponse,
+  type SpokenAnswerStimulus,
+  type SpokenTurnResult,
+} from "./spoken-answer";
 import { ShapeAttributesBoard, type ShapeAttributesStimulus } from "./shape-attributes";
 import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-problem-story";
 
@@ -92,6 +99,7 @@ export type MepBoardStimulus =
   | PositionOrdinalStimulus
   | RubricStimulus
   | RuleRewriteStimulus
+  | SpokenAnswerStimulus
   | SequenceRuleStimulus
   | ShapeAttributesStimulus
   | WordProblemStoryStimulus;
@@ -118,6 +126,7 @@ export type MepBoardProps = {
   art?: (id: string) => string | undefined;
   recorder?: InkRecorder;
   onUnavailable?: () => void;
+  recognise?: SpokenAnswerBoardProps["recognise"];
 };
 
 type Entry = {
@@ -307,6 +316,22 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   position_ordinal: plain(PositionOrdinalBoard, true),
   ruler: plain(RulerBoard, true),
   rubric: { saysVerdict: true, render: (p) => <RubricEntry {...p} /> },
+  spoken_answer: {
+    saysVerdict: true,
+    render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, recognise }) => (
+      <SpokenAnswerBoard
+        stimulus={stimulus as SpokenAnswerStimulus}
+        value={value as SpokenAnswerResponse | undefined}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        // `maths_feedback` puts each turn's mark beside the verdict.
+        results={(verdict as { turns?: readonly SpokenTurnResult[] } | null)?.turns}
+        disabled={disabled || !!verdict}
+        label={label}
+        recognise={recognise}
+      />
+    ),
+  },
   rule_rewrite: plain(RuleRewriteBoard, false),
   sequence_rule: plain(SequenceRuleBoard, false),
   shape_attributes: plain(ShapeAttributesBoard, true),

@@ -13,6 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-23
 
+- `MEP_BOARD_KINDS` also has `spoken_answer`; pass `ExerciseBoard` a `recognise` to let it listen.
 - `PenCanvasBoard` sheets with cards to join or number are now wide enough for the smallest card to be 64px, up to a sheet 1600px wide (a card under 40 scene units stays smaller), so they page sideways in a narrow box; update baselines. A `minWidth` of your own still wins: pass one for a wider sheet.
 - A mixed `ComparisonCountBoard` asks `art` once, for `props.art` when a thing has one and `props.kind` only when it does not (a name `art` does not know is not retried by kind), and a person's accessible name includes what they are doing.
 

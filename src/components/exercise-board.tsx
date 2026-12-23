@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { Recording } from "./recorder";
 import type { InkRecorder } from "../lib/ink-recording";
 import { cn } from "../lib/utils";
 import { isUnjudged, unjudgedMessage } from "../lib/verdict";
@@ -233,6 +234,8 @@ export type ExerciseBoardProps = {
   /** What the learner typed in other boxes on the screen, by id, for a `pen_canvas` object labelled `labelFrom`. */
   values?: Readonly<Record<string, string>>;
   /** Where the picture of a `pen_canvas` object's `art` id is. */
+  /** Turns a `spoken_answer` take into words; without it an adult confirms each turn. */
+  recognise?: (recording: Recording) => Promise<{ text: string; confidence: number } | null>;
   art?: (id: string) => string | undefined;
   /** Keeps the raw pen recording of a `pen_canvas` sheet (`createInkRecorder`); reset it for each new round. */
   recorder?: InkRecorder;
@@ -1099,6 +1102,7 @@ export function ExerciseBoard({
   label,
   game,
   privacyGuaranteed,
+  recognise,
   values,
   art,
   recorder,
@@ -1147,6 +1151,7 @@ export function ExerciseBoard({
           game,
           label,
           privacyGuaranteed,
+          recognise,
           values,
           art,
           recorder,
