@@ -1,6 +1,8 @@
 import * as React from "react";
 import {
   ArrowUp,
+  Captions,
+  CaptionsOff,
   FastForward,
   LoaderCircle,
   Maximize,
@@ -736,6 +738,15 @@ export type MediaSource = {
   duration?: number;
 };
 
+/** One WebVTT file of captions or subtitles for the video. */
+export type MediaTextTrack = {
+  src: string;
+  /** The language's tag ("en"). */
+  srclang: string;
+  /** Names it on the button and in the browser's own menu ("English"). */
+  label: string;
+};
+
 /** Lock-screen and headset metadata (`navigator.mediaSession`). */
 export type MediaSession = { title: string; artist?: string; album?: string; artwork?: string };
 
@@ -775,6 +786,12 @@ export type MediaPlayerProps = {
   controls?: "auto" | "native" | "strata";
   autoPlay?: boolean;
   poster?: string;
+  /** Captions or subtitles for a video, as WebVTT files (same origin, or CORS with `crossOrigin`): drawn by the browser over the picture, so they follow full screen and the browser's own caption settings. Strata's controls get a Captions button (and the `c` key) that goes through them and off; the browser's own controls list them in their menu. They may arrive after the video has started. */
+  tracks?: readonly MediaTextTrack[];
+  /** Whether captions start on (the first track). Read until the person changes it. Default false. */
+  defaultCaptions?: boolean;
+  /** The person turned captions on or off, for the app to remember. */
+  onCaptionsChange?: (on: boolean) => void;
   session?: MediaSession;
   /** The playback speeds offered. Default 0.5 to 2; for speech use {@link SPEECH_RATES}. */
   rates?: readonly number[];
@@ -892,6 +909,9 @@ export function MediaPlayer({
   controls = "auto",
   autoPlay,
   poster,
+  tracks,
+  defaultCaptions = false,
+  onCaptionsChange,
   session,
   rates,
   shortcuts = true,
@@ -984,6 +1004,13 @@ export function MediaPlayer({
   );
   const coarse = useCoarsePointer();
   const native = controls === "native" || (controls === "auto" && coarse);
+  const captions = useCaptions(
+    ref,
+    kind === "video" ? (tracks ?? NO_TRACKS) : NO_TRACKS,
+    defaultCaptions,
+    native,
+    onCaptionsChange,
+  );
 
   const go = React.useCallback(
     (to: number) => {
@@ -1290,6 +1317,7 @@ export function MediaPlayer({
       { keys: ["j"], label: `Back ${JUMP} s`, run: () => seek(time - JUMP), repeat: true },
       { keys: ["l"], label: `Forward ${JUMP} s`, run: () => seek(time + JUMP), repeat: true },
       { keys: ["m"], label: "Mute", run: () => media.setVolume(media.muted ? 100 : 0) },
+      ...(captions.available ? [{ keys: ["c"], label: captions.label, run: captions.next }] : []),
       ...(frames
         ? [
             { keys: [","], label: "Back one frame", run: () => stepFrame(-1), repeat: true },
@@ -1302,7 +1330,7 @@ export function MediaPlayer({
       ...(offer ? [{ keys: ["s"], label: offer.label, run: offer.run }] : []),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [media, time, offsets, index, offer, canFull, full, frames, fps],
+    [media, time, offsets, index, offer, canFull, full, frames, fps, captions],
   );
   // Several players on a page: the keys follow the last used (see useKeyOwner); alone, they are this one's.
   const owner = useKeyOwner(shortcuts && !native, media.playing);
@@ -1403,7 +1431,11 @@ export function MediaPlayer({
           onClick={native ? undefined : () => media.toggle()}
           onDoubleClick={canFull ? () => setFull((f) => !f) : undefined}
           className="absolute inset-0 size-full object-contain"
-        />
+        >
+          {captions.tracks.map((t) => (
+            <track key={t.src} kind="subtitles" src={t.src} srcLang={t.srclang} label={t.label} />
+          ))}
+        </video>
         {heading && !floating && <PictureHeading heading={heading} shown={!idle} />}
         {stats !== false && !floating && (
           <MediaStatsPanel
@@ -1622,6 +1654,14 @@ export function MediaPlayer({
                     </span>
                   )}
                   <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
+                    {captions.available && (
+                      <IconButton
+                        icon={captions.shown ? Captions : CaptionsOff}
+                        label={captions.label}
+                        hint="C"
+                        onPress={captions.next}
+                      />
+                    )}
                     <RateChoice rate={media.rate} onRateChange={media.setRate} rates={rates} />
                     <VolumeControl
                       volume={media.volume}
@@ -1647,6 +1687,59 @@ export function MediaPlayer({
       {floatable && <span ref={below} aria-hidden data-player-end="" className="block" />}
     </FullscreenFrame>
   );
+}
+
+const NO_TRACKS: readonly MediaTextTrack[] = [];
+
+/** Which of a video's `<track>`s shows. The player's choice is put on the elements' `mode` after every commit (the video element can be replaced, and tracks can arrive late); with the browser's own controls its menu makes the choice too, and is followed. */
+function useCaptions(
+  ref: React.RefObject<HTMLMediaElement | null>,
+  tracks: readonly MediaTextTrack[],
+  defaultOn: boolean,
+  native: boolean,
+  onChange: ((on: boolean) => void) | undefined,
+) {
+  // Undefined until the person chooses: `defaultOn` may be known only after the first render.
+  const [chosen, setChosen] = React.useState<string | null | undefined>(undefined);
+  const fallback = defaultOn ? (tracks[0]?.src ?? null) : null;
+  const shown =
+    chosen === null ? null : chosen === undefined ? fallback : (tracks.find((t) => t.src === chosen)?.src ?? fallback);
+  const latest = React.useRef({ shown, onChange, native });
+  latest.current = { shown, onChange, native };
+  const choose = React.useCallback((src: string | null) => {
+    const was = latest.current.shown;
+    latest.current.shown = src;
+    setChosen(src);
+    if ((was === null) !== (src === null)) latest.current.onChange?.(src !== null);
+  }, []);
+  React.useEffect(() => {
+    for (const el of ref.current?.querySelectorAll("track") ?? [])
+      if (el.track) el.track.mode = el.getAttribute("src") === shown ? "showing" : "disabled";
+  });
+  useElementListeners(ref, (el) => {
+    const list = el.textTracks;
+    if (!list?.addEventListener) return () => {};
+    const on = () => {
+      // Read at the change: `controls` can switch while the element stays.
+      if (!latest.current.native) return;
+      const ours = [...el.querySelectorAll("track")];
+      if (ours.length === 0) return;
+      choose(ours.find((t) => t.track?.mode === "showing")?.getAttribute("src") ?? null);
+    };
+    list.addEventListener("change", on);
+    return () => list.removeEventListener("change", on);
+  });
+  return React.useMemo(() => {
+    const at = tracks.findIndex((t) => t.src === shown);
+    const following = tracks[at + 1];
+    return {
+      tracks,
+      available: tracks.length > 0,
+      shown,
+      label: !following ? "Hide captions" : tracks.length === 1 ? "Show captions" : `Show ${following.label} captions`,
+      next: () => choose(following?.src ?? null),
+    };
+  }, [tracks, shown, choose]);
 }
 
 /** One skip button: named for where it goes ("Next scene", "Back 10 s"), and not pressable when there is nowhere to go. */

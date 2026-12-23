@@ -208,6 +208,7 @@ export {
   useAttachedSource,
   SPEECH_RATES,
   type MediaPlayerProps,
+  type MediaTextTrack,
   type MediaElementState,
   type MediaElementOptions,
   type MediaWindow,

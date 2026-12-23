@@ -433,3 +433,14 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Cue classes a caption file names speakers with (WebVTT `<c.yellow>`, as broadcast subtitles colour them). The browser draws cues on their own dark box, so these hold in either scheme. */
+video::cue(.yellow) {
+  color: yellow;
+}
+video::cue(.cyan) {
+  color: cyan;
+}
+video::cue(.lime) {
+  color: lime;
+}
