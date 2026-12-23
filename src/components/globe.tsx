@@ -45,6 +45,8 @@ export type GlobeProps = {
 };
 
 const R = 100;
+// Half the view box, in radii: the drawing and the pointer maths both come from it.
+const PAD = 1.1;
 const RAD = Math.PI / 180;
 
 /** A place on the face: `x`, `y` in globe radii (y down) and `z` towards the viewer (negative: behind). */
@@ -145,13 +147,15 @@ export function Globe({
   const line = React.useRef<{ before: readonly GlobePlace[]; drawn: GlobePlace[] }>({ before: [], drawn: [] });
   const rings = React.useMemo(() => land.map(dense), [land]);
   const draws = drawing && !locked && onRouteChange !== undefined;
-  const turn = (lat: number, lon: number) =>
+  const turn = (lat: number, lon: number) => {
+    // A locked board is a finished answer: it holds still, as `DaylightModel` does.
+    if (locked) return;
     setView((v) => ({ lat: Math.max(-90, Math.min(90, v.lat + lat)), lon: ((v.lon + lon + 540) % 360) - 180 }));
+  };
   const under = (e: React.PointerEvent) => {
     const box = svg.current!.getBoundingClientRect();
-    // The view box is 2.2 radii wide.
-    const scale = box.width / 2.2 || 1;
-    return placeAt((e.clientX - box.left) / scale - 1.1, (e.clientY - box.top) / scale - 1.1, view);
+    const scale = box.width / (2 * PAD) || 1;
+    return placeAt((e.clientX - box.left) / scale - PAD, (e.clientY - box.top) / scale - PAD, view);
   };
   const put = (at: GlobePlace) => {
     if (locked) return;
@@ -162,13 +166,16 @@ export function Globe({
     <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-2", className)}>
       <svg
         ref={svg}
-        viewBox={`${-1.1 * R} ${-1.1 * R} ${2.2 * R} ${2.2 * R}`}
+        viewBox={`${-PAD * R} ${-PAD * R} ${2 * PAD * R} ${2 * PAD * R}`}
         tabIndex={0}
         role="application"
-        aria-label={`Globe, facing ${spoken([view.lat, view.lon])}. Arrow keys turn it${
-          onPlace || onRouteChange ? "; Enter marks the middle" : ""
-        }.`}
-        className="aspect-square w-full max-w-96 cursor-grab touch-none outline-offset-2 select-none"
+        aria-label={`Globe, facing ${spoken([view.lat, view.lon])}.${
+          locked ? "" : ` Arrow keys turn it${onPlace || onRouteChange ? "; Enter marks the middle" : ""}.`
+        }`}
+        className={cn(
+          "aspect-square w-full max-w-96 outline-offset-2 select-none",
+          !locked && "cursor-grab touch-none",
+        )}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 5 : 15;
           if (e.key === "ArrowLeft") turn(0, -step);
@@ -180,7 +187,7 @@ export function Globe({
           e.preventDefault();
         }}
         onPointerDown={(e) => {
-          if (e.button !== 0 || press.current) return;
+          if (locked || e.button !== 0 || press.current) return;
           e.currentTarget.setPointerCapture?.(e.pointerId);
           press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, view, moved: false };
           const at = draws ? under(e) : null;
@@ -188,7 +195,7 @@ export function Globe({
         }}
         onPointerMove={(e) => {
           const p = press.current;
-          if (!p || p.id !== e.pointerId) return;
+          if (locked || !p || p.id !== e.pointerId) return;
           const dx = e.clientX - p.x;
           const dy = e.clientY - p.y;
           if (!p.moved && Math.hypot(dx, dy) < 6) return;
@@ -267,16 +274,16 @@ export function Globe({
         )}
       </svg>
       <div className="flex flex-wrap justify-center gap-2">
-        <Button variant="outline" size="sm" aria-label="Turn left" onClick={() => turn(0, -30)}>
+        <Button variant="outline" size="sm" aria-label="Turn left" disabled={locked} onClick={() => turn(0, -30)}>
           <ArrowLeft aria-hidden className="size-4" />
         </Button>
-        <Button variant="outline" size="sm" aria-label="Turn right" onClick={() => turn(0, 30)}>
+        <Button variant="outline" size="sm" aria-label="Turn right" disabled={locked} onClick={() => turn(0, 30)}>
           <ArrowRight aria-hidden className="size-4" />
         </Button>
-        <Button variant="outline" size="sm" aria-label="Tip up" onClick={() => turn(30, 0)}>
+        <Button variant="outline" size="sm" aria-label="Tip up" disabled={locked} onClick={() => turn(30, 0)}>
           <ArrowUp aria-hidden className="size-4" />
         </Button>
-        <Button variant="outline" size="sm" aria-label="Tip down" onClick={() => turn(-30, 0)}>
+        <Button variant="outline" size="sm" aria-label="Tip down" disabled={locked} onClick={() => turn(-30, 0)}>
           <ArrowDown aria-hidden className="size-4" />
         </Button>
         {onRouteChange && (

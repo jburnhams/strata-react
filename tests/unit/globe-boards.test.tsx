@@ -106,6 +106,14 @@ describe("Globe", () => {
     press(svg, "pointerDown", 110, 110);
     press(svg, "pointerUp", 110, 110);
     expect(out().at).toBeNull();
+    // Neither a drag, the keys nor the buttons turn a finished answer.
+    press(svg, "pointerDown", 110, 110);
+    press(svg, "pointerMove", 55, 110);
+    press(svg, "pointerUp", 55, 110);
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    for (const name of ["Turn left", "Turn right", "Tip up", "Tip down"])
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    expect(svg).toHaveAccessibleName("Globe, facing 0° north, 0° east.");
   });
 });
 

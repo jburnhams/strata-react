@@ -40,6 +40,8 @@ const PLACES: OrbitPlace[] = [
 ];
 const CX = 160;
 const CY = 100;
+// The drawing and the drag maths both read the view box from here.
+const VIEW = { top: -14, width: 320, height: 224 };
 const RX = 115;
 const RY = 58;
 const EARTH = 30;
@@ -87,9 +89,9 @@ export function DaylightModel({
   const drag = (e: React.PointerEvent) => {
     if (!held.current || !movable) return;
     const box = svg.current!.getBoundingClientRect();
-    const scale = box.width / 320 || 1;
+    const scale = box.width / VIEW.width || 1;
     const x = (e.clientX - box.left) / scale - CX;
-    const y = (e.clientY - box.top) / scale - 14 - CY;
+    const y = (e.clientY - box.top) / scale + VIEW.top - CY;
     const at = Math.atan2(-x / RX, y / RY) / RAD;
     onPositionChange(Math.round((at + 360) % 360) % 360);
   };
@@ -124,7 +126,7 @@ export function DaylightModel({
     <section aria-label={label} className={cn("grid min-w-0 gap-3", className)}>
       <svg
         ref={svg}
-        viewBox="0 -14 320 224"
+        viewBox={`0 ${VIEW.top} ${VIEW.width} ${VIEW.height}`}
         role="img"
         aria-label={`The Earth ${where ? `at ${where.label}` : "on its way round the lamp"}, its axis leaning the same way as everywhere`}
         className={cn("w-full max-w-xl select-none", movable && "touch-none")}
