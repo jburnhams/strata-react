@@ -17,6 +17,8 @@ export type LinkNode = {
   id: string;
   /** The accessible name, and the words used in "from X to Y". */
   name: string;
+  /** The words for it in "from X to Y", when the name says more; default `name`. */
+  word?: string;
   /** Where its middle is, in fractions of the board. */
   x: number;
   y: number;
@@ -78,7 +80,7 @@ export function LinkBoard({
     accepts,
     onDrop: (from, to) => onChange?.([...links, [from, to]]),
   });
-  const name = (id: string) => byId.get(id)!.name;
+  const name = (id: string) => byId.get(id)!.word ?? byId.get(id)!.name;
   const held = editable && pp.held !== null ? byId.get(pp.held) : undefined;
   const box = root.current?.getBoundingClientRect();
   const tip =
@@ -170,7 +172,7 @@ export function LinkBoard({
                 if (open) target.onClick();
                 else src.onClick();
               }}
-              aria-label={held && held.id !== n.id ? `${linkWords(held.name, n.name)}` : n.name}
+              aria-label={held && held.id !== n.id ? linkWords(name(held.id), name(n.id)) : n.name}
               className={cn(
                 "flex min-h-11 min-w-11 cursor-pointer flex-col items-center justify-center rounded-pill border-2 border-border bg-card text-card-foreground outline-offset-2 transition-state press selected:border-info selected:bg-info-subtle selected:ring-4 selected:ring-info disabled:cursor-default",
                 open && "border-info",

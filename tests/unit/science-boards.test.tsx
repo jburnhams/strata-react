@@ -129,6 +129,22 @@ describe("FoodWeb", () => {
     expect(screen.getByRole("button", { name: "Remove: Grass is eaten by Rabbit" })).toBeInTheDocument();
   });
 
+  it("keeps a comma in a name", () => {
+    renderWithStrata(
+      <FoodWeb
+        label="Web"
+        organisms={[
+          { id: "o", label: "Owl, barn" },
+          { id: "m", label: "Mouse" },
+        ]}
+        arrows={[["m", "o"]]}
+        onArrowsChange={() => undefined}
+        effects={{ o: "more" }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Remove: Mouse is eaten by Owl, barn" })).toBeInTheDocument();
+  });
+
   it("marks wrong arrows and locks", () => {
     renderWithStrata(<Web locked wrong={[["rabbit", "fox"]]} />);
     expect(document.querySelector('[data-link="rabbit fox"]')).toHaveAttribute("data-wrong", "true");
@@ -158,6 +174,11 @@ function Key({ follow }: { follow?: { specimen: string; path: boolean[] } }) {
 }
 
 describe("BranchingKey", () => {
+  it("shows a name it does not know as it is, when read only", () => {
+    renderWithStrata(<BranchingKey label="Key" features={[]} names={[]} specimens={[]} value={{ name: "newt" }} />);
+    expect(screen.getByText("newt")).toBeInTheDocument();
+  });
+
   it("builds a question with two named ends, shows a route and removes a question", async () => {
     const user = userEvent.setup();
     const { rerender } = renderWithStrata(<Key />);

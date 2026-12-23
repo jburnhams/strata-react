@@ -99,7 +99,7 @@ function Branch({
           </ul>
         </>
       ) : readOnly ? (
-        <p className="type-body">{names.find((n) => n.id === node.name)?.label ?? "Not finished"}</p>
+        <p className="type-body">{names.find((n) => n.id === node.name)?.label ?? (node.name || "Not finished")}</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           <NativeSelect

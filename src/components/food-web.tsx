@@ -70,6 +70,7 @@ export function FoodWeb({
     return {
       id: o.id,
       name: said ? `${o.label}, ${said}` : o.label,
+      word: o.label,
       x: o.x ?? 0.5 + 0.38 * Math.cos(turn),
       y: o.y ?? 0.5 + 0.38 * Math.sin(turn),
       children: (
@@ -108,7 +109,7 @@ export function FoodWeb({
         locked={locked}
         aspect={aspect}
         nodeClass="min-w-16 rounded-surface p-1"
-        linkWords={(a, b) => `${a.split(",")[0]} is eaten by ${b.split(",")[0]}`}
+        linkWords={(a, b) => `${a} is eaten by ${b}`}
       />
     </section>
   );
