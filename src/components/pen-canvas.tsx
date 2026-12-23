@@ -206,6 +206,8 @@ const BLANK_QUESTION = "Nothing to colour?";
 /** The least a cell to copy into, and a line to write on, may be high in CSS px. */
 const CELL_PX = 64;
 const LINE_PX = 96;
+/** The widest a sheet is stretched for its cards; a card too small for that is still reached by its 64px hit area. */
+const CARDS_MOST_PX = 1600;
 
 /** The least width the sheet may be drawn at, in CSS px, for its cells and writing lines to be big enough. */
 function leastWidth({ scene, tasks }: PenCanvasStimulus): number | undefined {
@@ -214,8 +216,24 @@ function leastWidth({ scene, tasks }: PenCanvasStimulus): number | undefined {
     ...(t.cells ?? []).map((c) => (CELL_PX * 1000) / high(c.region)),
     ...(t.type === "write" && t.region ? [(LINE_PX * 1000) / high(t.region)] : []),
   ]);
+  // Cards that are joined or numbered are drawn at least as large as a cell.
+  const nodes = tasks.flatMap((t) => (t.type === "linesum" ? (t.nodes ?? []).map((n) => n.id) : []));
+  const joins = tasks.filter((t) => t.type === "join");
+  // Where one card of each slot is chosen, nothing outside the slots can be picked.
+  const slots = joins.find((t) => t.slots)?.slots?.flat();
+  const cards = scene.objects
+    .filter((o) =>
+      slots
+        ? slots.includes(o.id)
+        : joins.length
+          ? !o.line && o.kind !== "guide" && o.kind !== "decor"
+          : nodes.includes(o.id),
+    )
+    .map((o) => bounds(o.shape));
+  for (const { w, h } of cards) needed.push(Math.min((CELL_PX * 1000) / Math.min(w, h), CARDS_MOST_PX));
   const width = Math.max(0, ...needed.filter(Number.isFinite));
-  return width ? Math.round(width) : undefined;
+  // Up, so that rounding never leaves a card a fraction of a pixel short.
+  return width ? Math.ceil(width) : undefined;
 }
 
 /** The writing lines of a region: the baseline, and the height of a small letter above it. */

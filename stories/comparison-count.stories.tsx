@@ -149,3 +149,44 @@ export const MixedScene: Story = {
     />
   ),
 };
+
+const doing = ["drinking", "eating", "playing", "reading", "running", "sitting", "sleeping", "waving"] as const;
+
+/** People told apart by what they are doing, after a second miss: the taps are marked and one to count is ringed. */
+export const MixedDoingJudged: Story = {
+  render: () => (
+    <ComparisonCountBoard
+      stimulus={{
+        kind: "comparison_count",
+        op: "count",
+        scene: [],
+        ids: [],
+        prompt: "How many people are drinking?",
+        instruction: "",
+        dimension: "count",
+        difference: true,
+        signs: [],
+        mark: true,
+        picture: {
+          viewBox: [1000, 700],
+          nodes: doing.map((what, i) => ({
+            id: `o${i + 1}`,
+            type: "object",
+            at: [150 + (i % 4) * 230, 200 + Math.floor(i / 4) * 280],
+            size: 160,
+            props: { kind: "person", doing: what },
+            interactive: "tap",
+          })),
+        },
+      }}
+      value={{ marks: ["o1", "o2"], n: 2 }}
+      verdict={{
+        correct: false,
+        score: 0,
+        feedback: "Look at each one you touched. Is it what was asked about?",
+        item_statuses: ["correct", "wrong"],
+        demo: { node: "o1" },
+      }}
+    />
+  ),
+};

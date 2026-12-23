@@ -171,3 +171,25 @@ test("a line joining two cards is in the recording, and its removal targets it",
   expect(line).toBeTruthy();
   expect(events.at(-1)).toMatchObject({ type: "erase", targets: [line.seq] });
 });
+
+const sized = (id: string, side: number) => ({
+  ...box(id, 100, 100),
+  shape: [
+    [100, 100],
+    [100 + side * 2, 100],
+    [100 + side * 2, 100 + side],
+    [100, 100 + side],
+  ] as const,
+});
+
+test.each([
+  ["the smallest card's shorter side is 64px", [sized("a", 300), sized("b", 170)], {}, undefined, "377px"],
+  ["a very small card stops at the cap", [sized("a", 200), sized("b", 20)], {}, undefined, "1600px"],
+  ["a card no slot offers is not counted", [sized("a", 200), sized("b", 20)], { slots: [["a"]] }, undefined, "320px"],
+  ["the app's own width wins", [sized("a", 200), sized("b", 20)], {}, 500, "500px"],
+])("a join sheet is drawn so that %s", (_, objects, task, minWidth, want) => {
+  const sheet = sheetOf({ id: "j", type: "join", ...task });
+  render(<PenCanvas stimulus={{ ...sheet, scene: { ...sheet.scene, objects } }} minWidth={minWidth} />);
+  const wrapper = screen.getByRole("img", { name: /^Worksheet/ }).closest<HTMLElement>('[style*="min-width"]');
+  expect(wrapper?.style.minWidth).toBe(want);
+});

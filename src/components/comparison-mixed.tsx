@@ -1,3 +1,4 @@
+import * as React from "react";
 import { isUnjudged } from "../lib/verdict";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import type { ComparisonCountBoardProps, ComparisonCountResponse } from "./comparison-count";
@@ -8,7 +9,9 @@ import { useWalk } from "./use-walk";
 
 // A mixed scene (the MEP `mixed-scene` component): everything in one picture, with no group, outline or number, so
 // that picking out what is asked about is the learner's work. Tapping a thing marks it as counted (kept, never
-// judged); once judged the marks, or the ids the verdict names, are counted aloud one at a time.
+// judged). Once judged the server's marks show which taps were right (`item_statuses`, in the order sent), the things
+// it names (`highlight`, only once right) or else the right taps are counted aloud one at a time, and from the second
+// miss the one it offers (`demo`) is ringed.
 
 /** A counting or comparing question over one picture. */
 export function MixedQuestion({
@@ -26,8 +29,17 @@ export function MixedQuestion({
   const off = disabled || !!verdict;
   const { op, picture, groups = [] } = stimulus;
   const marks = response.marks ?? [];
+  // `item_statuses` are in the order the marks were sent, which a mark changed while the verdict is on its way is not.
+  const [sent, setSent] = React.useState<readonly string[]>();
+  const marked = verdict ? (sent ?? marks) : marks;
   const judged = !!verdict && !isUnjudged(verdict);
-  const counting = verdict?.highlight?.length ? verdict.highlight : marks;
+  const statuses = judged
+    ? Object.fromEntries(
+        marked.flatMap((id, i) => (verdict.item_statuses?.[i] ? [[id, verdict.item_statuses[i]]] : [])),
+      )
+    : undefined;
+  const counting = verdict?.highlight?.length ? verdict.highlight : marked.filter((id) => statuses?.[id] !== "wrong");
+  const demo = judged ? (verdict.demo as { node?: string } | undefined)?.node : undefined;
   const words = counting.map((_, i) => String(i + 1));
   const shown = useWalk(judged && words.length > 0, words);
   const scene = {
@@ -52,16 +64,23 @@ export function MixedQuestion({
       verdict={verdict}
       ready={ready}
       disabled={off}
-      submit={onSubmit && (() => onSubmit(response))}
+      submit={
+        onSubmit &&
+        (() => {
+          setSent(marks);
+          onSubmit(response);
+        })
+      }
       className={className}
     >
       <PictureScene
         scene={scene}
         alt="The picture"
         disabled={off || !stimulus.mark}
-        art={art && ((n) => art(String(n.props?.kind)))}
+        art={art && ((n) => art(String(n.props?.art ?? n.props?.kind)))}
         pressed={stimulus.mark ? marks : undefined}
-        highlight={judged ? counting.slice(Math.max(shown - 1, 0), shown) : marks}
+        highlight={judged ? [...counting.slice(Math.max(shown - 1, 0), shown), ...(demo ? [demo] : [])] : marks}
+        statuses={statuses}
         numbered={judged ? counting.slice(0, shown) : undefined}
         onEvent={(e) => e.type === "tap" && set({ ...response, marks: toggled(marks, e.node) })}
       />
