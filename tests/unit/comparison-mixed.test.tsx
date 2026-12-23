@@ -70,3 +70,38 @@ test("comparing names the groups asked about, and a picture of the app's own is 
   await user.click(screen.getByRole("button", { name: "Check" }));
   expect(onSubmit).toHaveBeenCalledWith({ side: "a", difference: 1 });
 });
+
+test("a verdict marks the taps, rings the one offered and counts only the right ones", () => {
+  const { container } = render(
+    <ComparisonCountBoard
+      stimulus={stimulus}
+      value={{ marks: ["o1", "o2"], n: 3 }}
+      verdict={{ correct: false, score: 0, item_statuses: ["correct", "wrong"], demo: { node: "o3" } }}
+    />,
+  );
+  expect(container.querySelector('[data-mark="o2"]')).not.toBeNull();
+  expect(container.querySelector('[data-mark="o3"] [data-highlight]')).not.toBeNull();
+  expect(container.querySelector('[data-mark="o2"] [data-highlight]')).toBeNull();
+});
+
+test("a person is named and drawn by what they are doing, and a named picture is asked for by its name", () => {
+  const art = vi.fn(() => undefined);
+  const { container } = render(
+    <ComparisonCountBoard
+      stimulus={{
+        ...stimulus,
+        picture: {
+          viewBox: [1000, 700],
+          nodes: [
+            { ...thing("o1", "person", 200), props: { kind: "person", doing: "drinking" } },
+            { ...thing("o2", "dog", 600), props: { kind: "dog", art: "golden-retriever" } },
+          ],
+        },
+      }}
+      art={art}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "person drinking" })).toBeDefined();
+  expect(container.querySelector('[data-doing="drinking"]')).not.toBeNull();
+  expect(art).toHaveBeenCalledWith("golden-retriever");
+});

@@ -169,6 +169,21 @@ const KINDS: Record<string, { body: string; extra?: string; tone: string }> = {
   },
 };
 
+const LEGS = "M-8 16L-14 46M8 16L14 46";
+const ARM_DOWN = "M-18-8L-34 12";
+
+/** What a drawn person is doing, as the lines that replace their resting limbs. */
+const DOING: Record<string, string> = {
+  drinking: `${LEGS}${ARM_DOWN}M18-8L34 2L14-22M6-30h11l-2 14H8Z`,
+  eating: `${LEGS}${ARM_DOWN}M18-8L34 4L18-18L6-30M3-35l7 8M9-37l5 6`,
+  playing: `${LEGS}M-18-8L-34-22M18-8L34-22M38-44a8 8 0 1 0 .1 0`,
+  reading: `${LEGS}M-18-8L-22 12M18-8L22 12M-22 4H22V24H-22ZM0 4V24`,
+  running: "M-6 16L-24 30L-44 28M8 16L26 30L20 46M-18-8L-32-24M18-8L38 4",
+  sitting: "M-8 16H20V46M4 16H32V46M-26-8V46M-26 18H-8M-18-8L-6 10M18-8L28 10",
+  sleeping: `${LEGS}M-18-8L-24 12M18-8L24 12M26-44h14L26-30h14`,
+  waving: `${LEGS}${ARM_DOWN}M18-8L36-20L32-42M40-42l6-6M41-32h8`,
+};
+
 const UNKNOWN = { body: "M-34-34H34V34H-34Z", tone: "fill-muted" };
 
 const DOTS: Record<number, readonly (readonly [number, number])[]> = {
@@ -265,9 +280,20 @@ function objectArt(node: SceneNode, prefix: string, href?: string): ReactNode {
     );
   return (
     <g transform={`scale(${s / 100})`} data-kind={String(p.kind)} data-state={state}>
-      <g transform={state === "fallen" ? "rotate(90)" : undefined}>
+      <g
+        transform={state === "fallen" || p.doing === "sleeping" ? "rotate(90)" : undefined}
+        data-doing={p.doing as string}
+      >
         {colouredPath(kind.body, colour, state === "burnt" ? "fill-muted-foreground" : kind.tone, prefix, 3)}
-        {kind.extra && <path d={kind.extra} fill="none" strokeWidth={3} strokeLinecap="round" className={INK} />}
+        {kind.extra && (
+          <path
+            d={(kind === KINDS.person && DOING[String(p.doing)]) || kind.extra}
+            fill="none"
+            strokeWidth={3}
+            strokeLinecap="round"
+            className={INK}
+          />
+        )}
         {kind === UNKNOWN && text(0, 0, String(p.kind).slice(0, 2), 30)}
       </g>
       {state === "broken" && <path d="M4-44L-10-12L12 4L-6 44" fill="none" strokeWidth={5} className={INK} />}

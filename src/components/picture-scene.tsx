@@ -86,7 +86,7 @@ export type PictureSceneProps = {
 export function sceneNodeName(node: SceneNode): string {
   const p = node.props ?? {};
   const words = (...parts: unknown[]) => parts.filter((x) => typeof x === "string" && x).join(" ");
-  if (node.type === "object") return words(p.state, p.colour, p.kind);
+  if (node.type === "object") return words(p.state, p.colour, p.kind, p.doing);
   if (node.type === "shape") return words(p.colour, p.form);
   if (node.type === "coin") return `${Number(p.pence) < 100 ? `${p.pence}p` : `£${Number(p.pence) / 100}`} coin`;
   if (node.type === "container") return words(p.label ?? p.shape);

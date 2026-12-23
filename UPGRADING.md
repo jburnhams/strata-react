@@ -11,6 +11,11 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-23
+
+- `PenCanvasBoard` sheets with cards to join or number are now at least as wide as their smallest card needs to be 64px, so they page sideways in a narrow box; update baselines. A `minWidth` of your own still wins.
+- A mixed `ComparisonCountBoard` asks `art` for `props.art` before `props.kind`, and a person's accessible name includes what they are doing.
+
 ## 2026-12-22
 
 - `PenCanvasTask.type` may be `group`, whose `given` holds printed loops rather than arrow pairs.
