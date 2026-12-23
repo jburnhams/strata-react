@@ -7,6 +7,7 @@ import {
   CircuitBench,
   emptyKey,
   FoodWeb,
+  ParticleBox,
   ParticleChange,
   ParticleModel,
   particlePositions,
@@ -242,6 +243,33 @@ describe("ParticleModel", () => {
     expect(out().c).toEqual(["motion"]);
     await user.click(screen.getByRole("checkbox", { name: "How they move" }));
     expect(out().c).toEqual([]);
+  });
+
+  it("keeps every particle inside the box while it moves", () => {
+    for (const motion of ["slide", "fly"] as const)
+      for (const spacing of ["close", "apart"] as const)
+        for (const arrangement of ["pattern", "jumbled"] as const) {
+          const { container, unmount } = renderWithStrata(<ParticleBox settings={{ spacing, arrangement, motion }} />);
+          for (const g of container.querySelectorAll<SVGGElement>("[data-particle]")) {
+            const circle = g.querySelector("circle")!;
+            const [x, y, r] = ["cx", "cy", "r"].map((n) => Number(circle.getAttribute(n))) as [number, number, number];
+            const names =
+              motion === "slide"
+                ? [["--slide-right"], ["--slide-left"]]
+                : [1, 2, 3].map((i) => [`--fly-x${i}`, `--fly-y${i}`]);
+            for (const [dx, dy] of names) {
+              const to = [
+                x + parseFloat(g.style.getPropertyValue(dx!)),
+                y + (dy ? parseFloat(g.style.getPropertyValue(dy)) : 0),
+              ];
+              for (const at of to) {
+                expect(at - r).toBeGreaterThanOrEqual(-1e-9);
+                expect(at + r).toBeLessThanOrEqual(100 + 1e-9);
+              }
+            }
+          }
+          unmount();
+        }
   });
 
   it("keeps every particle inside the box", () => {
