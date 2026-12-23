@@ -213,14 +213,15 @@ function Turns({
     stimulus.speaker !== "class" &&
     stimulus.capture !== "adult";
   const allowed = mic && !closed;
-  React.useEffect(() => {
+  // Layout effects: a recogniser can settle between a commit and its passive effects, and must already be too late.
+  React.useLayoutEffect(() => {
     if (!allowed) drop();
   }, [allowed, drop]);
   // Also catches a microphone that only finishes opening after its take was dropped.
   React.useEffect(() => {
     if (recorder.state.phase === "recording" && taking.current !== current.current) recorder.stop();
   });
-  React.useEffect(
+  React.useLayoutEffect(
     () => () => {
       current.current += 1;
     },

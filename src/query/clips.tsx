@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { QueryKey } from "@tanstack/react-query";
 import { withBase, appBase } from "../lib/base";
-import { speak, stopSpeaking, textOf, type SpeechPart } from "../lib/speech";
+import { ownSpeech, speak, textOf, type SpeechPart } from "../lib/speech";
 import { useLoad } from "./index";
 
 // The app's list of recorded clips, next to `speak` (issue #318, on #310). `speak(parts)` plays clips
@@ -95,6 +95,18 @@ export function useClips(): ClipsContext {
   return React.useContext(Context);
 }
 
+// `useClips().say` for a board's own prompts: what it started stops when the board goes, and nothing else does.
+export function useOwnedSay(): (text: string) => boolean {
+  const { parts, lang } = useClips();
+  // `parts` changes whenever the provider's `split` or `describe` is a new function (an inline one is, each render); the
+  // callback must not change with it, or a prompt on show would be said again.
+  const latest = React.useRef({ parts, lang });
+  latest.current = { parts, lang };
+  const [own] = React.useState(ownSpeech);
+  React.useEffect(() => () => own.stop(), [own]);
+  return React.useCallback((text) => own.speak(latest.current.parts(text), { lang: latest.current.lang }), [own]);
+}
+
 /** Options for `useSayOnShow`. */
 export type SayOnShowOptions = {
   /** The person has turned speech off: nothing is said. */
@@ -102,17 +114,17 @@ export type SayOnShowOptions = {
 };
 
 /**
- * Says `text` once when it appears and the clips are `ready`, and again when `text` changes; stops it on unmount so a prompt does not talk
- * after its screen is gone. `useSayOnShow(question.text)`.
+ * Says `text` once when it appears and the clips are `ready`, and again when `text` changes; stops it on unmount (only its own words) so a prompt does
+ * not talk after its screen is gone. `useSayOnShow(question.text)`.
  */
 export function useSayOnShow(text: string | null | undefined, { muted = false }: SayOnShowOptions = {}): void {
-  const { ready, say } = useClips();
-  // `say` changes whenever the provider's `split` or `describe` is a new function (an inline one is, each render); the prompt must not be said again for that.
-  const latest = React.useRef(say);
-  latest.current = say;
+  const { ready, parts, lang } = useClips();
+  const latest = React.useRef({ parts, lang });
+  latest.current = { parts, lang };
   React.useEffect(() => {
     if (muted || !ready || !text) return;
-    latest.current(text);
-    return () => stopSpeaking();
+    const own = ownSpeech();
+    own.speak(latest.current.parts(text), { lang: latest.current.lang });
+    return () => own.stop();
   }, [muted, ready, text]);
 }

@@ -2,7 +2,7 @@ import * as React from "react";
 import { Trash2 } from "lucide-react";
 import { recordPoints, type CanvasSheet, type NewCanvasEvent, type CanvasEventOf } from "../lib/canvas-events";
 import { BRUSHES, hitsStroke, type Stroke } from "../lib/drawing";
-import { useClips } from "../query/clips";
+import { useOwnedSay } from "../query/clips";
 import { Act, NumberKeys } from "./answer-chips";
 import type { PenCanvasObject, PenCanvasStimulus, SheetPoint } from "./pen-canvas";
 import { centre, edgeDistance, inside, labelOf, names, points } from "./pen-canvas-shapes";
@@ -103,7 +103,7 @@ export function useJoining({
   const scale = React.useRef(1);
 
   // Holding a card reads what is printed on it, and that press is then neither a tap nor a mark.
-  const { say } = useClips();
+  const say = useOwnedSay();
   const held = React.useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const heard = React.useRef(false);
   const release = () => {

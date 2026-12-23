@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Check, RotateCcw, Trash2, Undo2 } from "lucide-react";
-import { useClips } from "../query/clips";
+import { useOwnedSay } from "../query/clips";
 import { isUnjudged, verdictSentence } from "../lib/verdict";
 import { cn } from "../lib/utils";
 import { Alert } from "./alert";
@@ -458,7 +458,7 @@ export function GeoFrame({
   className,
   children,
 }: GeoFrameProps) {
-  const { say } = useClips();
+  const say = useOwnedSay();
   const unjudged = isUnjudged(verdict) || verdict?.reason === "empty";
   const sentence = verdict ? verdictSentence(verdict) : "";
   React.useEffect(() => {

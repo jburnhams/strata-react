@@ -2,6 +2,13 @@
 
 ## 2026-12-23
 
+**Late review findings on merged PRs (branch `agent/late`; #591, #603, #607).** All three checked and right.
+- **`src/lib/speech.ts`, `src/query/clips.tsx`:** leaving the screen stopped whoever was talking. `useSpeech`, `useSayOnShow` and the boards' own prompts now stop only what they started.
+- **`src/components/pen-canvas.tsx`, `pen-canvas-join.tsx`, `geo-sheet.tsx`, `use-walk.ts`:** their prompts stop when they go; before, they ran on unless something else happened to cancel them.
+- **`src/components/spoken-answer.tsx`:** a take is dropped in the layout phase, so a recogniser settling between a lock or unmount and its passive effects reports nothing.
+- **`src/components/equation-from-picture.tsx`, `stories/list-boards.stories.tsx`:** a union of stimuli could be paired with the wrong response; the whole props type now splits by response.
+- **`tests/unit/`:** `equation-from-picture-types.test.tsx` (new), `app-plumbing`, `pen-canvas-rules`, `spoken-answer`.
+
 **Spoken turns for the MEP `spoken-answer` spec (branch `agent/spoken`, #607).** The board side of the spec, listening through the app's recogniser with no new speech model. Review found that a late take could still report and that unjudged marks were hidden; a take is now dropped whenever the board stops allowing it.
 - **`src/components/spoken-answer.tsx` (new):** `SpokenAnswerBoard`: a script's questions one at a time, `useRecorder` with the app's recogniser, an adult's "They answered", choices on a second unclear take, a picture hidden before recall. Private turns and whole classes are never recorded.
 - **`src/components/exercise-mep-boards.tsx`, `exercise-board.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** `stimulus.kind` `spoken_answer` and `ExerciseBoard`'s `recognise`.

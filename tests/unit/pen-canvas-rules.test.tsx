@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vite-plus/test";
 import { ExerciseBoard } from "../../src/components/exercise-board";
 import { PenCanvas, type PenCanvasStimulus } from "../../src/components/pen-canvas";
+import { speak } from "../../src/lib/speech";
+import { installFakeSpeech } from "../../src/testing/speech";
 
 const stimulus: PenCanvasStimulus = {
   kind: "pen_canvas",
@@ -91,4 +93,32 @@ test("the keyboard pencil put down and lifted in place crosses out too", () => {
 test("ExerciseBoard hands the typed boxes on to the sheet's labels", () => {
   const { container } = render(<ExerciseBoard stimulus={stimulus} values={{ box: "12" }} />);
   expect(container.querySelector("[data-label='a']")?.textContent).toBe("12");
+});
+
+test("the blank-sheet question stops when the canvas goes (#591)", async () => {
+  const speech = installFakeSpeech();
+  try {
+    const user = userEvent.setup();
+    const { unmount } = render(<PenCanvas stimulus={stimulus} onSubmit={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(speech.said.at(-1)).toMatchObject({ text: "Nothing to colour?", cancelled: false });
+    unmount();
+    expect(speech.said.at(-1)?.cancelled).toBe(true);
+  } finally {
+    speech.uninstall();
+  }
+});
+
+test("a canvas that goes leaves another component's words alone (#591)", async () => {
+  const speech = installFakeSpeech();
+  try {
+    const user = userEvent.setup();
+    const { unmount } = render(<PenCanvas stimulus={stimulus} onSubmit={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    speak("Well done.");
+    unmount();
+    expect(speech.said.at(-1)).toMatchObject({ text: "Well done.", cancelled: false });
+  } finally {
+    speech.uninstall();
+  }
 });

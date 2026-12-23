@@ -23,7 +23,7 @@ import { AlertDialog } from "./dialog";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SwatchPicker, TilePicker } from "./paint-pickers";
 import { isUnjudged, unjudgedMessage } from "../lib/verdict";
-import { useClips } from "../query/clips";
+import { useOwnedSay } from "../query/clips";
 import { SayAgain } from "./say-again";
 import { SketchPad } from "./sketch-pad";
 import { DiagramLines, DiagramValues, JoinControls, JoinMarks, useJoining } from "./pen-canvas-join";
@@ -490,8 +490,8 @@ export function PenCanvas({
   const [ink, setInk] = React.useState(inks[0] ?? "black");
   const [full, setFull] = React.useState(false);
   const [asked, setAsked] = React.useState(false);
-  // The clips' `say`, so an app's recording of the question is used.
-  const { say } = useClips();
+  // Through the clips, so an app's recording of the question is used.
+  const say = useOwnedSay();
   const shown = React.useRef(Date.now());
   const pointer = React.useRef<"pen" | "touch" | "mouse">("mouse");
   const penAt = React.useRef(-Infinity);

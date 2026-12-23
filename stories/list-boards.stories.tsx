@@ -9,7 +9,7 @@ import { OwnSortBoard, type OwnSortStimulus } from "../src/components/own-sort";
 import { PenCanvasBoard, type PenCanvasStimulus } from "../src/components/pen-canvas";
 import { ProductPuzzlesBoard, type ProductPuzzleStimulus } from "../src/components/product-puzzles";
 import { RoundRouteBoard, type RoundRouteStimulus } from "../src/components/round-route";
-import type { TimesStimulus } from "../src/components/times-composer";
+import type { TimesResponse, TimesStimulus } from "../src/components/times-composer";
 import rounds from "./fixtures/list-rounds.json";
 
 // Tallies and lists, own-rule sorting, the small interactions, product puzzles, the times composer and ring-groups, on
@@ -79,7 +79,9 @@ export const SeveralNumbers: Story = puzzle("several");
 export const Shapes: Story = puzzle("shapes");
 export const Lattice: Story = puzzle("lattice");
 const times = (name: keyof typeof rounds): Story => ({
-  render: () => <EquationFromPictureBoard stimulus={s<TimesStimulus>(name)} value={answer(name)} onSubmit={go} />,
+  render: () => (
+    <EquationFromPictureBoard stimulus={s<TimesStimulus>(name)} value={answer<TimesResponse>(name)} onSubmit={go} />
+  ),
 });
 export const TimesPicture: Story = times("times_picture");
 export const TimesSigns: Story = times("times_signs");
