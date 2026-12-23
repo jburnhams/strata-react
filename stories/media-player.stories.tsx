@@ -17,6 +17,8 @@ import {
 import { silentWav } from "./fixtures/media";
 import clipSrc from "./fixtures/video/a.webm?url";
 
+const captionsSrc = `data:text/vtt,${encodeURIComponent("WEBVTT\n\n00:00.000 --> 00:10.000\nThe kiln door opens.\n<c.yellow>Stand back.</c>\n")}`;
+
 // Issue #134: playing a file without the glue. `MediaPlayer` is the element, its state
 // (`useMediaElement`) and the parts of #78; the stories are the cases strata-listory had: one file,
 // a book in chapters, and a file that will not load. Files are generated silent WAVs, so the
@@ -266,6 +268,24 @@ const firingScenes = [
 export const ScenesAndChapters: Story = {
   args: { label: "x" },
   render: () => <One marks={[...firingMarks, ...firingScenes]} />,
+};
+
+/** A video with captions (`tracks`, WebVTT files), on from the start here: the Captions button beside the speed and volume (and `c`) turns them off and on. Not shot: the browser draws the cue, and when it appears depends on the file playing. */
+export const WithCaptions: Story = {
+  tags: ["no-visual"],
+  args: { label: "x" },
+  render: () => (
+    <div className="max-w-3xl">
+      <MediaPlayer
+        label="Kiln cam"
+        kind="video"
+        src={clipSrc}
+        controls="strata"
+        defaultCaptions
+        tracks={[{ src: captionsSrc, srclang: "en", label: "English" }]}
+      />
+    </div>
+  ),
 };
 
 /** A file with no marks skips by time (10 s and 1 min, or the app's `skip`), and a video with a frame rate (`fps`) gets Back one frame and Forward one frame beside Play. */

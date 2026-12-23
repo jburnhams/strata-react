@@ -925,3 +925,53 @@ describe("a player that floats when scrolled past (#387)", () => {
     expect(end(container)).toBeNull();
   });
 });
+
+describe("MediaPlayer captions", () => {
+  const tracks = [{ src: "/en.vtt", srclang: "en", label: "English" }];
+  // jsdom gives a <track> no TextTrack: stand one in, holding its mode.
+  beforeEach(() => {
+    const made = new WeakMap<Element, { mode: string }>();
+    Object.defineProperty(HTMLTrackElement.prototype, "track", {
+      configurable: true,
+      get(this: Element) {
+        if (!made.has(this)) made.set(this, { mode: "disabled" });
+        return made.get(this);
+      },
+    });
+  });
+  const mode = (c: HTMLElement) => c.querySelector("track")!.track.mode;
+
+  it("starts off, and the button and c turn them on and off", async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <MediaPlayer
+        label="Talk"
+        kind="video"
+        controls="strata"
+        src="/a.mp4"
+        tracks={tracks}
+        onCaptionsChange={onChange}
+      />,
+    );
+    expect(mode(container)).toBe("disabled");
+    await userEvent.click(screen.getByRole("button", { name: "Show captions" }));
+    expect(mode(container)).toBe("showing");
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    await userEvent.keyboard("c");
+    expect(mode(container)).toBe("disabled");
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("starts on when asked, also for tracks that arrive late", () => {
+    const props = { label: "Talk", kind: "video", controls: "strata", src: "/a.mp4", defaultCaptions: true } as const;
+    const { container, rerender } = render(<MediaPlayer {...props} />);
+    expect(screen.queryByRole("button", { name: /captions/ })).toBeNull();
+    rerender(<MediaPlayer {...props} tracks={tracks} />);
+    expect(mode(container)).toBe("showing");
+  });
+
+  it("draws no button without tracks or for audio", () => {
+    render(<MediaPlayer label="Talk" controls="strata" src="/a.mp3" tracks={tracks} />);
+    expect(screen.queryByRole("button", { name: /captions/ })).toBeNull();
+  });
+});

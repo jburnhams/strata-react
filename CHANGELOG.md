@@ -2,6 +2,11 @@
 
 ## 2026-12-23
 
+**`MediaPlayer` shows captions (`claude/media-captions`).** Tubes needs subtitles. `tracks` takes WebVTT files, drawn by the browser as `<track>`s so they follow full screen and the browser's caption settings; Strata's controls get a Captions button and the `c` key, and the browser's own controls list them in their menu. No dependency added.
+- **`src/components/media-player.tsx`:** `MediaTextTrack`, `tracks`, `defaultCaptions`, `onCaptionsChange`, `useCaptions`.
+- **`src/styles/strata.bare.css`:** `::cue` colours for `yellow`, `cyan` and `lime`, the classes broadcast subtitles use to name speakers.
+- **`src/index.ts`:** exports `MediaTextTrack`. **Tests:** `tests/unit/media-player.test.tsx`. **Story:** `WithCaptions` (`no-visual`).
+
 **A marked book cover keeps its drawing (branch `fix/pen-shows-cover`).** `BookScene`'s yellow pen is see-through over a cover or spine: solid, it hid the art, so a marked front and back cover looked the same.
 
 **Globe, daylight model and sound mixer (claude/project-thread-4wiov0).** The last learning-research science,
