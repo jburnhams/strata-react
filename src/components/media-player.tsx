@@ -3,6 +3,7 @@ import {
   ArrowUp,
   Captions,
   CaptionsOff,
+  ChevronDown,
   FastForward,
   LoaderCircle,
   Maximize,
@@ -28,6 +29,7 @@ import { useHotkeys, type Shortcut } from "./hotkeys";
 import { RateChoice, SeekBar, SpanStrip, TimeReadout, VolumeControl } from "./media";
 import { skipAction, type MediaMark, type SkipSteps } from "./media-skip";
 import { Toolbar } from "./toolbar";
+import { Menu } from "./commands";
 import { useKeyOwner } from "./key-owner";
 import { joinMediaGroup, useMediaGroupName } from "./media-group";
 import {
@@ -786,12 +788,14 @@ export type MediaPlayerProps = {
   controls?: "auto" | "native" | "strata";
   autoPlay?: boolean;
   poster?: string;
-  /** Captions or subtitles for a video, as WebVTT files (same origin, or CORS with `crossOrigin`): drawn by the browser over the picture, so they follow full screen and the browser's own caption settings. Strata's controls get a Captions button (and the `c` key) that goes through them and off; the browser's own controls list them in their menu. They may arrive after the video has started. */
+  /** Captions or subtitles for a video, as WebVTT files (same origin, or CORS with `crossOrigin`): drawn by the browser over the picture, so they follow full screen and the browser's own caption settings. Strata's controls get a Captions button (and the `c` key) that turns them on and off, split with a menu of the tracks when there are several; the browser's own controls list them in their menu. They may arrive after the video has started. */
   tracks?: readonly MediaTextTrack[];
-  /** Whether captions start on (the first track). Read until the person changes it. Default false. */
+  /** Whether captions start on. Read until the person changes it. Default false. */
   defaultCaptions?: boolean;
-  /** The person turned captions on or off, for the app to remember. */
-  onCaptionsChange?: (on: boolean) => void;
+  /** The `label` of the track to use when there is one by that name (the person's last choice); else the first. */
+  preferredCaptions?: string;
+  /** The person turned captions on or off or chose another track, for the app to remember: give them back as `defaultCaptions` and `preferredCaptions`. */
+  onCaptionsChange?: (on: boolean, track: MediaTextTrack) => void;
   session?: MediaSession;
   /** The playback speeds offered. Default 0.5 to 2; for speech use {@link SPEECH_RATES}. */
   rates?: readonly number[];
@@ -911,6 +915,7 @@ export function MediaPlayer({
   poster,
   tracks,
   defaultCaptions = false,
+  preferredCaptions,
   onCaptionsChange,
   session,
   rates,
@@ -1004,10 +1009,12 @@ export function MediaPlayer({
   );
   const coarse = useCoarsePointer();
   const native = controls === "native" || (controls === "auto" && coarse);
+  const [choosing, setChoosing] = React.useState(false);
   const captions = useCaptions(
     ref,
     kind === "video" ? (tracks ?? NO_TRACKS) : NO_TRACKS,
     defaultCaptions,
+    preferredCaptions,
     native,
     onCaptionsChange,
   );
@@ -1317,7 +1324,7 @@ export function MediaPlayer({
       { keys: ["j"], label: `Back ${JUMP} s`, run: () => seek(time - JUMP), repeat: true },
       { keys: ["l"], label: `Forward ${JUMP} s`, run: () => seek(time + JUMP), repeat: true },
       { keys: ["m"], label: "Mute", run: () => media.setVolume(media.muted ? 100 : 0) },
-      ...(captions.available ? [{ keys: ["c"], label: captions.label, run: captions.next }] : []),
+      ...(captions.available ? [{ keys: ["c"], label: captions.label, run: captions.toggle }] : []),
       ...(frames
         ? [
             { keys: [","], label: "Back one frame", run: () => stepFrame(-1), repeat: true },
@@ -1655,12 +1662,42 @@ export function MediaPlayer({
                   )}
                   <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
                     {captions.available && (
-                      <IconButton
-                        icon={captions.shown ? Captions : CaptionsOff}
-                        label={captions.label}
-                        hint="C"
-                        onPress={captions.next}
-                      />
+                      <span role="group" aria-label="Captions" className="flex items-center">
+                        <IconButton
+                          icon={captions.shown ? Captions : CaptionsOff}
+                          label={captions.shown ? "Hide captions" : "Show captions"}
+                          hint="C"
+                          onPress={captions.toggle}
+                        />
+                        {captions.tracks.length > 1 && (
+                          <Menu
+                            label="Captions"
+                            // One choice is made and done: a checkable group would otherwise stay open.
+                            open={choosing}
+                            onOpenChange={setChoosing}
+                            trigger={<IconButton icon={ChevronDown} label="Choose captions" size="sm" />}
+                            items={[
+                              {
+                                group: "Captions",
+                                items: [
+                                  {
+                                    id: "off",
+                                    label: "Off",
+                                    checked: !captions.shown,
+                                    run: () => (captions.off(), setChoosing(false)),
+                                  },
+                                  ...captions.tracks.map((t) => ({
+                                    id: t.src,
+                                    label: t.label,
+                                    checked: captions.shown === t.src,
+                                    run: () => (captions.pick(t.src), setChoosing(false)),
+                                  })),
+                                ],
+                              },
+                            ]}
+                          />
+                        )}
+                      </span>
                     )}
                     <RateChoice rate={media.rate} onRateChange={media.setRate} rates={rates} />
                     <VolumeControl
@@ -1696,21 +1733,27 @@ function useCaptions(
   ref: React.RefObject<HTMLMediaElement | null>,
   tracks: readonly MediaTextTrack[],
   defaultOn: boolean,
+  preferred: string | undefined,
   native: boolean,
-  onChange: ((on: boolean) => void) | undefined,
+  onChange: ((on: boolean, track: MediaTextTrack) => void) | undefined,
 ) {
-  // Undefined until the person chooses: `defaultOn` may be known only after the first render.
-  const [chosen, setChosen] = React.useState<string | null | undefined>(undefined);
-  const fallback = defaultOn ? (tracks[0]?.src ?? null) : null;
-  const shown =
-    chosen === null ? null : chosen === undefined ? fallback : (tracks.find((t) => t.src === chosen)?.src ?? fallback);
-  const latest = React.useRef({ shown, onChange, native });
-  latest.current = { shown, onChange, native };
+  // Only what the person chose: the defaults may be known only after the first render, and tracks can arrive late.
+  const [choice, setChoice] = React.useState<{ on?: boolean; src?: string }>({});
+  const on = choice.on ?? defaultOn;
+  const current =
+    tracks.find((t) => t.src === choice.src) ?? tracks.find((t) => t.label === preferred) ?? tracks[0] ?? null;
+  const shown = on && current ? current.src : null;
+  const latest = React.useRef({ tracks, current, shown, onChange, native });
+  latest.current = { tracks, current, shown, onChange, native };
+  /** `src` null is off, keeping the track for the next time they are turned on. */
   const choose = React.useCallback((src: string | null) => {
-    const was = latest.current.shown;
-    latest.current.shown = src;
-    setChosen(src);
-    if ((was === null) !== (src === null)) latest.current.onChange?.(src !== null);
+    const now = latest.current;
+    const track = now.tracks.find((t) => t.src === src) ?? now.current;
+    if (now.shown === src || !track) return;
+    now.shown = src;
+    now.current = track;
+    setChoice({ on: src !== null, src: track.src });
+    now.onChange?.(src !== null, track);
   }, []);
   React.useEffect(() => {
     for (const el of ref.current?.querySelectorAll("track") ?? [])
@@ -1719,27 +1762,28 @@ function useCaptions(
   useElementListeners(ref, (el) => {
     const list = el.textTracks;
     if (!list?.addEventListener) return () => {};
-    const on = () => {
+    const changed = () => {
       // Read at the change: `controls` can switch while the element stays.
       if (!latest.current.native) return;
       const ours = [...el.querySelectorAll("track")];
       if (ours.length === 0) return;
       choose(ours.find((t) => t.track?.mode === "showing")?.getAttribute("src") ?? null);
     };
-    list.addEventListener("change", on);
-    return () => list.removeEventListener("change", on);
+    list.addEventListener("change", changed);
+    return () => list.removeEventListener("change", changed);
   });
-  return React.useMemo(() => {
-    const at = tracks.findIndex((t) => t.src === shown);
-    const following = tracks[at + 1];
-    return {
+  return React.useMemo(
+    () => ({
       tracks,
       available: tracks.length > 0,
       shown,
-      label: !following ? "Hide captions" : tracks.length === 1 ? "Show captions" : `Show ${following.label} captions`,
-      next: () => choose(following?.src ?? null),
-    };
-  }, [tracks, shown, choose]);
+      label: shown ? "Hide captions" : "Show captions",
+      toggle: () => choose(latest.current.shown ? null : (latest.current.current?.src ?? null)),
+      off: () => choose(null),
+      pick: (src: string) => choose(src),
+    }),
+    [tracks, shown, choose],
+  );
 }
 
 /** One skip button: named for where it goes ("Next scene", "Back 10 s"), and not pressable when there is nowhere to go. */
