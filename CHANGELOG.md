@@ -2,6 +2,12 @@
 
 ## 2026-12-23
 
+**Globe, daylight model and sound mixer (claude/project-thread-4wiov0).** The last learning-research science,
+geography and music games without boards; marked by strata-python `geography`, `science` and `sound_desk`.
+
+- **new** `globe.tsx`, `world-land.ts` (Natural Earth land, public domain), `daylight-model.tsx`, `sound-mix.tsx`;
+  exports, README row, stories, tests and baselines.
+
 **Science boards: review findings (claude/project-thread-4wiov0, #609).**
 
 - `link-board.tsx`: a hidden list says every join (fixed, locked and wrong ones too), unambiguous keys, the two remove
