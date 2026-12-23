@@ -304,6 +304,23 @@ describe("speech (#299)", () => {
     }
   });
 
+  it("stops its own words when it goes, and nobody else's (#591)", async () => {
+    const speech = installFakeSpeech();
+    try {
+      const own = render(<SayAgain text="Mine" />);
+      await userEvent.click(screen.getByRole("button", { name: "Say: Mine" }));
+      own.unmount();
+      expect(speech.said.at(-1)?.cancelled).toBe(true);
+      const other = render(<SayAgain text="Mine" />);
+      await userEvent.click(screen.getByRole("button", { name: "Say: Mine" }));
+      speak("Theirs");
+      other.unmount();
+      expect(speech.said.at(-1)).toMatchObject({ text: "Theirs", cancelled: false });
+    } finally {
+      speech.uninstall();
+    }
+  });
+
   it("uses a voice that arrives late, and draws nothing where there is no speech or it is muted", async () => {
     const speech = installFakeSpeech();
     const { unmount } = render(<SayAgain text="Hej" lang="sv" />);
