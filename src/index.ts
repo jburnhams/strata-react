@@ -1877,3 +1877,36 @@ export {
   type TimesStimulus,
   type TimesResponse,
 } from "./components/times-composer";
+
+/** A circuit to wire and switch on; the app says which lamps shine. */
+export { CircuitBench, type CircuitBenchProps, type CircuitPart, type CircuitWire } from "./components/circuit-bench";
+/** A food web drawn with arrows from food to eater, and what a change in a population does. */
+export {
+  FoodWeb,
+  type FoodWebProps,
+  type FoodArrow,
+  type Organism,
+  type PopulationEffect,
+} from "./components/food-web";
+/** A yes/no key built over specimen cards. */
+export {
+  BranchingKey,
+  emptyKey,
+  type BranchingKeyProps,
+  type KeyFeature,
+  type KeyName,
+  type KeyNode,
+  type KeySpecimen,
+} from "./components/branching-key";
+/** The particle picture of a solid, liquid or gas, set by the learner. */
+export {
+  ParticleBox,
+  ParticleChange,
+  ParticleModel,
+  particlePositions,
+  type ParticleBoxProps,
+  type ParticleChangeProps,
+  type ParticleModelProps,
+  type ParticleSetting,
+  type ParticleSettings,
+} from "./components/particle-model";

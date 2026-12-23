@@ -2,6 +2,21 @@
 
 ## 2026-12-23
 
+**Science boards: review findings (claude/project-thread-4wiov0, #609).**
+
+- `link-board.tsx`: a hidden list says every join (fixed, locked and wrong ones too), unambiguous keys, the two remove
+  buttons of opposite arrows step apart, a drag whose end has gone proposes nothing.
+- `circuit-bench.tsx`: the drawing is centred on the ends whatever the caption, and the ends are dots so it shows.
+- `food-web.tsx`, `branching-key.tsx`: whole organism names in arrow words; focus moves to the new choice after a
+  question is added or removed; an unknown name is shown.
+- `particle-model.tsx`, `strata.bare.css`: particles stay in the box while moving.
+- Stories, tests and the circuit baselines updated.
+
+**Four science boards (branch `claude/project-thread-4wiov0`).** More specced components from learning-research, outside the CIMT MEP specs: the circuit bench of `nature_museum_dispatch` and the food web, branching key and particle model of `museum_evidence_desk`. Marking is strata-python `science`. The circuit draws only what the app says is lit, so it cannot answer the prediction for the learner.
+- **`src/components/link-board.tsx` (new):** joining things in pairs by two taps, keys or a drag (`usePickPlace`), with a remove button on each join; internal.
+- **`src/components/circuit-bench.tsx`, `food-web.tsx`, `branching-key.tsx`, `particle-model.tsx` (new)**, `src/index.ts`, `src/styles/strata.bare.css` (`particle-vibrate`, `-slide`, `-fly`), `README.md`.
+- **`tests/unit/science-boards.test.tsx`, `stories/science-boards.stories.tsx` (new)** and baselines `data-scienceboards`.
+
 **Spoken turns for the MEP `spoken-answer` spec (branch `agent/spoken`, #607).** The board side of the spec, listening through the app's recogniser with no new speech model. Review found that a late take could still report and that unjudged marks were hidden; a take is now dropped whenever the board stops allowing it.
 - **`src/components/spoken-answer.tsx` (new):** `SpokenAnswerBoard`: a script's questions one at a time, `useRecorder` with the app's recogniser, an adult's "They answered", choices on a second unclear take, a picture hidden before recall. Private turns and whole classes are never recorded.
 - **`src/components/exercise-mep-boards.tsx`, `exercise-board.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** `stimulus.kind` `spoken_answer` and `ExerciseBoard`'s `recognise`.
