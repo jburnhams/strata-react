@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vite-plus/test";
 import { ComparisonCountBoard, type ComparisonCountStimulus } from "../../src/components/comparison-count";
@@ -71,17 +71,42 @@ test("comparing names the groups asked about, and a picture of the app's own is 
   expect(onSubmit).toHaveBeenCalledWith({ side: "a", difference: 1 });
 });
 
+const judged = { correct: false, score: 0, item_statuses: ["correct", "wrong", "correct"] as const };
+
 test("a verdict marks the taps, rings the one offered and counts only the right ones", () => {
+  vi.useFakeTimers();
   const { container } = render(
     <ComparisonCountBoard
       stimulus={stimulus}
-      value={{ marks: ["o1", "o2"], n: 3 }}
-      verdict={{ correct: false, score: 0, item_statuses: ["correct", "wrong"], demo: { node: "o3" } }}
+      value={{ marks: ["o1", "o2", "o3"], n: 3 }}
+      verdict={{ ...judged, demo: { node: "o3" } }}
     />,
   );
-  expect(container.querySelector('[data-mark="o2"]')).not.toBeNull();
-  expect(container.querySelector('[data-mark="o3"] [data-highlight]')).not.toBeNull();
+  for (let i = 0; i < 4; i++) act(() => void vi.advanceTimersByTime(6000));
+  const number = (id: string) => container.querySelector(`[data-mark="${id}"] [data-number]`)?.textContent;
+  expect([number("o1"), number("o2"), number("o3")]).toEqual(["1", undefined, "2"]);
+  expect(container.querySelector('[data-mark="o2"] [data-status="wrong"]')).not.toBeNull();
   expect(container.querySelector('[data-mark="o2"] [data-highlight]')).toBeNull();
+  expect(container.querySelector('[data-mark="o3"] [data-highlight]')).not.toBeNull();
+  vi.useRealTimers();
+});
+
+test("marks stay with the things they were sent for when one is changed before the verdict", async () => {
+  const user = userEvent.setup();
+  const board = (verdict?: typeof judged) => (
+    <ComparisonCountBoard stimulus={stimulus} verdict={verdict} onSubmit={() => undefined} />
+  );
+  const { container, rerender } = render(board());
+  const things = screen.getAllByRole("button", { name: /duck|tree/ });
+  await user.click(things[0]!);
+  await user.click(things[1]!);
+  await user.click(screen.getByRole("button", { name: "How many 2" }));
+  await user.click(screen.getByRole("button", { name: "Check" }));
+  // Taken back while the answer is being marked.
+  await user.click(things[0]!);
+  rerender(board({ ...judged, item_statuses: ["correct", "wrong"] as never }));
+  expect(container.querySelector('[data-mark="o1"] [data-status="correct"]')).not.toBeNull();
+  expect(container.querySelector('[data-mark="o2"] [data-status="wrong"]')).not.toBeNull();
 });
 
 test("a person is named and drawn by what they are doing, and a named picture is asked for by its name", () => {

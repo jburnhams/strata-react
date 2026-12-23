@@ -2,11 +2,12 @@
 
 ## 2026-12-23
 
-**Gaps left in the MEP mixed-scene and link-cards boards (branch `agent/gaps`).**
-- **`comparison-mixed.tsx`:** shows the server's marks on the taps, counts only the right ones and rings the one a second miss offers.
-- **`picture-scene-art.tsx`, `picture-scene.tsx`:** a person is drawn and named by what they are doing; `art` is asked for a picture's own name before its kind (`comparison-count.tsx`).
-- **`pen-canvas.tsx`:** a sheet with cards to join or number is drawn wide enough for them to be 64px (up to 1600px, then paged).
-- **`tests/unit/comparison-mixed.test.tsx`, `stories/comparison-count.stories.tsx`** and baselines.
+**Gaps left in the MEP mixed-scene and link-cards boards (branch `agent/gaps`, PR #605).** The specs were checked against what was built: the mixed board showed no server marks, a person's action was not drawn and join cards could be drawn under 64px. The review's findings are fixed in the same PR.
+- **`src/components/comparison-mixed.tsx`:** shows the server's marks on the taps as they were sent, counts only the right ones and rings the one a second miss offers.
+- **`src/components/picture-scene-art.tsx`, `picture-scene.tsx`, `comparison-count.tsx`:** a person is drawn and named by what they are doing; `art` is asked for a picture's own name before its kind.
+- **`src/components/pen-canvas.tsx`:** a sheet with cards to join or number is drawn wide enough for them to be 64px (up to 1600px, then paged); only the slot cards count where cards are chosen by slot.
+- **`UPGRADING.md`:** the wider sheets and the `art` lookup.
+- **`tests/unit/comparison-mixed.test.tsx`, `pen-canvas-join.test.tsx`, `stories/comparison-count.stories.tsx`**, and **new** baselines `data-comparisoncount--mixed-doing-judged` (light and dark).
 
 **Review fixes for the geometry and list boards (#603).** Every finding of the two reviewers checked and, where right, fixed with a test.
 - **Gestures and locks:** a second finger or a lock cancels what is held without changing the answer; unjudged verdicts lock the geometry boards; Undo keeps typed boxes; Start again drops a half-drawn line; a drawn route keeps its first place.

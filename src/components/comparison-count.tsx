@@ -71,7 +71,7 @@ export type ComparisonCountResponse = {
 
 /** Props of `ComparisonCountBoard`. */
 export type ComparisonCountBoardProps = QuestionBoardProps<ComparisonCountStimulus, ComparisonCountResponse> & {
-  /** Where the picture of a kind is, for a mixed scene's things that have no drawing here. */
+  /** Where a picture is, for a mixed scene's things: asked for a thing's `art` name if it has one, else for its kind. */
   art?: (name: string) => string | undefined;
 };
 

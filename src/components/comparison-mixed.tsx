@@ -1,3 +1,4 @@
+import * as React from "react";
 import { isUnjudged } from "../lib/verdict";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import type { ComparisonCountBoardProps, ComparisonCountResponse } from "./comparison-count";
@@ -28,11 +29,16 @@ export function MixedQuestion({
   const off = disabled || !!verdict;
   const { op, picture, groups = [] } = stimulus;
   const marks = response.marks ?? [];
+  // `item_statuses` are in the order the marks were sent, which a mark changed while the verdict is on its way is not.
+  const [sent, setSent] = React.useState<readonly string[]>();
+  const marked = verdict ? (sent ?? marks) : marks;
   const judged = !!verdict && !isUnjudged(verdict);
   const statuses = judged
-    ? Object.fromEntries(marks.flatMap((id, i) => (verdict.item_statuses?.[i] ? [[id, verdict.item_statuses[i]]] : [])))
+    ? Object.fromEntries(
+        marked.flatMap((id, i) => (verdict.item_statuses?.[i] ? [[id, verdict.item_statuses[i]]] : [])),
+      )
     : undefined;
-  const counting = verdict?.highlight?.length ? verdict.highlight : marks.filter((id) => statuses?.[id] !== "wrong");
+  const counting = verdict?.highlight?.length ? verdict.highlight : marked.filter((id) => statuses?.[id] !== "wrong");
   const demo = judged ? (verdict.demo as { node?: string } | undefined)?.node : undefined;
   const words = counting.map((_, i) => String(i + 1));
   const shown = useWalk(judged && words.length > 0, words);
@@ -58,7 +64,13 @@ export function MixedQuestion({
       verdict={verdict}
       ready={ready}
       disabled={off}
-      submit={onSubmit && (() => onSubmit(response))}
+      submit={
+        onSubmit &&
+        (() => {
+          setSent(marks);
+          onSubmit(response);
+        })
+      }
       className={className}
     >
       <PictureScene

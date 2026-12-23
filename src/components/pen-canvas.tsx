@@ -218,13 +218,22 @@ function leastWidth({ scene, tasks }: PenCanvasStimulus): number | undefined {
   ]);
   // Cards that are joined or numbered are drawn at least as large as a cell.
   const nodes = tasks.flatMap((t) => (t.type === "linesum" ? (t.nodes ?? []).map((n) => n.id) : []));
-  const joins = tasks.some((t) => t.type === "join");
+  const joins = tasks.filter((t) => t.type === "join");
+  // Where one card of each slot is chosen, nothing outside the slots can be picked.
+  const slots = joins.find((t) => t.slots)?.slots?.flat();
   const cards = scene.objects
-    .filter((o) => (joins ? !o.line && o.kind !== "guide" && o.kind !== "decor" : nodes.includes(o.id)))
+    .filter((o) =>
+      slots
+        ? slots.includes(o.id)
+        : joins.length
+          ? !o.line && o.kind !== "guide" && o.kind !== "decor"
+          : nodes.includes(o.id),
+    )
     .map((o) => bounds(o.shape));
   for (const { w, h } of cards) needed.push(Math.min((CELL_PX * 1000) / Math.min(w, h), CARDS_MOST_PX));
   const width = Math.max(0, ...needed.filter(Number.isFinite));
-  return width ? Math.round(width) : undefined;
+  // Up, so that rounding never leaves a card a fraction of a pixel short.
+  return width ? Math.ceil(width) : undefined;
 }
 
 /** The writing lines of a region: the baseline, and the height of a small letter above it. */
