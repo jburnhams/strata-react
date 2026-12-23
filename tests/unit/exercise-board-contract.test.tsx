@@ -47,7 +47,9 @@ describe("ExerciseBoard with real strata_python.maths rounds", () => {
           onSubmit={() => {}}
         />,
       );
-      expect(container.textContent).not.toMatch(/not quite|not yet|incorrect|wrong/i);
+      // The server's own question may say "wrong" ("Cross the wrong ones"): that is not a mark.
+      const prompt = String((round.stimulus as { prompt?: string }).prompt ?? "");
+      expect(container.textContent!.replace(prompt, "")).not.toMatch(/not quite|not yet|incorrect|wrong/i);
       // A cell painted red uses the danger tint as its colour; only other uses of it would be a mark.
       expect(container.querySelector('.border-danger, .bg-danger-subtle:not([aria-label$="red"])')).toBeNull();
       cleanup();

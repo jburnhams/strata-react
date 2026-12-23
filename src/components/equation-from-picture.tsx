@@ -1,8 +1,10 @@
+import type * as React from "react";
 import { cn } from "../lib/utils";
 import type { SceneData } from "../lib/scene";
 import type { ExerciseVerdict } from "./exercise-board";
 import { EquationComposer, type EquationComposerStimulus } from "./equation-composer";
 import { EquationRows } from "./equation-rows";
+import { TimesComposer, type TimesStimulus, type TimesResponse } from "./times-composer";
 import { PictureScene } from "./picture-scene";
 import { CheckRow, useBoardValue } from "./rule-parts";
 
@@ -30,9 +32,12 @@ export type EquationFromPictureResponse = {
   words?: string[];
 };
 
+/** What the board reports: sentences, or for a `times` sheet its lines, columns and colouring. */
+export type EquationFromPictureAnswer = EquationFromPictureResponse | TimesResponse;
+
 /** Props of `EquationFromPictureBoard`. */
 export type EquationFromPictureBoardProps = {
-  stimulus: EquationFromPictureStimulus | EquationComposerStimulus;
+  stimulus: EquationFromPictureStimulus | EquationComposerStimulus | TimesStimulus;
   value?: EquationFromPictureResponse;
   onChange?: (next: EquationFromPictureResponse) => void;
   onSubmit?: (response: EquationFromPictureResponse) => void;
@@ -81,6 +86,14 @@ export function EquationFromPictureBoard(props: EquationFromPictureBoardProps) {
   // Keyed by the question: the draft and what is picked up must not carry into the next one.
   const key = JSON.stringify(props.stimulus);
   const { stimulus } = props;
+  if (stimulus.mode === "times")
+    return (
+      <TimesComposer
+        key={key}
+        {...(props as unknown as React.ComponentProps<typeof TimesComposer>)}
+        stimulus={stimulus}
+      />
+    );
   if (stimulus.mode !== "compose") return <Question key={key} {...props} stimulus={stimulus} />;
   return <EquationComposer key={key} {...props} stimulus={stimulus} />;
 }

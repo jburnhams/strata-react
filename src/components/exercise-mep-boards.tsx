@@ -2,6 +2,14 @@ import * as React from "react";
 import { Check } from "lucide-react";
 import { isUnjudged } from "../lib/verdict";
 import { ArrangePiecesBoard, type ArrangePiecesStimulus } from "./arrange-pieces-board";
+import { BasketAdditionsBoard, type BasketStimulus } from "./basket-additions";
+import { ChanceListsBoard, type ChanceListsStimulus } from "./chance-lists";
+import { HeardCountBoard, type HeardCountResponse, type HeardCountStimulus } from "./heard-count";
+import { MarkCorrectBoard, type MarkCorrectStimulus } from "./mark-correct";
+import { NumberCrosswordBoard, type CrosswordStimulus } from "./number-crossword";
+import { OwnSortBoard, type OwnSortStimulus } from "./own-sort";
+import { ProductPuzzlesBoard, type ProductPuzzleStimulus } from "./product-puzzles";
+import { RoundRouteBoard, type RoundRouteStimulus } from "./round-route";
 import { ArrowDiagramBoard, type ArrowDiagramStimulus } from "./arrow-diagram";
 import { Button } from "./button";
 import { CalendarDaysBoard, type CalendarDaysStimulus } from "./calendar-days";
@@ -48,6 +56,14 @@ export type MepBoardStimulus =
   | ArrowDiagramStimulus
   | DrawCutStimulus
   | RulerStimulus
+  | BasketStimulus
+  | ChanceListsStimulus
+  | HeardCountStimulus
+  | MarkCorrectStimulus
+  | CrosswordStimulus
+  | OwnSortStimulus
+  | ProductPuzzleStimulus
+  | RoundRouteStimulus
   | CalendarDaysStimulus
   | ClockSetStimulus
   | CoinModelStimulus
@@ -97,6 +113,7 @@ export type MepBoardProps = {
   values?: Readonly<Record<string, string>>;
   art?: (id: string) => string | undefined;
   recorder?: InkRecorder;
+  onUnavailable?: () => void;
 };
 
 type Entry = {
@@ -227,6 +244,28 @@ function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, v
 export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   arrange_pieces: plain(ArrangePiecesBoard, true),
   arrow_diagram: plain(ArrowDiagramBoard, false),
+  basket_additions: plain(BasketAdditionsBoard, false),
+  chance_lists: plain(ChanceListsBoard, false),
+  heard_count: {
+    saysVerdict: false,
+    render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, onUnavailable }) => (
+      <HeardCountBoard
+        stimulus={stimulus as HeardCountStimulus}
+        value={value as HeardCountResponse | undefined}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        onUnavailable={onUnavailable}
+        verdict={verdict}
+        disabled={disabled}
+        label={label}
+      />
+    ),
+  },
+  mark_correct: plain(MarkCorrectBoard, false),
+  number_crossword: plain(NumberCrosswordBoard, false),
+  own_sort: plain(OwnSortBoard, false),
+  product_puzzles: plain(ProductPuzzlesBoard, false),
+  round_route: plain(RoundRouteBoard, false),
   calendar_days: plain(CalendarDaysBoard, true),
   clock_set: plain(ClockSetBoard, true),
   coin_model: plain(CoinModelBoard, false),

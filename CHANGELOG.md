@@ -2,6 +2,18 @@
 
 ## 2026-12-23
 
+**Boards for tallies and lists, sorting, small interactions, product puzzles, × ÷ sentences and ring-groups (branch `agent/list-boards`).** The board side of the MEP specs `ring-groups`, `chance-and-lists`, `sort-by-own-rule`, `other-interactions`, `product-puzzles` and `times-divide-composer`; strata-python marks them.
+- **`src/components/chance-lists.tsx` (new):** `ChanceListsBoard`: tally cells that record pen strokes and "+1" stamps as pen-canvas events, coin, die and marble throws, and lists of stair climbs, shape orders and dice pairs.
+- **`src/components/own-sort.tsx` (new):** `OwnSortBoard`: drag or tap cards into unlabelled boxes, once or two different ways.
+- **`src/components/heard-count.tsx`, `src/lib/sound-effects.ts` (new):** `HeardCountBoard`, with claps, stamps and knocks made by Web Audio.
+- **`src/components/mark-correct.tsx`, `basket-additions.tsx`, `number-crossword.tsx`, `round-route.tsx`, `route-net.tsx`, `list-parts.tsx` (new):** the other small interactions; `route-net.tsx` is the drawn graph the two route boards share.
+- **`src/components/product-puzzles.tsx` (new):** `ProductPuzzlesBoard`: fill boxes, drag or colour shapes onto a number grid, draw a product route or say there is none.
+- **`src/components/times-composer.tsx` (new), `equation-from-picture.tsx`:** the `times` mode: digits run into numbers, sign gaps, a table of your own, colouring first.
+- **`src/components/pen-canvas.tsx`, `pen-canvas-join.tsx`:** `group` sheets: printed loops and coins, coin stamps, a keyboard way to put a coin beside a drawn line.
+- **`src/components/exercise-mep-boards.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** (`ExerciseBoard` passes `onUnavailable` to heard-count, so an app can skip a round it cannot play) the eight new `stimulus.kind`s and exports.
+- **`tests/unit/list-boards.test.tsx` (new), `fixtures/mep-rounds.json`:** rounds built by strata-python. `exercise-board-contract.test.tsx` no longer counts the server's own question ("Cross the wrong ones") as a verdict.
+- **`stories/list-boards.stories.tsx`, `stories/fixtures/list-rounds.json` (new)** and baselines `data-listboards`.
+
 **Boards for the ruler, draw-and-cut, arrange-pieces and symmetry-design tasks (branch `agent/geo-boards`).** The board side of the MEP specs `ruler`, `draw-and-cut`, `arrange-pieces` and `symmetry-design`; strata-python marks them.
 - **`src/components/geo-sheet.tsx` (new):** the sheet, event log, Undo and frame the four share; every drawing move also has a keyboard pencil; two fingers slide a sheet wider than the screen.
 - **`src/components/ruler-board.tsx` (new):** a ruler that drags and turns (snapping within 3 degrees of a line), straight lines along its edge, ticks, part inking, placing, and estimates locked before the ruler appears.

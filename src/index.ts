@@ -1846,3 +1846,23 @@ export {
   type CubeEvent,
   type CubePicture,
 } from "./components/cube-build";
+
+// Lists, small interactions and product puzzles (MEP).
+export { BasketAdditionsBoard, type BasketStimulus, type BasketResponse } from "./components/basket-additions";
+export { ChanceListsBoard, type ChanceListsStimulus, type ChanceListsResponse } from "./components/chance-lists";
+export { HeardCountBoard, type HeardCountStimulus, type HeardCountResponse } from "./components/heard-count";
+export { MarkCorrectBoard, type MarkCorrectStimulus, type MarkCorrectResponse } from "./components/mark-correct";
+export { NumberCrosswordBoard, type CrosswordStimulus, type CrosswordResponse } from "./components/number-crossword";
+export { OwnSortBoard, type OwnSortStimulus, type OwnSortResponse } from "./components/own-sort";
+export {
+  ProductPuzzlesBoard,
+  type ProductPuzzleStimulus,
+  type ProductPuzzleResponse,
+} from "./components/product-puzzles";
+export { RoundRouteBoard, type RoundRouteStimulus, type RoundRouteResponse } from "./components/round-route";
+export {
+  TimesComposer,
+  type TimesComposerProps,
+  type TimesStimulus,
+  type TimesResponse,
+} from "./components/times-composer";
