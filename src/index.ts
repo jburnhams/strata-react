@@ -1776,3 +1776,42 @@ export {
   type WordProblemStoryBoardProps,
   WordProblemStoryBoard,
 } from "./components/word-problem-story";
+/** A clock to set to a time (`manipulatives` `variant="clock"`, `clock_set`). */
+export {
+  ClockSetBoard,
+  type ClockSetBoardProps,
+  type ClockSetStimulus,
+  type ClockSetResponse,
+  type ClockSetEvent,
+} from "./components/clock-set";
+/** The number and shape guessing game (`game_engine` `guess` rules). */
+export {
+  GuessBoard,
+  guessQuestionText,
+  type GuessBoardProps,
+  type GuessView,
+  type GuessShape,
+  type GuessQuestion,
+  type GuessAction,
+  type StampedGuessAction,
+} from "./components/guess-board";
+/** A shape to build and count with coloured rods (`manipulatives` `mode: "rods"`). */
+export {
+  RodBuildBoard,
+  replayRodEvents,
+  type RodBuildBoardProps,
+  type RodsStimulus,
+  type RodsResponse,
+  type RodEvent,
+  type Rod,
+} from "./components/rod-build";
+/** Unit cubes to build or count (`manipulatives` `mode: "cubes"`). */
+export {
+  CubeBuildBoard,
+  cubePicture,
+  type CubeBuildBoardProps,
+  type CubesStimulus,
+  type CubesResponse,
+  type CubeEvent,
+  type CubePicture,
+} from "./components/cube-build";

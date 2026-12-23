@@ -9,6 +9,7 @@ import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { DragGhost } from "./drag-ghost";
 import { usePenGuard, useSteps } from "./gesture";
+import { GuessBoard, type GuessView, type StampedGuessAction } from "./guess-board";
 import { SayAgain } from "./say-again";
 import { usePickPlace } from "./use-pick-place";
 
@@ -90,7 +91,7 @@ export type StampedGameAction = GameAction & {
 };
 
 /** `strata.maths.game_engine@1` stimulus payload. */
-export type GameEngineStimulus = { kind: "game_engine"; prompt: string; seed: number; view: GameView };
+export type GameEngineStimulus = { kind: "game_engine"; prompt: string; seed: number; view: GameView | GuessView };
 
 /** `strata.maths.game_engine@1` response. */
 export type GameEngineResponse = {
@@ -562,9 +563,12 @@ export function GameBoard({ view, onAction, disabled = false, label = "Game boar
 export type GameEngineBoardProps = {
   stimulus: GameEngineStimulus;
   /** The view after the last action; the opening one from the stimulus until then. */
-  view?: GameView;
-  /** Sends an action to the server (`games.engine.play`), which answers with the next `view`. */
-  onAction?: (action: StampedGameAction) => void;
+  view?: GameView | GuessView;
+  /**
+   * Sends an action to the server (`games.engine.play`, or `games.guess.play` for the `guess` rules), which answers
+   * with the next `view`.
+   */
+  onAction?: (action: StampedGameAction | StampedGuessAction) => void;
   onChange?: (next: GameEngineResponse) => void;
   onSubmit?: (response: GameEngineResponse) => void;
   verdict?: ExerciseVerdict | null;
@@ -574,8 +578,9 @@ export type GameEngineBoardProps = {
 };
 
 /** The response a view stands for: its log, and whether someone has won. */
-export function gameResponse(stimulus: GameEngineStimulus, view: GameView): GameEngineResponse {
-  return { rules: view.rules, seed: stimulus.seed, events: view.events, finished: view.winners.length > 0 };
+export function gameResponse(stimulus: GameEngineStimulus, view: GameView | GuessView): GameEngineResponse {
+  const finished = "winners" in view ? view.winners.length > 0 : view.solved;
+  return { rules: view.rules, seed: stimulus.seed, events: view.events, finished };
 }
 
 /** A game as a round: the board, and the log reported whenever the view changes. */
@@ -605,7 +610,11 @@ export function GameEngineBoard({
         <p className="type-label">{stimulus.prompt}</p>
         <SayAgain text={stimulus.prompt} />
       </div>
-      <GameBoard view={view} onAction={onAction} disabled={disabled || !!verdict} label={label} />
+      {"winners" in view ? (
+        <GameBoard view={view} onAction={onAction} disabled={disabled || !!verdict} label={label} />
+      ) : (
+        <GuessBoard view={view} onAction={onAction} disabled={disabled || !!verdict} label={label} />
+      )}
       {verdict && <p role="status">{verdictSentence(verdict)}</p>}
       {onSubmit && (
         <Button

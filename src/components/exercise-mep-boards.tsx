@@ -11,6 +11,10 @@ import { ComparisonCountBoard, type ComparisonCountStimulus } from "./comparison
 import { EquationFromPictureBoard, type EquationFromPictureStimulus } from "./equation-from-picture";
 import type { ExerciseVerdict } from "./exercise-board";
 import { GameEngineBoard, type GameAction, type GameEngineStimulus, type GameView } from "./game-board";
+import { ClockSetBoard, type ClockSetStimulus } from "./clock-set";
+import { CubeBuildBoard, type CubesStimulus } from "./cube-build";
+import { RodBuildBoard, type RodsStimulus } from "./rod-build";
+import type { GuessAction, GuessView } from "./guess-board";
 import { GridWorkBoard, type GridWorkStimulus } from "./grid-work";
 import { InequalitySetBoard, type InequalitySetStimulus } from "./inequality-set";
 import { ManipulativesBoard, type ManipulativesResponse, type ManipulativesStimulus } from "./manipulatives";
@@ -39,6 +43,7 @@ import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-pro
 export type MepBoardStimulus =
   | ArrowDiagramStimulus
   | CalendarDaysStimulus
+  | ClockSetStimulus
   | CoinModelStimulus
   | CombinationsStimulus
   | GrowingPatternStimulus
@@ -48,6 +53,8 @@ export type MepBoardStimulus =
   | GridWorkStimulus
   | InequalitySetStimulus
   | ManipulativesStimulus
+  | RodsStimulus
+  | CubesStimulus
   | MeasureCompareStimulus
   | MirrorFoldStimulus
   | NumberLineMarkingStimulus
@@ -64,7 +71,10 @@ export type MepBoardStimulus =
   | WordProblemStoryStimulus;
 
 /** How an app plays a `game_engine` round: the server's latest view, and where a player's action goes. */
-export type ExerciseGame = { view?: GameView; onAction?: (action: GameAction) => void };
+export type ExerciseGame = {
+  view?: GameView | GuessView;
+  onAction?: (action: GameAction | GuessAction) => void;
+};
 
 /** What `ExerciseBoard` hands one of these boards. */
 export type MepBoardProps = {
@@ -141,7 +151,26 @@ function RubricEntry({ stimulus, value, onChange, onSubmit, verdict, disabled, p
   );
 }
 
-function ManipulativesEntry({ stimulus, value, onChange, onSubmit, verdict, disabled }: MepBoardProps) {
+function ManipulativesEntry(props: MepBoardProps) {
+  // The two building boards share the generator and `kind`; `mode` says which.
+  const mode = (props.stimulus as { mode?: string }).mode;
+  if (mode === "rods" || mode === "cubes") {
+    const Board = (mode === "rods" ? RodBuildBoard : CubeBuildBoard) as unknown as Loose;
+    return (
+      <Board
+        stimulus={props.stimulus}
+        value={props.value}
+        onChange={props.onChange}
+        onSubmit={props.onSubmit}
+        verdict={props.verdict}
+        disabled={props.disabled}
+      />
+    );
+  }
+  return <PlacingEntry {...props} />;
+}
+
+function PlacingEntry({ stimulus, value, onChange, onSubmit, verdict, disabled }: MepBoardProps) {
   const s = stimulus as ManipulativesStimulus;
   return (
     <ManipulativesBoard
@@ -192,6 +221,7 @@ function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, v
 export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   arrow_diagram: plain(ArrowDiagramBoard, false),
   calendar_days: plain(CalendarDaysBoard, true),
+  clock_set: plain(ClockSetBoard, true),
   coin_model: plain(CoinModelBoard, false),
   combinations: plain(CombinationsBoard, false),
   comparison_count: plain(ComparisonCountBoard, true),

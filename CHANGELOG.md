@@ -1,6 +1,29 @@
 # Changelog
 
+## 2026-12-23
+
+**Review of the five boards (branch `fix-601`, PR #601).** CodeRabbit's and strata-agent's findings, checked and fixed.
+- **`cube-build.tsx`:** a moved cube is one Undo (two `undo` entries, as the server replays); a second button holds nothing; a held press is dropped when the board locks.
+- **`use-pick-place.ts` (`usePalmGuard`), `cube-build.tsx`, `rod-build.tsx`, `guess-board.tsx`:** a resting hand's click is swallowed while a pen is down.
+- **`guess-board.tsx`:** only a question about one candidate takes a tap on the line; crossings made before the view returns are all sent.
+- **`path-count.tsx`:** the click after picking up a start no longer takes it off.
+- **`number-line-marking.tsx`:** Home and End reach the ends; no number in the magnifier where it is the answer; arc removal is a React Aria button at the control height; event logs keep the real pointer.
+- **`set-clock.tsx`, `clock-set.tsx`:** page keys keep the step; the numerals sent are the ones drawn.
+- **`tests/unit/five-boards.test.tsx`, `exercise-board-contract.test.tsx`, `UPGRADING.md`.**
+
 ## 2026-12-22
+
+**Boards for number-line drawing, the clock and calendar, guessing games, mazes and building (branch `agent/five-boards`, PR #601).** The board side of the MEP specs `number-line-drawing`, `clock-and-calendar`, `board-games`, `routes-and-mazes` and `stick-and-build`; strata-python marks them.
+- **`src/components/number-line-marking.tsx`:** unequal and backward jumps with a remove button on each arc, `ask` boxes, pictures, arcs on `join-line`, `join-pairs`, `steps`; long drawn lines scroll.
+- **`src/components/clock-set.tsx` (new), `set-clock.tsx`:** `ClockSetBoard`; `SetClock` takes `moves="hour"`.
+- **`src/components/calendar-days.tsx`:** `weekday_of`, `today`, `needs_today`; a date that must not be marked shows its year.
+- **`src/components/guess-board.tsx` (new), `game-board.tsx`:** `GuessBoard` for the `guess` rules.
+- **`src/components/path-count.tsx`:** `exits`, `min_routes`, `background`, `draw_roads`, `colours`.
+- **`src/components/rod-build.tsx`, `cube-build.tsx` (new), `exercise-mep-boards.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** the rods and cubes boards and the new exports.
+- **`tests/unit/five-boards.test.tsx` (new)**, rounds built by strata-python in `fixtures/mep-rounds.json`; `exercise-board-contract.test.tsx` leaves out the Done or Check event these boards add to the log.
+- **`stories/five-boards.stories.tsx`, `stories/fixtures/five-rounds.json` (new)** and baselines `data-fiveboards`.
+- **The number-line spec's Year 2 addendum:** lines to 1000 drawn at a pixel a unit and scrolled (a finger below the line, a drag at an edge, or the buttons), `snap` places with an unnumbered magnifier, printed `given` arcs, `ask: "landings"` boxes.
+- **`calendar-days.tsx`:** draws `calendar.month` when the stimulus names it.
 
 **Review of the grid, mirror and table boards (branch `claude/project-thread-zfows0`, PR #599).** CodeRabbit's findings, checked and fixed.
 - **`grid-work.tsx`:** removing a shape drops what was held; a placed piece keeps focus; a path with no `start` draws.

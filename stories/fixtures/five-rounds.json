@@ -1,0 +1,1734 @@
+{
+  "number_line_jumps_of_unequal_size": {
+    "stimulus": {
+      "kind": "number_line_marking",
+      "task": "jumps",
+      "instruction": "Draw the jumps: 7 + 3 + 2.",
+      "lines": [
+        {
+          "id": "L1",
+          "start": 0,
+          "end": 20,
+          "step": 1,
+          "shape": "straight",
+          "labels": [
+            0,
+            10,
+            20
+          ],
+          "dots": [],
+          "spare": false
+        }
+      ],
+      "starts": [
+        7
+      ]
+    },
+    "answer": {
+      "jumps": [
+        [
+          [
+            7,
+            10
+          ],
+          [
+            10,
+            12
+          ]
+        ]
+      ]
+    }
+  },
+  "number_line_label_asked_ticks": {
+    "stimulus": {
+      "kind": "number_line_marking",
+      "task": "label",
+      "instruction": "Write the missing numbers.",
+      "lines": [
+        {
+          "ask": [
+            3,
+            8,
+            10,
+            15,
+            20
+          ],
+          "pictures": [
+            {
+              "at": 3,
+              "asset": "star"
+            },
+            {
+              "at": 8,
+              "asset": "apple"
+            },
+            {
+              "at": 15,
+              "asset": "ball"
+            }
+          ],
+          "id": "L1",
+          "start": 0,
+          "end": 20,
+          "step": 1,
+          "shape": "straight",
+          "labels": [
+            0,
+            5
+          ],
+          "dots": [],
+          "spare": false
+        }
+      ]
+    },
+    "answer": {
+      "labels": [
+        {
+          "3": 3,
+          "8": 8,
+          "10": 10,
+          "15": 15,
+          "20": 20
+        }
+      ]
+    }
+  },
+  "number_line_join_pairs": {
+    "stimulus": {
+      "kind": "number_line_marking",
+      "task": "join-pairs",
+      "instruction": "Join the pairs that make 10.",
+      "lines": [
+        {
+          "id": "L1",
+          "start": 0,
+          "end": 10,
+          "step": 1,
+          "shape": "straight",
+          "labels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "dots": [],
+          "spare": false
+        }
+      ]
+    },
+    "answer": {
+      "joins": [
+        [
+          0,
+          10
+        ],
+        [
+          1,
+          9
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          4,
+          6
+        ]
+      ]
+    }
+  },
+  "number_line_steps": {
+    "stimulus": {
+      "kind": "number_line_marking",
+      "task": "steps",
+      "instruction": "How many steps does each bird take?",
+      "lines": [],
+      "places": [
+        0,
+        12
+      ],
+      "walkers": [
+        {
+          "name": "cockerel",
+          "length": 2
+        },
+        {
+          "name": "duck",
+          "length": 1
+        }
+      ]
+    },
+    "answer": {
+      "answers": {
+        "cockerel": 6,
+        "duck": 12
+      },
+      "steps": {
+        "cockerel": 6,
+        "duck": 12
+      }
+    }
+  },
+  "number_line_join_lines_with_arcs": {
+    "stimulus": {
+      "kind": "number_line_marking",
+      "task": "join-line",
+      "instruction": "Join each card to its line.",
+      "lines": [
+        {
+          "id": "L1",
+          "start": 0,
+          "end": 10,
+          "step": 1,
+          "shape": "straight",
+          "labels": [
+            0,
+            5,
+            10
+          ],
+          "dots": [],
+          "spare": false
+        },
+        {
+          "id": "L2",
+          "start": 0,
+          "end": 10,
+          "step": 1,
+          "shape": "straight",
+          "labels": [
+            0,
+            5,
+            10
+          ],
+          "dots": [],
+          "spare": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "c1",
+          "label": "3 + 3 = 6"
+        },
+        {
+          "id": "c2",
+          "label": "2 + 4 + 4 = 10"
+        },
+        {
+          "id": "c3",
+          "label": "5 + 5 = 10"
+        }
+      ],
+      "arcs": [
+        [
+          [
+            0,
+            3
+          ],
+          [
+            3,
+            6
+          ]
+        ],
+        [
+          [
+            2,
+            6
+          ],
+          [
+            6,
+            10
+          ]
+        ]
+      ]
+    },
+    "answer": {
+      "joins": [
+        {
+          "card": "c1",
+          "line": "L1"
+        },
+        {
+          "card": "c2",
+          "line": "L2"
+        }
+      ]
+    }
+  },
+  "clock_set_to_9": {
+    "stimulus": {
+      "kind": "clock_set",
+      "prompt": "Set the clock to 9 o'clock.",
+      "instruction": "Set the clock to 9 o'clock.",
+      "clock": {
+        "numerals": [
+          12,
+          3,
+          6,
+          9
+        ],
+        "hour": 12,
+        "minute": 0
+      },
+      "step_minutes": 60,
+      "hands": "both"
+    },
+    "answer": {
+      "hour": 9,
+      "minute": 0,
+      "events": [
+        {
+          "type": "done"
+        }
+      ]
+    }
+  },
+  "calendar_weekday_of": {
+    "stimulus": {
+      "kind": "calendar_days",
+      "op": "weekday_of",
+      "prompt": "What day of the week is 3 June?",
+      "instruction": "What day of the week is 3 June?",
+      "open": false,
+      "calendar": {
+        "view": "year",
+        "year": 2018,
+        "marks": []
+      },
+      "ask": null,
+      "unit": null
+    },
+    "answer": {
+      "answer": "Sunday"
+    }
+  },
+  "calendar_weekday_count": {
+    "stimulus": {
+      "kind": "calendar_days",
+      "op": "weekday_count",
+      "prompt": "How many Mondays are there in January 2018?",
+      "instruction": "How many Mondays are there in January 2018?",
+      "open": false,
+      "calendar": {
+        "view": "year",
+        "year": 2018,
+        "marks": []
+      },
+      "ask": null,
+      "unit": null
+    },
+    "answer": {
+      "answer": 5
+    }
+  },
+  "calendar_today": {
+    "stimulus": {
+      "kind": "calendar_days",
+      "op": "today",
+      "prompt": "What is the date today, and what day of the week is it?",
+      "instruction": "What is the date today, and what day of the week is it?",
+      "open": false,
+      "calendar": null,
+      "ask": null,
+      "unit": null,
+      "needs_today": true
+    },
+    "answer": null
+  },
+  "calendar_today_resolved": {
+    "stimulus": {
+      "kind": "calendar_days",
+      "op": "today",
+      "prompt": "What is the date today, and what day of the week is it?",
+      "instruction": "What is the date today, and what day of the week is it?",
+      "open": false,
+      "calendar": null,
+      "ask": null,
+      "unit": null
+    },
+    "answer": {
+      "answer": {
+        "date": {
+          "day": 3,
+          "month": 6,
+          "year": 2026
+        },
+        "weekday": "Wednesday"
+      }
+    }
+  },
+  "guess_a_number": {
+    "stimulus": {
+      "kind": "game_engine",
+      "prompt": "I am thinking of a number. Ask yes or no questions to find it.",
+      "seed": 0,
+      "view": {
+        "rules": "guess",
+        "domain": "number",
+        "questions": [
+          "odd",
+          "even",
+          "lt",
+          "gt",
+          "eq",
+          "digits"
+        ],
+        "range": [
+          0,
+          8
+        ],
+        "turn_number": 1,
+        "turn_limit": 12,
+        "crossed": [],
+        "wrong_guesses": [],
+        "solved": false,
+        "over": false,
+        "events": []
+      }
+    },
+    "answer": {
+      "rules": "guess",
+      "seed": 0,
+      "events": [
+        {
+          "t": 0,
+          "turn": 1,
+          "player": "p1",
+          "input": "touch",
+          "type": "ask",
+          "value": [
+            "odd"
+          ],
+          "answer": true
+        },
+        {
+          "t": 0,
+          "turn": 2,
+          "player": "p1",
+          "input": "touch",
+          "type": "ask",
+          "value": [
+            "lt",
+            4
+          ],
+          "answer": true
+        },
+        {
+          "t": 0,
+          "turn": 3,
+          "player": "p1",
+          "input": "touch",
+          "type": "ask",
+          "value": [
+            "lt",
+            2
+          ],
+          "answer": false
+        },
+        {
+          "t": 0,
+          "turn": 4,
+          "player": "p1",
+          "input": "touch",
+          "type": "guess",
+          "value": [
+            3
+          ],
+          "answer": true
+        }
+      ],
+      "finished": true
+    }
+  },
+  "guess_a_shape": {
+    "stimulus": {
+      "kind": "game_engine",
+      "prompt": "I am thinking of a shape. Ask yes or no questions to find it.",
+      "seed": 0,
+      "view": {
+        "rules": "guess",
+        "domain": "shape",
+        "questions": [
+          "shape",
+          "colour",
+          "size",
+          "is"
+        ],
+        "shapes": [
+          {
+            "id": "crb",
+            "shape": "circle",
+            "colour": "red",
+            "size": "big"
+          },
+          {
+            "id": "crs",
+            "shape": "circle",
+            "colour": "red",
+            "size": "small"
+          },
+          {
+            "id": "cbb",
+            "shape": "circle",
+            "colour": "blue",
+            "size": "big"
+          },
+          {
+            "id": "cbs",
+            "shape": "circle",
+            "colour": "blue",
+            "size": "small"
+          },
+          {
+            "id": "srb",
+            "shape": "square",
+            "colour": "red",
+            "size": "big"
+          },
+          {
+            "id": "srs",
+            "shape": "square",
+            "colour": "red",
+            "size": "small"
+          },
+          {
+            "id": "sbb",
+            "shape": "square",
+            "colour": "blue",
+            "size": "big"
+          },
+          {
+            "id": "sbs",
+            "shape": "square",
+            "colour": "blue",
+            "size": "small"
+          },
+          {
+            "id": "trb",
+            "shape": "triangle",
+            "colour": "red",
+            "size": "big"
+          },
+          {
+            "id": "trs",
+            "shape": "triangle",
+            "colour": "red",
+            "size": "small"
+          },
+          {
+            "id": "tbb",
+            "shape": "triangle",
+            "colour": "blue",
+            "size": "big"
+          },
+          {
+            "id": "tbs",
+            "shape": "triangle",
+            "colour": "blue",
+            "size": "small"
+          }
+        ],
+        "turn_number": 1,
+        "turn_limit": 12,
+        "crossed": [],
+        "wrong_guesses": [],
+        "solved": false,
+        "over": false,
+        "events": []
+      }
+    },
+    "answer": {
+      "rules": "guess",
+      "seed": 0,
+      "events": [
+        {
+          "t": 0,
+          "turn": 1,
+          "player": "p1",
+          "input": "touch",
+          "type": "ask",
+          "value": [
+            "colour",
+            "blue"
+          ],
+          "answer": true
+        },
+        {
+          "t": 0,
+          "turn": 2,
+          "player": "p1",
+          "input": "touch",
+          "type": "ask",
+          "value": [
+            "size",
+            "big"
+          ],
+          "answer": false
+        },
+        {
+          "t": 0,
+          "turn": 3,
+          "player": "p1",
+          "input": "touch",
+          "type": "ask",
+          "value": [
+            "shape",
+            "circle"
+          ],
+          "answer": true
+        },
+        {
+          "t": 0,
+          "turn": 4,
+          "player": "p1",
+          "input": "touch",
+          "type": "guess",
+          "value": [
+            "cbs"
+          ],
+          "answer": true
+        }
+      ],
+      "finished": true
+    }
+  },
+  "path_count_exits": {
+    "stimulus": {
+      "kind": "path_count",
+      "task": "exits",
+      "prompt": "Where does each one come out?",
+      "monotone": false,
+      "trace": false,
+      "nodes": [
+        {
+          "id": "s0",
+          "x": 0.1,
+          "y": 0.2
+        },
+        {
+          "id": "s1",
+          "x": 0.1,
+          "y": 0.5
+        },
+        {
+          "id": "s2",
+          "x": 0.1,
+          "y": 0.8
+        },
+        {
+          "id": "g0",
+          "x": 0.9,
+          "y": 0.2
+        },
+        {
+          "id": "g1",
+          "x": 0.9,
+          "y": 0.5
+        },
+        {
+          "id": "g2",
+          "x": 0.9,
+          "y": 0.8
+        }
+      ],
+      "edges": [
+        {
+          "a": "s0",
+          "b": "g0",
+          "points": [
+            [
+              0.35,
+              0.2
+            ],
+            [
+              0.65,
+              0.2
+            ]
+          ]
+        },
+        {
+          "a": "s1",
+          "b": "g2",
+          "points": [
+            [
+              0.35,
+              0.5
+            ],
+            [
+              0.65,
+              0.8
+            ]
+          ]
+        },
+        {
+          "a": "s2",
+          "b": "g1",
+          "points": [
+            [
+              0.35,
+              0.8
+            ],
+            [
+              0.65,
+              0.5
+            ]
+          ]
+        }
+      ],
+      "starts": [
+        "s0",
+        "s1",
+        "s2"
+      ],
+      "goals": [
+        "g0",
+        "g1",
+        "g2"
+      ],
+      "routes": []
+    },
+    "answer": {
+      "exits": {
+        "s0": "g0",
+        "s1": "g2",
+        "s2": "g1"
+      },
+      "paths": [
+        [
+          "s0",
+          "g0"
+        ],
+        [
+          "s1",
+          "g2"
+        ],
+        [
+          "s2",
+          "g1"
+        ]
+      ]
+    }
+  },
+  "path_count_different_ways": {
+    "stimulus": {
+      "kind": "path_count",
+      "task": "sum-route",
+      "prompt": "Show 2 different ways whose numbers add up to 2.",
+      "monotone": false,
+      "trace": false,
+      "nodes": [
+        {
+          "id": "s",
+          "x": 0.05,
+          "y": 0.5,
+          "value": 0
+        },
+        {
+          "id": "a",
+          "x": 0.35,
+          "y": 0.2,
+          "value": 0
+        },
+        {
+          "id": "b",
+          "x": 0.35,
+          "y": 0.5,
+          "value": 1
+        },
+        {
+          "id": "c",
+          "x": 0.35,
+          "y": 0.8,
+          "value": 1
+        },
+        {
+          "id": "m",
+          "x": 0.55,
+          "y": 0.5,
+          "value": 0
+        },
+        {
+          "id": "d",
+          "x": 0.75,
+          "y": 0.65,
+          "value": 1
+        },
+        {
+          "id": "e",
+          "x": 0.75,
+          "y": 0.3,
+          "value": 2
+        },
+        {
+          "id": "f",
+          "x": 0.75,
+          "y": 0.9,
+          "value": 0
+        },
+        {
+          "id": "g",
+          "x": 0.95,
+          "y": 0.5,
+          "value": 0
+        }
+      ],
+      "edges": [
+        {
+          "a": "s",
+          "b": "a"
+        },
+        {
+          "a": "s",
+          "b": "b"
+        },
+        {
+          "a": "s",
+          "b": "c"
+        },
+        {
+          "a": "a",
+          "b": "m"
+        },
+        {
+          "a": "b",
+          "b": "m"
+        },
+        {
+          "a": "c",
+          "b": "m"
+        },
+        {
+          "a": "m",
+          "b": "e"
+        },
+        {
+          "a": "m",
+          "b": "d"
+        },
+        {
+          "a": "e",
+          "b": "g"
+        },
+        {
+          "a": "d",
+          "b": "g"
+        },
+        {
+          "a": "c",
+          "b": "f"
+        },
+        {
+          "a": "f",
+          "b": "g"
+        }
+      ],
+      "starts": [
+        "s"
+      ],
+      "goals": [
+        "g"
+      ],
+      "routes": [],
+      "target_sum": 2,
+      "min_routes": 2,
+      "colours": [
+        "red",
+        "blue"
+      ]
+    },
+    "answer": {
+      "paths": [
+        [
+          "s",
+          "a",
+          "m",
+          "e",
+          "g"
+        ],
+        [
+          "s",
+          "b",
+          "m",
+          "c",
+          "f",
+          "g"
+        ]
+      ]
+    }
+  },
+  "build_with_rods": {
+    "stimulus": {
+      "kind": "manipulatives",
+      "mode": "rods",
+      "items": [],
+      "zones": [],
+      "inputs": [
+        "rods",
+        "squares"
+      ],
+      "boxes": [
+        {
+          "id": "rods",
+          "label": "How many rods?"
+        },
+        {
+          "id": "squares",
+          "label": "How many squares?"
+        }
+      ],
+      "sticks": {
+        "slots": [
+          {
+            "id": "h-0-0",
+            "x1": 0.0,
+            "y1": 0.0,
+            "x2": 60.0,
+            "y2": 0.0
+          },
+          {
+            "id": "v-0-0",
+            "x1": 0.0,
+            "y1": 0.0,
+            "x2": 0.0,
+            "y2": 60.0
+          },
+          {
+            "id": "h-0-1",
+            "x1": 60.0,
+            "y1": 0.0,
+            "x2": 120.0,
+            "y2": 0.0
+          },
+          {
+            "id": "v-0-1",
+            "x1": 60.0,
+            "y1": 0.0,
+            "x2": 60.0,
+            "y2": 60.0
+          },
+          {
+            "id": "v-0-2",
+            "x1": 120.0,
+            "y1": 0.0,
+            "x2": 120.0,
+            "y2": 60.0
+          },
+          {
+            "id": "h-1-0",
+            "x1": 0.0,
+            "y1": 60.0,
+            "x2": 60.0,
+            "y2": 60.0
+          },
+          {
+            "id": "v-1-0",
+            "x1": 0.0,
+            "y1": 60.0,
+            "x2": 0.0,
+            "y2": 120.0
+          },
+          {
+            "id": "h-1-1",
+            "x1": 60.0,
+            "y1": 60.0,
+            "x2": 120.0,
+            "y2": 60.0
+          },
+          {
+            "id": "v-1-1",
+            "x1": 60.0,
+            "y1": 60.0,
+            "x2": 60.0,
+            "y2": 120.0
+          },
+          {
+            "id": "v-1-2",
+            "x1": 120.0,
+            "y1": 60.0,
+            "x2": 120.0,
+            "y2": 120.0
+          },
+          {
+            "id": "h-2-0",
+            "x1": 0.0,
+            "y1": 120.0,
+            "x2": 60.0,
+            "y2": 120.0
+          },
+          {
+            "id": "h-2-1",
+            "x1": 60.0,
+            "y1": 120.0,
+            "x2": 120.0,
+            "y2": 120.0
+          }
+        ],
+        "preset": []
+      },
+      "colours": [
+        "red",
+        "blue"
+      ],
+      "model": [
+        {
+          "slot": "h-0-0",
+          "colour": "red"
+        },
+        {
+          "slot": "h-1-0",
+          "colour": "red"
+        },
+        {
+          "slot": "v-0-0",
+          "colour": "blue"
+        },
+        {
+          "slot": "v-0-1",
+          "colour": "blue"
+        }
+      ]
+    },
+    "answer": {
+      "sticks": [
+        {
+          "slot": "h-0-0",
+          "colour": "red"
+        },
+        {
+          "slot": "h-1-0",
+          "colour": "red"
+        },
+        {
+          "slot": "v-0-0",
+          "colour": "blue"
+        },
+        {
+          "slot": "v-0-1",
+          "colour": "blue"
+        }
+      ],
+      "inputs": {
+        "rods": 4,
+        "squares": 1
+      },
+      "events": []
+    }
+  },
+  "cubes_copy": {
+    "stimulus": {
+      "kind": "manipulatives",
+      "mode": "cubes",
+      "task": "copy",
+      "grid": {
+        "cols": 3,
+        "rows": 2
+      },
+      "picture": {
+        "faces": [
+          {
+            "side": "top",
+            "points": [
+              [
+                0.866,
+                0.5
+              ],
+              [
+                1.732,
+                1.0
+              ],
+              [
+                0.866,
+                1.5
+              ],
+              [
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          {
+            "side": "left",
+            "points": [
+              [
+                0.0,
+                1.0
+              ],
+              [
+                0.866,
+                1.5
+              ],
+              [
+                0.866,
+                2.5
+              ],
+              [
+                0.0,
+                2.0
+              ]
+            ]
+          },
+          {
+            "side": "top",
+            "points": [
+              [
+                1.732,
+                0.0
+              ],
+              [
+                2.598,
+                0.5
+              ],
+              [
+                1.732,
+                1.0
+              ],
+              [
+                0.866,
+                0.5
+              ]
+            ]
+          },
+          {
+            "side": "left",
+            "points": [
+              [
+                0.866,
+                0.5
+              ],
+              [
+                1.732,
+                1.0
+              ],
+              [
+                1.732,
+                2.0
+              ],
+              [
+                0.866,
+                1.5
+              ]
+            ]
+          },
+          {
+            "side": "right",
+            "points": [
+              [
+                2.598,
+                0.5
+              ],
+              [
+                1.732,
+                1.0
+              ],
+              [
+                1.732,
+                2.0
+              ],
+              [
+                2.598,
+                1.5
+              ]
+            ]
+          },
+          {
+            "side": "top",
+            "points": [
+              [
+                0.866,
+                1.5
+              ],
+              [
+                1.732,
+                2.0
+              ],
+              [
+                0.866,
+                2.5
+              ],
+              [
+                0.0,
+                2.0
+              ]
+            ]
+          },
+          {
+            "side": "left",
+            "points": [
+              [
+                0.0,
+                2.0
+              ],
+              [
+                0.866,
+                2.5
+              ],
+              [
+                0.866,
+                3.5
+              ],
+              [
+                0.0,
+                3.0
+              ]
+            ]
+          },
+          {
+            "side": "right",
+            "points": [
+              [
+                1.732,
+                2.0
+              ],
+              [
+                0.866,
+                2.5
+              ],
+              [
+                0.866,
+                3.5
+              ],
+              [
+                1.732,
+                3.0
+              ]
+            ]
+          },
+          {
+            "side": "top",
+            "points": [
+              [
+                2.598,
+                1.5
+              ],
+              [
+                3.464,
+                2.0
+              ],
+              [
+                2.598,
+                2.5
+              ],
+              [
+                1.732,
+                2.0
+              ]
+            ]
+          },
+          {
+            "side": "left",
+            "points": [
+              [
+                1.732,
+                2.0
+              ],
+              [
+                2.598,
+                2.5
+              ],
+              [
+                2.598,
+                3.5
+              ],
+              [
+                1.732,
+                3.0
+              ]
+            ]
+          },
+          {
+            "side": "right",
+            "points": [
+              [
+                3.464,
+                2.0
+              ],
+              [
+                2.598,
+                2.5
+              ],
+              [
+                2.598,
+                3.5
+              ],
+              [
+                3.464,
+                3.0
+              ]
+            ]
+          }
+        ],
+        "width": 3.464,
+        "height": 3.5
+      }
+    },
+    "answer": {
+      "heights": [
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "total": 5,
+      "events": []
+    }
+  },
+  "cubes_count": {
+    "stimulus": {
+      "kind": "manipulatives",
+      "mode": "cubes",
+      "task": "count",
+      "grid": {
+        "cols": 3,
+        "rows": 2
+      },
+      "picture": {
+        "faces": [
+          {
+            "side": "top",
+            "points": [
+              [
+                0.866,
+                0.5
+              ],
+              [
+                1.732,
+                1.0
+              ],
+              [
+                0.866,
+                1.5
+              ],
+              [
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          {
+            "side": "left",
+            "points": [
+              [
+                0.0,
+                1.0
+              ],
+              [
+                0.866,
+                1.5
+              ],
+              [
+                0.866,
+                2.5
+              ],
+              [
+                0.0,
+                2.0
+              ]
+            ]
+          },
+          {
+            "side": "top",
+            "points": [
+              [
+                1.732,
+                0.0
+              ],
+              [
+                2.598,
+                0.5
+              ],
+              [
+                1.732,
+                1.0
+              ],
+              [
+                0.866,
+                0.5
+              ]
+            ]
+          },
+          {
+            "side": "left",
+            "points": [
+              [
+                0.866,
+                0.5
+              ],
+              [
+                1.732,
+                1.0
+              ],
+              [
+                1.732,
+                2.0
+              ],
+              [
+                0.866,
+                1.5
+              ]
+            ]
+          },
+          {
+            "side": "right",
+            "points": [
+              [
+                2.598,
+                0.5
+              ],
+              [
+                1.732,
+                1.0
+              ],
+              [
+                1.732,
+                2.0
+              ],
+              [
+                2.598,
+                1.5
+              ]
+            ]
+          },
+          {
+            "side": "top",
+            "points": [
+              [
+                0.866,
+                1.5
+              ],
+              [
+                1.732,
+                2.0
+              ],
+              [
+                0.866,
+                2.5
+              ],
+              [
+                0.0,
+                2.0
+              ]
+            ]
+          },
+          {
+            "side": "left",
+            "points": [
+              [
+                0.0,
+                2.0
+              ],
+              [
+                0.866,
+                2.5
+              ],
+              [
+                0.866,
+                3.5
+              ],
+              [
+                0.0,
+                3.0
+              ]
+            ]
+          },
+          {
+            "side": "right",
+            "points": [
+              [
+                1.732,
+                2.0
+              ],
+              [
+                0.866,
+                2.5
+              ],
+              [
+                0.866,
+                3.5
+              ],
+              [
+                1.732,
+                3.0
+              ]
+            ]
+          },
+          {
+            "side": "top",
+            "points": [
+              [
+                2.598,
+                1.5
+              ],
+              [
+                3.464,
+                2.0
+              ],
+              [
+                2.598,
+                2.5
+              ],
+              [
+                1.732,
+                2.0
+              ]
+            ]
+          },
+          {
+            "side": "left",
+            "points": [
+              [
+                1.732,
+                2.0
+              ],
+              [
+                2.598,
+                2.5
+              ],
+              [
+                2.598,
+                3.5
+              ],
+              [
+                1.732,
+                3.0
+              ]
+            ]
+          },
+          {
+            "side": "right",
+            "points": [
+              [
+                3.464,
+                2.0
+              ],
+              [
+                2.598,
+                2.5
+              ],
+              [
+                2.598,
+                3.5
+              ],
+              [
+                3.464,
+                3.0
+              ]
+            ]
+          }
+        ],
+        "width": 3.464,
+        "height": 3.5
+      }
+    },
+    "answer": {
+      "total": 5
+    }
+  },
+  "cubes_from_top_view": {
+    "stimulus": {
+      "kind": "manipulatives",
+      "mode": "cubes",
+      "task": "from_top_view",
+      "grid": {
+        "cols": 3,
+        "rows": 2
+      },
+      "top_view": [
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ]
+    },
+    "answer": {
+      "heights": [
+        [
+          1,
+          2,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ]
+      ],
+      "total": 5,
+      "events": []
+    }
+  },
+  "cubes_any_with_total": {
+    "stimulus": {
+      "kind": "manipulatives",
+      "mode": "cubes",
+      "task": "any_with_total",
+      "grid": {
+        "cols": 3,
+        "rows": 2
+      },
+      "total": 5
+    },
+    "answer": {
+      "heights": [
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "total": 5,
+      "events": []
+    }
+  },
+  "number_line_printed_jumps_and_landings": {
+    "stimulus": {
+      "kind": "number_line_marking",
+      "task": "jumps",
+      "instruction": "Carry on the jumps of 50 and write where they land.",
+      "lines": [
+        {
+          "ask": "landings",
+          "id": "L1",
+          "start": 0,
+          "end": 300,
+          "step": 10,
+          "shape": "straight",
+          "labels": [
+            0,
+            100,
+            200,
+            300,
+            150
+          ],
+          "dots": [],
+          "spare": false
+        }
+      ],
+      "starts": [
+        0
+      ],
+      "given": [
+        [
+          [
+            0,
+            50
+          ],
+          [
+            50,
+            100
+          ],
+          [
+            100,
+            150
+          ]
+        ]
+      ]
+    },
+    "answer": {
+      "jumps": [
+        [
+          [
+            150,
+            200
+          ],
+          [
+            200,
+            250
+          ],
+          [
+            250,
+            300
+          ]
+        ]
+      ],
+      "labels": [
+        {
+          "200": 200,
+          "250": 250,
+          "300": 300
+        }
+      ]
+    }
+  },
+  "number_line_join_on_a_long_line": {
+    "stimulus": {
+      "kind": "number_line_marking",
+      "task": "join-point",
+      "instruction": "Join each card to its number.",
+      "lines": [
+        {
+          "snap": 1,
+          "id": "L1",
+          "start": 0,
+          "end": 110,
+          "step": 5,
+          "shape": "straight",
+          "labels": [
+            0,
+            10,
+            20,
+            30,
+            40,
+            50,
+            60,
+            70,
+            80,
+            90,
+            100,
+            110
+          ],
+          "dots": [],
+          "spare": false
+        }
+      ],
+      "cards": [
+        {
+          "id": "c1",
+          "label": "1 ten + 9 units"
+        },
+        {
+          "id": "c2",
+          "label": "10 tens + 3 units"
+        }
+      ]
+    },
+    "answer": {
+      "joins": [
+        {
+          "card": "c1",
+          "value": 19
+        },
+        {
+          "card": "c2",
+          "value": 103
+        }
+      ]
+    }
+  }
+}

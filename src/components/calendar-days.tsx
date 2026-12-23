@@ -51,10 +51,14 @@ export type CalendarDaysStimulus = {
     view: "week_strip" | "month" | "year" | "month_strip";
     year: number;
     marks: readonly string[];
+    /** The month to draw when no mark says which. */
+    month?: number;
     start?: string;
     weeks?: number;
   } | null;
   ask: string | null;
+  /** "Today" is the device's date and the app has not resolved it yet (`calendar_days.resolve_today`): no answer is offered. */
+  needs_today?: boolean;
   unit: "months" | "years" | null;
   wheel?: { highlight: string | null };
   items?: readonly string[];
@@ -490,11 +494,11 @@ function Question({
         disabled={off}
       />
     );
-  } else if (op === "weekday_nth" || op === "relative") {
+  } else if (op === "weekday_nth" || op === "relative" || op === "weekday_of") {
     input = dayButtons(answer as string, (d) => pick(d));
   } else if (op === "read_date" && calendar) {
     const date = map.date as { day: number; month: number; year: number } | undefined;
-    const month = Number((calendar.marks[0] ?? `${calendar.year}-01`).slice(5, 7));
+    const month = calendar.month ?? Number((calendar.marks[0] ?? `${calendar.year}-01`).slice(5, 7));
     input = (
       <>
         <Month
@@ -505,6 +509,22 @@ function Question({
           disabled={off}
           onDay={(day) => pick({ ...map, date: { day, month, year: calendar.year } }, day)}
         />
+        {dayButtons(map.weekday as string | undefined, (d) => pick({ ...map, weekday: d }, d))}
+      </>
+    );
+  } else if (op === "today") {
+    const date = (map.date ?? {}) as Partial<Record<"day" | "month" | "year", number | null>>;
+    input = (
+      <>
+        {(["day", "month", "year"] as const).map((part) => (
+          <NumberPad
+            key={part}
+            label={part[0]!.toUpperCase() + part.slice(1)}
+            value={date[part] ?? null}
+            disabled={off}
+            onValue={(n) => pick({ ...map, date: { ...date, [part]: n } }, n)}
+          />
+        ))}
         {dayButtons(map.weekday as string | undefined, (d) => pick({ ...map, weekday: d }, d))}
       </>
     );
@@ -650,7 +670,25 @@ function Question({
   }
 
   const marks = calendar?.marks ?? [];
-  const complete = answer !== null && !(op === "order" && (list.length === 0 || list.includes("")));
+  const today = (map.date ?? {}) as Record<string, number | null | undefined>;
+  const complete =
+    answer !== null &&
+    !(op === "order" && (list.length === 0 || list.includes(""))) &&
+    !(op === "today" && !(map.weekday && today.day && today.month && today.year));
+  // A question about the device's own day cannot be asked until the app has frozen that day into it.
+  if (stimulus.needs_today)
+    return (
+      <section aria-label={label} className={cn("grid justify-items-center gap-4", className)}>
+        <p className="type-heading">{stimulus.prompt}</p>
+        <p role="status">This question needs today’s date, which is not ready yet.</p>
+      </section>
+    );
+  // A date asked about is never marked, so unless the stimulus
+  // names the month, a month or week view has nothing to point it at and the whole year shows.
+  const view =
+    calendar && calendar.marks.length === 0 && !calendar.month && calendar.view !== "month_strip" && !calendar.start
+      ? "year"
+      : calendar?.view;
   const wheelNames = stimulus.walk?.unit === "month" ? MONTHS : WEEKDAYS;
   const showWheel = !!stimulus.wheel?.highlight || (judged && walk.path.length > 0);
   return (
@@ -673,7 +711,7 @@ function Question({
         />
       )}
       {judged && walk.wrap && <p className="type-body-sm">{walk.wrap}</p>}
-      {calendar && calendar.view === "week_strip" && (
+      {calendar && view === "week_strip" && (
         <WeekStrip
           start={calendar.start ?? marks[0] ?? `${calendar.year}-01-01`}
           days={7 * (calendar.weeks ?? 1)}
@@ -684,8 +722,8 @@ function Question({
       )}
       {calendar &&
         op !== "read_date" &&
-        calendar.view === "month" &&
-        [...new Set(marks.map((m) => Number(m.slice(5, 7))))].map((m) => (
+        view === "month" &&
+        (calendar.month ? [calendar.month] : [...new Set(marks.map((m) => Number(m.slice(5, 7))))]).map((m) => (
           <Month
             key={m}
             year={calendar.year}
@@ -697,7 +735,7 @@ function Question({
             shown={shown}
           />
         ))}
-      {calendar && calendar.view === "month_strip" && (
+      {calendar && view === "month_strip" && (
         <ol aria-label={`${calendar.year}`} className="flex flex-wrap justify-center gap-1">
           {MONTHS.map((m) => (
             <li key={m} className="rounded-control border border-border px-2 py-1 type-caption">
@@ -706,7 +744,7 @@ function Question({
           ))}
         </ol>
       )}
-      {calendar && calendar.view === "year" && (
+      {calendar && view === "year" && (
         <div role="group" aria-label={`${calendar.year}`} className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MONTH_NUMBERS.map((m) => (
             <Month
