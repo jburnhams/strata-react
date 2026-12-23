@@ -317,7 +317,8 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   ruler: plain(RulerBoard, true),
   rubric: { saysVerdict: true, render: (p) => <RubricEntry {...p} /> },
   spoken_answer: {
-    saysVerdict: true,
+    // The board marks each turn; the dispatcher says the verdict's own sentence, so a turn does not say it again.
+    saysVerdict: false,
     render: ({ stimulus, value, onChange, onSubmit, verdict, disabled, label, recognise }) => (
       <SpokenAnswerBoard
         stimulus={stimulus as SpokenAnswerStimulus}
@@ -325,7 +326,9 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
         onChange={onChange}
         onSubmit={onSubmit}
         // `maths_feedback` puts each turn's mark beside the verdict.
-        results={(verdict as { turns?: readonly SpokenTurnResult[] } | null)?.turns}
+        results={(verdict as { turns?: readonly SpokenTurnResult[] } | null)?.turns?.map((t) =>
+          t.feedback === verdict?.feedback ? { ...t, feedback: undefined } : t,
+        )}
         disabled={disabled || !!verdict}
         label={label}
         recognise={recognise}
@@ -348,7 +351,7 @@ export function mepBoard(kind: string): Entry | undefined {
 
 /** True when a board's own words would call an unjudged answer wrong, so the dispatcher hides the verdict from it. */
 export function hidesVerdict(kind: string, verdict: ExerciseVerdict | null): boolean {
-  // The open-answer board has words of its own for each unjudged status, so it keeps the verdict.
+  // The open-answer and spoken boards have words of their own for each unjudged status, so they keep the verdict.
   // An open pattern asks "What is your rule?" of an unjudged answer.
-  return kind !== "rubric" && kind !== "pattern_continue" && isUnjudged(verdict);
+  return kind !== "rubric" && kind !== "spoken_answer" && kind !== "pattern_continue" && isUnjudged(verdict);
 }

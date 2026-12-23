@@ -1,6 +1,12 @@
+import * as React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { SpokenAnswerBoard, type SpokenAnswerStimulus } from "../../src/components/spoken-answer";
+import { ExerciseBoard } from "../../src/components/exercise-board";
+import {
+  SpokenAnswerBoard,
+  type SpokenAnswerResponse,
+  type SpokenAnswerStimulus,
+} from "../../src/components/spoken-answer";
 import { renderWithStrata } from "../../src/testing";
 import { fakeMicrophone } from "../../src/testing/microphone";
 
@@ -104,5 +110,136 @@ describe("SpokenAnswerBoard", () => {
     act(() => vi.advanceTimersByTime(20_000));
     expect(screen.getByText("How many animals are there?")).toBeInTheDocument();
     expect(screen.queryByLabelText("Picture to remember")).toBeNull();
+  });
+
+  it.each([
+    ["a private turn", { ...stimulus, turns: [{ ...stimulus.turns[0]!, private: true }] }],
+    ["a whole class", { ...stimulus, speaker: "class" as const }],
+  ])("never records %s", (_, s) => {
+    const recognise = vi.fn(async () => ({ text: "1", confidence: 1 }));
+    renderWithStrata(<SpokenAnswerBoard stimulus={s} recognise={recognise} />, { microphone: fakeMicrophone() });
+    expect(screen.queryByRole("button", { name: "Talk" })).toBeNull();
+    expect(adult()).toBeInTheDocument();
+    expect(recognise).not.toHaveBeenCalled();
+  });
+
+  it("closes the microphone and reports nothing when the board locks mid-take", async () => {
+    const recognise = vi.fn(async () => ({ text: "1", confidence: 1 }));
+    const onTurn = vi.fn();
+    const board = (disabled: boolean) => (
+      <SpokenAnswerBoard stimulus={stimulus} recognise={recognise} onTurn={onTurn} disabled={disabled} />
+    );
+    const { rerender } = renderWithStrata(board(false), { microphone: fakeMicrophone() });
+    press(talk());
+    await screen.findByRole("button", { name: "Stop" });
+    rerender(board(true));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop" })).toBeNull());
+    expect(recognise).not.toHaveBeenCalled();
+    expect(onTurn).not.toHaveBeenCalled();
+  });
+
+  it.each(["locked", "answered by an adult", "left"])("drops a late recognition once %s", async (how) => {
+    let finish: (heard: { text: string; confidence: number }) => void = () => {};
+    const recognise = () => new Promise<{ text: string; confidence: number }>((resolve) => (finish = resolve));
+    const onChange = vi.fn();
+    const s = { ...stimulus, capture: "either" as const };
+    const board = (disabled: boolean) => (
+      <SpokenAnswerBoard stimulus={s} recognise={recognise} onChange={onChange} disabled={disabled} />
+    );
+    const { rerender, unmount } = renderWithStrata(board(false), { microphone: fakeMicrophone() });
+    await say();
+    await screen.findByText("Listening");
+    if (how === "locked") rerender(board(true));
+    else if (how === "left") unmount();
+    else press(adult()!);
+    const calls = onChange.mock.calls.length;
+    await act(async () => finish({ text: "1", confidence: 1 }));
+    expect(onChange).toHaveBeenCalledTimes(calls);
+    expect(screen.queryByText("Listening")).toBeNull();
+  });
+
+  it("asks the adult when the recogniser does not answer", async () => {
+    renderWithStrata(
+      <SpokenAnswerBoard stimulus={stimulus} recognise={() => new Promise(() => {})} recogniseSeconds={0.05} />,
+      { microphone: fakeMicrophone() },
+    );
+    await say();
+    await waitFor(() => expect(adult()).toBeEnabled());
+    expect(screen.queryByText("Listening")).toBeNull();
+  });
+
+  it("logs the stop of a take that ran to its limit", async () => {
+    const onChange = vi.fn();
+    renderWithStrata(
+      <SpokenAnswerBoard
+        stimulus={stimulus}
+        recognise={async () => ({ text: "1", confidence: 1 })}
+        maxSeconds={1}
+        onChange={onChange}
+      />,
+      { microphone: fakeMicrophone() },
+    );
+    press(talk());
+    await screen.findByText("Thank you", {}, { timeout: 5000 });
+    expect(onChange.mock.lastCall![0].events.map((e: { type: string }) => e.type)).toEqual([
+      "record_start",
+      "record_stop",
+    ]);
+  });
+
+  it("follows the app's value and counts a restored take", async () => {
+    const onTurn = vi.fn();
+    const restored = {
+      turns: [{ id: "t1", input: "speech" as const, text: "mm", confidence: 0.2, attempt: 1 }],
+      events: [],
+    };
+    // A controlled parent: it echoes each change, and can throw the answer away.
+    function Host() {
+      const [value, setValue] = React.useState<SpokenAnswerResponse>(restored);
+      return (
+        <>
+          <button type="button" onClick={() => setValue({ turns: [], events: [] })}>
+            Reset
+          </button>
+          <SpokenAnswerBoard
+            stimulus={{ ...stimulus, turns: [stimulus.turns[0]!] }}
+            value={value}
+            onChange={setValue}
+            recognise={async () => ({ text: "mm", confidence: 0.4 })}
+            onTurn={onTurn}
+            onSubmit={() => {}}
+          />
+        </>
+      );
+    }
+    renderWithStrata(<Host />, { microphone: fakeMicrophone() });
+    await say();
+    await waitFor(() => expect(onTurn).toHaveBeenCalled());
+    expect(onTurn.mock.calls[0]![0].attempt).toBe(2);
+    press(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
+    expect(screen.queryByText("Ask a grown-up.")).toBeNull();
+  });
+
+  it("lets a later adult answer replace an unsure mark", () => {
+    renderWithStrata(
+      <SpokenAnswerBoard stimulus={stimulus} results={[{ id: "t1", status: "unsure", reason: "say_again" }]} />,
+    );
+    press(adult()!);
+    expect(screen.queryByText("Not sure")).toBeNull();
+    expect(screen.getByText("Thank you")).toBeInTheDocument();
+  });
+
+  it("keeps each turn's mark and says the verdict once through ExerciseBoard", () => {
+    const show = (verdict: object) =>
+      renderWithStrata(
+        <ExerciseBoard stimulus={stimulus} verdict={{ correct: false, score: 0, ...verdict }} onSubmit={() => {}} />,
+      );
+    const unjudged = show({ reason: "review", turns: [{ id: "t1", status: "unsure" }] });
+    expect(screen.getByText("Not sure")).toBeInTheDocument();
+    unjudged.unmount();
+    show({ feedback: "Count again.", turns: [{ id: "t1", status: "incorrect", feedback: "Count again." }] });
+    expect(screen.getAllByText("Count again.")).toHaveLength(1);
+    expect(screen.getByText("Not yet")).toBeInTheDocument();
   });
 });

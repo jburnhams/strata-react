@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Check, ChevronLeft, ChevronRight, Mic, Square } from "lucide-react";
 import { ToggleButton, ToggleButtonGroup } from "react-aria-components";
+import { format } from "../lib/format";
 import type { Microphone } from "../lib/microphone";
 import type { SceneData } from "../lib/scene";
 import { cn } from "../lib/utils";
@@ -11,6 +12,7 @@ import { InputLevel, useRecorder, type Recording } from "./recorder";
 import { SayAgain } from "./say-again";
 import type { Recognised } from "./say-it-back";
 import { Status, type Tone } from "./status";
+import { useAdopt } from "./use-draft";
 
 // Spoken turns over the open-answer marker (MEP `spoken-answer`, `strata.maths.spoken_answer@1`): the script's questions
 // one at a time, a microphone for each, and an adult's "They answered" where a machine cannot listen. It collects and
@@ -22,6 +24,8 @@ import { Status, type Tone } from "./status";
 // - A child is never stuck: no recogniser, a refused microphone, a recogniser that fails or answers `null`, or a second
 //   unclear take all leave the adult's button (and the choices, where the server sent them).
 // - Silence is not wrong; it is reported as heard nothing so the server can say "unsure".
+// - A take belongs to the board as it was when Talk was pressed. A lock, a removed recogniser, a replaced `value`, an
+//   adult's answer, the deadline or leaving the board drops it: the microphone closes and nothing late is reported.
 // - No score is shown for open talk: `answered` and `unscored` thank.
 // - With `cover_after_s` the picture is looked at first and gone before any question is asked (recall).
 
@@ -74,7 +78,7 @@ export type SpokenTurnResult = {
 /** Props of `SpokenAnswerBoard`. */
 export type SpokenAnswerBoardProps = {
   stimulus: SpokenAnswerStimulus;
-  /** The response held by the app; read once, when the board appears. */
+  /** The response held by the app: a change the board did not report replaces what it holds. */
   value?: SpokenAnswerResponse;
   onChange?: (response: SpokenAnswerResponse) => void;
   onSubmit?: (response: SpokenAnswerResponse) => void;
@@ -85,6 +89,8 @@ export type SpokenAnswerBoardProps = {
   recognise?: (recording: Recording) => Promise<Recognised | null>;
   /** The longest take, in seconds. Default 10. */
   maxSeconds?: number;
+  /** How long `recognise` may take before the adult is asked instead, in seconds. Default 30. */
+  recogniseSeconds?: number;
   /** Overrides the nearest `MicrophoneContext`. */
   microphone?: Microphone;
   disabled?: boolean;
@@ -103,6 +109,11 @@ const WORDS: Record<SpokenTurnResult["status"], [string, Tone]> = {
 
 const CHOICE =
   "type-body min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer rounded-control border-2 border-border bg-card px-4 text-card-foreground outline-offset-2 transition-state press selected:border-info selected:bg-info-subtle selected:ring-2 selected:ring-info disabled:cursor-default disabled:opacity-50";
+
+const whole = (r: SpokenAnswerResponse | undefined): SpokenAnswerResponse => ({
+  turns: r?.turns ?? [],
+  events: r?.events ?? [],
+});
 
 const unclear = (r: SpokenTurnResponse | undefined) => r?.input === "speech" && (!r.text.trim() || r.confidence < 0.6);
 
@@ -132,13 +143,14 @@ function Turns({
   results,
   recognise,
   maxSeconds = 10,
+  recogniseSeconds = 30,
   microphone,
   disabled = false,
   label = "Spoken questions",
   className,
 }: SpokenAnswerBoardProps) {
   const recorder = useRecorder({ maxSeconds, microphone });
-  const [response, setResponse] = React.useState<SpokenAnswerResponse>(() => value ?? { turns: [], events: [] });
+  const [response, setResponse] = React.useState<SpokenAnswerResponse>(() => whole(value));
   // Read after an await, when the render's copy may be old.
   const latest = React.useRef(response);
   const [index, setIndex] = React.useState(0);
@@ -155,11 +167,30 @@ function Turns({
 
   const turn = stimulus.turns[index]!;
   const held = response.turns.find((t) => t.id === turn.id);
-  const result = results?.find((r) => r.id === turn.id);
+  const marked = results?.find((r) => r.id === turn.id);
+  // "Say it again" is about a take: once an adult or a choice has answered instead, it is out of date.
+  const result = marked?.status === "unsure" && held && held.input !== "speech" ? undefined : marked;
   const closed = disabled || result?.status === "correct" || result?.status === "answered";
   const busy = checking || recorder.recording;
 
+  // The take that may still report is the one numbered `current`; moving the number on drops it.
+  const current = React.useRef(0);
+  const taking = React.useRef(0);
+  const stopLogged = React.useRef(false);
+  const drop = React.useCallback(() => {
+    current.current += 1;
+    setChecking(false);
+  }, []);
+  const attempts = React.useRef(new Map<string, number>());
+
+  const adopted = useAdopt(value, (next) => {
+    latest.current = whole(next);
+    setResponse(latest.current);
+    attempts.current.clear();
+    drop();
+  });
   const save = (next: SpokenAnswerResponse) => {
+    adopted(next);
     latest.current = next;
     setResponse(next);
     onChange?.(next);
@@ -167,36 +198,12 @@ function Turns({
   const log = (type: SpokenEvent["type"], input: string) =>
     save({
       ...latest.current,
-      events: [...(latest.current.events ?? []), { t: Date.now() - born, input, type, turn: turn.id }],
+      events: [...latest.current.events, { t: Date.now() - born, input, type, turn: turn.id }],
     });
   const answer = (next: SpokenTurnResponse) => {
     const others = latest.current.turns.filter((t) => t.id !== next.id);
     save({ ...latest.current, turns: [...others, next] });
     onTurn?.(next);
-  };
-
-  const attempts = React.useRef(new Map<string, number>());
-  const talk = async (input: string) => {
-    if (recorder.recording) {
-      log("record_stop", input);
-      return recorder.stop();
-    }
-    log("record_start", input);
-    const recording = await recorder.start();
-    const cannot = () => setFailed((now) => new Set(now).add(turn.id));
-    if (recording === null) return cannot();
-    setChecking(true);
-    try {
-      const heard = await recognise!(recording);
-      if (heard === null) return cannot();
-      const attempt = (attempts.current.get(turn.id) ?? 0) + 1;
-      attempts.current.set(turn.id, attempt);
-      answer({ id: turn.id, input: "speech", text: heard.text.slice(0, 500), confidence: heard.confidence, attempt });
-    } catch {
-      cannot();
-    } finally {
-      setChecking(false);
-    }
   };
 
   const mic =
@@ -205,12 +212,76 @@ function Turns({
     !turn.private &&
     stimulus.speaker !== "class" &&
     stimulus.capture !== "adult";
+  const allowed = mic && !closed;
+  React.useEffect(() => {
+    if (!allowed) drop();
+  }, [allowed, drop]);
+  // Also catches a microphone that only finishes opening after its take was dropped.
+  React.useEffect(() => {
+    if (recorder.state.phase === "recording" && taking.current !== current.current) recorder.stop();
+  });
+  React.useEffect(
+    () => () => {
+      current.current += 1;
+    },
+    [],
+  );
+
+  const talk = async (input: string) => {
+    if (recorder.recording) {
+      stopLogged.current = true;
+      log("record_stop", input);
+      return recorder.stop();
+    }
+    const mine = ++current.current;
+    taking.current = mine;
+    stopLogged.current = false;
+    const dropped = () => current.current !== mine;
+    log("record_start", input);
+    const recording = await recorder.start();
+    if (dropped()) return;
+    const cannot = () => setFailed((now) => new Set(now).add(turn.id));
+    if (recording === null) return cannot();
+    // The recorder ends a take at `maxSeconds` by itself.
+    if (!stopLogged.current) log("record_stop", input);
+    setChecking(true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const heard = await Promise.race([
+        recognise!(recording),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), recogniseSeconds * 1000);
+        }),
+      ]);
+      if (dropped()) return;
+      if (heard === null) return cannot();
+      // A restored answer has had its takes already.
+      const before = latest.current.turns.find((t) => t.id === turn.id);
+      const attempt = Math.max(attempts.current.get(turn.id) ?? 0, before?.input === "speech" ? before.attempt : 0) + 1;
+      attempts.current.set(turn.id, attempt);
+      answer({ id: turn.id, input: "speech", text: heard.text.slice(0, 500), confidence: heard.confidence, attempt });
+    } catch {
+      if (!dropped()) cannot();
+    } finally {
+      clearTimeout(timer);
+      if (!dropped()) setChecking(false);
+    }
+  };
+
   // The server's mark, when there is one, decides whether it was heard; else the board's own reading of the take.
   const again = result ? result.status === "unsure" : unclear(held);
   const givenUp =
     again && (held?.input === "speech" ? held.attempt >= 2 : result?.reason !== "say_again" && result !== undefined);
-  const adult = turn.input === "completion" || !mic || stimulus.capture === "either" || failed.has(turn.id) || givenUp;
-  const choices = !!turn.choices?.length && (turn.input === "choice" || result?.reason === "offer_choices" || givenUp);
+  const adult =
+    turn.input === "completion" ||
+    !mic ||
+    stimulus.capture === "either" ||
+    failed.has(turn.id) ||
+    givenUp ||
+    held?.input === "completion";
+  const choices =
+    !!turn.choices?.length &&
+    (turn.input === "choice" || result?.reason === "offer_choices" || givenUp || held?.input === "choice");
   const picked = held?.input === "choice" ? held.selected : [];
   const answeredByAdult = held?.input === "completion";
   const last = index === stimulus.turns.length - 1;
@@ -233,7 +304,7 @@ function Turns({
       )}
       {stimulus.turns.length > 1 && (
         <p className="type-caption text-muted-foreground">
-          Question {index + 1} of {stimulus.turns.length}
+          Question {format.integer(index + 1)} of {format.integer(stimulus.turns.length)}
         </p>
       )}
       <Question key={turn.id} say={turn.say} />
@@ -266,11 +337,12 @@ function Turns({
         <ToggleButtonGroup
           aria-label="Choices"
           selectionMode={turn.multiple ? "multiple" : "single"}
+          disallowEmptySelection
           selectedKeys={picked}
           isDisabled={closed || busy}
           onSelectionChange={(keys) => {
             const selected = [...keys].map(String);
-            if (selected.length) answer({ id: turn.id, input: "choice", selected });
+            answer({ id: turn.id, input: "choice", selected });
           }}
           className="flex flex-wrap gap-2"
         >
@@ -287,8 +359,10 @@ function Turns({
           size="lg"
           className="justify-self-start"
           aria-pressed={answeredByAdult}
-          disabled={closed || busy}
+          // Not held back while a recogniser is thinking: the adult's answer replaces it.
+          disabled={closed || recorder.recording}
           onPress={(e) => {
+            drop();
             log("adult", e.pointerType);
             answer({ id: turn.id, input: "completion", done: true, by: "adult" });
           }}

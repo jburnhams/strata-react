@@ -2,10 +2,11 @@
 
 ## 2026-12-23
 
-**Spoken turns for the MEP `spoken-answer` spec (branch `agent/spoken`).**
+**Spoken turns for the MEP `spoken-answer` spec (branch `agent/spoken`, #607).** The board side of the spec, listening through the app's recogniser with no new speech model. Review found that a late take could still report and that unjudged marks were hidden; a take is now dropped whenever the board stops allowing it.
 - **`src/components/spoken-answer.tsx` (new):** `SpokenAnswerBoard`: a script's questions one at a time, `useRecorder` with the app's recogniser, an adult's "They answered", choices on a second unclear take, a picture hidden before recall. Private turns and whole classes are never recorded.
 - **`src/components/exercise-mep-boards.tsx`, `exercise-board.tsx`, `src/index.ts`, `README.md`, `UPGRADING.md`:** `stimulus.kind` `spoken_answer` and `ExerciseBoard`'s `recognise`.
 - **`tests/unit/spoken-answer.test.tsx`, `stories/spoken-answer.stories.tsx` (new)** and baselines.
+- **`tests/unit/fixtures/mep-rounds.json`:** a `spoken_answer` round built by strata-python.
 
 **Gaps left in the MEP mixed-scene and link-cards boards (branch `agent/gaps`, PR #605).** The specs were checked against what was built: the mixed board showed no server marks, a person's action was not drawn and join cards could be drawn under 64px. The review's findings are fixed in the same PR.
 - **`src/components/comparison-mixed.tsx`:** shows the server's marks on the taps as they were sent, counts only the right ones and rings the one a second miss offers.

@@ -233,9 +233,9 @@ export type ExerciseBoardProps = {
   privacyGuaranteed?: boolean;
   /** What the learner typed in other boxes on the screen, by id, for a `pen_canvas` object labelled `labelFrom`. */
   values?: Readonly<Record<string, string>>;
-  /** Where the picture of a `pen_canvas` object's `art` id is. */
   /** Turns a `spoken_answer` take into words; without it an adult confirms each turn. */
   recognise?: (recording: Recording) => Promise<{ text: string; confidence: number } | null>;
+  /** Where the picture of a `pen_canvas` object's `art` id is. */
   art?: (id: string) => string | undefined;
   /** Keeps the raw pen recording of a `pen_canvas` sheet (`createInkRecorder`); reset it for each new round. */
   recorder?: InkRecorder;
