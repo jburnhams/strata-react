@@ -316,17 +316,17 @@
 }
 @keyframes strata-particle-slide {
   0%, 100% { translate: 0 0; }
-  33% { translate: 6px 2px; }
-  66% { translate: -5px -2px; }
+  33% { translate: var(--slide-right, 6px) 2px; }
+  66% { translate: var(--slide-left, -5px) -2px; }
 }
 @utility particle-fly {
   animation: strata-particle-fly 1600ms linear infinite;
 }
 @keyframes strata-particle-fly {
   0%, 100% { translate: 0 0; }
-  25% { translate: 16px -12px; }
-  50% { translate: -6px -18px; }
-  75% { translate: -16px 8px; }
+  25% { translate: var(--fly-x1, 16px) var(--fly-y1, -12px); }
+  50% { translate: var(--fly-x2, -6px) var(--fly-y2, -18px); }
+  75% { translate: var(--fly-x3, -16px) var(--fly-y3, 8px); }
 }
 @utility fold-over {
   /* The resting state is folded over, so it holds with animations off. */

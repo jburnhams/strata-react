@@ -69,6 +69,25 @@ const words = (s: ParticleSettings) =>
     .map((k) => CHOICES[k].choices.find((c) => c.value === s[k])!.label.toLowerCase())
     .join(", ");
 
+const RADIUS = 4.5;
+
+// How far a particle may go each way before it would leave the box: the keyframes' steps (strata.bare.css), cut short
+// for particles near a side.
+function reach(x: number, y: number) {
+  const side = (most: number, at: number) => `${Math.max(0, Math.min(most, at - RADIUS))}px`;
+  const back = (most: number, at: number) => `${-Math.max(0, Math.min(most, at - RADIUS))}px`;
+  return {
+    "--slide-right": side(6, 100 - x),
+    "--slide-left": back(5, x),
+    "--fly-x1": side(16, 100 - x),
+    "--fly-y1": back(12, y),
+    "--fly-x2": back(6, x),
+    "--fly-y2": back(18, y),
+    "--fly-x3": back(16, x),
+    "--fly-y3": side(8, 100 - y),
+  } as React.CSSProperties;
+}
+
 /** Props of `ParticleBox`. */
 export type ParticleBoxProps = { settings: ParticleSettings; label?: string; className?: string };
 
@@ -92,9 +111,9 @@ export function ParticleBox({ settings, label = "Particles", className }: Partic
                 ? "motion-safe:particle-slide"
                 : "motion-safe:particle-fly"
           }
-          style={{ animationDelay: `${-((i * 137) % 1000)}ms` }}
+          style={{ animationDelay: `${-((i * 137) % 1000)}ms`, ...reach(x, y) }}
         >
-          <circle cx={x} cy={y} r={4.5} className="fill-info" />
+          <circle cx={x} cy={y} r={RADIUS} className="fill-info" />
           <path
             d={
               settings.motion === "vibrate"

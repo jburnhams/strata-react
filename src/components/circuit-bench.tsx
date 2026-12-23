@@ -55,7 +55,7 @@ const HALF = 0.09; // how far each end sits from the part's middle, in fractions
 
 function PartArt({ kind, on }: { kind: CircuitPart["kind"]; on: boolean }) {
   return (
-    <svg aria-hidden viewBox="0 0 80 40" className="w-full">
+    <svg aria-hidden viewBox="0 0 80 40" className="block w-full">
       {kind === "cell" ? (
         <g className="stroke-foreground" strokeWidth={3}>
           <path d="M0 20H32M48 20H80" />
@@ -134,17 +134,20 @@ export function CircuitBench({
         fixed={fixed}
         locked={locked}
         aspect={aspect}
+        // The ends are only dots, so the part's drawing shows between them; the button keeps its full size for a finger.
+        nodeClass="border-transparent bg-transparent"
         linkWords={(a, b) => `wire from ${a} to ${b}`}
         under={parts.map((p) => (
           <div
             key={p.id}
             data-part={p.id}
             data-lit={p.kind === "lamp" && lit !== undefined ? shines(p) : undefined}
-            className="absolute flex w-[18%] -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+            className="absolute w-[18%] -translate-x-1/2 -translate-y-1/2"
             style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
           >
             <PartArt kind={p.kind} on={p.kind === "switch" ? closed.includes(p.id) : shines(p)} />
-            <span aria-hidden className="type-caption mt-4">
+            {/* Outside the centred box, so the drawing's leads stay level with the ends however long the caption is. */}
+            <span aria-hidden className="type-caption absolute inset-x-0 top-full mt-4 text-center">
               {p.label}
               {p.kind === "lamp" && lit !== undefined && (shines(p) ? ": lit" : ": not lit")}
             </span>

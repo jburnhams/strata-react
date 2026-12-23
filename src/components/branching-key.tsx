@@ -60,8 +60,22 @@ function Branch({
   const here = onRoute && follow.path.length === path.length;
   const where = path.length === 0 ? "First step" : path.map((a) => (a ? "yes" : "no")).join(", then ");
   const asked = "ask" in node;
+  // Adding or removing a question replaces the control that had focus: once the app has taken the change, focus moves
+  // to the first choice of what replaced it. Names and the app's own updates move nothing.
+  const root = React.useRef<HTMLDivElement>(null);
+  const proposed = React.useRef<string | null>(null);
+  React.useLayoutEffect(() => {
+    if (proposed.current === null) return;
+    if (JSON.stringify(node) === proposed.current) root.current?.querySelector("select")?.focus();
+    proposed.current = null;
+  }, [node]);
+  const restructure = (next: KeyNode) => {
+    proposed.current = JSON.stringify(next);
+    onChange(next);
+  };
   return (
     <div
+      ref={root}
       data-branch={path.map((a) => (a ? "y" : "n")).join("") || "root"}
       data-route={onRoute || undefined}
       className={cn(
@@ -77,7 +91,7 @@ function Branch({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => onChange(emptyKey)}
+                onClick={() => restructure(emptyKey)}
                 aria-label={`Remove question: ${where}`}
               >
                 Remove
@@ -117,7 +131,7 @@ function Branch({
           <NativeSelect
             aria-label={`Question: ${where}`}
             value=""
-            onChange={(e) => onChange({ ask: e.target.value, yes: emptyKey, no: emptyKey })}
+            onChange={(e) => restructure({ ask: e.target.value, yes: emptyKey, no: emptyKey })}
           >
             <option value="">Or ask a question…</option>
             {features.map((f) => (

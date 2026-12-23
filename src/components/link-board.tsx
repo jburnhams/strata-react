@@ -9,7 +9,8 @@ import { usePickPlace } from "./use-pick-place";
 // - The gesture is `usePickPlace`'s, as on the other boards: two taps, the keyboard's Tab and Enter, or a drag from one
 //   end to the other, with the line following the finger.
 // - A join is data (`[from, to]`), the app's: the board only proposes the new list. Each join has its own remove button at
-//   its middle, named in words, so undoing one needs no mode.
+//   its middle, named in words, so undoing one needs no mode. A hidden list says every join, as the SVG says nothing to
+//   a screen reader.
 // - The lines are an SVG stretched over the box in fractions (`vector-effect` keeps their width), so the layout is the
 //   same at any size; an arrow head is its own element turned by the angle in px, which stretching would skew.
 
@@ -78,7 +79,10 @@ export function LinkBoard({
   const pp = usePickPlace({
     locked: !editable,
     accepts,
-    onDrop: (from, to) => onChange?.([...links, [from, to]]),
+    // The app may have taken an end away while it was held: a join to it is not proposed.
+    onDrop: (from, to) => {
+      if (byId.has(from) && byId.has(to)) onChange?.([...links, [from, to]]);
+    },
   });
   const name = (id: string) => byId.get(id)!.word ?? byId.get(id)!.name;
   const held = editable && pp.held !== null ? byId.get(pp.held) : undefined;
@@ -101,7 +105,7 @@ export function LinkBoard({
           const bad = wrong.some((l) => same(l, [a, b]));
           return (
             <line
-              key={`${a} ${b}`}
+              key={JSON.stringify([a, b])}
               data-link={`${a} ${b}`}
               data-wrong={bad || undefined}
               x1={from.x * 100}
@@ -136,7 +140,7 @@ export function LinkBoard({
           // Two thirds of the way, clear of the thing pointed at and of the remove button in the middle.
           return (
             <svg
-              key={`${a} ${b}`}
+              key={JSON.stringify([a, b])}
               aria-hidden
               viewBox="-6 -6 12 12"
               className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2"
@@ -189,18 +193,39 @@ export function LinkBoard({
         links.map((l) => {
           const from = byId.get(l[0])!;
           const to = byId.get(l[1])!;
+          // Two arrows going opposite ways share a middle: each button steps to its own side of the line.
+          const dx = (to.x - from.x) * size.w;
+          const dy = (to.y - from.y) * size.h;
+          const both = directed && all.some((x) => x[0] === l[1] && x[1] === l[0]);
+          const step = both ? 18 / (Math.hypot(dx, dy) || 1) : 0;
           return (
             <AriaButton
-              key={`${l[0]} ${l[1]}`}
+              key={JSON.stringify(l)}
               onPress={() => onChange!(links.filter((x) => x !== l))}
               aria-label={`Remove: ${linkWords(name(l[0]), name(l[1]))}`}
               className="absolute z-20 flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border border-border bg-card text-card-foreground outline-offset-2 transition-state press after:absolute after:-inset-1 hover:border-danger"
-              style={{ left: `${((from.x + to.x) / 2) * 100}%`, top: `${((from.y + to.y) / 2) * 100}%` }}
+              style={{
+                left: `${((from.x + to.x) / 2) * 100}%`,
+                top: `${((from.y + to.y) / 2) * 100}%`,
+                marginLeft: -dy * step,
+                marginTop: dx * step,
+              }}
             >
               <X aria-hidden className="size-4" />
             </AriaButton>
           );
         })}
+      {/* The lines are drawing only: every join, fixed or locked too, is also said here. */}
+      {all.length > 0 && (
+        <ul aria-label="Joins" className="sr-only">
+          {all.map(([a, b]) => (
+            <li key={JSON.stringify([a, b])}>
+              {linkWords(name(a), name(b))}
+              {wrong.some((l) => same(l, [a, b])) && ", not right"}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

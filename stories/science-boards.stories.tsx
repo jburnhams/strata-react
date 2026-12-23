@@ -3,7 +3,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { BranchingKey, type KeyNode } from "../src/components/branching-key";
 import { CircuitBench, type CircuitPart, type CircuitWire } from "../src/components/circuit-bench";
 import { FoodWeb, type FoodArrow } from "../src/components/food-web";
-import { ParticleChange, ParticleModel, type ParticleSettings } from "../src/components/particle-model";
+import {
+  ParticleChange,
+  ParticleModel,
+  type ParticleSetting,
+  type ParticleSettings,
+} from "../src/components/particle-model";
 
 const meta = { title: "Data/ScienceBoards", parameters: { layout: "padded" } } satisfies Meta;
 export default meta;
@@ -153,7 +158,12 @@ export const ParticlesGas: Story = {
   tags: ["visual-phone"],
   render: () => <Model start={{ spacing: "apart", arrangement: "jumbled", motion: "fly" }} />,
 };
+function Change() {
+  const [value, setValue] = React.useState<ParticleSetting[]>(["motion"]);
+  return <ParticleChange label="What changes when ice melts?" value={value} onChange={setValue} />;
+}
+
 /** Predicting a change. */
 export const ParticlesChange: Story = {
-  render: () => <ParticleChange label="What changes when ice melts?" value={["motion"]} onChange={() => undefined} />,
+  render: () => <Change />,
 };

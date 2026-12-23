@@ -145,6 +145,24 @@ describe("FoodWeb", () => {
     expect(screen.getByRole("button", { name: "Remove: Mouse is eaten by Owl, barn" })).toBeInTheDocument();
   });
 
+  it("says every arrow, locked or wrong, and parts two going opposite ways", () => {
+    const { rerender } = renderWithStrata(<Web locked wrong={[["rabbit", "fox"]]} />);
+    expect(screen.getByRole("list", { name: "Joins" })).toHaveTextContent("Rabbit is eaten by Fox, not right");
+    rerender(
+      <FoodWeb
+        label="Web"
+        organisms={living}
+        arrows={[
+          ["grass", "fox"],
+          ["fox", "grass"],
+        ]}
+        onArrowsChange={() => undefined}
+      />,
+    );
+    const spot = (name: string) => screen.getByRole("button", { name }).getAttribute("style");
+    expect(spot("Remove: Grass is eaten by Fox")).not.toBe(spot("Remove: Fox is eaten by Grass"));
+  });
+
   it("marks wrong arrows and locks", () => {
     renderWithStrata(<Web locked wrong={[["rabbit", "fox"]]} />);
     expect(document.querySelector('[data-link="rabbit fox"]')).toHaveAttribute("data-wrong", "true");
@@ -192,6 +210,9 @@ describe("BranchingKey", () => {
     expect(document.querySelector('[data-branch="n"]')).not.toHaveAttribute("data-route");
     await user.click(screen.getByRole("button", { name: "Remove question: First step" }));
     expect(out()).toEqual({ name: "" });
+    expect(screen.getByRole("combobox", { name: "Name: First step" })).toHaveFocus();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Question: First step" }), "wings");
+    expect(screen.getByRole("combobox", { name: "Name: yes" })).toHaveFocus();
   });
 });
 
