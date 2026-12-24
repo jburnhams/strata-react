@@ -1502,6 +1502,9 @@ export {
   /** A centimetre ruler to drag and turn over lines and shapes. */
   RulerBoard,
   type RulerBoardProps,
+  type RulerBox,
+  type RulerDrawLine,
+  type RulerFigure,
   type RulerStimulus,
 } from "./components/ruler-board";
 export {
