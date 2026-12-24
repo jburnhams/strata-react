@@ -271,17 +271,17 @@ function Find({ stimulus, response, set, off }: Part) {
   return (
     <>
       <p className="type-caption">Drag a shape onto the grid, or tap it and then the square for its first corner.</p>
-      <div role="group" aria-label="Shapes to use" className="flex flex-wrap items-start justify-center gap-2">
+      <div role="group" aria-label="Shapes to use" className="flex flex-wrap justify-center gap-2">
         {templates.map((t, i) => {
           const name = `Shape ${i + 1}`;
           const now = turns[t.id] ?? { turn: 0, flip: false };
           return (
-            <div key={t.id} className="grid justify-items-center gap-1">
+            <div key={t.id} className="flex flex-col items-center gap-1">
               <AriaButton
                 isDisabled={off}
                 aria-label={`${name}, ${t.cells.length} squares${t.rule ? `, ${ruleSaid(t.rule)}` : ""}${stimulus.colour && t.colour ? `, ${t.colour}` : ""}`}
                 aria-pressed={pick.held === `new:${t.id}`}
-                className={PICK}
+                className={cn(PICK, "flex-1")}
                 {...pick.source(`new:${t.id}`)}
               >
                 <Outline cells={turned(t.cells, now.turn, now.flip)} colour={t.colour} />
