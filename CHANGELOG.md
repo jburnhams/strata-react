@@ -8,6 +8,12 @@
 - **`tests/unit/byte-view.test.tsx`:** the 50 MB test has a 30 s timeout; it ran just over 5 s on CI.
 - **`stories/open-answer.stories.tsx`, `tests/unit/open-answer.test.tsx`, `tests/unit/fixtures/mep-rounds.json`, baselines:** three stories, their tests, and four rounds built by the Python generator.
 
+## 2026-12-24 (a quick tap flies)
+
+**`SceneViewport mode="fly"` moves for a tap shorter than a frame (branch `claude/project-thread-g4qog6`).** The Quake explorer's browser test tapped W six times on a slow machine and the camera stayed put: movement was only made by frames that found the key still down.
+
+- **`src/scene/scene-viewport.tsx`**: a press walks a sixtieth of a second at once, then held keys move every frame as before. **`tests/unit/scene-viewport.test.tsx`**: a tap with no frame in it.
+
 ## 2026-12-24 (a library of assets)
 
 **`AssetLibrary` and `ReviewActions` (branch `claude/project-thread-g4qog6`, PR 634).** Asked: can Etch and strata-threedee share their code for browsing and searching. Their library screens were near copies, and each worked out its own review buttons.
