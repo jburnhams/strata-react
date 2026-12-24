@@ -9,6 +9,7 @@
   `picture-scene-art.tsx`: use it. Each keeps its body, colours, behaviour and how finely it marks, so half ticks are now
   the same relative height everywhere.
 - Baselines: the ruler and measuring boards and picture scenes.
+- **Tests:** `tests/unit/ruler.test.tsx`: the half-tick height at every fineness, unnumbered units and the finer ticks' paint.
 
 ## 2026-12-24 (rulers, shapes and flags)
 
