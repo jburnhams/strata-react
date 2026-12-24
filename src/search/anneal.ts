@@ -55,7 +55,8 @@ export function annealState<S>(
   let best = current;
   let bestScore = currentScore;
   for (let step = 0; step < iters; step++) {
-    const temperature = schedule === "linear" ? t0 * (1 - step / iters) + floor : Math.max(t0 * cooling ** step, floor);
+    const temperature =
+      schedule === "linear" ? floor + (t0 - floor) * (1 - step / iters) : Math.max(t0 * cooling ** step, floor);
     const next = neighbour(current, step, temperature);
     if (next === null) continue;
     const nextScore = score(next);
@@ -92,10 +93,15 @@ export function annealSubset(
   score: (chosen: readonly number[]) => number,
   { iters, start, t0 = 0.05, rng }: AnnealSubsetOptions,
 ): { state: readonly number[]; score: number } {
-  if (!(k >= 0 && k <= size)) throw new RangeError(`cannot choose ${k} of ${size}`);
+  if (!(Number.isInteger(size) && Number.isInteger(k) && k >= 0 && k <= size))
+    throw new RangeError(`cannot choose ${k} of ${size}`);
   const ascending = (a: number, b: number) => a - b;
   const begin = start ? [...start].sort(ascending) : Array.from({ length: k }, (_, i) => i);
-  if (begin.length !== k || new Set(begin).size !== k || begin.some((i) => !(i >= 0 && i < size))) {
+  if (
+    begin.length !== k ||
+    new Set(begin).size !== k ||
+    begin.some((i) => !(Number.isInteger(i) && i >= 0 && i < size))
+  ) {
     throw new RangeError("start must be k distinct indexes in range");
   }
   if (k === 0 || k === size) return { state: begin, score: score(begin) };
@@ -209,7 +215,7 @@ export async function anneal(
   const ensure = async (record: SearchRecord, want: number) => {
     // An item a combination lost is asked again: it is "seen" only once it has a score.
     const todo = order.filter((i) => !record.values.has(i)).slice(0, Math.max(0, want - record.values.size));
-    if (!todo.length) return;
+    if (!todo.length || (maxCost !== undefined && spend >= maxCost)) return;
     const result = await evaluate(record.point, todo);
     addResult(record, result);
     spend += (result.cost ?? 0) + (result.overhead ?? 0);

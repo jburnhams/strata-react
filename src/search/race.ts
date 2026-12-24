@@ -38,8 +38,11 @@ function hash(text: string): number {
  * strata-python's `race_order` gives.
  */
 export function raceOrder(items: readonly Item[], seed = 0): Item[] {
-  const key = new Map(items.map((i) => [i, hash(`${seed}:${i}`)]));
-  return [...items].sort((a, b) => key.get(a)! - key.get(b)!);
+  // The type is part of the identity: 1 and "1" are different items.
+  const key = new Map(items.map((i) => [i, hash(`${seed}:${typeof i}:${i}`)]));
+  return [...items].sort(
+    (a, b) => key.get(a)! - key.get(b)! || (typeof a < typeof b ? -1 : typeof a > typeof b ? 1 : 0),
+  );
 }
 
 /**

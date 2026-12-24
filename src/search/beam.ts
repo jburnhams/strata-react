@@ -77,7 +77,7 @@ export async function beamSearch<S>(options: BeamOptions<S>): Promise<BeamResult
   const scoreAll = async (states: S[], depth: number): Promise<readonly number[]> => {
     const scores = options.evaluate
       ? await options.evaluate(states, depth)
-      : await Promise.all(states.map(options.score));
+      : await Promise.all(states.map(async (state) => options.score(state)));
     if (scores.length !== states.length) throw new Error(`${scores.length} scores for ${states.length} states`);
     if (scores.some(Number.isNaN)) throw new Error("a score is NaN");
     return scores;

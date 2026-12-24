@@ -33,7 +33,9 @@ export interface SearchRecord {
 }
 
 /** The key a point is held under in the records. */
-export const pointKey = (point: Point): string => JSON.stringify(point);
+export const pointKey = (point: Point): string =>
+  // JSON writes NaN and the infinities as null, which is also a factor value.
+  JSON.stringify(point, (_, v: unknown) => (typeof v === "number" && !Number.isFinite(v) ? { number: String(v) } : v));
 
 /** An empty record for a point. */
 export const newRecord = (point: Point): SearchRecord => ({

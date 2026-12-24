@@ -46,7 +46,10 @@ export async function crossEntropy(options: CrossEntropyOptions): Promise<CrossE
   const { population = 50, iterations = 20, seed = 0 } = options;
   const elite = options.elite ?? Math.min(population, Math.max(2, Math.round(population / 10)));
   if (options.mean.length !== options.std.length) throw new RangeError("mean and std must be the same length");
-  if (!(iterations >= 1 && elite >= 1 && elite <= population)) {
+  if (
+    ![iterations, population, elite].every(Number.isInteger) ||
+    !(iterations >= 1 && elite >= 1 && elite <= population)
+  ) {
     throw new RangeError("need at least one iteration and 1 <= elite <= population");
   }
   const rng = createRng(seed);
@@ -63,7 +66,7 @@ export async function crossEntropy(options: CrossEntropyOptions): Promise<CrossE
           xs.map((x) => [...x]),
           iteration,
         )
-      : await Promise.all(xs.map((x) => options.score([...x])));
+      : await Promise.all(xs.map(async (x) => options.score([...x])));
     if (scores.length !== xs.length) throw new Error(`${scores.length} scores for ${xs.length} vectors`);
     if (scores.some(Number.isNaN)) throw new Error("a score is NaN");
     const ranked = xs

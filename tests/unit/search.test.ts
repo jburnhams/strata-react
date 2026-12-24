@@ -371,3 +371,35 @@ describe("stats", () => {
     expect(bootstrapInterval([], mean)).toBeNull();
   });
 });
+
+describe("edge cases", () => {
+  it("stops evaluating once the budget is spent", async () => {
+    let asked = 0;
+    await anneal(
+      { factors: { a: [1, 2] } },
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      (_, items) => {
+        asked += items.length;
+        return { values: new Map(items.map((i) => [i, 1])), cost: items.length };
+      },
+      { probe: 4, maxCost: 4 },
+    );
+    expect(asked).toBe(4);
+  });
+
+  it("gives a scorer only the state", async () => {
+    const result = await beamSearch<string>({
+      start: ["10", "20"],
+      expand: () => [],
+      score: parseInt,
+      width: 2,
+      maxDepth: 1,
+    });
+    expect(result.best.state).toBe("20");
+  });
+
+  it("keeps lookalike points and items apart", () => {
+    expect(pointKey([Infinity])).not.toBe(pointKey([null as never]));
+    expect(raceOrder([1, "1"])).toEqual(raceOrder(["1", 1]));
+  });
+});
