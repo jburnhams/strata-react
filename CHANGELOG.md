@@ -9,6 +9,12 @@ Asked: drop the ask-first rule for version updates, and hold third-party release
 
 ## 2026-12-24
 
+**`ValueEntryBoard` for `value_entry` rounds (branch `claude/value-entry-board`).** The screen for strata-python's `strata.maths.value_entry@1` (MEP value-entry spec): answers typed and marked whole.
+
+- **new** `src/components/value-entry.tsx`: number keys, stacked and mixed fractions, unit chips, lists with add, remove and "there are none", chain rows, open lists; nothing on screen gives the answer's size or unit.
+- **`src/components/exercise-mep-boards.tsx`** dispatches it (in `MEP_BOARD_KINDS`); **`src/index.ts`**, **`README.md`**, **`UPGRADING.md`**.
+- **Tests:** `tests/unit/value-entry.test.tsx` (new), `tests/unit/fixtures/mep-rounds.json` (rounds built by strata-python). **Stories:** `stories/value-entry.stories.tsx` (new) and baselines.
+
 **`strata-react/search`: search algorithms in plain TypeScript (branch `claude/project-thread-8cfseq`).** For a Quake 2 bot planner that searches in a web worker and in Node: the annealing and racing of strata-python's `search.py` and the intervals of its `stats.py`, ported, plus beam search, ordering with precedence, the cross-entropy method and a Pareto front. No dependency added; no React, DOM or Node.
 - **`src/search/` (new):** `index.ts`, `rng.ts`, `anneal.ts`, `record.ts`, `race.ts`, `beam.ts`, `order.ts`, `cem.ts`, `pareto.ts`, `stats.ts`. Differences from the Python: `anneal` and `race` take an async `evaluate`; the seeded generator and item order are this package's, so a seed does not replay a Python walk; the bootstrap is over any samples and statistic (Bradley-Terry, McNemar and Holm are not ported).
 - **`vite.config.ts`, `package.json`, `typedoc.json`:** the new entry. **`README.md`:** its rows.

@@ -1,0 +1,382 @@
+{
+ "numbers": {
+  "stimulus": {
+   "kind": "value_entry",
+   "prompt": "Complete the table.",
+   "items": [
+    {
+     "id": "a",
+     "kind": "number",
+     "label": "13 tenths =",
+     "input": "text",
+     "none_key": true
+    },
+    {
+     "id": "b",
+     "kind": "number",
+     "label": "10 ÷ 0 =",
+     "input": "text",
+     "none_key": true
+    },
+    {
+     "id": "c",
+     "kind": "number",
+     "label": "9 quarters =",
+     "input": "mixed",
+     "none_key": true
+    },
+    {
+     "id": "d",
+     "kind": "number",
+     "label": "4 eighths =",
+     "input": "fraction",
+     "none_key": true
+    }
+   ],
+   "instruction": "Complete the table."
+  },
+  "answer": {
+   "items": [
+    {
+     "id": "a",
+     "text": "1.3"
+    },
+    {
+     "id": "b",
+     "none": true
+    },
+    {
+     "id": "c",
+     "whole": "2",
+     "num": "1",
+     "den": "4"
+    },
+    {
+     "id": "d",
+     "text": "0.5"
+    }
+   ]
+  }
+ },
+ "quantities": {
+  "stimulus": {
+   "kind": "value_entry",
+   "prompt": "Write each another way.",
+   "items": [
+    {
+     "id": "a",
+     "kind": "quantity",
+     "label": "How long",
+     "input": "text",
+     "unit_entry": "choose",
+     "units": [
+      "s",
+      "min",
+      "h",
+      "day",
+      "week"
+     ]
+    },
+    {
+     "id": "b",
+     "kind": "quantity",
+     "label": "25 mm =",
+     "input": "text",
+     "unit_entry": "type"
+    },
+    {
+     "id": "c",
+     "kind": "quantity",
+     "label": "452 p =",
+     "input": "text",
+     "unit_entry": "fixed",
+     "unit": "£"
+    }
+   ],
+   "instruction": "Write each another way."
+  },
+  "answer": {
+   "items": [
+    {
+     "id": "a",
+     "value": "36",
+     "unit": "min"
+    },
+    {
+     "id": "b",
+     "text": "2.5 cm"
+    },
+    {
+     "id": "c",
+     "value": "4.52"
+    }
+   ]
+  }
+ },
+ "sets": {
+  "stimulus": {
+   "kind": "value_entry",
+   "prompt": "Which numbers can it be?",
+   "items": [
+    {
+     "id": "d",
+     "kind": "set",
+     "input": "list",
+     "element": "number"
+    },
+    {
+     "id": "g",
+     "kind": "set",
+     "label": "Similar shapes",
+     "input": "groups",
+     "element": "group"
+    }
+   ],
+   "instruction": "Which numbers can it be?"
+  },
+  "answer": {
+   "items": [
+    {
+     "id": "d",
+     "members": [
+      "1400",
+      "10900"
+     ],
+     "none": false
+    },
+    {
+     "id": "g",
+     "members": [
+      [
+       "A",
+       "E"
+      ],
+      [
+       "C",
+       "G"
+      ]
+     ],
+     "none": false
+    }
+   ]
+  }
+ },
+ "chain": {
+  "stimulus": {
+   "kind": "value_entry",
+   "prompt": "Complete.",
+   "items": [
+    {
+     "id": "a",
+     "kind": "chain",
+     "input": "chain",
+     "rows": 2,
+     "columns": [
+      {
+       "input": "fraction"
+      },
+      {
+       "input": "text"
+      }
+     ]
+    }
+   ],
+   "instruction": "Complete."
+  },
+  "answer": {
+   "items": [
+    {
+     "id": "a",
+     "rows": [
+      [
+       {
+        "whole": null,
+        "num": "1",
+        "den": "5"
+       },
+       "0.2"
+      ],
+      [
+       {
+        "whole": null,
+        "num": "3",
+        "den": "5"
+       },
+       "0.6"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "words": {
+  "stimulus": {
+   "kind": "value_entry",
+   "prompt": "Answer each one.",
+   "items": [
+    {
+     "id": "a",
+     "kind": "unit",
+     "label": "148 cm = 1 m 48",
+     "input": "text"
+    },
+    {
+     "id": "b",
+     "kind": "number_words",
+     "label": "951",
+     "input": "text"
+    },
+    {
+     "id": "c",
+     "kind": "roman",
+     "label": "Year",
+     "input": "text"
+    },
+    {
+     "id": "e",
+     "kind": "step",
+     "label": "Rule",
+     "input": "text"
+    },
+    {
+     "id": "f",
+     "kind": "expression",
+     "label": "269 =",
+     "input": "text"
+    },
+    {
+     "id": "h",
+     "kind": "text",
+     "label": "Letter",
+     "input": "text"
+    }
+   ],
+   "instruction": "Answer each one."
+  },
+  "answer": {
+   "items": [
+    {
+     "id": "a",
+     "text": "cm"
+    },
+    {
+     "id": "b",
+     "text": "nine hundred and fifty-one"
+    },
+    {
+     "id": "c",
+     "text": "MDCXXXVIII"
+    },
+    {
+     "id": "e",
+     "text": "+0.2"
+    },
+    {
+     "id": "f",
+     "text": "269 + 0"
+    },
+    {
+     "id": "h",
+     "text": "D"
+    }
+   ]
+  }
+ },
+ "pairs": {
+  "stimulus": {
+   "kind": "value_entry",
+   "prompt": "Find other pairs that make 1 m.",
+   "items": [],
+   "open_list": {
+    "input": "pairs"
+   },
+   "instruction": "Find other pairs that make 1 m."
+  },
+  "answer": {
+   "items": [],
+   "extra": [
+    [
+     "0.25 m",
+     "0.75 m"
+    ],
+    [
+     "0.375 m",
+     "0.625 m"
+    ]
+   ]
+  }
+ },
+ "steps": {
+  "stimulus": {
+   "kind": "value_entry",
+   "prompt": "Give the terms before 100, going backwards.",
+   "items": [],
+   "open_list": {
+    "input": "numbers"
+   },
+   "instruction": "Give the terms before 100, going backwards."
+  },
+  "answer": {
+   "items": [],
+   "extra": [
+    "103",
+    "97"
+   ]
+  }
+ },
+ "art": {
+  "stimulus": {
+   "kind": "value_entry",
+   "prompt": "What part of the strip is shaded?",
+   "items": [
+    {
+     "id": "a",
+     "kind": "number",
+     "art": {
+      "scene": {
+       "viewBox": [
+        1000,
+        700
+       ],
+       "nodes": [
+        {
+         "id": "s",
+         "type": "strip",
+         "at": [
+          500.0,
+          350.0
+         ],
+         "size": 600.0,
+         "rotate": 0,
+         "flip": false,
+         "props": {
+          "cells": 4,
+          "fills": [
+           "blue",
+           "blue",
+           null,
+           null
+          ]
+         },
+         "interactive": "none"
+        }
+       ]
+      },
+      "alt": "a strip in equal parts"
+     },
+     "input": "fraction"
+    }
+   ]
+  },
+  "answer": {
+   "items": [
+    {
+     "id": "a",
+     "whole": null,
+     "num": "2",
+     "den": "4"
+    }
+   ]
+  }
+ }
+}
