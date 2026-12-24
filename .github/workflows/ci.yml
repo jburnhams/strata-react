@@ -1,3 +1,5 @@
+# The one job a PR waits for. Jobs queue for a runner far longer than they run, so everything a merge needs is in this
+# single Linux job, with parallel steps where the work is independent. Add checks as steps here, not as new jobs.
 name: CI
 
 on:
@@ -5,58 +7,45 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  test:
-    name: Typecheck, unit and integration tests (Node ${{ matrix.node-version }})
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [26.x]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      # The integration suite runs strata-visual on a throwaway app, so it needs the browser too.
-      - run: npx playwright install --with-deps chromium
-      - run: npm run typecheck
-      # Oxlint (warnings fail) and Oxfmt, both through Vite+ (`vp check`).
-      - run: npm run check
-      - run: npm run coverage
-      - run: npm run test:integration
-
-  visual:
-    name: Visual regression (Storybook and the example app in Chromium, pixelmatch)
+  ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26.x
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      # The Chromium build pinned by package.json's exact playwright version, so CI and the
-      # machine that wrote the baselines render with the same browser.
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build-storybook
-      - run: npm run build-example
-      # strata-visual, as an app would run it; strata-visual.config.ts names both targets.
-      - run: node bin/strata-visual.js
-      - name: Upload screenshots that differ
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: visual-diffs
-          path: |
-            tests/visual/output/
-          if-no-files-found: ignore
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 26.x
+        cache: npm
+    - run: npm ci --no-audit --no-fund
+    - run: npx playwright install --with-deps chromium
+    - parallel:
+      - name: Typecheck and lint
+        run: |-
+          npm run typecheck
+          npm run check
+      - name: Unit tests with coverage
+        run: npm run coverage
+    - name: Integration tests (builds the package)
+      run: npm run test:integration
+    - name: Visual regression
+      run: |-
+        npm run build-storybook
+        npm run build-example
+        node bin/strata-visual.js
+    - name: Upload screenshots that differ
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: visual-diffs
+        path: |
+          tests/visual/output/
+        if-no-files-found: ignore
