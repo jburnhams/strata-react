@@ -813,7 +813,8 @@ export function PenCanvas({
     !sheet.fills.size &&
     !sheet.values.size &&
     !sheet.combos.length &&
-    !sheet.nones.size;
+    !sheet.nones.size &&
+    !sheet.signs.size;
   // "Have another look" keeps a wrong sheet open; a right or unjudged one is finished.
   const active = !disabled && !verdict?.correct && !isUnjudged(verdict);
   const toolTiles = {
@@ -1145,7 +1146,12 @@ export function PenCanvas({
           <JoinMarks join={join} active={active} label={label} />
           {/* A hidden place has no button of its own: the stamp is moved there instead. */}
           {active && tool === "stamp" && stamp && scene.regions.some((r) => r.hidden) && (
-            <KeyboardPencil stamps={stamp.kind} label={label} colour={plain(ink)} onLine={([at]) => addStamp(at!)} />
+            <KeyboardPencil
+              stamps={stamp.kind}
+              label={label}
+              colour={plain(ink)} // As a tap does: Space on a stamp takes it off.
+              onLine={([at]) => tap(at!, 30)}
+            />
           )}
           {active && tool === "pen" && join.draws && (
             <KeyboardPencil

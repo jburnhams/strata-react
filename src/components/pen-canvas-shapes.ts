@@ -57,7 +57,8 @@ function wrap(words: readonly string[], most: number): string[] {
 }
 
 /**
- * A label as lines that fit inside its shape, at the largest size that fits. A single word, a label that fits as it is
+ * A label as lines that fit inside its shape, at the largest size that fits; where none does, at the smallest, which
+ * then runs over. A single word, a label that fits as it is
  * and one on a shape too small to hold text (a point, a line) stay on one line at the usual size.
  */
 export function fitted(text: string, shape: readonly SheetPoint[]): { size: number; lines: string[] } {

@@ -109,6 +109,8 @@ describe("PenCanvas review findings", () => {
     screen.getByRole("application", { name: /star stamp/ }).focus();
     await user.keyboard("{ArrowRight} ");
     expect(last(changed)).toMatchObject([{ type: "stamp", kind: "star", at: [520, 350] }]);
+    await user.keyboard(" ");
+    expect(last(changed)).toMatchObject([{ type: "stamp" }, { type: "unstamp" }]);
   });
 
   it("keeps lines in the order drawn when one is textured", () => {
@@ -161,6 +163,13 @@ describe("PenCanvas None and sign", () => {
     expect(last(changed)).toMatchObject([{ type: "none" }, { type: "undo", target: 1 }]);
     expect(none.getAttribute("aria-pressed")).toBe("false");
     expect((done as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("takes a sign alone as an answer", async () => {
+    const user = userEvent.setup();
+    render(<PenCanvas stimulus={counting} onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("radio", { name: "Equals" }));
+    expect((screen.getByRole("button", { name: "Done" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("records each sign chosen, the latest shown, and Undo goes back", async () => {
