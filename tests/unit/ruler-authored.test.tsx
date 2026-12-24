@@ -63,6 +63,10 @@ describe("authored ruler questions", () => {
     expect(b.container.querySelector("[data-ruler]")).toBeNull();
     expect(screen.queryByRole("textbox", { name: /Trail measured/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+    for (const bad of ["12 mm", "1.2.3", "0x10"]) {
+      type("Estimate: Trail, in cm", bad);
+      expect(screen.getByRole("button", { name: "Lock my estimates" }).hasAttribute("disabled")).toBe(true);
+    }
     type("Estimate: Trail, in cm", "12");
     press("Lock my estimates");
     expect(b.events()).toEqual([{ type: "estimate", line: "guess", value: 12 }]);
@@ -122,6 +126,12 @@ describe("authored ruler questions", () => {
     s.drag([305, 296], [645, 304]);
     expect(b.events().at(-1)).toEqual({ type: "segment", a: [300, 300], b: [650, 300] });
     type("Tulip to daisy, in cm", "7");
+    expect(b.last().inputs).toEqual({ apart: "7" });
+    // Start again can be taken back.
+    press("Start again");
+    expect(b.events()).toEqual([]);
+    press("Undo");
+    expect(b.events()).toHaveLength(3);
   });
 
   it("puts a tick on the figure's line and takes it off again", () => {
@@ -132,6 +142,7 @@ describe("authored ruler questions", () => {
     s.tap([280, 160]);
     expect(b.events()).toEqual([]);
     s.tap([280, 156]);
+    expect(b.events()).toEqual([{ type: "tick", at: [280, 160] }]);
   });
 
   it("draws the app's picture, or the lines it would have drawn without one", () => {

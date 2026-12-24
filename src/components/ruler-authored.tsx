@@ -102,8 +102,13 @@ export function RulerAuthored({
   const guesses = boxes.filter((b) => b.estimate);
   const [typed, setTyped] = React.useState<Record<string, string>>({});
   const estimating = stimulus.ruler_after === "estimates" && guesses.some((b) => !estimates.has(b.id));
-  const guess = (id: string) => Number.parseFloat((typed[id] ?? "").replace(",", "."));
-  const ready = guesses.every((b) => guess(b.id) >= 0 && guess(b.id) <= 1e6);
+  // A locked estimate cannot be corrected, so only a number as a whole is taken; a choice may name its unit.
+  const guess = (b: RulerBox) => {
+    const raw = (typed[b.id] ?? "").trim().replace(",", ".");
+    if (b.choices?.length) return Number.parseFloat(raw);
+    return /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : Number.NaN;
+  };
+  const ready = guesses.every((b) => guess(b) >= 0 && guess(b) <= 1e6);
 
   const stamped = marks.filter((m) => m.label);
   const tools = [
@@ -194,11 +199,14 @@ export function RulerAuthored({
     const unitText = b.choices?.some((c) => /[a-z]/i.test(c)) ? "" : unitWords(b.unit);
     const shown = onPaper ? b.label : name;
     const wrong = flagged.has(b.id) || undefined;
+    const spoken = unitText ? `${name}, in ${unitText}` : name;
+    // A locked estimate has no control for a label to name.
+    const Wrap = b.estimate && !estimating ? "span" : "label";
     const current = guessing ? (typed[b.id] ?? "") : String(log.inputs[b.id] ?? "");
     const set = (text: string) =>
       guessing ? setTyped((t) => ({ ...t, [b.id]: text })) : log.setInput(b.id, text, true);
     return (
-      <span className="inline-flex items-center gap-2 type-label whitespace-nowrap">
+      <Wrap className="inline-flex items-center gap-2 type-label whitespace-nowrap">
         {shown}
         {b.estimate && !estimating ? (
           <span data-estimate className={cn("tabular-nums", wrong && "text-danger")}>
@@ -210,7 +218,7 @@ export function RulerAuthored({
             {b.choices?.length ? (
               <NativeSelect
                 size="sm"
-                aria-label={name}
+                aria-label={spoken}
                 aria-invalid={wrong}
                 className="w-auto"
                 disabled={locked}
@@ -227,7 +235,7 @@ export function RulerAuthored({
             ) : (
               <Input
                 size="sm"
-                aria-label={unitText ? `${name}, in ${unitText}` : name}
+                aria-label={spoken}
                 aria-invalid={wrong}
                 inputMode={b.unit && !b.type_unit ? "decimal" : "text"}
                 autoComplete="off"
@@ -241,7 +249,7 @@ export function RulerAuthored({
             {unitText}
           </>
         )}
-      </span>
+      </Wrap>
     );
   };
   // Until the estimates are in there is nothing else to fill.
@@ -273,7 +281,7 @@ export function RulerAuthored({
       hint={log.full}
       onSubmit={onSubmit && !estimating ? () => onSubmit(log.now()) : undefined}
       onUndo={hasDrawing && !estimating ? log.undo : undefined}
-      canUndo={log.canUndo && log.events.some((e) => e.type !== "estimate")}
+      canUndo={log.canUndo}
       onClear={hasDrawing && !estimating ? log.clear : undefined}
       tools={
         estimating ? undefined : (
@@ -451,7 +459,13 @@ export function RulerAuthored({
           <Button
             variant="default"
             disabled={!ready}
-            onPress={() => log.add(guesses.map((b) => ({ type: "estimate", line: b.id, value: guess(b.id) })))}
+            onPress={() =>
+              log.add(
+                guesses.map((b) => ({ type: "estimate", line: b.id, value: guess(b) })),
+                undefined,
+                false,
+              )
+            }
           >
             <Lock aria-hidden />
             Lock my estimates

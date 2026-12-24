@@ -151,11 +151,11 @@ export function useGeoLog(value: GeoResponse | undefined, onChange?: (next: GeoR
     inputs: held.state.inputs ?? {},
     of: (type: string) => events.filter((e) => e.type === type),
     /** Adds events, after taking away those `drop` picks. */
-    add: (added: GeoEventInput | GeoEventInput[], drop?: (e: GeoEvent) => boolean) => {
+    add: (added: GeoEventInput | GeoEventInput[], drop?: (e: GeoEvent) => boolean, undoable?: boolean) => {
       const now = held.now();
       const kept = drop ? now.events.filter((e) => !drop(e)) : now.events;
       const next = stamp(kept, Array.isArray(added) ? added : [added]).slice(0, MAX_EVENTS);
-      held.set({ ...now, events: next });
+      held.set({ ...now, events: next }, undoable);
     },
     remove: (drop: (e: GeoEvent) => boolean) => {
       const now = held.now();
@@ -416,7 +416,7 @@ export function Sheet({
       )}
     </svg>
   );
-  if (!minWidth) return svg;
+  if (!minWidth && !overlay) return svg;
   return (
     <div data-pager className="max-w-full overflow-x-auto">
       <div className="relative" style={{ minWidth }}>

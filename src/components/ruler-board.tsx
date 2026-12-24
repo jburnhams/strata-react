@@ -378,7 +378,7 @@ function Question({
 /** A centimetre ruler to drag and turn over lines and shapes, to draw, tick, colour and place with; it never marks. */
 export function RulerBoard(props: RulerBoardProps) {
   const s = props.stimulus;
-  const authored = s.task === "measure" || s.task === "mark" || !!s.lines_to_draw;
+  const authored = s.task === "measure" || s.task === "mark" || !!s.lines_to_draw?.length;
   const Task = authored ? RulerAuthored : Question;
   return <Task key={JSON.stringify(s)} {...props} />;
 }
