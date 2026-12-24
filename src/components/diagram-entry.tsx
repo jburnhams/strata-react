@@ -1,6 +1,6 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
-import { Delete, Split, X } from "lucide-react";
+import { ArrowRight, Delete, Split, X } from "lucide-react";
 import {
   Button as AriaButton,
   Slider as AriaSlider,
@@ -1054,7 +1054,16 @@ function Board({
         <ul aria-label="Lines" className="flex flex-wrap justify-center gap-3 type-body">
           {lines.map((e, i) => (
             <li key={i}>
-              {nameOf(e.from)} {e.arrow === false ? "—" : "→"} {nameOf(e.to)}
+              {nameOf(e.from)}{" "}
+              {e.arrow === false ? (
+                "and"
+              ) : (
+                <>
+                  <ArrowRight aria-hidden className="inline size-4" />
+                  <span className="sr-only">to</span>
+                </>
+              )}{" "}
+              {nameOf(e.to)}
               {e.label && `: ${names.has(e.label) ? nameOf(e.label) : e.label}`}
             </li>
           ))}
@@ -1072,7 +1081,7 @@ function Board({
           {arrows.map(([a, b]) => {
             const id = `arrow:${a}>${b}`;
             const status = statusOf(id);
-            const words = `${nameOf(a)} → ${nameOf(b)}`;
+            const words = `${nameOf(a)} to ${nameOf(b)}`;
             return (
               <li
                 key={id}
@@ -1083,7 +1092,10 @@ function Board({
                   marked.has(id) && MARKED,
                 )}
               >
-                {words}
+                {nameOf(a)}
+                <ArrowRight aria-hidden className="size-4" />
+                <span className="sr-only">to</span>
+                {nameOf(b)}
                 {status && <span className="sr-only">{statusWords(status)}</span>}
                 <Button
                   variant="ghost"

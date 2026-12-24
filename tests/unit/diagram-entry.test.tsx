@@ -85,7 +85,7 @@ describe("DiagramEntryBoard on rounds strata-python built", () => {
     await tap("Box 4");
     await tap("Box 4");
     await tap("Box 1");
-    await press("Remove arrow 6 → 1");
+    await press("Remove arrow 6 to 1");
     expect(await check()).toEqual({
       values: { one: "1", two: "2", three: "3", six: "6" },
       arrows: [
