@@ -14,6 +14,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 ## 2026-12-24
 
 - `SceneViewport mode="fly"`: the arrow keys turn the head; they no longer walk. Walk with W A S D.
+- `MEP_BOARD_KINDS` also has `diagram_entry`; pass `ExerciseBoard` an `art` for drawings sent by reference.
 - `MEP_BOARD_KINDS` also has `value_entry`; pass `ExerciseBoard` an `art` for drawings sent by reference (`art.picture`), or their alt text is shown.
 
 ## 2026-12-23
