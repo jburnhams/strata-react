@@ -1,5 +1,66 @@
 # Changelog
 
+## 2026-12-24 (a library of assets)
+
+**`AssetLibrary` and `ReviewActions` (branch `claude/project-thread-g4qog6`, PR 634).** Asked: can Etch and strata-threedee share their code for browsing and searching. Their library screens were near copies, and each worked out its own review buttons.
+
+- **new** `src/components/asset-library.tsx`: the filters and search in the URL, a cursor-paged read, tiles and their skeleton.
+- **new** `src/components/review-actions.tsx`: which decisions an asset's status allows (the rules of `strata_python.assets.store`), and the buttons for them. `reviewActions` is the rule alone.
+- **`src/index.ts`**, **`README.md`**. **new** `tests/unit/asset-library.test.tsx`, `stories/asset-library.stories.tsx`, `stories/review-actions.stories.tsx` and their baselines.
+
+## 2026-12-24 (one set of 3D controls)
+
+**`SceneViewport` for worlds with z up, in the app's words (branch `claude/project-thread-g4qog6`).** Asked: can the 3D viewer be shared with the Quake explorer, with common controls. It could not hold Quake's scenes: its world has z up, its views need their own description, some stand still and only turn, and a keyboard could not turn the head in fly mode.
+
+- **`src/scene/camera.ts`**: `basis`, `frameFor`, `pan` and `walk` take the up axis (`UpAxis`). Correction: the opening comment told a z-up app to rotate its world.
+- **`src/scene/scene-viewport.tsx`**: `up`, `describe`, `mode="look"`; the arrows look in fly mode, where they walked as W A S D do.
+- **Tests:** `tests/unit/scene-camera.test.ts`, `tests/unit/scene-viewport.test.tsx`. **`README.md`**, **`UPGRADING.md`**, `stories/scene-viewport.stories.tsx`.
+
+## 2026-12-24 (3D models)
+
+**`ModelViewer`, a GLB model to turn round (branch `claude/project-thread-g4qog6`).** Asked: a viewer for the strata-threedee model library. Jonathan approved three.js as an optional peer the same day. `three` 0.188.0 was 3 days old when taken.
+
+- **new** `src/model/` (`strata-react/model`): `model-viewer.tsx` (the still, loading, failure, Try again, over `SceneViewport`), `model-stage.ts` (three.js: reading, fitting, lighting, drawing).
+- **`package.json`**, **`vite.config.ts`**: the entry; `three` as an optional peer, `three` and `@types/three` for development. **`README.md`**, **`CLAUDE.md`**: their rows.
+- **Tests:** **new** `tests/unit/model-viewer.test.tsx` (three.js reads real GLB bytes; `tests/utils/gl.ts` answers what it asks of a context); `tests/integration/package.test.ts`: `three` is reached only from this entry. **Stories:** **new** `stories/model-viewer.stories.tsx` and baselines; `stories/fixtures/models/` is a burger by Kay Lousberg (CC0).
+
+## 2026-12-24 (authored ruler questions)
+
+**`RulerBoard` draws the authored `strata.maths.ruler@1` questions (branch `claude/mep-ruler-board`).** strata-python #339 added measuring a figure, drawing several stated lines and marking points; the board could not show them.
+
+- **new** `src/components/ruler-authored.tsx`: figures and the app's art, boxes on the paper or below it, locked estimates, a band for each line with ticks, colouring and written lengths, stamps, ticks and joins.
+- **new** `src/components/ruler-art.tsx`: the ruler itself, moved out of `ruler-board.tsx` for both to use. **`ruler-board.tsx`**: the new stimulus fields, `art`, and `shapes[].boxes`.
+- **`geo-sheet.tsx`**: `Sheet` takes an HTML `overlay`; `setInput` can keep digits as typed. **`src/index.ts`**: `RulerBox`, `RulerDrawLine`, `RulerFigure`.
+- **Tests:** **new** `tests/unit/ruler-authored.test.tsx`. **Stories:** **new** `stories/ruler-authored.stories.tsx`, `stories/fixtures/ruler-rounds.json` (built by strata-python) and baselines.
+
+## 2026-12-24 (one ruler drawing)
+
+**Every ruler draws its markings with the same code (branch `claude/project-thread-wgzjqd`).** Asked: combine the separate rulers.
+
+- **new** `src/components/ruler-marks.tsx`: ticks and numbers for any ruler, not exported.
+- `ruler.tsx`, `ruler-board.tsx`, `mirror-fold.tsx`, `measure-parts.tsx` (`MarkRuler`, the slide-to-zero demonstration),
+  `picture-scene-art.tsx`: use it. Each keeps its body, colours, behaviour and how finely it marks, so half ticks are now
+  the same relative height everywhere.
+- Baselines: the ruler and measuring boards and picture scenes.
+- **Tests:** `tests/unit/ruler.test.tsx`: the half-tick height at every fineness, unnumbered units and the finer ticks' paint.
+
+## 2026-12-24 (diagram entry)
+
+**`DiagramEntryBoard` for `diagram_entry` rounds (branch `claude/mep-diagram-board`).** The screen for strata-python's `strata.maths.diagram_entry@1` (MEP diagram-entry spec): typed answers placed where the gaps are.
+
+- **new** `src/components/diagram-entry.tsx`: tables with fixed headings, boxes and lines over a drawing, factor trees that can be split, arrows drawn by tapping two boxes, levels on a vertical scale; one pad for the box chosen. Nothing on screen says what a box holds.
+- **`src/components/exercise-mep-boards.tsx`** dispatches it; **`src/index.ts`**, **`README.md`**, **`UPGRADING.md`**.
+- **Tests:** `tests/unit/diagram-entry.test.tsx` (new). **Stories:** `stories/diagram-entry.stories.tsx` and `stories/fixtures/diagram-entry-rounds.json` (rounds built by strata-python), with baselines.
+
+## 2026-12-24 (composer: stated lines)
+
+**`EquationFromPictureBoard` draws strata-python's `stated` mode and the new `times` slots (branch `claude/mep-composer-board`).** Screen support for the MEP composer additions (strata-python #337).
+
+- **new** `src/components/stated-composer.tsx`: lines with printed `prefix` and `suffix` tiles, one tile per digit, up to 61 a line.
+- **`src/components/times-composer.tsx`**: `slots[].stem` is printed and left out of the response; a `#` in a template is a number box; numbers take six digits.
+- **`src/components/equation-rows.tsx`** (`frames`, `runDigits`), **`rule-parts.tsx`** (`DigitBox digits`), **`math-text.tsx`** draws the shape glyphs no bundled face has, **`equation-from-picture.tsx`**, **`src/index.ts`**.
+- **Tests:** **new** `tests/unit/stated-composer.test.tsx` with rounds built by strata-python in `fixtures/composer-rounds.json`. **Stories:** `stories/equation-from-picture.stories.tsx` and their baselines.
+
 ## 2026-12-24 (rulers, shapes and flags)
 
 **`Ruler`, `FlatShape`, `Flag` and `Solid` proportions (branch `claude/project-thread-wgzjqd`).** Asked: pictures where many variants and accuracy matter should be components; a ruler with different lengths, metric and imperial; flags and 2-D and 3-D shapes constructed with parameters. Flag colours were checked against the `flag-icons` package's files; it is not a dependency.

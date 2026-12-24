@@ -5,6 +5,7 @@ import { EquationComposer, type EquationComposerStimulus } from "./equation-comp
 import { EquationRows } from "./equation-rows";
 import { TimesComposer, type TimesStimulus, type TimesResponse } from "./times-composer";
 import { PictureScene } from "./picture-scene";
+import { StatedComposer, type StatedStimulus } from "./stated-composer";
 import { CheckRow, useBoardValue } from "./rule-parts";
 
 // Write the number sentence a picture shows (`strata.maths.equation_from_picture@1`). The picture is `PictureScene`
@@ -48,7 +49,7 @@ type Answering<S, R> = Shared & {
   onSubmit?: (response: R) => void;
 };
 
-type Sentences = EquationFromPictureStimulus | EquationComposerStimulus;
+type Sentences = EquationFromPictureStimulus | EquationComposerStimulus | StatedStimulus;
 
 /** Props of `EquationFromPictureBoard`. The response follows the stimulus: a `times` sheet answers with
  * `TimesResponse`, the others with sentences. A union of stimuli gives a union of props, so the two cannot be crossed. */
@@ -101,6 +102,7 @@ export function EquationFromPictureBoard<S extends Sentences | TimesStimulus = S
   if (props.stimulus.mode === "times")
     return <TimesComposer key={key} {...(props as unknown as Answering<TimesStimulus, TimesResponse>)} />;
   const { stimulus, ...rest } = props as unknown as Answering<Sentences, EquationFromPictureResponse>;
+  if (stimulus.mode === "stated") return <StatedComposer key={key} {...rest} stimulus={stimulus} />;
   if (stimulus.mode !== "compose") return <Question key={key} {...rest} stimulus={stimulus} />;
   return <EquationComposer key={key} {...rest} stimulus={stimulus} />;
 }

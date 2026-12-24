@@ -441,6 +441,14 @@ export {
 } from "./components/choice-grid";
 export { PlaceBoard, type PlaceBoardProps, type PlaceState } from "./components/place-board";
 export { Glimpse, type GlimpseProps, type GlimpseLook, type GlimpseWhy } from "./components/glimpse";
+export { AssetLibrary, type AssetLibraryProps, type AssetTile, type AssetTileSize } from "./components/asset-library";
+export {
+  ReviewActions,
+  reviewActions,
+  type ReviewAction,
+  type ReviewActionsProps,
+  type ReviewStatus,
+} from "./components/review-actions";
 export { TileGrid, TileGridSkeleton, SelectableGridSkeleton, type TileGridProps } from "./components/tile-grid";
 export { VirtualList } from "./components/virtual-list";
 export { InfiniteList, LoadMore, type InfiniteListProps, type LoadMoreProps } from "./components/infinite-list";
@@ -1494,6 +1502,9 @@ export {
   /** A centimetre ruler to drag and turn over lines and shapes. */
   RulerBoard,
   type RulerBoardProps,
+  type RulerBox,
+  type RulerDrawLine,
+  type RulerFigure,
   type RulerStimulus,
 } from "./components/ruler-board";
 export {
@@ -1581,6 +1592,7 @@ export {
   type EquationFromPictureBoardProps,
   EquationFromPictureBoard,
 } from "./components/equation-from-picture";
+export type { StatedStimulus } from "./components/stated-composer";
 /** A dot-card or dice game: the board, and the game as a round. */
 export {
   type GameSpace,
@@ -1888,6 +1900,22 @@ export {
   type ValueEntryTerm,
   type ValueEntryResponse,
 } from "./components/value-entry";
+export {
+  DiagramEntryBoard,
+  type DiagramEntryBoardProps,
+  type DiagramEntryStimulus,
+  type DiagramEntryField,
+  type DiagramEntryInput,
+  type DiagramEntryArt,
+  type DiagramEntryHead,
+  type DiagramEntryShape,
+  type DiagramEntryEdge,
+  type DiagramEntryNode,
+  type DiagramEntryMark,
+  type DiagramEntryValue,
+  type DiagramEntryResponse,
+  type DiagramEntryVerdict,
+} from "./components/diagram-entry";
 export { NumberCrosswordBoard, type CrosswordStimulus, type CrosswordResponse } from "./components/number-crossword";
 export { OwnSortBoard, type OwnSortStimulus, type OwnSortResponse } from "./components/own-sort";
 export {

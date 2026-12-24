@@ -16,6 +16,7 @@ import {
   type CameraLimits,
   type OrbitCamera,
   type SceneFrame,
+  type UpAxis,
 } from "./camera";
 
 // A frame for a 3D scene the app draws itself, that a person orbits, pans and zooms (issue #370, from the
@@ -40,8 +41,13 @@ import {
 //   the frame focused: arrows orbit (Shift pans), `+` and `-` zoom, `0` resets. Touch is one finger to
 //   orbit, two to pinch.
 // - **Fly mode** (`mode="fly"`, for a map walkthrough): the same camera with `distance` 0, so it is the eye.
-//   Drag looks (the picture follows the pointer), W A S D and the arrows walk and strafe, Q and E go down and
-//   up, Shift is faster; keys held move on every frame, and under reduced motion each press is one step.
+//   Drag looks (the picture follows the pointer) and so do the arrows, W A S D walk and strafe, Q and E go down
+//   and up, Shift is faster; keys held move on every frame, and under reduced motion each press is one step.
+//   The arrows once walked as well, which left a keyboard no way to turn.
+// - **Look mode** (`mode="look"`): the eye stands where the app put it and only the head turns, by drag or the
+//   arrows: a view from a fixed point, or through the eyes of somebody a recording moves.
+// - **The app's world and words.** `up="z"` for a world with z up (Quake, Blender). `describe` says the camera in
+//   the app's own terms ("Facing north, 300 units from the run") where the default's coordinates mean nothing.
 // - **Said in words.** The canvas is an `img` named by `label` and the camera ("Looking at 0, 2, 0 from 5
 //   away, turned 45° right"), always current, and a polite status says it once the camera has been still a
 //   moment, never per frame. A Reset button is always there: a keyboard or touch person has no `0` key
@@ -84,6 +90,9 @@ export function useOrbitCamera(
   return { camera, setCamera, home };
 }
 
+/** How a `SceneViewport` is moved: round a target, through the scene, or by turning the head from one spot. */
+export type SceneMode = "orbit" | "fly" | "look";
+
 export type SceneViewportProps = {
   /** Names the view: "Map e1m1". The camera in words is added to it. Required. */
   label: string;
@@ -94,8 +103,12 @@ export type SceneViewportProps = {
   home?: OrbitCamera;
   /** Draws the scene. Called when the camera or size changed, or after `invalidate()`; the viewport is set. */
   render: (gl: WebGL2RenderingContext, frame: SceneFrame) => void;
-  /** `"orbit"` (default) circles a target; `"fly"` is the eye itself, for a walkthrough. */
-  mode?: "orbit" | "fly";
+  /** `"orbit"` (default) circles a target; `"fly"` is the eye itself, for a walkthrough; `"look"` is an eye that stands still and turns its head. Give the last two a camera with `distance` 0. */
+  mode?: SceneMode;
+  /** Which of the world's axes points up. Default `"y"`. */
+  up?: UpAxis;
+  /** The camera in the app's words, for the view's name and its status. Default `describeCamera`. */
+  describe?: (camera: OrbitCamera) => string;
   /** The vertical field of view in degrees. Default 60. */
   fov?: number;
   near?: number;
@@ -130,6 +143,8 @@ export function SceneViewport({
   home,
   render,
   mode = "orbit",
+  up = "y",
+  describe = describeCamera,
   fov = 60,
   near = 0.1,
   far = 10_000,
@@ -148,6 +163,7 @@ export function SceneViewport({
     onCameraChange,
     render,
     mode,
+    up,
     fov,
     near,
     far,
@@ -156,7 +172,7 @@ export function SceneViewport({
     home: target,
     time,
   });
-  live.current = { camera, onCameraChange, render, mode, fov, near, far, limits, flySpeed, home: target, time };
+  live.current = { camera, onCameraChange, render, mode, up, fov, near, far, limits, flySpeed, home: target, time };
   const change = React.useCallback((next: OrbitCamera) => {
     live.current.onCameraChange(clampCamera(next, live.current.limits));
   }, []);
@@ -211,7 +227,14 @@ export function SceneViewport({
     const l = live.current;
     l.render(
       ctx,
-      frameFor(l.camera, w, h, { fov: l.fov, near: l.near, far: l.far, context: context.current, time: l.time }),
+      frameFor(l.camera, w, h, {
+        fov: l.fov,
+        near: l.near,
+        far: l.far,
+        context: context.current,
+        time: l.time,
+        up: l.up,
+      }),
     );
     if (again) frameHandle.current = requestAnimationFrame(paint);
   }, []);
@@ -246,17 +269,17 @@ export function SceneViewport({
   }, [schedule]);
   React.useEffect(() => {
     schedule();
-  }, [schedule, camera, size.width, size.height, inView, fov, near, far, continuous, time]);
+  }, [schedule, camera, size.width, size.height, inView, fov, near, far, continuous, time, up]);
 
   // Reset: animated unless the person asked for less motion.
   const animation = React.useRef(0);
   const reset = () => {
     cancelAnimationFrame(animation.current);
     const from = live.current.camera;
-    const to = live.current.home;
-    if (reducedMotion()) return change(to);
+    if (reducedMotion()) return change(live.current.home);
     const started = performance.now();
     const step = (now: number) => {
+      const to = live.current.home; // read each frame: the home of a camera that follows somebody moves on
       const t = Math.min(1, (now - started) / RESET_MS);
       const e = 1 - (1 - t) ** 3;
       const mix = (a: number, b: number) => a + (b - a) * e;
@@ -290,7 +313,8 @@ export function SceneViewport({
     onDrag: (dx, dy, e) => {
       const l = live.current;
       const panning = e.shiftKey || (e.buttons & 6) !== 0; // Shift, or the right or middle button
-      change(panning ? pan(l.camera, dx, dy, size.height, l.fov) : turn(l.camera, dx, dy, l.mode));
+      if (panning && l.mode !== "look") change(pan(l.camera, dx, dy, size.height, l.fov, l.up));
+      else change(turn(l.camera, dx, dy, l.mode === "orbit" ? "orbit" : "fly"));
     },
   });
 
@@ -300,30 +324,23 @@ export function SceneViewport({
     (factor, e) => {
       const l = live.current;
       if (l.mode === "orbit") change(dolly(l.camera, factor));
-      else change(walk(l.camera, -e.deltaY * 0.01 * l.flySpeed, 0, 0));
+      else if (l.mode === "fly") change(walk(l.camera, -e.deltaY * 0.01 * l.flySpeed, 0, 0, l.up));
     },
     { when: (e) => e.ctrlKey || e.metaKey },
   );
 
-  // Keys. Orbit: arrows turn (Shift pans), + and - zoom, 0 resets. Fly: W A S D and arrows walk, Q and E go
-  // down and up, held keys move every frame (one step each press under reduced motion).
+  // Keys. Orbit: arrows turn (Shift pans), + and - zoom, 0 resets. Fly and look: arrows turn the head. Fly: W A S D
+  // walk, Q and E go down and up, held keys move every frame (one step each press under reduced motion).
   const held = React.useRef(new Set<string>());
   const flyLoop = React.useRef(0);
-  const flyKeys = ["w", "a", "s", "d", "q", "e", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+  const flyKeys = ["w", "a", "s", "d", "q", "e"];
   const walkFrom = (keys: Iterable<string>, seconds: number, fast: boolean) => {
     const l = live.current;
     const k = new Set(keys);
     const stride = l.flySpeed * seconds * (fast ? 3 : 1);
     const axis = (plus: string[], minus: string[]) =>
       (plus.some((x) => k.has(x)) ? 1 : 0) - (minus.some((x) => k.has(x)) ? 1 : 0);
-    change(
-      walk(
-        l.camera,
-        axis(["w", "ArrowUp"], ["s", "ArrowDown"]) * stride,
-        axis(["d", "ArrowRight"], ["a", "ArrowLeft"]) * stride,
-        axis(["e"], ["q"]) * stride,
-      ),
-    );
+    change(walk(l.camera, axis(["w"], ["s"]) * stride, axis(["d"], ["a"]) * stride, axis(["e"], ["q"]) * stride, l.up));
   };
   const startFly = (shift: boolean) => {
     if (flyLoop.current) return;
@@ -340,6 +357,9 @@ export function SceneViewport({
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const l = live.current;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    // Closer or further: nearer the target, a step along the look, or nothing for an eye that stands still.
+    const near = (factor: number) =>
+      l.mode === "orbit" ? dolly(l.camera, factor) : walk(l.camera, l.flySpeed * (factor < 1 ? 0.5 : -0.5), 0, 0, l.up);
     if (key === "0") reset();
     else if (l.mode === "fly" && flyKeys.includes(key)) {
       if (reducedMotion()) walkFrom([key], 0.2, e.shiftKey);
@@ -347,15 +367,16 @@ export function SceneViewport({
         held.current.add(key);
         startFly(e.shiftKey);
       }
-    } else if (key === "+" || key === "=")
-      change(l.mode === "orbit" ? dolly(l.camera, 0.8) : walk(l.camera, l.flySpeed * 0.5, 0, 0));
-    else if (key === "-" || key === "_")
-      change(l.mode === "orbit" ? dolly(l.camera, 1.25) : walk(l.camera, -l.flySpeed * 0.5, 0, 0));
-    else if (l.mode === "orbit" && key.startsWith("Arrow")) {
+    } else if (l.mode !== "look" && (key === "+" || key === "=")) change(near(0.8));
+    else if (l.mode !== "look" && (key === "-" || key === "_")) change(near(1.25));
+    else if (key.startsWith("Arrow")) {
       const step = e.shiftKey ? 30 : 10; // pixels' worth, so keys and the pointer agree
       const dx = key === "ArrowRight" ? step : key === "ArrowLeft" ? -step : 0;
       const dy = key === "ArrowDown" ? step : key === "ArrowUp" ? -step : 0;
-      change(e.shiftKey ? pan(l.camera, -dx, -dy, size.height, l.fov) : turn(l.camera, dx, dy, "orbit"));
+      // Turning the head, an arrow looks its own way; a drag moves the picture, so its sign is the other one.
+      if (l.mode !== "orbit") change(turn(l.camera, -dx, -dy, "fly"));
+      else if (e.shiftKey) change(pan(l.camera, -dx, -dy, size.height, l.fov, l.up));
+      else change(turn(l.camera, dx, dy, "orbit"));
     } else return;
     e.preventDefault();
   };
@@ -364,7 +385,7 @@ export function SceneViewport({
   };
 
   // Said in words, politely once the camera has been still for a moment.
-  const words = describeCamera(camera);
+  const words = describe(camera);
   const said = useSettledStatus(words, STILL_MS);
 
   return (

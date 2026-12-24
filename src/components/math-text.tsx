@@ -10,6 +10,17 @@ const PATHS: Record<string, React.ReactNode> = {
   "≠": <path d="M5 9h14M5 15h14M16 4 8 20" />,
   "▢": <rect x="4" y="4" width="16" height="16" rx="2" />,
   "★": <path d="m12 3 2.7 6 6.3.6-4.8 4.3 1.4 6.4L12 17l-5.6 3.3 1.4-6.4L3 9.6 9.3 9Z" fill="currentColor" />,
+  "□": <rect x="4" y="4" width="16" height="16" />,
+  "■": <rect x="4" y="4" width="16" height="16" fill="currentColor" />,
+  "△": <path d="M12 4 21 20H3Z" />,
+  "▲": <path d="M12 4 21 20H3Z" fill="currentColor" />,
+  "○": <circle cx="12" cy="12" r="8.5" />,
+  "●": <circle cx="12" cy="12" r="8.5" fill="currentColor" />,
+  "◇": <path d="m12 3 8 9-8 9-8-9Z" />,
+  "◆": <path d="m12 3 8 9-8 9-8-9Z" fill="currentColor" />,
+  "☆": <path d="m12 3 2.7 6 6.3.6-4.8 4.3 1.4 6.4L12 17l-5.6 3.3 1.4-6.4L3 9.6 9.3 9Z" />,
+  "♥": <path d="M12 20 4 12a5 5 0 0 1 8-6 5 5 0 0 1 8 6Z" fill="currentColor" />,
+  "♡": <path d="M12 20 4 12a5 5 0 0 1 8-6 5 5 0 0 1 8 6Z" />,
   "↷": <path d="M4 18a8 8 0 0 1 15-4M20 7v7h-7" />,
 };
 

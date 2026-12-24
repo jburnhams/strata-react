@@ -3,6 +3,7 @@ import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { HandwritingBox } from "./handwriting-box";
+import { MathText } from "./math-text";
 import { statusClass, type ItemStatus } from "./rule-parts";
 import { usePickPlace } from "./use-pick-place";
 
@@ -46,6 +47,10 @@ export type EquationRowsProps = {
   maxTiles?: number;
   /** Printed after every row, such as `["=", "12"]`; not part of what the row reports. */
   suffix?: readonly string[];
+  /** Tiles printed before and after each row, row by row; not part of what the row reports. */
+  frames?: readonly { prefix: readonly string[]; suffix: readonly string[] }[];
+  /** Tiles are single digits: neighbours sit together as one number, and a written number is put as its digits. */
+  runDigits?: boolean;
   disabled?: boolean;
   /** Offer a box to write number tiles in by hand. */
   writing?: boolean;
@@ -98,6 +103,29 @@ function boxes(template: readonly string[], value: readonly string[], max: numbe
   });
 }
 
+const isDigitTile = (t: string | undefined) => !!t && /^[0-9.]$/.test(t);
+
+/** The boxes' places, a number's digits together when they run; other boxes each alone. */
+function runs(shown: readonly { text: string }[], together: boolean): number[][] {
+  const out: number[][] = [];
+  shown.forEach((b, k) => {
+    if (together && isDigitTile(b.text) && isDigitTile(shown[k - 1]?.text)) out.at(-1)!.push(k);
+    else out.push([k]);
+  });
+  return out;
+}
+
+function Printed({ text }: { text: string }) {
+  return (
+    <span
+      aria-hidden
+      className="flex h-12 min-w-10 items-center justify-center rounded-control bg-muted px-1 type-title"
+    >
+      <MathText>{String(text)}</MathText>
+    </span>
+  );
+}
+
 /** Number sentence rows filled from tiles. */
 export function EquationRows({
   templates,
@@ -108,6 +136,8 @@ export function EquationRows({
   messages,
   maxTiles = 9,
   suffix = [],
+  frames,
+  runDigits = false,
   disabled = false,
   writing = false,
   className,
@@ -157,7 +187,13 @@ export function EquationRows({
           const status = statuses?.[i];
           const message = messages?.[i];
           const shown = isExample(t) ? t.map((text) => ({ text, blank: false })) : boxes(t, value, maxTiles);
-          const words = [...shown.map((b) => (b.text ? tileWord(b.text) : "blank")), ...suffix.map(tileWord)].join(" ");
+          const before = frames?.[i]?.prefix ?? [];
+          const after = frames?.[i]?.suffix ?? suffix;
+          const words = [
+            ...before.map(tileWord),
+            ...shown.map((b) => (b.text ? tileWord(b.text) : "blank")),
+            ...after.map(tileWord),
+          ].join(" ");
           return (
             <li key={i} ref={drag.target(String(i)).ref} className="flex max-w-full flex-col items-center gap-1">
               <AriaButton
@@ -171,28 +207,38 @@ export function EquationRows({
                   statusClass(status),
                 )}
               >
-                {shown.map((b, k) => (
-                  <span
-                    key={k}
-                    aria-hidden
-                    onPointerDownCapture={b.blank && b.text ? drag.source(`at:${i}:${k}`).onPointerDown : undefined}
-                    className={cn(
-                      b.blank && b.text && "touch-none",
-                      "flex h-12 min-w-10 items-center justify-center rounded-control px-1 type-title tabular-nums",
-                      b.blank ? "border-2 border-dashed border-foreground" : "bg-muted",
-                    )}
-                  >
-                    {b.text}
-                  </span>
+                {before.map((text, k) => (
+                  <Printed key={`p${k}`} text={text} />
                 ))}
-                {suffix.map((text, k) => (
-                  <span
-                    key={`s${k}`}
-                    aria-hidden
-                    className="flex h-12 min-w-10 items-center justify-center rounded-control bg-muted px-1 type-title"
-                  >
-                    {text}
-                  </span>
+                {runs(shown, runDigits).map((run) => {
+                  const drawn = run.map((k) => {
+                    const b = shown[k]!;
+                    return (
+                      <span
+                        key={k}
+                        aria-hidden
+                        onPointerDownCapture={b.blank && b.text ? drag.source(`at:${i}:${k}`).onPointerDown : undefined}
+                        className={cn(
+                          b.blank && b.text && "touch-none",
+                          "flex h-12 min-w-10 items-center justify-center rounded-control px-1 type-title tabular-nums",
+                          b.blank ? "border-2 border-dashed border-foreground" : "bg-muted",
+                        )}
+                      >
+                        <MathText>{String(b.text)}</MathText>
+                      </span>
+                    );
+                  });
+                  // A number's digits stay on one line.
+                  return run.length === 1 ? (
+                    drawn
+                  ) : (
+                    <span key={`n${run[0]}`} className="flex">
+                      {drawn}
+                    </span>
+                  );
+                })}
+                {after.map((text, k) => (
+                  <Printed key={`s${k}`} text={text} />
                 ))}
               </AriaButton>
               {message ? <p className="type-body-sm text-center">{message}</p> : null}
@@ -206,11 +252,11 @@ export function EquationRows({
             <Button
               variant="outline"
               aria-label={`Tile ${tileWord(tile)}`}
-              className="h-12 min-w-12 type-title"
+              className="h-12 min-w-12 type-title [&_svg]:size-5"
               disabled={disabled || isExample(template) || filled(mine) >= room}
               onPress={() => !drag.dragged() && set(withTile(template, mine, tile))}
             >
-              {tile}
+              <MathText>{String(tile)}</MathText>
             </Button>
           </span>
         ))}
@@ -233,8 +279,14 @@ export function EquationRows({
           kind="numbers"
           label="Write a number"
           disabled={disabled || isExample(template) || filled(mine) >= room}
-          accepts={(text) => numbers.includes(text)}
-          onUse={(text) => set(withTile(template, mine, text))}
+          accepts={(text) => (runDigits ? /^\d{1,6}$/.test(text) : numbers.includes(text))}
+          onUse={(text) =>
+            set(
+              runDigits
+                ? [...text].reduce((row, d) => withTile(template, row, d), mine)
+                : withTile(template, mine, text),
+            )
+          }
         />
       ) : null}
     </div>

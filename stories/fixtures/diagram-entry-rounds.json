@@ -1,0 +1,545 @@
+{
+ "table": {
+  "stimulus": {
+   "kind": "diagram_entry",
+   "prompt": "Complete the table.",
+   "layout": "table",
+   "table": {
+    "cols": [
+     {
+      "label": "Number"
+     },
+     {
+      "label": "Double"
+     },
+     {
+      "label": "Half"
+     },
+     {
+      "label": "Sign"
+     }
+    ],
+    "rows": [
+     {
+      "label": "A"
+     },
+     {
+      "label": "B"
+     },
+     {
+      "label": "C"
+     }
+    ],
+    "cells": [
+     [
+      {
+       "given": "8"
+      },
+      {
+       "id": "a",
+       "input": "number"
+      },
+      {
+       "id": "b",
+       "input": "number"
+      },
+      {
+       "id": "s",
+       "input": "sign",
+       "options": [
+        "+",
+        "-",
+        "×",
+        "÷",
+        "<",
+        ">",
+        "="
+       ]
+      }
+     ],
+     [
+      {
+       "given": "3"
+      },
+      {
+       "id": "c",
+       "input": "number"
+      },
+      {
+       "id": "d",
+       "input": "fraction"
+      },
+      null
+     ],
+     [
+      {
+       "given": "0"
+      },
+      {
+       "id": "e",
+       "input": "number"
+      },
+      {
+       "id": "f",
+       "input": "number"
+      },
+      {
+       "id": "o",
+       "input": "op"
+      }
+     ]
+    ]
+   }
+  },
+  "answer": {
+   "values": {
+    "a": "16",
+    "b": "4",
+    "s": "<",
+    "c": "6",
+    "d": "1 1/2",
+    "e": "0",
+    "f": "-",
+    "o": "÷2"
+   }
+  }
+ },
+ "columns": {
+  "stimulus": {
+   "kind": "diagram_entry",
+   "prompt": "Write four hundred and five in the columns.",
+   "layout": "table",
+   "table": {
+    "cols": [
+     {
+      "label": "H"
+     },
+     {
+      "label": "T"
+     },
+     {
+      "label": "U"
+     }
+    ],
+    "rows": [],
+    "cells": [
+     [
+      {
+       "id": "H",
+       "input": "digit"
+      },
+      {
+       "id": "T",
+       "input": "digit"
+      },
+      {
+       "id": "U",
+       "input": "digit"
+      }
+     ]
+    ]
+   }
+  },
+  "answer": {
+   "values": {
+    "H": "4",
+    "T": "0",
+    "U": "5"
+   }
+  }
+ },
+ "sets": {
+  "stimulus": {
+   "kind": "diagram_entry",
+   "prompt": "List the multiples.",
+   "layout": "table",
+   "table": {
+    "cols": [
+     {
+      "label": "Up to 12"
+     }
+    ],
+    "rows": [
+     {
+      "label": "Multiples of 3"
+     },
+     {
+      "label": "Multiples of 5"
+     }
+    ],
+    "cells": [
+     [
+      {
+       "id": "three",
+       "input": "list"
+      }
+     ],
+     [
+      {
+       "id": "five",
+       "input": "list"
+      }
+     ]
+    ]
+   }
+  },
+  "answer": {
+   "values": {
+    "three": [
+     "3",
+     "6",
+     "9",
+     "12"
+    ],
+    "five": [
+     "5",
+     "10"
+    ]
+   }
+  }
+ },
+ "relation": {
+  "stimulus": {
+   "kind": "diagram_entry",
+   "prompt": "Write 1, 2, 3 and 6 so each arrow points to a multiple. Draw the missing arrows.",
+   "layout": "scene",
+   "boxes": [
+    {
+     "id": "one",
+     "input": "number",
+     "shape": "circle",
+     "at": [
+      40.0,
+      100.0
+     ],
+     "w": 44.0
+    },
+    {
+     "id": "two",
+     "input": "number",
+     "shape": "circle",
+     "at": [
+      150.0,
+      30.0
+     ],
+     "w": 44.0
+    },
+    {
+     "id": "three",
+     "input": "number",
+     "shape": "circle",
+     "at": [
+      150.0,
+      170.0
+     ],
+     "w": 44.0
+    },
+    {
+     "id": "six",
+     "input": "number",
+     "shape": "circle",
+     "at": [
+      260.0,
+      100.0
+     ],
+     "w": 44.0
+    }
+   ],
+   "edges": [
+    {
+     "from": "one",
+     "to": "two",
+     "arrow": true
+    },
+    {
+     "from": "one",
+     "to": "three",
+     "arrow": true
+    },
+    {
+     "from": "two",
+     "to": "six",
+     "arrow": true
+    }
+   ],
+   "size": [
+    300.0,
+    200.0
+   ],
+   "draw_arrows": true
+  },
+  "answer": {
+   "values": {
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "six": "6"
+   },
+   "arrows": [
+    [
+     "one",
+     "six"
+    ],
+    [
+     "three",
+     "six"
+    ]
+   ]
+  }
+ },
+ "chain": {
+  "stimulus": {
+   "kind": "diagram_entry",
+   "prompt": "Complete the chain.",
+   "layout": "scene",
+   "boxes": [
+    {
+     "id": "start",
+     "shape": "hexagon",
+     "given": "24",
+     "at": [
+      40.0,
+      60.0
+     ]
+    },
+    {
+     "id": "mid",
+     "input": "number",
+     "shape": "square",
+     "at": [
+      250.0,
+      60.0
+     ]
+    },
+    {
+     "id": "end",
+     "input": "number",
+     "shape": "leaf",
+     "at": [
+      460.0,
+      60.0
+     ]
+    },
+    {
+     "id": "k",
+     "input": "op",
+     "shape": "square",
+     "at": [
+      145.0,
+      60.0
+     ]
+    },
+    {
+     "id": "word",
+     "input": "word",
+     "options": [
+      "odd",
+      "even"
+     ],
+     "shape": "square",
+     "label": "Is the end odd or even?"
+    },
+    {
+     "id": "kind",
+     "input": "choice",
+     "options": [
+      "share",
+      "add"
+     ],
+     "shape": "square",
+     "label": "Which operation?"
+    }
+   ],
+   "edges": [
+    {
+     "from": "start",
+     "to": "mid",
+     "label": "k",
+     "arrow": true
+    },
+    {
+     "from": "mid",
+     "to": "end",
+     "label": "+ 5",
+     "arrow": true
+    }
+   ],
+   "size": [
+    500.0,
+    120.0
+   ]
+  },
+  "answer": {
+   "values": {
+    "mid": "8",
+    "end": "13",
+    "k": "÷3",
+    "word": "odd",
+    "kind": "share"
+   }
+  }
+ },
+ "tree": {
+  "stimulus": {
+   "kind": "diagram_entry",
+   "prompt": "Complete the factor tree. Split until every leaf is prime.",
+   "layout": "tree",
+   "tree": [
+    {
+     "node": "n",
+     "parent": null,
+     "value": 60
+    },
+    {
+     "node": "a",
+     "parent": "n",
+     "input": "number"
+    },
+    {
+     "node": "b",
+     "parent": "n",
+     "value": 10
+    },
+    {
+     "node": "c",
+     "parent": "b",
+     "input": "number"
+    },
+    {
+     "node": "d",
+     "parent": "b",
+     "input": "number"
+    }
+   ],
+   "split": true
+  },
+  "answer": {
+   "values": {
+    "a": "6",
+    "c": "2",
+    "d": "5"
+   },
+   "splits": {
+    "a": [
+     "2",
+     "3"
+    ]
+   }
+  }
+ },
+ "levels": {
+  "stimulus": {
+   "kind": "diagram_entry",
+   "prompt": "Mark 7 litres and write the fraction full.",
+   "layout": "scene",
+   "boxes": [
+    {
+     "id": "full",
+     "input": "fraction",
+     "shape": "square",
+     "label": "Jug is"
+    }
+   ],
+   "marks": [
+    {
+     "id": "jug",
+     "min": 0.0,
+     "max": 10.0,
+     "step": 1.0,
+     "label": "Jug"
+    },
+    {
+     "id": "tank",
+     "min": 0.0,
+     "max": 100.0,
+     "step": 5.0,
+     "label": "Tank"
+    }
+   ]
+  },
+  "answer": {
+   "values": {
+    "full": "7/10"
+   },
+   "marks": {
+    "jug": 7.0,
+    "tank": 35.0
+   }
+  }
+ },
+ "picture": {
+  "stimulus": {
+   "kind": "diagram_entry",
+   "prompt": "Write the missing lengths of the circle.",
+   "layout": "scene",
+   "art": {
+    "scene": {
+     "viewBox": [
+      400,
+      240
+     ],
+     "nodes": [
+      {
+       "id": "r",
+       "type": "shape",
+       "at": [
+        200.0,
+        120.0
+       ],
+       "size": 240.0,
+       "rotate": 0,
+       "flip": false,
+       "props": {
+        "form": "circle"
+       },
+       "interactive": "none"
+      }
+     ]
+    },
+    "alt": "A rectangle"
+   },
+   "boxes": [
+    {
+     "id": "top",
+     "input": "number",
+     "shape": "square",
+     "at": [
+      200.0,
+      30.0
+     ],
+     "w": 60.0
+    },
+    {
+     "id": "side",
+     "input": "number",
+     "shape": "square",
+     "at": [
+      360.0,
+      120.0
+     ],
+     "w": 60.0
+    },
+    {
+     "id": "w",
+     "shape": "square",
+     "given": "6 cm",
+     "at": [
+      200.0,
+      210.0
+     ],
+     "w": 70.0
+    }
+   ],
+   "size": [
+    400.0,
+    240.0
+   ]
+  },
+  "answer": {
+   "values": {
+    "top": "6",
+    "side": "3"
+   }
+  }
+ }
+}

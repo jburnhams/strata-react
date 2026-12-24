@@ -20,6 +20,8 @@ import {
   svgPoints,
   useGeoLog,
 } from "./geo-sheet";
+import { useRuler } from "./ruler-art";
+import { RulerAuthored, type RulerBox, type RulerDrawLine, type RulerFigure } from "./ruler-authored";
 import { ToggleGroup } from "./toggle";
 import { isUnjudged } from "../lib/verdict";
 
@@ -30,16 +32,29 @@ import { isUnjudged } from "../lib/verdict";
 //   its edge comes out straight on the edge. The ruler's place is not part of the answer.
 // - With `estimate_measure` there is no ruler until every estimate is written and locked.
 // - No length, count or place is ever worked out here.
+// - Authored questions (a figure, stated lines, points to mark) are drawn by `ruler-authored.tsx`.
+
+export { snapAngle } from "./ruler-art";
+
+export type { RulerBox, RulerDrawLine, RulerFigure };
 
 /** `strata.maths.ruler@1` stimulus, in the sheet's 1000 by 700. */
 export type RulerStimulus = {
   kind: "ruler";
-  task: "estimate_measure" | "perimeter" | "draw" | "ink_part" | "place";
+  task: "estimate_measure" | "perimeter" | "draw" | "ink_part" | "place" | "measure" | "mark";
   prompt: string;
   instruction?: string;
   units_per_cm: number;
   lines?: readonly { id: string; a: GeoPoint; b: GeoPoint }[];
-  shapes?: readonly { id: string; outline: readonly GeoPoint[] }[];
+  shapes?: readonly { id: string; outline: readonly GeoPoint[]; boxes?: readonly number[] }[];
+  /** What authored questions add (`measure`, `mark`, and `draw` with stated lines). */
+  figure?: RulerFigure;
+  boxes?: readonly RulerBox[];
+  lines_to_draw?: readonly RulerDrawLine[];
+  points?: readonly { id: string; at: GeoPoint; label?: string }[];
+  /** With a `label`, a stamp to place; without, a plain tick. */
+  marks?: readonly { id: string; label?: string }[];
+  join?: boolean;
   ruler_after?: "estimates";
   part_box?: boolean;
   ink?: string;
@@ -61,118 +76,9 @@ export type RulerBoardProps = {
   disabled?: boolean;
   label?: string;
   className?: string;
+  /** Where the figure's `picture` (the app's own art, at sheet scale) is. */
+  art?: (id: string) => string | undefined;
 };
-
-/** Where the ruler's 0 is, and which way it lies, in degrees. */
-type Place = { x: number; y: number; angle: number };
-/** How near the ruler's edge a line must run to be drawn along it. */
-const ALONG = 30;
-
-const along = (r: Place, d: number): GeoPoint => [
-  r.x + d * Math.cos((r.angle * Math.PI) / 180),
-  r.y + d * Math.sin((r.angle * Math.PI) / 180),
-];
-
-/** The angle, or that of a line on the sheet within 3 degrees of it. */
-export function snapAngle(angle: number, lines: readonly (readonly [GeoPoint, GeoPoint])[]): number {
-  for (const [a, b] of lines) {
-    const line = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-    for (const turn of [line, line + 180, line - 180])
-      if (Math.abs(((angle - turn + 540) % 360) - 180) <= 3) return turn;
-  }
-  return angle;
-}
-
-/** A path put on the ruler's edge, when both of its ends run beside it. */
-function onEdge(path: readonly GeoPoint[], r: Place, length: number): [GeoPoint, GeoPoint] | null {
-  const ends = [path[0]!, path.at(-1)!].map((p) => project(p, along(r, 0), along(r, length)));
-  if (ends.some((e) => e.away > ALONG || e.t < -0.05 || e.t > 1.05)) return null;
-  const [a, b] = ends.map((e) => along(r, Math.max(0, Math.min(1, e.t)) * length));
-  return distance(a!, b!) < 1 ? null : [a!, b!];
-}
-
-function RulerArt({
-  place,
-  unit,
-  cm,
-  live,
-  onMove,
-  onTurn,
-}: {
-  place: Place;
-  unit: number;
-  cm: number;
-  live: boolean;
-  onMove: (dx: number, dy: number) => void;
-  onTurn: (degrees: number) => void;
-}) {
-  const keys = (act: Record<string, (fine: boolean) => void>) => (e: React.KeyboardEvent) => {
-    const found = act[e.key];
-    if (!found) return;
-    e.preventDefault();
-    e.stopPropagation();
-    found(e.shiftKey);
-  };
-  const step = (fine: boolean) => (fine ? 2 : 10);
-  const turn = (fine: boolean) => (fine ? 1 : 3);
-  return (
-    <g data-ruler transform={`translate(${place.x} ${place.y}) rotate(${place.angle})`} className="enter-moment">
-      <g
-        data-ruler-body
-        role={live ? "button" : undefined}
-        tabIndex={live ? 0 : undefined}
-        aria-label={live ? "Ruler: drag it, or move it with the arrow keys" : undefined}
-        className={live ? "cursor-grab focus-visible:outline-2 focus-visible:outline-ring" : undefined}
-        onKeyDown={keys({
-          ArrowLeft: (f) => onMove(-step(f), 0),
-          ArrowRight: (f) => onMove(step(f), 0),
-          ArrowUp: (f) => onMove(0, -step(f)),
-          ArrowDown: (f) => onMove(0, step(f)),
-        })}
-      >
-        {/* Starts below 0 so a tap on the edge reaches the line. */}
-        <rect
-          x={-14}
-          y={4}
-          width={cm * unit + 28}
-          height={64}
-          rx={8}
-          fill="#fff3c4"
-          fillOpacity={0.92}
-          stroke="#8a6d1b"
-        />
-        {Array.from({ length: cm + 1 }, (_, n) => (
-          <g key={n}>
-            <line x1={n * unit} x2={n * unit} y1={4} y2={22} stroke={PRINT} strokeWidth={2} />
-            {n < cm && <line x1={(n + 0.5) * unit} x2={(n + 0.5) * unit} y1={4} y2={14} stroke={PRINT} />}
-            <text x={n * unit} y={48} textAnchor="middle" fontSize={22} fill={PRINT}>
-              {n}
-            </text>
-          </g>
-        ))}
-      </g>
-      <circle
-        data-ruler-turn
-        role={live ? "button" : undefined}
-        tabIndex={live ? 0 : undefined}
-        aria-label={live ? "Turn the ruler: drag, or use the arrow keys" : undefined}
-        cx={cm * unit + 46}
-        cy={36}
-        r={28}
-        fill="#fff3c4"
-        stroke="#8a6d1b"
-        strokeWidth={5}
-        className="cursor-grab focus-visible:stroke-ring focus-visible:outline-none"
-        onKeyDown={keys({
-          ArrowLeft: (f) => onTurn(-turn(f)),
-          ArrowUp: (f) => onTurn(-turn(f)),
-          ArrowRight: (f) => onTurn(turn(f)),
-          ArrowDown: (f) => onTurn(turn(f)),
-        })}
-      />
-    </g>
-  );
-}
 
 function Question({
   stimulus,
@@ -187,10 +93,6 @@ function Question({
   const { task, lines = [], shapes = [], rows = [], objects = [], units_per_cm: unit } = stimulus;
   const log = useGeoLog(value, onChange);
   const locked = disabled || !!verdict?.correct || isUnjudged(verdict);
-  const cm = Math.max(2, Math.min(20, Math.floor(880 / unit)));
-  const [ruler, setRuler] = React.useState<Place>({ x: 40, y: task === "place" ? 560 : 600, angle: 0 });
-  const rule = React.useRef(ruler);
-  const putRuler = (next: Place) => setRuler((rule.current = next));
   const [ink, setInk] = React.useState(stimulus.ink ?? "black");
   const [object, setObject] = React.useState(objects[0] ?? "");
   const [drag, setDrag] = React.useState<{ object: string; line: string; at: GeoPoint } | null>(null);
@@ -222,11 +124,12 @@ function Question({
     ...drawn,
   ];
 
+  const ruler = useRuler(unit, task === "place" ? 560 : 600, measured);
   const onLine =
     locked || (task !== "draw" && task !== "ink_part")
       ? undefined
       : (path: GeoPoint[], pointer: string) => {
-          const snapped = onEdge(path, rule.current, cm * unit);
+          const snapped = ruler.snap(path);
           if (task === "draw")
             log.add(snapped ? { type: "segment", a: snapped[0], b: snapped[1] } : strokeEvent(path, "black", pointer));
           else log.add(strokeEvent(snapped ?? path, ink, pointer));
@@ -252,7 +155,6 @@ function Question({
         ? (at: GeoPoint) => place(object, at)
         : undefined;
 
-  const turn = (angle: number) => putRuler({ ...rule.current, angle: snapAngle(angle, measured) });
   const grab = (from: GeoPoint, target: Element) => {
     const token = target.closest("[data-token]")?.getAttribute("data-token");
     if (token && !locked) {
@@ -265,19 +167,7 @@ function Question({
         if (moved && !cancelled) place(thing, at);
       };
     }
-    if (target.closest("[data-ruler-turn]")) {
-      return (at: GeoPoint) => turn((Math.atan2(at[1] - rule.current.y, at[0] - rule.current.x) * 180) / Math.PI);
-    }
-    if (target.closest("[data-ruler-body]")) {
-      const start = rule.current;
-      return (at: GeoPoint) =>
-        putRuler({
-          ...start,
-          x: Math.max(0, Math.min(1000, start.x + at[0] - from[0])),
-          y: Math.max(0, Math.min(690, start.y + at[1] - from[1])),
-        });
-    }
-    return null;
+    return ruler.grab(from, target);
   };
 
   const box = (id: string, name: string) => (
@@ -426,16 +316,7 @@ function Question({
         {ticks.map((t) => (
           <circle key={t.seq} data-tick cx={t.at[0]} cy={t.at[1]} r={9} fill="#fff" stroke={PRINT} strokeWidth={4} />
         ))}
-        {!estimating && (
-          <RulerArt
-            place={ruler}
-            unit={unit}
-            cm={cm}
-            live={!locked}
-            onMove={(dx, dy) => putRuler({ ...rule.current, x: rule.current.x + dx, y: rule.current.y + dy })}
-            onTurn={(d) => turn(rule.current.angle + d)}
-          />
-        )}
+        {!estimating && ruler.art(!locked)}
       </Sheet>
       {task === "estimate_measure" && (
         <div className="grid justify-center gap-2">
@@ -474,7 +355,11 @@ function Question({
         <div className="grid justify-center gap-2">
           {shapes.map((s) => (
             <div key={s.id} className="flex flex-wrap items-center gap-3">
-              {s.outline.map((_, i) => box(`len.${s.id}.${i + 1}`, `${s.id.toUpperCase()} side ${i + 1}`))}
+              {s.outline.map((_, i) =>
+                !s.boxes?.length || s.boxes.includes(i + 1)
+                  ? box(`len.${s.id}.${i + 1}`, `${s.id.toUpperCase()} side ${i + 1}`)
+                  : null,
+              )}
               {box(`sum.${s.id}`, `${s.id.toUpperCase()} all the way round`)}
             </div>
           ))}
@@ -492,5 +377,8 @@ function Question({
 
 /** A centimetre ruler to drag and turn over lines and shapes, to draw, tick, colour and place with; it never marks. */
 export function RulerBoard(props: RulerBoardProps) {
-  return <Question key={JSON.stringify(props.stimulus)} {...props} />;
+  const s = props.stimulus;
+  const authored = s.task === "measure" || s.task === "mark" || !!s.lines_to_draw?.length;
+  const Task = authored ? RulerAuthored : Question;
+  return <Task key={JSON.stringify(s)} {...props} />;
 }

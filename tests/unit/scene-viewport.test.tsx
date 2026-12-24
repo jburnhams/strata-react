@@ -6,7 +6,9 @@ import {
   useOrbitCamera,
   type OrbitCamera,
   type SceneFrame,
+  type SceneMode,
   type SceneViewportHandle,
+  type SceneViewportProps,
 } from "../../src/scene";
 import { renderWithStrata } from "../../src/testing";
 import { installFakeGl, type FakeGl } from "../utils/gl";
@@ -36,8 +38,9 @@ function Host({
   seen,
   onHandle,
   initial,
-}: {
-  mode?: "orbit" | "fly";
+  ...props
+}: Pick<SceneViewportProps, "up" | "describe"> & {
+  mode?: SceneMode;
   seen: Seen;
   onHandle?: (h: SceneViewportHandle | null) => void;
   initial?: Partial<OrbitCamera>;
@@ -53,6 +56,7 @@ function Host({
       mode={mode}
       handle={onHandle}
       render={(_gl, frame) => void seen.frames.push(frame)}
+      {...props}
     />
   );
 }
@@ -247,6 +251,51 @@ describe("fly mode", () => {
     fireEvent.pointerDown(view(), { pointerId: 1, clientX: 0, clientY: 0, button: 0 });
     fireEvent.pointerMove(view(), { pointerId: 1, clientX: 100, clientY: 0, buttons: 1 });
     expect(seen.camera.yaw).toBeLessThan(0);
+  });
+});
+
+describe("turning the head", () => {
+  const still = { distance: 0, yaw: 0, pitch: 0 };
+  it("looks the way the arrow points, in fly and in look mode, without moving the eye", async () => {
+    for (const mode of ["fly", "look"] as const) {
+      const seen = fresh();
+      const { unmount } = renderWithStrata(<Host seen={seen} mode={mode} initial={still} />);
+      await userEvent.click(view());
+      await userEvent.keyboard("{ArrowRight}{ArrowUp}");
+      expect(seen.camera.yaw).toBeGreaterThan(0);
+      expect(seen.camera.pitch).toBeGreaterThan(0);
+      expect(seen.camera.target).toEqual([0, 0, 0]);
+      unmount();
+    }
+  });
+  it("leaves the eye where the app stood it in look mode, whatever is pressed, scrolled or dragged", async () => {
+    const seen = fresh();
+    renderWithStrata(<Host seen={seen} mode="look" initial={still} />);
+    await userEvent.click(view());
+    await userEvent.keyboard("wasdqe+-");
+    fireEvent.wheel(view(), { deltaY: -100, ctrlKey: true });
+    fireEvent.pointerDown(view(), { pointerId: 1, clientX: 0, clientY: 0, button: 2 });
+    fireEvent.pointerMove(view(), { pointerId: 1, clientX: 50, clientY: 50, buttons: 2 });
+    expect(seen.camera.target).toEqual([0, 0, 0]);
+    expect(seen.camera.distance).toBe(0);
+    expect(seen.camera.yaw).toBeLessThan(0); // the drag still looked
+  });
+});
+
+describe("the app's world and words", () => {
+  it('draws a world with z up, and flies up it, with up="z"', async () => {
+    const seen = fresh();
+    renderWithStrata(<Host seen={seen} up="z" mode="fly" initial={{ distance: 0, yaw: 0, pitch: 0 }} />);
+    await frames();
+    expect(seen.frames.at(-1)!.up[2]).toBeCloseTo(1);
+    expect(seen.frames.at(-1)!.forward[0]).toBeCloseTo(1);
+    await userEvent.click(view());
+    await userEvent.keyboard("+");
+    expect(seen.camera.target[0]).toBeGreaterThan(0);
+  });
+  it("names the view with the app's own description", () => {
+    renderWithStrata(<Host seen={fresh()} describe={(c) => `Facing north, ${c.distance} units from the run`} />);
+    expect(screen.getByRole("img", { name: /Facing north, 10 units from the run/ })).toBeInTheDocument();
   });
 });
 

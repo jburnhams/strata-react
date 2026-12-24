@@ -1,6 +1,6 @@
 {
   "name": "strata-react",
-  "version": "3.5.2",
+  "version": "3.5.4",
   "description": "React + Tailwind v4 components that ship structure, behaviour, states and a token contract, and no look: each product brings a theme generated from its own subject.",
   "repository": {
     "type": "git",
@@ -66,6 +66,11 @@
       "import": "./dist/scene.js",
       "default": "./dist/scene.js"
     },
+    "./model": {
+      "types": "./dist/model.d.ts",
+      "import": "./dist/model.js",
+      "default": "./dist/model.js"
+    },
     "./search": {
       "types": "./dist/search.d.ts",
       "import": "./dist/search.js",
@@ -127,6 +132,7 @@
     "react-dom": "^19.0.0",
     "react-router": "^7.0.0 || ^8.0.0",
     "tailwindcss": "^4.1.0",
+    "three": ">=0.186.0 <1",
     "vite": ">=6.1.0"
   },
   "peerDependenciesMeta": {
@@ -146,6 +152,9 @@
       "optional": true
     },
     "playwright": {
+      "optional": true
+    },
+    "three": {
       "optional": true
     },
     "vite": {
@@ -187,6 +196,7 @@
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.2.1",
     "@vitest/coverage-v8": "5.1.2",
     "hls.js": "^1.7.4",
@@ -202,6 +212,7 @@
     "react-router": "^8.5.1",
     "storybook": "^10.6.6",
     "tailwindcss": "^4.3.5",
+    "three": "^0.188.0",
     "typedoc": "^0.28.20",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript7": "npm:typescript@~7.0.2",
