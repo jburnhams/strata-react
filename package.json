@@ -190,7 +190,7 @@
     "@vitejs/plugin-react": "^6.2.1",
     "@vitest/coverage-v8": "5.1.2",
     "hls.js": "^1.7.4",
-    "jsdom": "31.2.0",
+    "jsdom": "31.0.1",
     "leaflet": "^1.9.4",
     "leaflet-node": "^3.0.2",
     "msw": "^3.0.4",
