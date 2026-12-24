@@ -441,6 +441,14 @@ export {
 } from "./components/choice-grid";
 export { PlaceBoard, type PlaceBoardProps, type PlaceState } from "./components/place-board";
 export { Glimpse, type GlimpseProps, type GlimpseLook, type GlimpseWhy } from "./components/glimpse";
+export { AssetLibrary, type AssetLibraryProps, type AssetTile, type AssetTileSize } from "./components/asset-library";
+export {
+  ReviewActions,
+  reviewActions,
+  type ReviewAction,
+  type ReviewActionsProps,
+  type ReviewStatus,
+} from "./components/review-actions";
 export { TileGrid, TileGridSkeleton, SelectableGridSkeleton, type TileGridProps } from "./components/tile-grid";
 export { VirtualList } from "./components/virtual-list";
 export { InfiniteList, LoadMore, type InfiniteListProps, type LoadMoreProps } from "./components/infinite-list";
