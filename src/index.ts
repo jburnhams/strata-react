@@ -1896,6 +1896,22 @@ export {
   type ValueEntryTerm,
   type ValueEntryResponse,
 } from "./components/value-entry";
+export {
+  DiagramEntryBoard,
+  type DiagramEntryBoardProps,
+  type DiagramEntryStimulus,
+  type DiagramEntryField,
+  type DiagramEntryInput,
+  type DiagramEntryArt,
+  type DiagramEntryHead,
+  type DiagramEntryShape,
+  type DiagramEntryEdge,
+  type DiagramEntryNode,
+  type DiagramEntryMark,
+  type DiagramEntryValue,
+  type DiagramEntryResponse,
+  type DiagramEntryVerdict,
+} from "./components/diagram-entry";
 export { NumberCrosswordBoard, type CrosswordStimulus, type CrosswordResponse } from "./components/number-crossword";
 export { OwnSortBoard, type OwnSortStimulus, type OwnSortResponse } from "./components/own-sort";
 export {

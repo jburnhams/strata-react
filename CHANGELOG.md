@@ -35,6 +35,14 @@
 - Baselines: the ruler and measuring boards and picture scenes.
 - **Tests:** `tests/unit/ruler.test.tsx`: the half-tick height at every fineness, unnumbered units and the finer ticks' paint.
 
+## 2026-12-24 (diagram entry)
+
+**`DiagramEntryBoard` for `diagram_entry` rounds (branch `claude/mep-diagram-board`).** The screen for strata-python's `strata.maths.diagram_entry@1` (MEP diagram-entry spec): typed answers placed where the gaps are.
+
+- **new** `src/components/diagram-entry.tsx`: tables with fixed headings, boxes and lines over a drawing, factor trees that can be split, arrows drawn by tapping two boxes, levels on a vertical scale; one pad for the box chosen. Nothing on screen says what a box holds.
+- **`src/components/exercise-mep-boards.tsx`** dispatches it; **`src/index.ts`**, **`README.md`**, **`UPGRADING.md`**.
+- **Tests:** `tests/unit/diagram-entry.test.tsx` (new). **Stories:** `stories/diagram-entry.stories.tsx` and `stories/fixtures/diagram-entry-rounds.json` (rounds built by strata-python), with baselines.
+
 ## 2026-12-24 (rulers, shapes and flags)
 
 **`Ruler`, `FlatShape`, `Flag` and `Solid` proportions (branch `claude/project-thread-wgzjqd`).** Asked: pictures where many variants and accuracy matter should be components; a ruler with different lengths, metric and imperial; flags and 2-D and 3-D shapes constructed with parameters. Flag colours were checked against the `flag-icons` package's files; it is not a dependency.
