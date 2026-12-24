@@ -877,8 +877,12 @@ function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: strin
                 disabled={off}
                 value={written[p.id] ?? ""}
                 onChange={(e) => {
-                  const rest = Object.entries(written).filter(([id]) => id !== p.id);
                   const typed = e.target.value;
+                  // As when tapped, a square holds one piece: typing it takes it from whichever had it.
+                  const square = squareFor(stimulus, typed);
+                  const rest = Object.entries(written).filter(
+                    ([id]) => id !== p.id && !(square && placed[id] === square),
+                  );
                   set({ ...response, pieces: Object.fromEntries(typed ? [...rest, [p.id, typed]] : rest) });
                 }}
                 className="w-20 text-center"

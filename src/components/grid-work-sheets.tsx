@@ -167,17 +167,22 @@ function Tools<T extends string>({
 /** Sets the response and remembers what it was, for Undo. */
 function useHistory({ response, set, off }: Props) {
   const [past, setPast] = React.useState<SheetResponse[]>([]);
+  // Boxes and choices are answered beside the sheet: a mark or an Undo leaves them as they are now.
+  const keep = (next: SheetResponse): SheetResponse => {
+    const { values } = response as { values?: unknown };
+    return values ? ({ ...next, values } as SheetResponse) : next;
+  };
   return {
     change: (next: SheetResponse) => {
       setPast((p) => [...p.slice(-60), response]);
-      set(next);
+      set(keep(next));
     },
     undo: (
       <Button
         variant="outline"
         disabled={off || !past.length}
         onPress={() => {
-          set(past.at(-1)!);
+          set(keep(past.at(-1)!));
           setPast(past.slice(0, -1));
         }}
       >
@@ -302,6 +307,8 @@ function DrawSheet({
   const cells = figure.cells ?? [];
   const areas = figure.areas ?? [];
   const given = item.given?.cells ?? [];
+  // A line half drawn is let go with its tool.
+  React.useEffect(() => setStart(null), [tool]);
   const name = item.label ?? "Your drawing";
   const line = (a: LatticePoint, b: LatticePoint) => {
     setStart(null);
@@ -329,6 +336,7 @@ function DrawSheet({
           <LatticeFigure
             alt={`The shape to copy, lines ${item.original.map(([a, b]) => `${said(a)} to ${said(b)}`).join("; ")}`}
             figure={{ lattice, segments: item.original }}
+            basis={item.basis}
             px={28}
           />
         </figure>
@@ -498,6 +506,7 @@ function Plot(props: Props) {
   const [colour, setColour] = React.useState(colours[0] ?? "");
   const [start, setStart] = React.useState<LatticePoint | null>(null);
   const history = useHistory(props);
+  React.useEffect(() => setStart(null), [tool]);
   const out = (next: Partial<SheetResponse>) => history.change({ points, segments, fills, ...next });
   const join = (a: LatticePoint, b: LatticePoint) => {
     setStart(null);
@@ -925,7 +934,9 @@ function Terms(props: Props) {
   const fills = (Array.isArray(response.fills) ? {} : (response.fills ?? {})) as Record<string, Cell[]>;
   const crossed = response.crossed ?? [];
   const [tool, setTool] = React.useState("unit");
-  const [unit, setUnit] = React.useState(0);
+  const [chosen, setUnit] = React.useState(0);
+  // Undo can take the chosen whole away.
+  const unit = Math.min(chosen, units.length - 1);
   const history = useHistory(props);
   const colour = (n: number) => fills[String(n)] ?? [];
   const tools: (readonly [string, string])[] = [

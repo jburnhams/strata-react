@@ -314,7 +314,8 @@ export function LatticeSheet({
     if (!h || h.id !== e.pointerId) return;
     held.current = null;
     setTrail([]);
-    if (!h.moved) return;
+    // The question may have been locked since the pointer went down.
+    if (!h.moved || disabled) return;
     if (onPath && h.path.length > 2) {
       dragged.current = true;
       onPath(h.path);

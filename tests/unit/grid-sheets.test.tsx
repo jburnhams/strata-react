@@ -346,6 +346,59 @@ describe("GridWorkBoard sheets and grids", () => {
     expect(all[1]).toHaveAccessibleName("Square 2, 1, 3, part 1");
   });
 
+  it("keeps the numbers beside a sheet through a mark and an Undo", async () => {
+    const user = userEvent.setup();
+    const done = vi.fn();
+    const s = { ...round("split"), boxes: [{ id: "n", label: "Total" }] };
+    renderWithStrata(<GridWorkBoard stimulus={s} onSubmit={done} />);
+    await squares(user, [1, 1]);
+    await type(user, "Total", "4");
+    await squares(user, [2, 1]);
+    await tap(user, "Undo", "Check");
+    expect(done.mock.lastCall![0]).toMatchObject({ parts: [[[0, 0]], []], values: { n: "4" } });
+  });
+
+  it("lets a half drawn line go with its tool", async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn();
+    renderWithStrata(<GridWorkBoard stimulus={round("draw copy")} onChange={changed} />);
+    await dots(user, "1, 1");
+    await tap(user, "Rub out", "Draw lines");
+    await dots(user, "3, 3");
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("colours the whole that is left after Undo takes one away", async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn();
+    renderWithStrata(<GridWorkBoard stimulus={round("terms")} onChange={changed} />);
+    await squares(user, [1, 1]);
+    await tap(user, "Another whole", "Undo");
+    await squares(user, [2, 1]);
+    expect(changed.mock.lastCall![0].units).toEqual([
+      [
+        [0, 0],
+        [1, 0],
+      ],
+    ]);
+  });
+
+  it("gives a typed square to the last piece that names it", async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn();
+    const s = {
+      ...round("pieces labelled"),
+      pieces: [
+        { id: "p", art: "a" },
+        { id: "q", art: "b" },
+      ],
+    };
+    renderWithStrata(<GridWorkBoard stimulus={s} onChange={changed} />);
+    await type(user, "Piece 1", "1a");
+    await type(user, "Piece 2", "a 1");
+    expect(changed.mock.lastCall![0].pieces).toEqual({ q: "a 1" });
+  });
+
   it("draws a lattice figure in a value_entry question", () => {
     renderWithStrata(
       <ValueEntryBoard
