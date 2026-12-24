@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-24 (the rest of the grid questions)
+
+**`GridWorkBoard` draws every `strata.maths.grid_work@1` task (branch `claude/mep-grid-board`).** strata-python #342 (1.0.37) added splits, drawn figures, plots, lines, shading, fraction diagrams, typed moves and lattice figures; the board drew three tasks. Every response was checked against its marker.
+
+- **new** `src/components/grid-lattice.tsx`: square, dot, triangle and slanted lattices; a read-only figure and a sheet of dot or square targets with one tab stop.
+- **new** `src/components/grid-work-sheets.tsx`: `split`, `draw`, `plot`, `lines`, `shade`, `terms`.
+- **`grid-work.tsx`**: turn, flip, colour, per-shape rules and larger numbers for `find`; writing moves, with a shown shape or their own drawing; labelled squares; `boxes` and `choices`.
+- **`value-entry.tsx`**: `art.figure`. **`index.ts`**, **`README.md`**, **`UPGRADING.md`**.
+- **Tests:** **new** `tests/unit/grid-sheets.test.tsx`. **Stories:** **new** `stories/grid-work-sheets.stories.tsx`, rounds built by strata-python 1.0.37, and baselines.
+
 ## 2026-12-24 (a library of assets)
 
 **`AssetLibrary` and `ReviewActions` (branch `claude/project-thread-g4qog6`, PR 634).** Asked: can Etch and strata-threedee share their code for browsing and searching. Their library screens were near copies, and each worked out its own review buttons.
