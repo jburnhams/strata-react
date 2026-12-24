@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 (rulers, shapes and flags)
+
+**`Ruler`, `FlatShape`, `Flag` and `Solid` proportions (branch `claude/project-thread-wgzjqd`).** Asked: pictures where many variants and accuracy matter should be components; a ruler with different lengths, metric and imperial; flags and 2-D and 3-D shapes constructed with parameters. Flag colours were checked against the `flag-icons` package's files; it is not a dependency.
+
+- **new** `src/components/flag.tsx`, `flat-shape.tsx`; **`solid.tsx`**: `size`, `sides`.
+- **new** `src/components/ruler.tsx`: `Ruler`, `rulerWords`, `RULER_DIVISIONS`. **`src/index.ts`**, **`README.md`**.
+- **Tests:** **new** `tests/unit/ruler.test.tsx`, `shapes-flags.test.tsx`. **Stories:** `stories/measures.stories.tsx` and baselines.
+
 ## 2026-12-24 (dependency age)
 
 **Third-party releases wait 48 hours before we take them** (branch `claude/project-thread-h713dv`)

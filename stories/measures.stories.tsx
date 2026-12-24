@@ -1,5 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Balance, COINS, FACINGS, FillLevel, LengthBar, Money, NOTES, Solid, SOLID_SHAPES, TurnArrow } from "../src";
+import {
+  Balance,
+  Flag,
+  FLAG_CODES,
+  FlatShape,
+  FLAT_SHAPES,
+  Ruler,
+  COINS,
+  FACINGS,
+  FillLevel,
+  LengthBar,
+  Money,
+  NOTES,
+  Solid,
+  SOLID_SHAPES,
+  TurnArrow,
+} from "../src";
 
 // The pictures of Year 1 measures, money and shapes (Flashtap, 2026-11-30): coins and notes, 3-D shapes, glasses
 // filled to a level, a balance, lengths on a shared frame, and turns.
@@ -107,6 +123,62 @@ export const Turns: Story = {
         <TurnArrow facing="down" turn={{ quarters: 3, clockwise: true }} className="w-24" />
         <TurnArrow facing="left" turn={{ quarters: 4, clockwise: false }} className="w-24" />
       </div>
+    </div>
+  ),
+  tags: ["visual-wide"],
+};
+
+/** Rulers in centimetres and inches, at different lengths and fineness. */
+export const Rulers: Story = {
+  render: () => (
+    <div className="grid gap-4">
+      <Ruler length={15} />
+      <Ruler length={10} divisions={2} />
+      <Ruler length={6} unit="in" />
+      <Ruler length={3} unit="in" divisions={16} />
+    </div>
+  ),
+  tags: ["visual-wide"],
+};
+
+/** Every flag, each in its own proportions. */
+export const Flags: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-start gap-4">
+      {FLAG_CODES.map((code) => (
+        <Flag key={code} code={code} className="w-40" />
+      ))}
+    </div>
+  ),
+  tags: ["visual-wide"],
+};
+
+/** Every flat shape, then a coloured, turned one. */
+export const FlatShapes: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-4">
+      {FLAT_SHAPES.map((s) => (
+        <FlatShape key={s} shape={s} className="w-28" />
+      ))}
+      <FlatShape shape="square" fill="#d32f2f" rotate={45} className="w-28" />
+    </div>
+  ),
+  tags: ["visual-wide"],
+};
+
+/** Solids with other bases and proportions. */
+export const SolidProportions: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-4">
+      {[3, 4, 5, 6, 8].map((n) => (
+        <Solid key={`p${n}`} shape="pyramid" sides={n} className="w-28" />
+      ))}
+      {[3, 4, 5, 6, 8].map((n) => (
+        <Solid key={`r${n}`} shape="prism" sides={n} className="w-28" />
+      ))}
+      <Solid shape="cuboid" size={{ height: 0.3 }} className="w-28" />
+      <Solid shape="cylinder" size={{ width: 0.4 }} className="w-28" />
+      <Solid shape="cone" size={{ height: 0.5 }} className="w-28" />
     </div>
   ),
   tags: ["visual-wide"],

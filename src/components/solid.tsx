@@ -19,6 +19,10 @@ export const SOLID_SHAPES: readonly SolidShape[] = ["cube", "cuboid", "sphere", 
 export type SolidProps = {
   /** The shape: cube, cuboid, sphere, cylinder, cone, square-based pyramid or triangular prism. */
   shape: SolidShape;
+  /** Relative width, height and depth, each 0.2 to 1: a tall cylinder is `{ width: 0.5 }`, a flat box `{ height: 0.3 }`. A cube and a sphere have none. */
+  size?: { width?: number; height?: number; depth?: number };
+  /** Sides of a pyramid's or prism's regular base, 3 to 8; a square pyramid and a triangular prism by default. */
+  sides?: number;
   /** What a screen reader hears; by default the shape's name ("A cube"). */
   label?: string;
   /** Layout at the call site (its width; the drawing keeps its proportions). */
@@ -65,7 +69,110 @@ function Box({ x, y, w, h, d }: { x: number; y: number; w: number; h: number; d:
   );
 }
 
-function Drawing({ shape }: { shape: SolidShape }) {
+const n2 = (n: number) => Math.round(n * 100) / 100;
+
+/** A pyramid or prism on a regular n-sided base, projected as `Box` is, so an edge is dashed exactly when every face
+ * meeting it is turned away. */
+function Polyhedron({ kind, n, w, h, d }: { kind: "pyramid" | "prism"; n: number; w: number; h: number; d: number }) {
+  // The pyramid stands on its base; the prism lies with its two n-sided ends facing front and back.
+  const ring = Array.from({ length: n }, (_, i) => {
+    const t = Math.PI / n + (i * 2 * Math.PI) / n;
+    return [Math.sin(t), Math.cos(t)] as const;
+  });
+  type V = readonly [number, number, number]; // right, up, back
+  const points: V[] =
+    kind === "pyramid"
+      ? [...ring.map(([x, y]): V => [(x * w) / 2, 0, (-y * d) / 2]), [0, h, 0]]
+      : [
+          ...ring.map(([x, y]): V => [(x * w) / 2, (-y * h) / 2, 0]),
+          ...ring.map(([x, y]): V => [(x * w) / 2, (-y * h) / 2, d]),
+        ];
+  const next = (i: number) => (i + 1) % n;
+  const faces: number[][] =
+    kind === "pyramid"
+      ? [ring.map((_, i) => i), ...ring.map((_, i) => [i, next(i), n])]
+      : [ring.map((_, i) => i), ring.map((_, i) => i + n), ...ring.map((_, i) => [i, next(i), next(i) + n, i + n])];
+  const flat = points.map(([x, y, z]) => [x + z * 0.7, -y - z * 0.5] as const);
+  const xs = flat.map((p) => p[0]);
+  const ys = flat.map((p) => p[1]);
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const k = 170 / Math.max(right - left, bottom - top);
+  const at = flat.map(([x, y]): P => [n2(100 + (x - (left + right) / 2) * k), n2(100 + (y - (top + bottom) / 2) * k)]);
+  const middle = [0, 1, 2].map((a) => points.reduce((s, p) => s + p[a], 0) / points.length);
+  const view = [0.7, 0.5, -1]; // towards the eye: the projection's own direction
+  const seen = faces.map((f) => {
+    const [a, b, c] = [points[f[0]], points[f[1]], points[f[2]]];
+    const u = [0, 1, 2].map((i) => b[i] - a[i]);
+    const v = [0, 1, 2].map((i) => c[i] - a[i]);
+    let normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (normal.reduce((s, x, i) => s + x * (a[i] - middle[i]), 0) < 0) normal = normal.map((x) => -x);
+    return { normal, visible: normal.reduce((s, x, i) => s + x * view[i], 0) > 1e-9 };
+  });
+  const edges = new Map<string, { a: number; b: number; visible: boolean }>();
+  faces.forEach((f, i) =>
+    f.forEach((a, j) => {
+      const b = f[(j + 1) % f.length];
+      const key = a < b ? `${a} ${b}` : `${b} ${a}`;
+      edges.set(key, { a, b, visible: seen[i].visible || (edges.get(key)?.visible ?? false) });
+    }),
+  );
+  const shade = ([x, y, z]: number[]) =>
+    Math.abs(y) >= Math.abs(x) && y > 0 ? TOP : Math.abs(z) > Math.abs(x) ? FRONT : SIDE;
+  return (
+    <>
+      {faces.map(
+        (f, i) =>
+          seen[i].visible && (
+            <path key={f.join(" ")} d={path(...f.map((v) => at[v]))} className={shade(seen[i].normal)} />
+          ),
+      )}
+      {[...edges].map(([key, e]) => !e.visible && <path key={key} d={line(at[e.a], at[e.b])} {...HIDDEN} />)}
+    </>
+  );
+}
+
+/** A cylinder or cone `w` wide and `h` high, centred. */
+function Round({ cone, w, h }: { cone: boolean; w: number; h: number }) {
+  const rx = n2(w / 2);
+  const ry = n2(w * 0.15);
+  const top = n2(100 - h / 2);
+  const base = n2(100 + h / 2);
+  const [l, r] = [n2(100 - rx), n2(100 + rx)];
+  return (
+    <>
+      <path
+        d={
+          cone
+            ? `M100 ${top} L${l} ${base} A${rx} ${ry} 0 0 0 ${r} ${base} Z`
+            : `M${l} ${top} L${l} ${base} A${rx} ${ry} 0 0 0 ${r} ${base} L${r} ${top} Z`
+        }
+        className={FRONT}
+      />
+      <path d={`M${l} ${base} A${rx} ${ry} 0 0 1 ${r} ${base}`} {...HIDDEN} />
+      {!cone && <ellipse cx={100} cy={top} rx={rx} ry={ry} className={TOP} />}
+    </>
+  );
+}
+
+function Drawing({ shape, size, sides }: Pick<SolidProps, "shape" | "size" | "sides">) {
+  if (size || sides) {
+    const { width = 1, height = 1, depth = 1 } = size ?? {};
+    for (const v of [width, height, depth]) {
+      if (!(v >= 0.2 && v <= 1)) throw new RangeError(`A solid's width, height and depth are 0.2 to 1, not ${v}.`);
+    }
+    if (sides !== undefined && (!Number.isInteger(sides) || sides < 3 || sides > 8)) {
+      throw new RangeError(`A base has 3 to 8 sides, not ${sides}.`);
+    }
+    if (shape === "cuboid") {
+      const [w, h, d] = [n2(125 * width), n2(125 * height), n2(70 * depth)];
+      return <Box x={n2(100 - (w + d * 0.7) / 2)} y={n2(100 - (h - d * 0.5) / 2)} w={w} h={h} d={d} />;
+    }
+    if (shape === "cylinder" || shape === "cone")
+      return <Round cone={shape === "cone"} w={150 * width} h={140 * height} />;
+    if (shape === "pyramid" || shape === "prism") {
+      return <Polyhedron kind={shape} n={sides ?? (shape === "prism" ? 3 : 4)} w={width} h={height} d={depth} />;
+    }
+  }
   switch (shape) {
     case "cube":
       return <Box x={30} y={70} w={110} h={110} d={60} />;
@@ -128,17 +235,25 @@ function Drawing({ shape }: { shape: SolidShape }) {
   }
 }
 
+const BASES = ["triangular", "square-based", "pentagonal", "hexagonal", "heptagonal", "octagonal"];
+
+function basedWords(shape: SolidShape, sides?: number): string {
+  if (!sides || (shape !== "prism" && shape !== "pyramid")) return WORDS[shape];
+  const base = shape === "prism" && sides === 4 ? "square" : BASES[sides - 3];
+  return `${sides === 8 ? "An" : "A"} ${base} ${shape}`;
+}
+
 /** A 3-D shape drawn with its faces shaded and its hidden edges dashed: cube, cuboid, sphere, cylinder, cone and more. */
-export function Solid({ shape, label, className }: SolidProps) {
+export function Solid({ shape, size, sides, label, className }: SolidProps) {
   return (
     <svg
       viewBox="0 0 200 200"
       role="img"
-      aria-label={label ?? WORDS[shape]}
+      aria-label={label ?? basedWords(shape, sides)}
       className={cn("block aspect-square w-full", className)}
     >
       <g strokeWidth={3} strokeLinejoin="round" className="stroke-foreground">
-        <Drawing shape={shape} />
+        <Drawing shape={shape} size={size} sides={sides} />
       </g>
     </svg>
   );
