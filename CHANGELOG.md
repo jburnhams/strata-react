@@ -8,6 +8,12 @@
 - **`tests/unit/byte-view.test.tsx`:** the 50 MB test has a 30 s timeout; it ran just over 5 s on CI.
 - **`stories/open-answer.stories.tsx`, `tests/unit/open-answer.test.tsx`, `tests/unit/fixtures/mep-rounds.json`, baselines:** three stories, their tests, and four rounds built by the Python generator.
 
+## 2026-12-24 (year calendar)
+
+**`YearCalendar`: a year of days, filled by how much happened, chosen to open.** Asked for by strata-places.
+
+- **new** `src/components/year-calendar.tsx`, `tests/unit/year-calendar.test.tsx`, `stories/year-calendar.stories.tsx`; **`src/index.ts`**, **`README.md`**.
+
 ## 2026-12-24 (a quick tap flies)
 
 **`SceneViewport mode="fly"` moves for a tap shorter than a frame (branch `claude/project-thread-g4qog6`).** The Quake explorer's browser test tapped W six times on a slow machine and the camera stayed put: movement was only made by frames that found the key still down.
