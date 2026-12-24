@@ -10,6 +10,12 @@
 - **`value-entry.tsx`**: `art.figure`. **`index.ts`**, **`README.md`**, **`UPGRADING.md`**.
 - **Tests:** **new** `tests/unit/grid-sheets.test.tsx`. **Stories:** **new** `stories/grid-work-sheets.stories.tsx`, rounds built by strata-python 1.0.37, and baselines.
 
+## 2026-12-24 (a quick tap flies)
+
+**`SceneViewport mode="fly"` moves for a tap shorter than a frame (branch `claude/project-thread-g4qog6`).** The Quake explorer's browser test tapped W six times on a slow machine and the camera stayed put: movement was only made by frames that found the key still down.
+
+- **`src/scene/scene-viewport.tsx`**: a press walks a sixtieth of a second at once, then held keys move every frame as before. **`tests/unit/scene-viewport.test.tsx`**: a tap with no frame in it.
+
 ## 2026-12-24 (a library of assets)
 
 **`AssetLibrary` and `ReviewActions` (branch `claude/project-thread-g4qog6`, PR 634).** Asked: can Etch and strata-threedee share their code for browsing and searching. Their library screens were near copies, and each worked out its own review buttons.

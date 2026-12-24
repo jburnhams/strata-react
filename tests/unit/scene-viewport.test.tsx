@@ -245,6 +245,20 @@ describe("fly mode", () => {
     expect(seen.camera.target[2]).toBe(stopped);
   });
 
+  it("walks for a tap that is over before the next frame", () => {
+    vi.stubGlobal("requestAnimationFrame", () => 1); // a frame that never comes: the slowest machine there is
+    const seen = fresh();
+    renderWithStrata(<Host seen={seen} mode="fly" initial={{ distance: 0, yaw: 0, pitch: 0 }} />);
+    fireEvent.keyDown(view(), { key: "w" });
+    fireEvent.keyUp(view(), { key: "w" });
+    const once = seen.camera.target[2];
+    expect(once).toBeGreaterThan(0);
+    fireEvent.keyDown(view(), { key: "w" });
+    fireEvent.keyDown(view(), { key: "w", repeat: true }); // a held key's repeats are not more presses
+    fireEvent.keyUp(view(), { key: "w" });
+    expect(seen.camera.target[2]).toBeCloseTo(once * 2);
+  });
+
   it("looks by dragging, the picture following the pointer", () => {
     const seen = fresh();
     renderWithStrata(<Host seen={seen} mode="fly" initial={{ distance: 0, yaw: 0, pitch: 0 }} />);
