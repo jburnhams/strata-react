@@ -1,9 +1,10 @@
 import * as React from "react";
+import { X } from "lucide-react";
 import { ToggleButton, ToggleButtonGroup } from "react-aria-components";
 import { cn } from "../lib/utils";
 import type { SceneData } from "../lib/scene";
 import { useSayOnShow } from "../query/clips";
-import { Button } from "./button";
+import { Button, IconButton } from "./button";
 import { Field, Input, NativeSelect } from "./field";
 import { PictureScene } from "./picture-scene";
 import { scenePatterns, sceneNodeArt } from "./picture-scene-art";
@@ -24,9 +25,20 @@ import { useAdopt } from "./use-draft";
 // - The question is read aloud once and on request. A choice can carry a picture, for a child who cannot read it yet.
 // - From the second Check the response says `attempt`, so the server can show one valid answer.
 // - A drawing is made on `SketchPad` with pen, finger or mouse, or by joining dots, which works from the keyboard.
+// - Where the number of answers is what the pupil must find (`add_rows`), the table starts with one row and grows, so
+//   the screen never gives a count away. Every row is sent; the server ignores blank ones and takes at most 30.
+// - A sign and a word with `choices` are tapped, not typed. `keys` puts symbols a tablet keyboard hides beside the box.
 
 /** One blank in a table of numbers or words. */
-export type OpenAnswerSlot = { id: string; type?: "int" | "op" | "word"; min?: number; max?: number };
+export type OpenAnswerSlot = {
+  id: string;
+  /** `op` picks + or −, `sign` picks <, > or =. */
+  type?: "int" | "op" | "word" | "sign";
+  min?: number;
+  max?: number;
+  /** A `word` blank tapped from these rather than typed. */
+  choices?: readonly string[];
+};
 /** `strata.maths.rubric_marker@1` stimulus payload. */
 export type RubricStimulus = {
   kind: "rubric";
@@ -38,6 +50,10 @@ export type RubricStimulus = {
   multiple?: boolean;
   slots?: readonly OpenAnswerSlot[];
   rows?: number;
+  /** In place of `rows`: one row to start, and the pupil adds more. */
+  add_rows?: boolean;
+  /** Symbol keys beside the text box; the answer is then at most 120 characters. */
+  keys?: readonly string[];
   private?: boolean;
   scene?: SceneData;
 };
@@ -99,6 +115,60 @@ function ChoicePicture({ kind }: { kind: string }) {
   );
 }
 
+const SIGNS = ["<", ">", "="] as const;
+const SYMBOL_NAMES: Record<string, string> = {
+  ".": "full stop",
+  ",": "comma",
+  "+": "plus",
+  "-": "minus",
+  "×": "times",
+  "÷": "divided by",
+  "<": "less than",
+  ">": "greater than",
+  "=": "equals",
+};
+const MAX_ROWS = 30;
+const MAX_KEYED = 120;
+
+/** One blank tapped rather than typed. Tapping the chosen one again clears it. */
+function Picker({
+  label,
+  options,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  options: readonly string[];
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span aria-hidden className="type-label">
+        {label}
+      </span>
+      <ToggleButtonGroup
+        aria-label={label}
+        selectionMode="single"
+        selectedKeys={options.includes(value) ? [value] : []}
+        isDisabled={disabled}
+        onSelectionChange={(keys) => onChange(String([...keys][0] ?? ""))}
+        className="flex flex-wrap gap-2"
+      >
+        {options.map((o) => (
+          <ToggleButton key={o} id={o} aria-label={SYMBOL_NAMES[o]} className={CHOICE}>
+            {o}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+    </div>
+  );
+}
+
+const rowCountOf = (r: RubricResponse | undefined) =>
+  r?.input === "slots" ? Math.max(1, Math.min(MAX_ROWS, r.rows.length)) : 1;
 const strokesOf = (r: RubricResponse | undefined) => (r?.input === "drawing" ? r.strokes : []);
 const pickedOf = (r: RubricResponse | undefined) => (r?.input === "choice" ? r.selected : []);
 const textOf = (r: RubricResponse | undefined) => (r?.input === "number" || r?.input === "text" ? r.text : "");
@@ -131,6 +201,14 @@ export function OpenAnswerBoard({
   const [picked, setPicked] = React.useState(() => pickedOf(start));
   const [text, setText] = React.useState(() => textOf(start));
   const [cells, setCells] = React.useState(() => cellsOf(start));
+  const [added, setAdded] = React.useState(() => rowCountOf(start));
+  const box = React.useRef<HTMLInputElement>(null);
+  const caret = React.useRef<number | null>(null);
+  React.useLayoutEffect(() => {
+    if (caret.current === null) return;
+    box.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
   const [said, setSaid] = React.useState(() => saidOf(start));
   const [strokes, setStrokes] = React.useState<DrawnStroke[]>(() => strokesOf(start));
   // Counts the times the drawing was replaced from outside, so the pad starts again from the new lines.
@@ -141,6 +219,7 @@ export function OpenAnswerBoard({
     setPicked(pickedOf(next));
     setText(textOf(next));
     setCells(cellsOf(next));
+    setAdded(rowCountOf(next));
     setSaid(saidOf(next));
     setStrokes(strokesOf(next));
     setSheet((n) => n + 1);
@@ -159,6 +238,7 @@ export function OpenAnswerBoard({
     setPicked([]);
     setText("");
     setCells({});
+    setAdded(1);
     setSaid(null);
     setStrokes([]);
     setSheet((n) => n + 1);
@@ -166,13 +246,13 @@ export function OpenAnswerBoard({
     checks.current = 0;
   }, [signature]);
 
-  const rows = Math.max(1, Math.min(30, stimulus.rows ?? 1));
+  const rows = stimulus.add_rows ? added : Math.max(1, Math.min(MAX_ROWS, stimulus.rows ?? 1));
   const slots = stimulus.slots ?? [];
   const showChoices =
     !!stimulus.choices?.length && (stimulus.input === "choice" || verdict?.reason === "offer_choices");
 
-  const rowsFrom = (values: Record<string, string>) =>
-    Array.from({ length: rows }, (_, r) =>
+  const rowsFrom = (values: Record<string, string>, count = rows) =>
+    Array.from({ length: count }, (_, r) =>
       Object.fromEntries(
         slots.map((s) => {
           const raw = (values[`${r}:${s.id}`] ?? "").trim();
@@ -183,7 +263,7 @@ export function OpenAnswerBoard({
     );
 
   const build = (
-    next: { picked?: string[]; text?: string; cells?: Record<string, string> } = {},
+    next: { picked?: string[]; text?: string; cells?: Record<string, string>; count?: number } = {},
   ): RubricResponse | null => {
     const chosen = next.picked ?? picked;
     const typed = next.text ?? text;
@@ -191,7 +271,9 @@ export function OpenAnswerBoard({
     if (showChoices && chosen.length) return { input: "choice", selected: chosen };
     if (stimulus.input === "slots") {
       const values = next.cells ?? cells;
-      return Object.values(values).some((v) => v.trim()) ? { input: "slots", rows: rowsFrom(values) } : null;
+      return Object.values(values).some((v) => v.trim())
+        ? { input: "slots", rows: rowsFrom(values, next.count) }
+        : null;
     }
     if (stimulus.input === "speech" && said && next.text === undefined && !typed) return { input: "speech", ...said };
     if (typed.trim()) return { input: stimulus.input === "number" ? "number" : "text", text: typed };
@@ -199,11 +281,11 @@ export function OpenAnswerBoard({
   };
   const changed = (next: Parameters<typeof build>[0]) => {
     // Clearing is an edit too: the parent must not go on holding what was rubbed out.
-    report(build(next) ?? blank(next?.cells ?? cells));
+    report(build(next) ?? blank(next?.cells ?? cells, next?.count));
   };
-  const blank = (values: Record<string, string>): RubricResponse => {
+  const blank = (values: Record<string, string>, count?: number): RubricResponse => {
     if (showChoices && stimulus.input === "choice") return { input: "choice", selected: [] };
-    if (stimulus.input === "slots") return { input: "slots", rows: rowsFrom(values) };
+    if (stimulus.input === "slots") return { input: "slots", rows: rowsFrom(values, count) };
     return { input: stimulus.input === "number" ? "number" : "text", text: "" };
   };
   const heard = (words: string, confidence: number) => {
@@ -212,6 +294,31 @@ export function OpenAnswerBoard({
     setSaid(next);
     setText("");
     report({ input: "speech", ...next });
+  };
+  const type = (value: string) => {
+    setText(value);
+    setSaid(null);
+    changed({ text: value });
+  };
+  // A symbol key writes where the cursor is, over anything selected, and leaves the cursor after it.
+  const press = (symbol: string) => {
+    const from = box.current?.selectionStart ?? text.length;
+    const to = box.current?.selectionEnd ?? from;
+    const next = text.slice(0, from) + symbol + text.slice(to);
+    if (next.length > MAX_KEYED) return;
+    caret.current = from + symbol.length;
+    type(next);
+  };
+  const removeRow = (gone: number) => {
+    const next: Record<string, string> = {};
+    for (const [key, v] of Object.entries(cells)) {
+      const at = key.indexOf(":");
+      const r = Number(key.slice(0, at));
+      if (r !== gone) next[`${r > gone ? r - 1 : r}${key.slice(at)}`] = v;
+    }
+    setCells(next);
+    setAdded(rows - 1);
+    changed({ cells: next, count: rows - 1 });
   };
   const response = build();
   const typing =
@@ -258,21 +365,35 @@ export function OpenAnswerBoard({
         </p>
       )}
       {typing && (
-        <Field label={stimulus.input === "speech" ? "Or type your answer" : "Your answer"}>
-          <Input
-            value={text}
-            disabled={locked}
-            inputMode={stimulus.input === "number" ? "numeric" : "text"}
-            maxLength={500}
-            autoComplete="off"
-            className="h-(--control-h-touch)"
-            onChange={(e) => {
-              setText(e.target.value);
-              setSaid(null);
-              changed({ text: e.target.value });
-            }}
-          />
-        </Field>
+        <div className="grid gap-2">
+          <Field label={stimulus.input === "speech" ? "Or type your answer" : "Your answer"}>
+            <Input
+              ref={box}
+              value={text}
+              disabled={locked}
+              inputMode={stimulus.input === "number" ? "numeric" : "text"}
+              maxLength={stimulus.keys ? MAX_KEYED : 500}
+              autoComplete="off"
+              className="h-(--control-h-touch)"
+              onChange={(e) => type(e.target.value)}
+            />
+          </Field>
+          {!!stimulus.keys?.length && (
+            <div role="group" aria-label="Symbols" className="flex flex-wrap gap-2">
+              {stimulus.keys.map((k) => (
+                <Button
+                  key={k}
+                  aria-label={SYMBOL_NAMES[k] ?? k}
+                  disabled={locked}
+                  className="type-body h-(--control-h-touch) min-w-(--control-h-touch)"
+                  onClick={() => press(k)}
+                >
+                  {k}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
       {stimulus.input === "slots" && (
         <div className="grid gap-3">
@@ -280,13 +401,26 @@ export function OpenAnswerBoard({
             <div key={r} role="group" aria-label={`Answer ${r + 1}`} className="flex flex-wrap items-end gap-2">
               {slots.map((s) => {
                 const key = `${r}:${s.id}`;
+                const label = rows > 1 ? `${s.id} ${r + 1}` : s.id;
                 const set = (v: string) => {
                   const next = { ...cells, [key]: v };
                   setCells(next);
                   changed({ cells: next });
                 };
+                const options = s.type === "sign" ? SIGNS : s.type === "word" ? s.choices : undefined;
+                if (options)
+                  return (
+                    <Picker
+                      key={s.id}
+                      label={label}
+                      options={options}
+                      value={cells[key] ?? ""}
+                      disabled={locked}
+                      onChange={set}
+                    />
+                  );
                 return (
-                  <Field key={s.id} label={rows > 1 ? `${s.id} ${r + 1}` : s.id} className="w-24">
+                  <Field key={s.id} label={label} className="w-24">
                     {s.type === "op" ? (
                       <NativeSelect value={cells[key] ?? ""} disabled={locked} onChange={(e) => set(e.target.value)}>
                         <option value="">…</option>
@@ -306,8 +440,23 @@ export function OpenAnswerBoard({
                   </Field>
                 );
               })}
+              {stimulus.add_rows && rows > 1 && (
+                <IconButton icon={X} label={`Remove answer ${r + 1}`} disabled={locked} onClick={() => removeRow(r)} />
+              )}
             </div>
           ))}
+          {stimulus.add_rows && rows < MAX_ROWS && (
+            <Button
+              className="h-(--control-h-touch) justify-self-start"
+              disabled={locked}
+              onClick={() => {
+                setAdded(rows + 1);
+                changed({ count: rows + 1 });
+              }}
+            >
+              Add another
+            </Button>
+          )}
         </div>
       )}
       {stimulus.input === "drawing" && (

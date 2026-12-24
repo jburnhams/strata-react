@@ -121,4 +121,81 @@ describe("OpenAnswerBoard", () => {
     rerender(<OpenAnswerBoard stimulus={{ ...base, instruction: "Another" }} />);
     expect(screen.getByLabelText("Your answer")).toHaveValue("");
   });
+
+  it("grows and shrinks a table whose row count is the answer, sending every row", () => {
+    const onSubmit = vi.fn();
+    const onChange = vi.fn();
+    renderWithStrata(
+      <OpenAnswerBoard
+        stimulus={{ ...base, input: "slots", add_rows: true, slots: [{ id: "a" }] }}
+        onSubmit={onSubmit}
+        onChange={onChange}
+      />,
+    );
+    const add = () => fireEvent.click(screen.getByRole("button", { name: "Add another" }));
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("a"), { target: { value: "1" } });
+    add();
+    expect(onChange).toHaveBeenLastCalledWith({ input: "slots", rows: [{ a: 1 }, { a: null }] });
+    add();
+    fireEvent.change(screen.getByLabelText("a 3"), { target: { value: "3" } });
+    fireEvent.click(check());
+    expect(onSubmit).toHaveBeenLastCalledWith({ input: "slots", rows: [{ a: 1 }, { a: null }, { a: 3 }] });
+    fireEvent.click(screen.getByRole("button", { name: "Remove answer 1" }));
+    expect(onChange).toHaveBeenLastCalledWith({ input: "slots", rows: [{ a: null }, { a: 3 }] });
+    expect(screen.getByLabelText("a 2")).toHaveValue("3");
+  });
+
+  it("stops adding at the 30 rows the server takes", () => {
+    renderWithStrata(
+      <OpenAnswerBoard
+        stimulus={{ ...base, input: "slots", add_rows: true, slots: [{ id: "a" }] }}
+        value={{ input: "slots", rows: Array.from({ length: 30 }, () => ({ a: 1 })) }}
+      />,
+    );
+    expect(screen.getByLabelText("a 30")).toHaveValue("1");
+    expect(screen.queryByRole("button", { name: "Add another" })).toBeNull();
+  });
+
+  it("picks a sign and a word from the choices", () => {
+    const onSubmit = vi.fn();
+    renderWithStrata(
+      <OpenAnswerBoard
+        stimulus={{
+          ...base,
+          input: "slots",
+          rows: 1,
+          slots: [
+            { id: "sign", type: "sign" },
+            { id: "who", type: "word", choices: ["Ann", "Ben"] },
+          ],
+        }}
+        onSubmit={onSubmit}
+      />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "greater than" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Ben" }));
+    fireEvent.click(check());
+    expect(onSubmit).toHaveBeenLastCalledWith({ input: "slots", rows: [{ sign: ">", who: "Ben" }] });
+    fireEvent.click(screen.getByRole("radio", { name: "greater than" }));
+    fireEvent.click(check());
+    expect(onSubmit).toHaveBeenLastCalledWith({ input: "slots", rows: [{ sign: null, who: "Ben" }], attempt: 2 });
+  });
+
+  it("puts symbol keys in the text where the cursor is, up to 120 characters", () => {
+    const onSubmit = vi.fn();
+    renderWithStrata(<OpenAnswerBoard stimulus={{ ...base, keys: ["×", "<"] }} onSubmit={onSubmit} />);
+    const box = screen.getByLabelText<HTMLInputElement>("Your answer");
+    expect(box).toHaveAttribute("maxlength", "120");
+    fireEvent.change(box, { target: { value: "34" } });
+    box.setSelectionRange(1, 1);
+    fireEvent.click(screen.getByRole("button", { name: "times" }));
+    expect(box).toHaveValue("3×4");
+    expect(box.selectionStart).toBe(2);
+    fireEvent.click(check());
+    expect(onSubmit).toHaveBeenLastCalledWith({ input: "text", text: "3×4" });
+    fireEvent.change(box, { target: { value: "x".repeat(120) } });
+    fireEvent.click(screen.getByRole("button", { name: "less than" }));
+    expect(box).toHaveValue("x".repeat(120));
+  });
 });

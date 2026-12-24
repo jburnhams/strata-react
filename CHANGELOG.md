@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24
+
+**The rubric board's new question forms (`claude/mep-rubric-board`).** `strata_python` 1.0.37 (strata-python #338) added rows the pupil adds, a sign slot, a tapped word slot and symbol keys for exact answers; `OpenAnswerBoard` could show none of them.
+
+- **`src/components/open-answer.tsx`:** `add_rows` (one row to start, "Add another", rows removable, at most 30, every row sent); `sign` slots and `word` slots with `choices` are tapped; `keys` draws symbol keys that write at the cursor, with the box limited to 120 characters.
+- **`stories/open-answer.stories.tsx`, `tests/unit/open-answer.test.tsx`, `tests/unit/fixtures/mep-rounds.json`, baselines:** three stories, their tests, and four rounds built by the Python generator.
+
 ## 2026-12-24 (a library of assets)
 
 **`AssetLibrary` and `ReviewActions` (branch `claude/project-thread-g4qog6`, PR 634).** Asked: can Etch and strata-threedee share their code for browsing and searching. Their library screens were near copies, and each worked out its own review buttons.
