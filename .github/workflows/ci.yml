@@ -40,7 +40,7 @@ jobs:
         run: |-
           npm run build-storybook
           npm run build-example
-          node bin/strata-visual.js
+          node bin/strata-visual.js --concurrency 6
       - name: Upload screenshots that differ
         if: failure()
         uses: actions/upload-artifact@v7
