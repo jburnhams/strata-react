@@ -144,6 +144,42 @@ describe("ValueEntryBoard", () => {
     });
   });
 
+  it("shows a term held as one string in its stacked boxes", () => {
+    renderWithStrata(
+      <ValueEntryBoard
+        stimulus={make([
+          { id: "a", kind: "chain", input: "chain", rows: 1, columns: [{ input: "mixed" }, { input: "fraction" }] },
+          { id: "b", kind: "number", input: "fraction" },
+        ])}
+        value={{
+          items: [
+            { id: "a", rows: [["2 1/4", "9/4"]] },
+            { id: "b", text: "-1/5" },
+          ],
+        }}
+      />,
+    );
+    const at = "Answer 1, row 1, column";
+    expect(box(`${at} 1, whole number`)).toHaveValue("2");
+    expect(box(`${at} 1, bottom number`)).toHaveValue("4");
+    expect(box(`${at} 2, top number`)).toHaveValue("9");
+    expect(box("Answer 2, top number")).toHaveValue("-1");
+  });
+
+  it("draws the pictures inside a scene through art", () => {
+    const art = vi.fn((id: string) => `/art/${id}.png`);
+    const scene = { nodes: [{ id: "o", type: "object", at: [500, 350], props: { kind: "apple", art: "pip" } }] };
+    renderWithStrata(
+      <ValueEntryBoard
+        stimulus={make([{ id: "a", kind: "number", input: "text" }], {
+          art: { scene: scene as never, alt: "a thing" },
+        })}
+        art={art}
+      />,
+    );
+    expect(art).toHaveBeenCalledWith("pip");
+  });
+
   it("extends open lists of numbers and of pairs", async () => {
     const numbers = show(make([], { open_list: { input: "numbers" } }));
     await userEvent.type(box("More numbers, one to add"), "103{Enter}97");
@@ -184,8 +220,12 @@ describe("ValueEntryBoard", () => {
 
   it("draws a referenced picture through art, and its words without", () => {
     const stimulus = make([{ id: "a", kind: "number", input: "text", art: { picture: "p114-a", alt: "a shape" } }]);
-    renderWithStrata(<ValueEntryBoard stimulus={stimulus} art={(id) => `/art/${id}.png`} />);
+    const { unmount } = renderWithStrata(<ValueEntryBoard stimulus={stimulus} art={(id) => `/art/${id}.png`} />);
     expect(screen.getByRole("img", { name: "a shape" })).toHaveAttribute("src", "/art/p114-a.png");
+    unmount();
+    renderWithStrata(<ValueEntryBoard stimulus={stimulus} />);
+    expect(screen.getByText("a shape")).toBeVisible();
+    expect(screen.queryByRole("img", { name: "a shape" })).toBeNull();
   });
 
   it("marks what the verdict points at and stays open for another try, until it is right", () => {

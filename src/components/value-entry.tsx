@@ -123,6 +123,12 @@ const filled = (e: ValueEntryItem) =>
     e.rows?.some((r) => r.some((c) => (typeof c === "string" ? c : c.whole || c.num || c.den))),
   );
 
+// A term written as one string ("2 1/4", "1/5"), as a restored or server-built response may hold it, split for the boxes.
+const split = (term: string) => {
+  const [, whole = null, num = null, den = null] = /^(?:(-?\d+) )?(-?\d+)\/(\d+)$/.exec(term.trim()) ?? [];
+  return num === null && /^-?\d+$/.test(term.trim()) ? { whole: term.trim(), num, den } : { whole, num, den };
+};
+
 const fold = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
 const labels = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 const groupKey = (g: readonly string[]) => g.map(fold).sort().join(" ");
@@ -277,10 +283,11 @@ function Board({
     key: string,
     name: string,
     input: ValueEntryInput,
-    v: { whole?: string | null; num?: string | null; den?: string | null },
+    held: string | { whole?: string | null; num?: string | null; den?: string | null },
     onPart: (next: { whole: string | null; num: string | null; den: string | null }) => void,
     status: ItemStatus,
   ) => {
+    const v = typeof held === "string" ? split(held) : held;
     const part = (which: "whole" | "num" | "den", called: string) =>
       box(`${key}.${which}`, {
         name: `${name}, ${called}`,
@@ -304,7 +311,17 @@ function Board({
   };
 
   const drawing = (a: ValueEntryArt) => {
-    if (a.scene) return <PictureScene scene={a.scene} alt={a.alt} disabled className="w-full max-w-md" />;
+    if (a.scene)
+      return (
+        <PictureScene
+          scene={a.scene}
+          alt={a.alt}
+          disabled
+          className="w-full max-w-md"
+          // An object node may name the app's own picture (`props.art`).
+          art={(node) => (typeof node.props?.art === "string" ? art?.(node.props.art) : undefined)}
+        />
+      );
     const src = a.picture ? art?.(a.picture) : undefined;
     return src ? (
       <img src={src} alt={a.alt} className="max-h-64 max-w-full object-contain" />
@@ -320,11 +337,11 @@ function Board({
       </p>
     );
 
-  const chips = (name: string, list: readonly (string | string[])[], remove: (at: number) => void) =>
+  const chips = (name: string, list: readonly (string | string[])[], remove: (at: number) => void, joiner = " ") =>
     list.length > 0 && (
       <ul aria-label={`${name}, your list`} className="flex flex-wrap justify-center gap-2">
         {list.map((m, i) => {
-          const text = Array.isArray(m) ? m.join(s.open_list && name === openName ? " and " : " ") : m;
+          const text = Array.isArray(m) ? m.join(joiner) : m;
           return (
             <li
               key={i}
@@ -362,7 +379,7 @@ function Board({
           <>
             {f.input === "text"
               ? typed("text", figures)
-              : stacked(f.id, name, f.input, e, (v) => put({ id: f.id, ...v }), status)}
+              : stacked(f.id, name, f.input, e.text ?? e, (v) => put({ id: f.id, ...v }), status)}
             {f.none_key && (
               <Chip
                 on={!!e.none}
@@ -384,7 +401,14 @@ function Board({
         const written =
           f.input === "text"
             ? typed("value", figures)
-            : stacked(f.id, name, f.input, e, (v) => put({ id: f.id, ...v, unit: e.unit }), status);
+            : stacked(
+                f.id,
+                name,
+                f.input,
+                e,
+                (v) => put({ id: f.id, ...v, ...(e.unit ? { unit: e.unit } : {}) }),
+                status,
+              );
         const pounds = f.unit_entry === "fixed" && f.unit === "£";
         control = (
           <>
@@ -486,14 +510,7 @@ function Board({
                             set: (text) => putCell(r, k, text),
                             ...figures,
                           })
-                        : stacked(
-                            `${f.id}.${r}.${k}`,
-                            cell,
-                            c.input,
-                            typeof term === "string" ? {} : term,
-                            (v) => putCell(r, k, v),
-                            undefined,
-                          )}
+                        : stacked(`${f.id}.${r}.${k}`, cell, c.input, term, (v) => putCell(r, k, v), undefined)}
                     </React.Fragment>
                   );
                 })}
@@ -552,13 +569,17 @@ function Board({
         )}
       >
         <p className="type-label">{openName}</p>
-        {chips(openName, extra, (i) =>
-          set(
-            withExtra(
-              response,
-              extra.filter((_, k) => k !== i),
+        {chips(
+          openName,
+          extra,
+          (i) =>
+            set(
+              withExtra(
+                response,
+                extra.filter((_, k) => k !== i),
+              ),
             ),
-          ),
+          " and ",
         )}
         <div className="flex flex-wrap items-center justify-center gap-2">
           {used.map((key, i) => (
