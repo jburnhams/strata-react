@@ -1,0 +1,263 @@
+{
+ "stated": {
+  "stimulus": {
+   "kind": "equation_from_picture",
+   "mode": "stated",
+   "instruction": "Complete each sentence.",
+   "tiles": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "+",
+    "−",
+    "=",
+    "<",
+    ">",
+    "M",
+    ".",
+    "cm",
+    "≤",
+    "≥"
+   ],
+   "slots": [
+    {
+     "prefix": [
+      "3",
+      "+",
+      "2",
+      "="
+     ],
+     "suffix": []
+    },
+    {
+     "prefix": [],
+     "suffix": [
+      "cm"
+     ]
+    },
+    {
+     "prefix": [],
+     "suffix": []
+    },
+    {
+     "prefix": [
+      "3",
+      "+",
+      "4"
+     ],
+     "suffix": [
+      "9"
+     ]
+    },
+    {
+     "prefix": [],
+     "suffix": []
+    }
+   ],
+   "text": "A pen is 3 cm. A rod is 14 cm."
+  },
+  "example": {
+   "sentences": [
+    [
+     "5"
+    ],
+    [
+     "1",
+     "4"
+    ],
+    [
+     "13.57",
+     "<",
+     "M",
+     "<",
+     "14.08"
+    ],
+    [
+     "<"
+    ],
+    [
+     "90",
+     "+",
+     "45",
+     "<",
+     "945"
+    ]
+   ]
+  }
+ },
+ "stem": {
+  "stimulus": {
+   "kind": "equation_from_picture",
+   "mode": "times",
+   "task": "rule",
+   "instruction": "Finish each line of the rule.",
+   "tiles": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "+",
+    "−",
+    "×",
+    "÷",
+    "=",
+    "(",
+    ")",
+    "D",
+    "P",
+    "rem"
+   ],
+   "slots": [
+    {
+     "stem": [
+      "D",
+      "="
+     ]
+    },
+    {
+     "stem": [
+      "P",
+      "="
+     ]
+    }
+   ]
+  },
+  "example": {
+   "lines": [
+    [
+     "P",
+     "+",
+     "24"
+    ],
+    [
+     "D",
+     "−",
+     "24"
+    ]
+   ]
+  }
+ },
+ "number": {
+  "stimulus": {
+   "kind": "equation_from_picture",
+   "mode": "times",
+   "task": "signs",
+   "instruction": "Put in a sign and write the result.",
+   "tiles": [
+    "+",
+    "−",
+    "×",
+    "÷"
+   ],
+   "slots": [
+    {
+     "template": [
+      "12",
+      "?",
+      "3",
+      "=",
+      "#"
+     ]
+    },
+    {
+     "template": [
+      "20",
+      "?",
+      "5",
+      "=",
+      "#"
+     ]
+    }
+   ],
+   "gap_tiles": [
+    "+",
+    "−",
+    "×",
+    "÷"
+   ]
+  },
+  "example": {
+   "lines": [
+    [
+     "12",
+     "+",
+     "3",
+     "=",
+     "15"
+    ],
+    [
+     "20",
+     "+",
+     "5",
+     "=",
+     "25"
+    ]
+   ]
+  }
+ },
+ "rule": {
+  "stimulus": {
+   "kind": "equation_from_picture",
+   "mode": "times",
+   "task": "rule",
+   "instruction": "Write the rule two ways.",
+   "tiles": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "+",
+    "−",
+    "×",
+    "÷",
+    "=",
+    "(",
+    ")",
+    "□",
+    "△",
+    "rem"
+   ],
+   "slots": [
+    {},
+    {}
+   ]
+  },
+  "example": {
+   "lines": [
+    [
+     "△",
+     "=",
+     "□",
+     "×",
+     "4"
+    ],
+    [
+     "4",
+     "=",
+     "△",
+     "÷",
+     "□"
+    ]
+   ]
+  }
+ }
+}

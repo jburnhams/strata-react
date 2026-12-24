@@ -1592,6 +1592,7 @@ export {
   type EquationFromPictureBoardProps,
   EquationFromPictureBoard,
 } from "./components/equation-from-picture";
+export type { StatedStimulus } from "./components/stated-composer";
 /** A dot-card or dice game: the board, and the game as a round. */
 export {
   type GameSpace,
