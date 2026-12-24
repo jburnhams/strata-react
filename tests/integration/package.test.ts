@@ -175,6 +175,7 @@ describe("peer contract", () => {
     const reached = (key: string) => packagesReached(entries.find(([k]) => k === key)![1]);
     expect([...reached("./map")].filter((p) => optional.has(p))).toEqual(["leaflet"]);
     expect([...reached("./hls")].filter((p) => optional.has(p))).toEqual(["hls.js"]);
+    expect([...reached("./model")].filter((p) => optional.has(p))).toEqual(["three"]);
     expect([...reached("./testing")].filter((p) => optional.has(p))).toEqual(["@testing-library/react"]);
     expect([...reached("./visual")].filter((p) => optional.has(p)).sort()).toEqual(["msw", "playwright"]);
     expect([...reached("./api-types")].filter((p) => optional.has(p))).toEqual(["openapi-typescript"]);

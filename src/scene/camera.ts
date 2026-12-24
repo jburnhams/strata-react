@@ -5,10 +5,15 @@
 // the way back from it; the eye is `target - forward * distance`. **Fly**: `distance` is 0, so the eye is
 // `target` and the person moves it. Angles are degrees: `yaw` turns about the vertical axis (positive turns
 // to the right, 0 looks along +z), `pitch` looks up when positive (0 on the horizon). Y is up, as in most
-// scene formats; an app whose world is Z-up (a Quake 2 map) rotates its world, or its `render`, once.
+// scene formats; a world with Z up (a Quake 2 map, a Blender scene) says `up: "z"`, and everything here that
+// turns an angle into a direction takes it. There 0 looks along +x, with +y to the left: the same right-handed
+// world with its axes renamed (x, y, z becomes y, z, x), so a turn to the right is still a positive yaw.
 // Matrices are column-major `Float32Array(16)`, the order WebGL's `uniformMatrix4fv` takes.
 
 import { followAim } from "../lib/follow";
+
+/** Which axis of the world points up. */
+export type UpAxis = "y" | "z";
 
 /** Where the eye is and what it looks at. */
 export type OrbitCamera = {
@@ -69,8 +74,14 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [
 ];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+// A direction worked out with y up, in the world's own axes.
+const inWorld = ([x, y, z]: Vec3, up: UpAxis): Vec3 => (up === "z" ? [z, x, y] : [x, y, z]);
+
 /** The unit vectors a camera looks along, and to its right and up. */
-export function basis(c: Pick<OrbitCamera, "yaw" | "pitch">): { forward: Vec3; right: Vec3; up: Vec3 } {
+export function basis(
+  c: Pick<OrbitCamera, "yaw" | "pitch">,
+  worldUp: UpAxis = "y",
+): { forward: Vec3; right: Vec3; up: Vec3 } {
   // A right-handed world (+x right of a camera that looks along -z, as WebGL's maths assumes): looking
   // along +z with +y up, the right hand is -x, so a positive yaw (a turn to the right) swings the look
   // direction toward -x.
@@ -78,7 +89,11 @@ export function basis(c: Pick<OrbitCamera, "yaw" | "pitch">): { forward: Vec3; r
   const p = rad(c.pitch);
   const forward: Vec3 = [-Math.cos(p) * Math.sin(y), Math.sin(p), Math.cos(p) * Math.cos(y)];
   const right: Vec3 = [-Math.cos(y), 0, -Math.sin(y)];
-  return { forward, right, up: cross(right, forward) };
+  return {
+    forward: inWorld(forward, worldUp),
+    right: inWorld(right, worldUp),
+    up: inWorld(cross(right, forward), worldUp),
+  };
 }
 
 /** A right-handed perspective projection (OpenGL clip space, depth -1 to 1). `fov` is the vertical field of view in degrees. */
@@ -135,9 +150,10 @@ export function frameFor(
     far = 10_000,
     context = 0,
     time = 0,
-  }: { fov?: number; near?: number; far?: number; context?: number; time?: number } = {},
+    up: worldUp = "y",
+  }: { fov?: number; near?: number; far?: number; context?: number; time?: number; up?: UpAxis } = {},
 ): SceneFrame {
-  const { forward, right, up } = basis(camera);
+  const { forward, right, up } = basis(camera, worldUp);
   const eye: Vec3 = [
     camera.target[0] - forward[0] * camera.distance,
     camera.target[1] - forward[1] * camera.distance,
@@ -175,17 +191,26 @@ export function turn(
 }
 
 /** Moves the target in the screen's plane by pixels (a pan): the scene follows the pointer. `heightPx` is the box's height and `fov` the vertical field of view, which give the world size of a pixel at the target's distance. */
-export function pan(c: OrbitCamera, dx: number, dy: number, heightPx: number, fov = 60): OrbitCamera {
-  const { right, up } = basis(c);
+export function pan(
+  c: OrbitCamera,
+  dx: number,
+  dy: number,
+  heightPx: number,
+  fov = 60,
+  worldUp: UpAxis = "y",
+): OrbitCamera {
+  const { right, up } = basis(c, worldUp);
   const perPixel = (2 * Math.max(c.distance, 0.001) * Math.tan(rad(fov) / 2)) / Math.max(1, heightPx);
   const move = (axis: number) => c.target[axis]! - right[axis]! * dx * perPixel + up[axis]! * dy * perPixel;
   return { ...c, target: [move(0), move(1), move(2)] };
 }
 
 /** Moves along the look direction (`ahead`), to the right (`side`) and up (`rise`), in world units: a fly camera's walk, or an orbit camera's pan by keys. */
-export function walk(c: OrbitCamera, ahead: number, side: number, rise: number): OrbitCamera {
-  const { forward, right } = basis(c);
-  const to = (axis: number) => c.target[axis]! + forward[axis]! * ahead + right[axis]! * side + (axis === 1 ? rise : 0);
+export function walk(c: OrbitCamera, ahead: number, side: number, rise: number, worldUp: UpAxis = "y"): OrbitCamera {
+  const { forward, right } = basis(c, worldUp);
+  const upAxis = worldUp === "z" ? 2 : 1;
+  const to = (axis: number) =>
+    c.target[axis]! + forward[axis]! * ahead + right[axis]! * side + (axis === upAxis ? rise : 0);
   return { ...c, target: [to(0), to(1), to(2)] };
 }
 

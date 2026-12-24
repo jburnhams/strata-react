@@ -1,5 +1,5 @@
 // jsdom has no canvas and no GPU. This gives the canvas the parts of a WebGL2 context and a 2D context
-// that `PanoramaViewer` calls, and keeps what it was told: the uniforms of the last draw, how many
+// that `PanoramaViewer` (and three.js, for `ModelViewer`) calls, and keeps what it was told: the uniforms of the last draw, how many
 // draws and texture uploads there were, and the 2D drawing. The viewer, its maths and its events are
 // the real ones; this plays the GPU. The real shader runs in Chromium in Storybook and the visual suite.
 export type FakeGl = {
@@ -29,7 +29,7 @@ export function installFakeGl({ webgl2 = true }: { webgl2?: boolean } = {}): Fak
   };
   let last: HTMLCanvasElement | null = null;
   const names = new Map<unknown, string>();
-  const gl = new Proxy(
+  const gl: Record<string, unknown> = new Proxy(
     {
       getShaderParameter: () => true,
       getProgramParameter: () => true,
@@ -43,6 +43,21 @@ export function installFakeGl({ webgl2 = true }: { webgl2?: boolean } = {}): Fak
       uniform1i: () => {},
       texImage2D: () => void state.uploads++,
       drawArrays: () => void state.draws++,
+      // What three.js asks of a context before and while it draws (`ModelViewer`).
+      drawElements: () => void state.draws++,
+      getContextAttributes: () => ({ alpha: true, antialias: true, depth: true, premultipliedAlpha: true }),
+      getExtension: () => null,
+      getSupportedExtensions: () => [],
+      getParameter: () => "WebGL 2.0",
+      getShaderPrecisionFormat: () => ({ precision: 23, rangeMin: 127, rangeMax: 127 }),
+      getActiveUniform: () => ({ name: "uFake", size: 1, type: 1 }),
+      getActiveAttrib: () => ({ name: "position", size: 1, type: 1 }),
+      getProgramInfoLog: () => "",
+      getShaderInfoLog: () => "",
+      checkFramebufferStatus: () => 1,
+      createFramebuffer: () => ({}),
+      createRenderbuffer: () => ({}),
+      createVertexArray: () => ({}),
       createShader: () => ({}),
       createProgram: () => ({}),
       createBuffer: () => ({}),
@@ -50,6 +65,7 @@ export function installFakeGl({ webgl2 = true }: { webgl2?: boolean } = {}): Fak
     } as Record<string, unknown>,
     {
       get(target, key: string) {
+        if (key === "canvas") return last;
         if (key in target) return target[key];
         // Constants (gl.TEXTURE_2D…) are numbers; everything else is a function that does nothing.
         return /^[A-Z0-9_]+$/.test(key) ? 1 : () => {};

@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-24 (a library of assets)
+
+**`AssetLibrary` and `ReviewActions` (branch `claude/project-thread-g4qog6`, PR 634).** Asked: can Etch and strata-threedee share their code for browsing and searching. Their library screens were near copies, and each worked out its own review buttons.
+
+- **new** `src/components/asset-library.tsx`: the filters and search in the URL, a cursor-paged read, tiles and their skeleton.
+- **new** `src/components/review-actions.tsx`: which decisions an asset's status allows (the rules of `strata_python.assets.store`), and the buttons for them. `reviewActions` is the rule alone.
+- **`src/index.ts`**, **`README.md`**. **new** `tests/unit/asset-library.test.tsx`, `stories/asset-library.stories.tsx`, `stories/review-actions.stories.tsx` and their baselines.
+
+## 2026-12-24 (one set of 3D controls)
+
+**`SceneViewport` for worlds with z up, in the app's words (branch `claude/project-thread-g4qog6`).** Asked: can the 3D viewer be shared with the Quake explorer, with common controls. It could not hold Quake's scenes: its world has z up, its views need their own description, some stand still and only turn, and a keyboard could not turn the head in fly mode.
+
+- **`src/scene/camera.ts`**: `basis`, `frameFor`, `pan` and `walk` take the up axis (`UpAxis`). Correction: the opening comment told a z-up app to rotate its world.
+- **`src/scene/scene-viewport.tsx`**: `up`, `describe`, `mode="look"`; the arrows look in fly mode, where they walked as W A S D do.
+- **Tests:** `tests/unit/scene-camera.test.ts`, `tests/unit/scene-viewport.test.tsx`. **`README.md`**, **`UPGRADING.md`**, `stories/scene-viewport.stories.tsx`.
+
+## 2026-12-24 (3D models)
+
+**`ModelViewer`, a GLB model to turn round (branch `claude/project-thread-g4qog6`).** Asked: a viewer for the strata-threedee model library. Jonathan approved three.js as an optional peer the same day. `three` 0.188.0 was 3 days old when taken.
+
+- **new** `src/model/` (`strata-react/model`): `model-viewer.tsx` (the still, loading, failure, Try again, over `SceneViewport`), `model-stage.ts` (three.js: reading, fitting, lighting, drawing).
+- **`package.json`**, **`vite.config.ts`**: the entry; `three` as an optional peer, `three` and `@types/three` for development. **`README.md`**, **`CLAUDE.md`**: their rows.
+- **Tests:** **new** `tests/unit/model-viewer.test.tsx` (three.js reads real GLB bytes; `tests/utils/gl.ts` answers what it asks of a context); `tests/integration/package.test.ts`: `three` is reached only from this entry. **Stories:** **new** `stories/model-viewer.stories.tsx` and baselines; `stories/fixtures/models/` is a burger by Kay Lousberg (CC0).
+
 ## 2026-12-24 (one ruler drawing)
 
 **Every ruler draws its markings with the same code (branch `claude/project-thread-wgzjqd`).** Asked: combine the separate rulers.
