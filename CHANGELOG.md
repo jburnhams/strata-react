@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24
+
+**`strata-react/search`: search algorithms in plain TypeScript (branch `claude/project-thread-8cfseq`).** For a Quake 2 bot planner that searches in a web worker and in Node: the annealing and racing of strata-python's `search.py` and the intervals of its `stats.py`, ported, plus beam search, ordering with precedence, the cross-entropy method and a Pareto front. No dependency added; no React, DOM or Node.
+- **`src/search/` (new):** `index.ts`, `rng.ts`, `anneal.ts`, `record.ts`, `race.ts`, `beam.ts`, `order.ts`, `cem.ts`, `pareto.ts`, `stats.ts`. Differences from the Python: `anneal` and `race` take an async `evaluate`; the seeded generator and item order are this package's, so a seed does not replay a Python walk; the bootstrap is over any samples and statistic (Bradley-Terry, McNemar and Holm are not ported).
+- **`vite.config.ts`, `package.json`, `typedoc.json`:** the new entry. **`README.md`:** its rows.
+- **`tests/unit/search.test.ts` (new), `tests/integration/package.test.ts`:** the built entry imports no package, and its sources compile without DOM or Node types.
+
 ## 2026-12-23
 
 **Captions are a split button (`claude/captions-menu`).** Where a video has several tracks the Captions button gets a menu (Off and each track); `preferredCaptions` and `onCaptionsChange(on, track)` let an app remember the choice.

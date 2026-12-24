@@ -37,6 +37,7 @@ export default defineConfig({
       index: "src/index.ts",
       testing: "src/testing/index.tsx",
       map: "src/map/index.ts",
+      search: "src/search/index.ts",
       hls: "src/hls/index.ts",
       panorama: "src/panorama/index.ts",
       scene: "src/scene/index.ts",
