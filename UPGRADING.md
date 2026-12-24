@@ -13,6 +13,9 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-24
 
+- `SceneViewport mode="fly"`: the arrow keys turn the head; they no longer walk. Walk with W A S D.
+- `MEP_BOARD_KINDS` also has `diagram_entry`; pass `ExerciseBoard` an `art` for drawings sent by reference.
+- `EquationFromPictureStimulus`'s board also takes `mode: "stated"` (`StatedStimulus`, answered with `sentences`); `times` number tiles join up to six digits (was four). `MathText` draws shape glyphs (`□ △ ○` ...) as `img`s named by the character.
 - `MEP_BOARD_KINDS` also has `value_entry`; pass `ExerciseBoard` an `art` for drawings sent by reference (`art.picture`), or their alt text is shown.
 
 ## 2026-12-23
@@ -73,7 +76,6 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 ## 2026-12-09 (creative exercises)
 
 - `CycleWheel` shows right, wrong and held words under its cards; `Hotspots` has default `marks` words (an app that tested for no word on a region now finds one in its name); `foldMatches`, `foldMisses` and `FoldMirror` throw `RangeError` for a one-row (across) or one-column (down the middle) shape. `ProgramTray` always renders a (usually empty) `role="status"` line, so a test that expects one status may find two. Dial readings and marks go through the locale's number format (marks to six places, readings to three, no thousands separator); review text assertions on them. Baselines to review: any story of `CycleWheel` with a checked or held card is 16px taller (the words under the cards), and `Hotspots` regions with a state now show a default word.
-
 - `NumberBond`: `whole` is now `number | null` (`null` draws the empty box); a type that narrowed it to `number` needs no change at call sites. `ChoiceGrid`, `PlaceBoard` and the rest only gain optional props (`fitLine`, `drawings`).
 
 ## 2026-12-07 (MediaPlayer limiter at -3 dBFS)
@@ -178,7 +180,6 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-11-25 (thumbnails and polling)
 - A `Thumbnail` for a picture the page has already loaded now asks for it at once when it mounts again, wherever it is, and shows it as soon as the image is there (a `FilmStrip` after a resize, a re-sorted list), instead of waiting near the screen as a skeleton (#352). `renderWithStrata` and `renderRoutes` reset this per test; a test using plain `render` that expects no request for a repeated `src` before it scrolls near sees one (call `forgetLoadedThumbnails`).
-
 - `Poll` has a new member, `with({ every })` (#349): a read with its own pace takes `useLoad({ poll: poll.with({ every: 60_000 }) })` and keeps the page's pause, resume and "updated" time. A `Poll` you build by hand (in a test or story) must now supply `with`; one from `usePoll` already has it.
 - `SystemPanel` takes `headingLevel` (2, 3 or 4; default 2, unchanged) so a page's own `h2` section can hold it (#348). `renderWithStrata` and `renderRoutes` take `base: "/_home/"` (#350): a `<base href>` for the render, removed on unmount, so `withBase`, `createApi` and `useSystemInfo` read the mount point they read in production; delete a hand-written `<base>` in your setup file.
 - Visual baselines: `status-and-figures-pausebutton`, `-scheduletable`, `-systempanel` and `navigation-linkcard--same-site` were recorded before the default look and moved to it.
@@ -205,7 +206,6 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 - `installLayoutShims()` now also installs an in-memory `localStorage` and `sessionStorage` where the runtime's are unusable (Node 25+ under jsdom), emptied after each test. Apps that carried their own shim can delete it; one that tests "no storage" must replace it afterwards.
 - `strata-api-types` reports why openapi-typescript failed to load instead of always asking for an install; a TypeScript 7 app needs the `typescript`/`typescript7` split in the README (new section text, no code change).
 - `NativeSelect`, `ChoiceGroup` and `ToggleGroup` are now unions that also take `param` (URL-held choice); `ChoiceGroup` and `ToggleGroup` are function components with the same props, so nothing changes for existing callers. `fetchJson`'s init type is `FetchJsonInit` (`RequestInit` plus `json`).
-
 - `FileDropZone` no longer takes a `DragSource` drag (or one of its new `refuseTypes`): a keyboard drag skips it and it does not offer "Drop to add". A test that Tabbed past the zone during a keyboard drag can drop that Tab.
 - `strata-visual` gives a route's page, when taller than the window, a window as tall as itself before its shot, so lazy pictures (`Thumbnail`) below the fold are drawn in the baseline: re-record baselines that showed their grey loading boxes (`scrollThrough: false` in the config keeps the old behaviour). An app that passed `eager` to `Thumbnail` only for its screenshots can drop it.
 - `MediaPlayer` with `controls="native"` (or `"auto"` on a touch device) and `spans` now draws a thin strip of the spans under the picture.

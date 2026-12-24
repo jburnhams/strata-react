@@ -24,6 +24,7 @@ import { ClockSetBoard, type ClockSetStimulus } from "./clock-set";
 import { CubeBuildBoard, type CubesStimulus } from "./cube-build";
 import { RodBuildBoard, type RodsStimulus } from "./rod-build";
 import type { GuessAction, GuessView } from "./guess-board";
+import { DiagramEntryBoard, type DiagramEntryStimulus } from "./diagram-entry";
 import { DrawCutBoard, type DrawCutStimulus } from "./draw-cut-board";
 import { RulerBoard, type RulerStimulus } from "./ruler-board";
 import { GridWorkBoard, type GridWorkStimulus } from "./grid-work";
@@ -64,6 +65,7 @@ import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-pro
 export type MepBoardStimulus =
   | ArrangePiecesStimulus
   | ArrowDiagramStimulus
+  | DiagramEntryStimulus
   | DrawCutStimulus
   | RulerStimulus
   | BasketStimulus
@@ -286,6 +288,7 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   coin_model: plain(CoinModelBoard, false),
   combinations: plain(CombinationsBoard, false),
   comparison_count: plain(ComparisonCountBoard, true),
+  diagram_entry: plain(DiagramEntryBoard, false),
   draw_cut: plain(DrawCutBoard, true),
   equation_from_picture: plain(EquationFromPictureBoard, false),
   game_engine: {

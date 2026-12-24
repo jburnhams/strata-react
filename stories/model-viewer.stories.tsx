@@ -1,0 +1,41 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ModelViewer } from "../src/model";
+import { delay, http } from "msw";
+import burger from "./fixtures/models/burger.glb?url";
+import still from "./fixtures/models/burger.png?url";
+
+// One GLB, turned round. The burger is from KayKit's Restaurant Bits by Kay Lousberg (CC0,
+// https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0), packed into one file. The resting stories are
+// baselines drawn by three.js in Chromium.
+
+const meta = { title: "Data/ModelViewer", component: ModelViewer, parameters: { layout: "padded" } } satisfies Meta<
+  typeof ModelViewer
+>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Drag to turn, Ctrl or Cmd and the wheel (or a pinch) to zoom, right drag or Shift to pan; arrows, `+`, `-` and `0` from the keyboard. */
+export const Loaded: Story = { args: { src: burger, label: "Burger", still, className: "max-w-sm" } };
+
+/** Another opening view, in a wide box. */
+export const FromTheSide: Story = {
+  args: { src: burger, label: "Burger", camera: { yaw: 90, pitch: 0 }, aspect: "16/9", className: "max-w-xl" },
+};
+
+/** The still stands in until the model can be drawn. */
+export const Loading: Story = {
+  args: { src: "/models/slow.glb", label: "Burger", still, className: "max-w-sm" },
+  beforeEach: ({ msw }) => msw.use(http.get("/models/slow.glb", () => delay("infinite"))),
+};
+
+/** Without a still, a skeleton. */
+export const LoadingWithNoStill: Story = {
+  args: { src: "/models/slow.glb", label: "Burger", className: "max-w-sm" },
+  beforeEach: Loading.beforeEach,
+};
+
+/** The file is missing: the still stays, with the reason and a way to try again. */
+export const Failed: Story = {
+  args: { src: "/models/gone.glb", label: "Burger", still, className: "max-w-sm" },
+  beforeEach: ({ msw }) => msw.use(http.get("/models/gone.glb", () => new Response(null, { status: 404 }))),
+};

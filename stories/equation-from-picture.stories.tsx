@@ -573,3 +573,100 @@ export const Composed: Story = {
     value: { sentences: [["1", "+", "1", "<", "5"], [], []], choices: [5] },
   },
 };
+
+const stated = {
+  kind: "equation_from_picture",
+  mode: "stated",
+  instruction: "Complete each sentence.",
+  tiles: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "−", "=", "<", ">", "M", ".", "cm", "≤", "≥"],
+  slots: [
+    { prefix: ["3", "+", "2", "="], suffix: [] },
+    { prefix: [], suffix: ["cm"] },
+    { prefix: [], suffix: [] },
+    { prefix: ["3", "+", "4"], suffix: ["9"] },
+    { prefix: [], suffix: [] },
+  ],
+  text: "A pen is 3 cm. A rod is 14 cm.",
+} as unknown as EquationFromPictureStimulus;
+
+/** Lines with printed ends: a number after "=", a unit, a sign between two printed expressions, a correction. */
+export const Stated: Story = { args: { stimulus: stated } };
+
+/** Digits sit together as one number; a long line wraps on a phone. */
+export const StatedJudged: Story = {
+  tags: ["visual-phone"],
+  args: {
+    stimulus: stated,
+    value: {
+      sentences: [
+        ["5"],
+        ["1", "4"],
+        ["1", "3", ".", "5", "7", "<", "M", "<", "1", "4", ".", "0", "8"],
+        ["<"],
+        ["9", "0", "+", "4", "5", "<", "9", "4", "5"],
+      ],
+    },
+    verdict: {
+      correct: false,
+      score: 0.8,
+      item_statuses: ["correct", "correct", "correct", "correct", "wrong"],
+      item_messages: [undefined, undefined, undefined, undefined, "Is that true?"],
+    },
+  },
+};
+
+/** A printed start on each line. */
+export const Stems: Story = {
+  args: {
+    stimulus: {
+      kind: "equation_from_picture",
+      mode: "times",
+      task: "rule",
+      instruction: "Finish each line of the rule.",
+      tiles: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "−", "×", "÷", "=", "(", ")", "D", "P", "rem"],
+      slots: [{ stem: ["D", "="] }, { stem: ["P", "="] }],
+    } as unknown as EquationFromPictureStimulus,
+    value: {
+      lines: [
+        ["P", "+", "24"],
+        ["D", "−", "24"],
+      ],
+    } as never,
+  },
+};
+
+/** A sign from the tiles and a typed result. */
+export const NumberBoxes: Story = {
+  args: {
+    stimulus: {
+      kind: "equation_from_picture",
+      mode: "times",
+      task: "signs",
+      instruction: "Put in a sign and write the result.",
+      tiles: ["+", "−", "×", "÷"],
+      slots: [{ template: ["12", "?", "3", "=", "#"] }, { template: ["20", "?", "5", "=", "#"] }],
+      gap_tiles: ["+", "−", "×", "÷"],
+    } as unknown as EquationFromPictureStimulus,
+    value: { lines: [["12", "+", "3", "=", "15"], []] } as never,
+  },
+};
+
+/** Rules written with shapes. */
+export const ShapeRules: Story = {
+  args: {
+    stimulus: {
+      kind: "equation_from_picture",
+      mode: "times",
+      task: "rule",
+      instruction: "Write the rule two ways.",
+      tiles: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "−", "×", "÷", "=", "(", ")", "□", "△", "rem"],
+      slots: [{}, {}],
+    } as unknown as EquationFromPictureStimulus,
+    value: {
+      lines: [
+        ["△", "=", "□", "×", "4"],
+        ["4", "=", "△", "÷", "□"],
+      ],
+    } as never,
+  },
+};

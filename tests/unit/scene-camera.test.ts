@@ -51,6 +51,31 @@ describe("basis", () => {
   });
 });
 
+describe("a world with z up", () => {
+  it("looks along +x with +y to the left at yaw 0, and turns the same ways as with y up", () => {
+    const { forward, right, up } = basis({ yaw: 0, pitch: 0 }, "z");
+    near(forward, [1, 0, 0]);
+    near(right, [0, -1, 0]);
+    near(up, [0, 0, 1]);
+    near(basis({ yaw: 90, pitch: 0 }, "z").forward, [0, -1, 0]);
+    near(basis({ yaw: 0, pitch: 90 }, "z").forward, [0, 0, 1]);
+  });
+  it("draws what is above the target higher on the screen, and what is to the right on the right", () => {
+    const frame = frameFor(cam({ yaw: 25, pitch: -20 }), 800, 600, { up: "z" });
+    const above = apply(frame.viewProjection, [0, 0, 1]);
+    expect(above[1]! / above[3]!).toBeGreaterThan(0);
+    const right = apply(frame.viewProjection, frame.right as unknown as number[]);
+    expect(right[0]! / right[3]!).toBeGreaterThan(0);
+    expect(frame.eye[2]).toBeGreaterThan(0); // looking down, so from above
+  });
+  it("rises along z, walks along the ground and pans with the picture", () => {
+    near(walk(cam({ distance: 0 }), 2, 3, 4, "z").target, [2, -3, 4]);
+    const up = pan(cam(), 0, 100, 600, 60, "z").target;
+    expect(up[2]).not.toBe(0);
+    near([up[0], up[1]], [0, 0]);
+  });
+});
+
 describe("frameFor", () => {
   it("puts an orbiting eye `distance` back from the target and a fly eye at the target", () => {
     near(frameFor(cam(), 800, 600).eye, [0, 0, -10]);

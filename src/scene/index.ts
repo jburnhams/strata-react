@@ -3,6 +3,7 @@
 export {
   SceneViewport,
   useOrbitCamera,
+  type SceneMode,
   type SceneViewportProps,
   type SceneViewportHandle,
   type OrbitCameraState,
@@ -27,4 +28,5 @@ export {
   type LookView,
   type OrbitCamera,
   type SceneFrame,
+  type UpAxis,
 } from "./camera";
