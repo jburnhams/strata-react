@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 (one set of 3D controls)
+
+**`SceneViewport` for worlds with z up, in the app's words (branch `claude/project-thread-g4qog6`).** Asked: can the 3D viewer be shared with the Quake explorer, with common controls. It could not hold Quake's scenes: its world has z up, its views need their own description, some stand still and only turn, and a keyboard could not turn the head in fly mode.
+
+- **`src/scene/camera.ts`**: `basis`, `frameFor`, `pan` and `walk` take the up axis (`UpAxis`). Correction: the opening comment told a z-up app to rotate its world.
+- **`src/scene/scene-viewport.tsx`**: `up`, `describe`, `mode="look"`; the arrows look in fly mode, where they walked as W A S D do.
+- **Tests:** `tests/unit/scene-camera.test.ts`, `tests/unit/scene-viewport.test.tsx`. **`README.md`**, **`UPGRADING.md`**, `stories/scene-viewport.stories.tsx`.
+
 ## 2026-12-24 (3D models)
 
 **`ModelViewer`, a GLB model to turn round (branch `claude/project-thread-g4qog6`).** Asked: a viewer for the strata-threedee model library. Jonathan approved three.js as an optional peer the same day. `three` 0.188.0 was 3 days old when taken.

@@ -183,5 +183,5 @@ export const Orbit: Story = { render: () => <Scene /> };
 /** The same scene from the side and above. */
 export const FromAbove: Story = { render: () => <Scene yaw={-70} pitch={55} distance={9} /> };
 
-/** A fly camera, for a walkthrough: the eye is the camera. Drag looks, W A S D and the arrows walk, Q and E go down and up, Shift is faster. Interactive. */
+/** A fly camera, for a walkthrough: the eye is the camera. Drag looks, so do the arrows, W A S D walk, Q and E go down and up, Shift is faster. Interactive. */
 export const Fly: Story = { tags: ["no-visual"], render: () => <Scene mode="fly" fly /> };
