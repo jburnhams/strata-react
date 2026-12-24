@@ -156,6 +156,21 @@ describe("peer contract", () => {
     }
   });
 
+  it("keeps the search entry free of every package, React and Node included", () => {
+    const search = readFileSync(join(dist, "search.js"), "utf8");
+    expect(packagesReached("search.js").size).toBe(0);
+    expect(search).not.toContain('"node:');
+  });
+
+  it("compiles the search sources with no DOM and no Node types, so they run in a worker and in Node", () => {
+    const tsc = join(root, "node_modules/typescript7/bin/tsc");
+    const flags = "--noEmit --strict --target ES2024 --lib ES2024 --module ESNext --moduleResolution Bundler";
+    execFileSync(process.execPath, [tsc, ...flags.split(" "), "--ignoreConfig", "--types", "", "src/search/index.ts"], {
+      cwd: root,
+      stdio: "pipe",
+    });
+  });
+
   it("keeps each optional peer behind the entry that needs it", () => {
     const reached = (key: string) => packagesReached(entries.find(([k]) => k === key)![1]);
     expect([...reached("./map")].filter((p) => optional.has(p))).toEqual(["leaflet"]);

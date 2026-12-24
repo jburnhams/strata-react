@@ -66,6 +66,11 @@
       "import": "./dist/scene.js",
       "default": "./dist/scene.js"
     },
+    "./search": {
+      "types": "./dist/search.d.ts",
+      "import": "./dist/search.js",
+      "default": "./dist/search.js"
+    },
     "./api-types": {
       "types": "./dist/api-types.d.ts",
       "import": "./dist/api-types.js",
