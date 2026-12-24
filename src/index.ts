@@ -991,6 +991,7 @@ export {
   type GroupRow,
 } from "./components/group-table";
 export { HeatTable, type HeatTableProps } from "./components/heat-table";
+export { YearCalendar, yearDays, type YearCalendarProps } from "./components/year-calendar";
 export { Radar, RADAR_DASHES, type RadarProps, type RadarSeries } from "./components/radar";
 export {
   SequenceDiagram,

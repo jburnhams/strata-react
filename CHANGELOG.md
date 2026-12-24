@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 (year calendar)
+
+**`YearCalendar`: a year of days, filled by how much happened, chosen to open.** Asked for by strata-places.
+
+- **new** `src/components/year-calendar.tsx`, `tests/unit/year-calendar.test.tsx`, `stories/year-calendar.stories.tsx`; **`src/index.ts`**, **`README.md`**.
+
 ## 2026-12-24 (rulers, shapes and flags)
 
 **`Ruler`, `FlatShape`, `Flag` and `Solid` proportions (branch `claude/project-thread-wgzjqd`).** Asked: pictures where many variants and accuracy matter should be components; a ruler with different lengths, metric and imperial; flags and 2-D and 3-D shapes constructed with parameters. Flag colours were checked against the `flag-icons` package's files; it is not a dependency.
