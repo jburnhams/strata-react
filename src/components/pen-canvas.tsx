@@ -215,6 +215,13 @@ const SIGNS = [
   { value: "=", label: "Equals", picture: <span className="type-title">=</span> },
 ];
 
+/** The least radius a hidden thing's colour is drawn at, in scene units. */
+const SPECK = 10;
+const speck = (o: PenCanvasObject) => {
+  const { w, h } = bounds(o.shape);
+  return !!o.hidden && !o.line && Math.max(w, h) < SPECK * 2;
+};
+
 const BLANK_QUESTION = "Nothing to colour?";
 /** The least a cell to copy into, and a line to write on, may be high in CSS px. */
 const CELL_PX = 64;
@@ -335,9 +342,12 @@ function KeyboardPencil({
   label,
   colour,
   dots = false,
+  stamps,
   onLine,
 }: {
   label: string;
+  /** Places a stamp instead: Space puts one where the pointer is. */
+  stamps?: string;
   colour: string;
   /** A pencil put down and lifted in one place is reported too. */
   dots?: boolean;
@@ -367,7 +377,8 @@ function KeyboardPencil({
       setAt(next);
       if (line) setLine([...line, next]);
     } else if (e.key === " " || e.key === "Enter") {
-      if (line) lift();
+      if (stamps) onLine([at]);
+      else if (line) lift();
       else setLine([at]);
     } else if (e.key === "Escape") setLine(null);
     else return;
@@ -382,7 +393,11 @@ function KeyboardPencil({
         height={692}
         role="application"
         tabIndex={0}
-        aria-label={`${label}: pencil. Arrow keys move it, Space puts it down and lifts it.`}
+        aria-label={
+          stamps
+            ? `${label}: ${stamps} stamp. Arrow keys move it, Space stamps.`
+            : `${label}: pencil. Arrow keys move it, Space puts it down and lifts it.`
+        }
         className="fill-transparent focus-visible:stroke-ring focus-visible:outline-none"
         strokeWidth={8}
         onKeyDown={key}
@@ -609,13 +624,15 @@ export function PenCanvas({
     }
   };
 
+  // The pad's canvas is over the SVG, so once one line is textured every line is drawn in the SVG, in order.
+  const under = sheet.strokes.some((e) => textured(e.ink));
   const strokes = sheet.strokes.map((e) => {
+    const colour = under ? "transparent" : plain(e.ink);
     let s = cache.current.get(e);
-    if (!s) {
+    if (!s || s.brush.colour !== colour) {
       s = {
         id: String(e.seq),
-        // A textured line is drawn in the SVG under the pad, which only keeps it here to be rubbed out.
-        brush: { ...BRUSHES.marker, colour: textured(e.ink) ? "transparent" : plain(e.ink), width, opacity: 1 },
+        brush: { ...BRUSHES.marker, colour, width, opacity: 1 },
         points: e.points.map(([x, y, dt, p]) => [x, y, p, dt] as const),
       };
       cache.current.set(e, s);
@@ -908,6 +925,24 @@ export function PenCanvas({
                     : o.kind === "guide"
                       ? "#b4b9c1"
                       : "#1b1b1f";
+                  // A hidden corner is a few units across, or a single point: its colour is a dot that can be seen.
+                  if (speck(o))
+                    return (
+                      <circle
+                        key={o.id}
+                        data-object={o.id}
+                        data-ink={sheet.fills.get(o.id)?.ink}
+                        data-marked={marked.has(o.id) || undefined}
+                        cx={centre(o.shape)[0]}
+                        cy={centre(o.shape)[1]}
+                        r={SPECK}
+                        fill={filled ? paint(filled, textures) : "none"}
+                        className={cn(marked.has(o.id) && "stroke-danger beckon")}
+                        stroke="none"
+                        strokeWidth={6}
+                        style={{ transformBox: "fill-box", transformOrigin: "center" }}
+                      />
+                    );
                   return (
                     <Shape
                       key={o.id}
@@ -994,20 +1029,33 @@ export function PenCanvas({
                       })
                     : [],
                 )}
-                {sheet.strokes
-                  .filter((e) => textured(e.ink))
-                  .map((e) => (
-                    <TexturedLine
-                      key={e.seq}
-                      data-textured={e.seq}
-                      ink={e.ink}
-                      id={textures}
-                      width={width}
-                      points={points(
-                        (e.points.length > 1 ? e.points : [e.points[0]!, e.points[0]!]).map(([x, y]) => [x, y]),
-                      )}
-                    />
-                  ))}
+                {under &&
+                  sheet.strokes.map((e) => {
+                    const xy = e.points.map(([x, y]) => [x, y] as const);
+                    const line = points(xy.length > 1 ? xy : [xy[0]!, xy[0]!]);
+                    return textured(e.ink) ? (
+                      <TexturedLine
+                        key={e.seq}
+                        data-textured={e.seq}
+                        points={line}
+                        ink={e.ink}
+                        id={textures}
+                        width={width}
+                      />
+                    ) : (
+                      <polyline
+                        key={e.seq}
+                        data-line={e.seq}
+                        points={line}
+                        fill="none"
+                        stroke={plain(e.ink)}
+                        strokeWidth={width}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        style={width > LINE_WIDTH ? { mixBlendMode: "multiply" } : undefined}
+                      />
+                    );
+                  })}
                 {sheet.stamps.map((s) => (
                   <StampArt key={s.seq} id={s.id} kind={s.kind} at={s.at} fill={paint(s.ink ?? "black", textures)} />
                 ))}
@@ -1034,18 +1082,24 @@ export function PenCanvas({
                     tool === "fill"
                       ? button(`Colour ${name} ${ink}${fill ? `, now ${fill.ink}` : ""}`, () => colour(o.id))
                       : button(`Rub out the colour of ${name}`, () => rubOut(fill!.seq));
+                  if (speck(o)) {
+                    const [cx, cy] = centre(o.shape);
+                    return <circle key={o.id} cx={cx} cy={cy} r={SPECK} {...act} />;
+                  }
                   const Area = o.line ? "polyline" : "polygon";
                   return <Area key={o.id} points={points(o.shape)} {...act} />;
                 })}
               {tool === "stamp" &&
                 stamp &&
-                scene.regions.map((r, i) => (
-                  <polygon
-                    key={r.id}
-                    points={points(r.polygon)}
-                    {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => addStamp(spot(r.polygon)))}
-                  />
-                ))}
+                scene.regions
+                  .filter((r) => !r.hidden)
+                  .map((r, i) => (
+                    <polygon
+                      key={r.id}
+                      points={points(r.polygon)}
+                      {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => addStamp(spot(r.polygon)))}
+                    />
+                  ))}
               {tool === "stamp" &&
                 stamp &&
                 !scene.regions.length &&
@@ -1089,6 +1143,10 @@ export function PenCanvas({
             </svg>
           )}
           <JoinMarks join={join} active={active} label={label} />
+          {/* A hidden place has no button of its own: the stamp is moved there instead. */}
+          {active && tool === "stamp" && stamp && scene.regions.some((r) => r.hidden) && (
+            <KeyboardPencil stamps={stamp.kind} label={label} colour={plain(ink)} onLine={([at]) => addStamp(at!)} />
+          )}
           {active && tool === "pen" && join.draws && (
             <KeyboardPencil
               dots={stimulus.tap_crosses || stimulus.taps}

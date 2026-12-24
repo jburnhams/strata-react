@@ -95,6 +95,56 @@ describe("PenCanvas hidden things, priority and textures", () => {
   });
 });
 
+describe("PenCanvas review findings", () => {
+  it("has no button for a hidden place, only a stamp to move there", async () => {
+    const changed = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <PenCanvas
+        stimulus={{ ...counting, tools: ["stamp"], stamp: { kind: "star" }, scene: solid.scene }}
+        onChange={changed}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /Stamp a star in box/ })).toBeNull();
+    screen.getByRole("application", { name: /star stamp/ }).focus();
+    await user.keyboard("{ArrowRight} ");
+    expect(last(changed)).toMatchObject([{ type: "stamp", kind: "star", at: [520, 350] }]);
+  });
+
+  it("keeps lines in the order drawn when one is textured", () => {
+    const line = (seq: number, ink: string): CanvasResponse["events"][number] => ({
+      seq,
+      t: seq,
+      type: "stroke",
+      pointer: "pen",
+      ink,
+      points: [[10, 10, 0, 0.5]],
+    });
+    const value: CanvasResponse = {
+      kind: "canvas",
+      version: 1,
+      submittedAt: 0,
+      events: [line(1, "stripes"), line(2, "orange")],
+    };
+    const { container } = render(<PenCanvas stimulus={solid} defaultValue={value} />);
+    const later = container
+      .querySelector('[data-textured="1"]')!
+      .compareDocumentPosition(container.querySelector('[data-line="2"]')!);
+    expect(later & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the colour of a corner a few units across", () => {
+    const value: CanvasResponse = {
+      kind: "canvas",
+      version: 1,
+      submittedAt: 0,
+      events: [{ seq: 1, t: 0, type: "fill", object: "vertex", ink: "orange" }],
+    };
+    const { container } = render(<PenCanvas stimulus={solid} defaultValue={value} />);
+    expect(container.querySelector('circle[data-object="vertex"]')?.getAttribute("r")).toBe("10");
+  });
+});
+
 describe("PenCanvas None and sign", () => {
   it("enables Done once None is pressed, and pressing again takes it back", async () => {
     const changed = vi.fn();
