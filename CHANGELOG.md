@@ -10,6 +10,18 @@
 - **After review:** a hidden region has no stamp button (it gave the place away; a keyboard user moves a stamp to it, finding it from the picture as anyone does), lines keep their order once one is textured, and a hidden corner's colour shows as a dot.
 - **Tests:** **new** `tests/unit/pen-canvas-board.test.tsx`. **Stories:** `Textures` and `NoneAndSign` in `stories/pen-canvas.stories.tsx`, with baselines.
 
+## 2026-12-24 (year calendar)
+
+**`YearCalendar`: a year of days, filled by how much happened, chosen to open.** Asked for by strata-places.
+
+- **new** `src/components/year-calendar.tsx`, `tests/unit/year-calendar.test.tsx`, `stories/year-calendar.stories.tsx`; **`src/index.ts`**, **`README.md`**.
+
+## 2026-12-24 (a quick tap flies)
+
+**`SceneViewport mode="fly"` moves for a tap shorter than a frame (branch `claude/project-thread-g4qog6`).** The Quake explorer's browser test tapped W six times on a slow machine and the camera stayed put: movement was only made by frames that found the key still down.
+
+- **`src/scene/scene-viewport.tsx`**: a press walks a sixtieth of a second at once, then held keys move every frame as before. **`tests/unit/scene-viewport.test.tsx`**: a tap with no frame in it.
+
 ## 2026-12-24 (a library of assets)
 
 **`AssetLibrary` and `ReviewActions` (branch `claude/project-thread-g4qog6`, PR 634).** Asked: can Etch and strata-threedee share their code for browsing and searching. Their library screens were near copies, and each worked out its own review buttons.

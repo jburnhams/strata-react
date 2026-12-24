@@ -364,6 +364,8 @@ export function SceneViewport({
     else if (l.mode === "fly" && flyKeys.includes(key)) {
       if (reducedMotion()) walkFrom([key], 0.2, e.shiftKey);
       else {
+        // A press walks a frame's worth at once: where frames are slow, a tap is over before the next one could see it.
+        if (!held.current.has(key)) walkFrom([key], 1 / 60, e.shiftKey);
         held.current.add(key);
         startFly(e.shiftKey);
       }
