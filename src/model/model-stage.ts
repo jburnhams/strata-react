@@ -93,8 +93,9 @@ export class ModelStage {
     light.dispose();
     room.dispose();
     this.scene.environment = this.environment;
-    this.scene.environmentIntensity = 0.6; // with the lamp, white stays just short of blown out
-    const lamp = new DirectionalLight(0xffffff, 1.1);
+    // Measured on a matt cube: the lit top comes out as bright as its paint (white 243 of 255), so no colour is washed out.
+    this.scene.environmentIntensity = 0.4;
+    const lamp = new DirectionalLight(0xffffff, 1);
     lamp.position.set(0.35, 0.8, 0.5);
     this.scene.add(lamp);
     // The matrices are the viewport's, set in `draw`: three must not work them out again from a position it was never given.
