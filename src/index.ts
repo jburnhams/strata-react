@@ -1350,6 +1350,19 @@ export {
   type TurnArrowProps,
 } from "./components/turn-arrow";
 
+/** A national flag drawn to its official proportions and colours; `flagWords` says whose. */
+export { Flag, FLAG_CODES, flagWords, type FlagCode, type FlagProps } from "./components/flag";
+/** A flat shape built from its definition: circle, regular polygon, quadrilaterals, triangles and star. */
+export {
+  FlatShape,
+  FLAT_SHAPES,
+  flatShapeWords,
+  type FlatShapeKind,
+  type FlatShapeProps,
+} from "./components/flat-shape";
+/** A ruler marked in centimetres or inches; `rulerWords` says one. */
+export { Ruler, RULER_DIVISIONS, rulerWords, type RulerProps, type RulerUnit } from "./components/ruler";
+
 /** Input for an uncertain or partial ISO date (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) with an optional approximate toggle. */
 export {
   formatPartialDate,
