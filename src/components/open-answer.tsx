@@ -204,6 +204,16 @@ export function OpenAnswerBoard({
   const [added, setAdded] = React.useState(() => rowCountOf(start));
   const box = React.useRef<HTMLInputElement>(null);
   const caret = React.useRef<number | null>(null);
+  // The row to move to once the table has changed: a removed or vanished button must not drop focus to the page.
+  const moveTo = React.useRef<number | null>(null);
+  const table = React.useRef<HTMLDivElement>(null);
+  const [notice, setNotice] = React.useState("");
+  React.useLayoutEffect(() => {
+    if (moveTo.current === null) return;
+    const row = table.current?.querySelectorAll("[data-row]")[moveTo.current];
+    row?.querySelector<HTMLElement>("input, select, button")?.focus();
+    moveTo.current = null;
+  });
   React.useLayoutEffect(() => {
     if (caret.current === null) return;
     box.current?.setSelectionRange(caret.current, caret.current);
@@ -301,11 +311,15 @@ export function OpenAnswerBoard({
     changed({ text: value });
   };
   // A symbol key writes where the cursor is, over anything selected, and leaves the cursor after it.
-  const press = (symbol: string) => {
+  const press = (symbol: string, pointer: string) => {
     const from = box.current?.selectionStart ?? text.length;
     const to = box.current?.selectionEnd ?? from;
     const next = text.slice(0, from) + symbol + text.slice(to);
     if (next.length > MAX_KEYED) return;
+    // A finger or mouse goes back to the box, so a tablet keeps its keyboard up; a key user stays on the symbol.
+    if (pointer !== "keyboard" && pointer !== "virtual") box.current?.focus();
+    else setNotice(`${SYMBOL_NAMES[symbol] ?? symbol} added`);
+    if (next === text) return box.current?.setSelectionRange(from + symbol.length, from + symbol.length);
     caret.current = from + symbol.length;
     type(next);
   };
@@ -318,6 +332,8 @@ export function OpenAnswerBoard({
     }
     setCells(next);
     setAdded(rows - 1);
+    setNotice(`Answer ${gone + 1} removed`);
+    moveTo.current = Math.min(gone, rows - 2);
     changed({ cells: next, count: rows - 1 });
   };
   const response = build();
@@ -386,7 +402,7 @@ export function OpenAnswerBoard({
                   aria-label={SYMBOL_NAMES[k] ?? k}
                   disabled={locked}
                   className="type-body h-(--control-h-touch) min-w-(--control-h-touch)"
-                  onClick={() => press(k)}
+                  onPress={(e) => press(k, e.pointerType)}
                 >
                   {k}
                 </Button>
@@ -396,9 +412,15 @@ export function OpenAnswerBoard({
         </div>
       )}
       {stimulus.input === "slots" && (
-        <div className="grid gap-3">
+        <div ref={table} className="grid gap-3">
           {Array.from({ length: rows }, (_, r) => (
-            <div key={r} role="group" aria-label={`Answer ${r + 1}`} className="flex flex-wrap items-end gap-2">
+            <div
+              key={r}
+              data-row
+              role="group"
+              aria-label={`Answer ${r + 1}`}
+              className="flex flex-wrap items-end gap-2"
+            >
               {slots.map((s) => {
                 const key = `${r}:${s.id}`;
                 const label = rows > 1 ? `${s.id} ${r + 1}` : s.id;
@@ -441,7 +463,13 @@ export function OpenAnswerBoard({
                 );
               })}
               {stimulus.add_rows && rows > 1 && (
-                <IconButton icon={X} label={`Remove answer ${r + 1}`} disabled={locked} onClick={() => removeRow(r)} />
+                <IconButton
+                  icon={X}
+                  label={`Remove answer ${r + 1}`}
+                  className="size-(--control-h-touch)"
+                  disabled={locked}
+                  onClick={() => removeRow(r)}
+                />
               )}
             </div>
           ))}
@@ -451,6 +479,9 @@ export function OpenAnswerBoard({
               disabled={locked}
               onClick={() => {
                 setAdded(rows + 1);
+                setNotice(`Answer ${rows + 1} added`);
+                // At the last row the button goes, so focus moves into the new row.
+                if (rows + 1 === MAX_ROWS) moveTo.current = rows;
                 changed({ count: rows + 1 });
               }}
             >
@@ -458,6 +489,11 @@ export function OpenAnswerBoard({
             </Button>
           )}
         </div>
+      )}
+      {(stimulus.add_rows || !!stimulus.keys?.length) && (
+        <span aria-live="polite" className="sr-only">
+          {notice}
+        </span>
       )}
       {stimulus.input === "drawing" && (
         <DrawingAnswer

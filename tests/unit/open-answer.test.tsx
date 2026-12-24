@@ -144,6 +144,8 @@ describe("OpenAnswerBoard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove answer 1" }));
     expect(onChange).toHaveBeenLastCalledWith({ input: "slots", rows: [{ a: null }, { a: 3 }] });
     expect(screen.getByLabelText("a 2")).toHaveValue("3");
+    expect(screen.getByLabelText("a 1")).toHaveFocus();
+    expect(screen.getByText("Answer 1 removed")).toBeInTheDocument();
   });
 
   it("stops adding at the 30 rows the server takes", () => {
