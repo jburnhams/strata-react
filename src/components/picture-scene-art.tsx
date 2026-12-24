@@ -1,3 +1,4 @@
+import { RulerMarks } from "./ruler-marks";
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { cubeExtent, lineEnds, polygonPoints, sceneDims } from "../lib/scene";
@@ -547,15 +548,22 @@ export function sceneNodeArt(scene: SceneData, node: SceneNode, prefix: string, 
       return (
         <g data-ruler>
           {rect(4, "fill-surface-sunken")}
-          {Array.from({ length: n * 2 + 1 }, (_, i) => {
-            const at = x + (i * unit) / 2;
-            return (
-              <g key={i}>
-                {line(`M${at} ${y}v${i % 2 ? h * 0.2 : h * 0.4}`, 2)}
-                {i % 2 === 0 && (n <= 15 || (i / 2) % 5 === 0) && text(at, h * 0.18, i / 2, Math.min(24, unit * 0.45))}
-              </g>
-            );
-          })}
+          <RulerMarks
+            length={n}
+            per={unit}
+            parts={2}
+            x={x}
+            y={y}
+            tall={h * 0.4}
+            labelY={h * 0.18}
+            labelled={(cm) => n <= 15 || cm % 5 === 0}
+            major={{ strokeWidth: 2, strokeLinecap: "round", className: INK }}
+            text={{
+              fontSize: Math.min(24, unit * 0.45),
+              dominantBaseline: "central",
+              className: "font-sans fill-foreground",
+            }}
+          />
         </g>
       );
     }
