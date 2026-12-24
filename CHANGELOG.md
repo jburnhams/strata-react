@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 (3D models)
+
+**`ModelViewer`, a GLB model to turn round (branch `claude/project-thread-g4qog6`).** Asked: a viewer for the strata-threedee model library. Jonathan approved three.js as an optional peer the same day. `three` 0.188.0 was 3 days old when taken.
+
+- **new** `src/model/` (`strata-react/model`): `model-viewer.tsx` (the still, loading, failure, Try again, over `SceneViewport`), `model-stage.ts` (three.js: reading, fitting, lighting, drawing).
+- **`package.json`**, **`vite.config.ts`**: the entry; `three` as an optional peer, `three` and `@types/three` for development. **`README.md`**, **`CLAUDE.md`**: their rows.
+- **Tests:** **new** `tests/unit/model-viewer.test.tsx` (three.js reads real GLB bytes; `tests/utils/gl.ts` answers what it asks of a context); `tests/integration/package.test.ts`: `three` is reached only from this entry. **Stories:** **new** `stories/model-viewer.stories.tsx` and baselines; `stories/fixtures/models/` is a burger by Kay Lousberg (CC0).
+
 ## 2026-12-24 (rulers, shapes and flags)
 
 **`Ruler`, `FlatShape`, `Flag` and `Solid` proportions (branch `claude/project-thread-wgzjqd`).** Asked: pictures where many variants and accuracy matter should be components; a ruler with different lengths, metric and imperial; flags and 2-D and 3-D shapes constructed with parameters. Flag colours were checked against the `flag-icons` package's files; it is not a dependency.
