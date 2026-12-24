@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-24 (one ruler drawing)
+
+**Every ruler draws its markings with the same code (branch `claude/project-thread-wgzjqd`).** Asked: combine the separate rulers.
+
+- **new** `src/components/ruler-marks.tsx`: ticks and numbers for any ruler, not exported.
+- `ruler.tsx`, `ruler-board.tsx`, `mirror-fold.tsx`, `measure-parts.tsx` (`MarkRuler`, the slide-to-zero demonstration),
+  `picture-scene-art.tsx`: use it. Each keeps its body, colours, behaviour and how finely it marks, so half ticks are now
+  the same relative height everywhere.
+- Baselines: the ruler and measuring boards and picture scenes.
+
 ## 2026-12-24 (rulers, shapes and flags)
 
 **`Ruler`, `FlatShape`, `Flag` and `Solid` proportions (branch `claude/project-thread-wgzjqd`).** Asked: pictures where many variants and accuracy matter should be components; a ruler with different lengths, metric and imperial; flags and 2-D and 3-D shapes constructed with parameters. Flag colours were checked against the `flag-icons` package's files; it is not a dependency.

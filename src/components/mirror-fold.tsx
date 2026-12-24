@@ -1,3 +1,4 @@
+import { RulerMarks } from "./ruler-marks";
 import * as React from "react";
 import { useMove } from "react-aria";
 import type { CanvasResponse } from "../lib/canvas-events";
@@ -109,14 +110,14 @@ function Ruler({ strip, unit, off }: { strip: { open: Line }; unit: number; off:
     <svg ref={sheet} viewBox="0 0 1000 700" className="pointer-events-none absolute inset-0 size-full">
       <g data-ruler transform={`translate(${at[0]} ${at[1]}) rotate(${angle})`}>
         <rect x={-10} width={length * unit + 20} height={60} rx={6} fill="#fff3c4" fillOpacity={0.9} stroke="#8a6d1b" />
-        {Array.from({ length: length + 1 }, (_, cm) => (
-          <g key={cm} stroke={INK} strokeWidth={2}>
-            <line x1={cm * unit} x2={cm * unit} y1={0} y2={14} />
-            <text x={cm * unit} y={34} textAnchor="middle" fontSize={18} fill={INK} stroke="none">
-              {cm}
-            </text>
-          </g>
-        ))}
+        <RulerMarks
+          length={length}
+          per={unit}
+          tall={14}
+          labelY={34}
+          major={{ stroke: INK, strokeWidth: 2 }}
+          text={{ fontSize: 18, fill: INK }}
+        />
       </g>
       {!off && (
         <circle

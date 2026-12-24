@@ -1,3 +1,4 @@
+import { RulerMarks } from "./ruler-marks";
 import * as React from "react";
 import { Lock } from "lucide-react";
 import { Button } from "./button";
@@ -141,15 +142,17 @@ function RulerArt({
           fillOpacity={0.92}
           stroke="#8a6d1b"
         />
-        {Array.from({ length: cm + 1 }, (_, n) => (
-          <g key={n}>
-            <line x1={n * unit} x2={n * unit} y1={4} y2={22} stroke={PRINT} strokeWidth={2} />
-            {n < cm && <line x1={(n + 0.5) * unit} x2={(n + 0.5) * unit} y1={4} y2={14} stroke={PRINT} />}
-            <text x={n * unit} y={48} textAnchor="middle" fontSize={22} fill={PRINT}>
-              {n}
-            </text>
-          </g>
-        ))}
+        <RulerMarks
+          length={cm}
+          per={unit}
+          parts={2}
+          y={4}
+          tall={18}
+          labelY={48}
+          major={{ stroke: PRINT, strokeWidth: 2 }}
+          minor={{ stroke: PRINT }}
+          text={{ fontSize: 22, fill: PRINT }}
+        />
       </g>
       <circle
         data-ruler-turn

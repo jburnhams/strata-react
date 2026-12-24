@@ -1,3 +1,4 @@
+import { RulerMarks } from "./ruler-marks";
 import { cn } from "../lib/utils";
 
 // A ruler with its markings, the picture of measuring: centimetres with millimetres, or inches with halves to
@@ -42,17 +43,6 @@ export function rulerWords(length: number, unit: RulerUnit = "cm"): string {
   return `${article} ${length} ${unit === "cm" ? "centimetre" : "inch"} ruler`;
 }
 
-/** How tall the tick `i` of `divisions` is: whole units longest, then halves, then each finer level shorter. */
-function tickHeight(i: number, divisions: number): number {
-  const part = i % divisions;
-  if (part === 0) return 46;
-  if (part * 2 === divisions) return 34;
-  if (divisions === 10) return 20;
-  if ((part * 4) % divisions === 0) return 26;
-  if ((part * 8) % divisions === 0) return 19;
-  return 13;
-}
-
 /** A ruler marked in centimetres or inches, numbered at each whole unit. */
 export function Ruler({ length, unit = "cm", divisions, label, className }: RulerProps) {
   const parts = divisions ?? (unit === "cm" ? 10 : 8);
@@ -62,7 +52,6 @@ export function Ruler({ length, unit = "cm", divisions, label, className }: Rule
   if (!(RULER_DIVISIONS[unit] as readonly number[]).includes(parts)) {
     throw new RangeError(`A ${unit} ruler is divided into ${RULER_DIVISIONS[unit].join(", ")}, not ${parts}.`);
   }
-  const step = PER_UNIT[unit] / parts;
   const width = length * PER_UNIT[unit] + PAD * 2;
   return (
     <svg
@@ -81,22 +70,18 @@ export function Ruler({ length, unit = "cm", divisions, label, className }: Rule
         strokeWidth={3}
         className="fill-card stroke-foreground"
       />
-      {Array.from({ length: length * parts + 1 }, (_, i) => (
-        <line
-          key={i}
-          x1={PAD + i * step}
-          x2={PAD + i * step}
-          y1={2}
-          y2={2 + tickHeight(i, parts)}
-          strokeWidth={i % parts === 0 ? 2.5 : 1.25}
-          className="stroke-foreground"
-        />
-      ))}
-      {Array.from({ length: length + 1 }, (_, n) => (
-        <text key={n} x={PAD + n * PER_UNIT[unit]} y={82} textAnchor="middle" fontSize={26} className="fill-foreground">
-          {n}
-        </text>
-      ))}
+      <RulerMarks
+        length={length}
+        per={PER_UNIT[unit]}
+        parts={parts}
+        x={PAD}
+        y={2}
+        tall={46}
+        labelY={82}
+        major={{ strokeWidth: 2.5, className: "stroke-foreground" }}
+        minor={{ strokeWidth: 1.25, className: "stroke-foreground" }}
+        text={{ fontSize: 26, className: "fill-foreground" }}
+      />
       <text x={PAD} y={114} fontSize={22} className="fill-muted-foreground">
         {unit}
       </text>
