@@ -52,6 +52,7 @@ import {
   type SpokenAnswerStimulus,
   type SpokenTurnResult,
 } from "./spoken-answer";
+import { ValueEntryBoard, type ValueEntryStimulus } from "./value-entry";
 import { ShapeAttributesBoard, type ShapeAttributesStimulus } from "./shape-attributes";
 import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-problem-story";
 
@@ -102,6 +103,7 @@ export type MepBoardStimulus =
   | SpokenAnswerStimulus
   | SequenceRuleStimulus
   | ShapeAttributesStimulus
+  | ValueEntryStimulus
   | WordProblemStoryStimulus;
 
 /** How an app plays a `game_engine` round: the server's latest view, and where a player's action goes. */
@@ -338,6 +340,7 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   rule_rewrite: plain(RuleRewriteBoard, false),
   sequence_rule: plain(SequenceRuleBoard, false),
   shape_attributes: plain(ShapeAttributesBoard, true),
+  value_entry: plain(ValueEntryBoard, false),
   word_problem_story: plain(WordProblemStoryBoard, false),
 };
 

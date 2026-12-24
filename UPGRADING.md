@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-24
+
+- `MEP_BOARD_KINDS` also has `value_entry`; pass `ExerciseBoard` an `art` for drawings sent by reference (`art.picture`), or their alt text is shown.
+
 ## 2026-12-23
 
 - `MediaPlayer` `onCaptionsChange` is now `(on, track)` and also runs when the track changes; with several tracks the Captions button toggles the chosen one and a "Choose captions" menu picks.

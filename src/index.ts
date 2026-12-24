@@ -1864,6 +1864,17 @@ export { BasketAdditionsBoard, type BasketStimulus, type BasketResponse } from "
 export { ChanceListsBoard, type ChanceListsStimulus, type ChanceListsResponse } from "./components/chance-lists";
 export { HeardCountBoard, type HeardCountStimulus, type HeardCountResponse } from "./components/heard-count";
 export { MarkCorrectBoard, type MarkCorrectStimulus, type MarkCorrectResponse } from "./components/mark-correct";
+export {
+  ValueEntryBoard,
+  type ValueEntryBoardProps,
+  type ValueEntryStimulus,
+  type ValueEntryField,
+  type ValueEntryArt,
+  type ValueEntryInput,
+  type ValueEntryItem,
+  type ValueEntryTerm,
+  type ValueEntryResponse,
+} from "./components/value-entry";
 export { NumberCrosswordBoard, type CrosswordStimulus, type CrosswordResponse } from "./components/number-crossword";
 export { OwnSortBoard, type OwnSortStimulus, type OwnSortResponse } from "./components/own-sort";
 export {
