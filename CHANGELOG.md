@@ -24,6 +24,15 @@
 - **`package.json`**, **`vite.config.ts`**: the entry; `three` as an optional peer, `three` and `@types/three` for development. **`README.md`**, **`CLAUDE.md`**: their rows.
 - **Tests:** **new** `tests/unit/model-viewer.test.tsx` (three.js reads real GLB bytes; `tests/utils/gl.ts` answers what it asks of a context); `tests/integration/package.test.ts`: `three` is reached only from this entry. **Stories:** **new** `stories/model-viewer.stories.tsx` and baselines; `stories/fixtures/models/` is a burger by Kay Lousberg (CC0).
 
+## 2026-12-24 (authored ruler questions)
+
+**`RulerBoard` draws the authored `strata.maths.ruler@1` questions (branch `claude/mep-ruler-board`).** strata-python #339 added measuring a figure, drawing several stated lines and marking points; the board could not show them.
+
+- **new** `src/components/ruler-authored.tsx`: figures and the app's art, boxes on the paper or below it, locked estimates, a band for each line with ticks, colouring and written lengths, stamps, ticks and joins.
+- **new** `src/components/ruler-art.tsx`: the ruler itself, moved out of `ruler-board.tsx` for both to use. **`ruler-board.tsx`**: the new stimulus fields, `art`, and `shapes[].boxes`.
+- **`geo-sheet.tsx`**: `Sheet` takes an HTML `overlay`; `setInput` can keep digits as typed. **`src/index.ts`**: `RulerBox`, `RulerDrawLine`, `RulerFigure`.
+- **Tests:** **new** `tests/unit/ruler-authored.test.tsx`. **Stories:** **new** `stories/ruler-authored.stories.tsx`, `stories/fixtures/ruler-rounds.json` (built by strata-python) and baselines.
+
 ## 2026-12-24 (one ruler drawing)
 
 **Every ruler draws its markings with the same code (branch `claude/project-thread-wgzjqd`).** Asked: combine the separate rulers.

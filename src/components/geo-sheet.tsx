@@ -167,11 +167,12 @@ export function useGeoLog(value: GeoResponse | undefined, onChange?: (next: GeoR
       held.set({ ...now, events: now.events.filter((e) => e.type === "estimate") });
       setCleared((n) => n + 1);
     },
-    setInput: (id: string, text: string) => {
+    /** `asText` keeps digits as typed, for a box that may hold words or a number with its unit. */
+    setInput: (id: string, text: string, asText?: boolean) => {
       const now = held.now();
       const inputs = { ...now.inputs };
       if (text === "") delete inputs[id];
-      else inputs[id] = String(Number(text)) === text ? Number(text) : text;
+      else inputs[id] = !asText && String(Number(text)) === text ? Number(text) : text;
       held.set({ ...now, inputs }, false);
     },
   };
@@ -239,6 +240,8 @@ export type SheetProps = {
   view?: readonly [number, number, number, number];
   ink?: string;
   children: React.ReactNode;
+  /** HTML laid over the paper, placed in percentages of it. */
+  overlay?: React.ReactNode;
 };
 
 /**
@@ -259,6 +262,7 @@ export function Sheet({
   view = [0, 0, 1000, 700],
   ink = PRINT,
   children,
+  overlay,
 }: SheetProps) {
   const press = React.useRef<{
     id: number;
@@ -415,7 +419,10 @@ export function Sheet({
   if (!minWidth) return svg;
   return (
     <div data-pager className="max-w-full overflow-x-auto">
-      <div style={{ minWidth }}>{svg}</div>
+      <div className="relative" style={{ minWidth }}>
+        {svg}
+        {overlay}
+      </div>
     </div>
   );
 }
