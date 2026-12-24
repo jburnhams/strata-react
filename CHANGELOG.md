@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 (dependency age)
+
+**Third-party releases wait 48 hours before we take them** (branch `claude/project-thread-h713dv`)
+Asked: drop the ask-first rule for version updates, and hold third-party releases for 48 hours, enforced in code.
+
+- `.github/dependabot.yml`, `.github/workflows/npm-publish.yml`, `CLAUDE.md`, `.npmrc` (**new**): uv `exclude-newer`, npm `min-release-age` and Dependabot `cooldown` where the repo uses them, and the written rule updated to match.
+
 ## 2026-12-24
 
 **`strata-react/search`: search algorithms in plain TypeScript (branch `claude/project-thread-8cfseq`).** For a Quake 2 bot planner that searches in a web worker and in Node: the annealing and racing of strata-python's `search.py` and the intervals of its `stats.py`, ported, plus beam search, ordering with precedence, the cross-entropy method and a Pareto front. No dependency added; no React, DOM or Node.

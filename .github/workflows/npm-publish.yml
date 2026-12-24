@@ -24,7 +24,7 @@ jobs:
 
       # Ensure npm 11.5.1 or later is installed
       - name: Update npm
-        run: npm install -g npm@latest
+        run: npm install -g --min-release-age=2 npm@latest # third-party releases wait 48 hours
       - run: npm ci
       # test:all runs the integration suite, which drives strata-visual in real Chromium on a
       # throwaway app. Without the browser 0.1.7 and 0.1.8 failed here and never reached npm.
