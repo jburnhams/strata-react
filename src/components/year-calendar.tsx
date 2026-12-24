@@ -73,7 +73,9 @@ export function YearCalendar({
               textValue={words}
               aria-label={words}
               style={{
-                gridRowStart: i === 0 ? first + 1 : undefined,
+                // every day is placed: locking only the first would let the rest fill the cells above it
+                gridRowStart: ((first + i) % 7) + 1,
+                gridColumnStart: Math.floor((first + i) / 7) + 1,
                 backgroundColor:
                   value === undefined
                     ? undefined
