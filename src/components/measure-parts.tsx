@@ -1,3 +1,4 @@
+import { RulerMarks } from "./ruler-marks";
 import * as React from "react";
 import { Slider, SliderThumb, SliderTrack, Label } from "react-aria-components";
 import type { StrokeXY } from "../lib/gesture";
@@ -58,16 +59,17 @@ export function MarkRuler({
     <div data-mark-ruler {...handlers} className="w-full max-w-md cursor-pointer touch-none select-none">
       <svg viewBox={`0 0 ${WIDTH} 70`} aria-hidden className="block w-full">
         <rect x={4} y={24} width={WIDTH - 8} height={40} rx={4} className="fill-muted stroke-foreground" />
-        {Array.from({ length: length + 1 }, (_, cm) => (
-          <g key={cm}>
-            <line x1={at(cm)} y1={24} x2={at(cm)} y2={38} className="stroke-foreground" strokeWidth={1.5} />
-            {(length <= 20 || cm % 5 === 0) && (
-              <text x={at(cm)} y={56} textAnchor="middle" fontSize={11} className="fill-foreground">
-                {cm}
-              </text>
-            )}
-          </g>
-        ))}
+        <RulerMarks
+          length={length}
+          per={(WIDTH - 2 * PAD) / length}
+          x={PAD}
+          y={24}
+          tall={14}
+          labelY={56}
+          labelled={(cm) => length <= 20 || cm % 5 === 0}
+          major={{ strokeWidth: 1.5, className: "stroke-foreground" }}
+          text={{ fontSize: 11, className: "fill-foreground" }}
+        />
         {value !== undefined && <path data-mark={value} d={`M${at(value)} 24l-7 -18h14z`} className="fill-primary" />}
       </svg>
     </div>
@@ -269,20 +271,17 @@ export function RulerToStart({ scene, id }: { scene: SceneData; id: string }) {
         style={{ "--from-x": "120px", "--from-y": "90px" } as React.CSSProperties}
       >
         <rect x={x} y={y + 8} width={unit * 6} height={34} className="fill-primary/20 stroke-primary" strokeWidth={3} />
-        {Array.from({ length: 7 }, (_, cm) => (
-          <line
-            key={cm}
-            x1={x + cm * unit}
-            y1={y + 8}
-            x2={x + cm * unit}
-            y2={y + 22}
-            className="stroke-primary"
-            strokeWidth={3}
-          />
-        ))}
-        <text x={x} y={y + 38} fontSize={18} textAnchor="middle" className="fill-foreground">
-          0
-        </text>
+        <RulerMarks
+          length={6}
+          per={unit}
+          x={x}
+          y={y + 8}
+          tall={14}
+          labelY={y + 38}
+          labelled={(cm) => cm === 0}
+          major={{ strokeWidth: 3, className: "stroke-primary" }}
+          text={{ fontSize: 18, className: "fill-foreground" }}
+        />
       </g>
     </svg>
   );
