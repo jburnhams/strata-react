@@ -84,7 +84,7 @@ export function flatShapeWords(shape: FlatShapeKind, sides = 5): string {
     const name = POLYGONS[sides - 3];
     return sides === 3 ? "an equilateral triangle" : sides === 4 ? "a square" : `${sides === 8 ? "an" : "a"} ${name}`;
   }
-  if (shape === "star") return `a ${sides}-pointed star`;
+  if (shape === "star") return `${sides === 8 || sides === 11 ? "an" : "a"} ${sides}-pointed star`;
   if (shape === "ellipse") return "an ellipse";
   if (shape === "triangle") return "an equilateral triangle";
   if (shape === "right_triangle") return "a right-angled triangle";

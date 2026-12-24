@@ -43,6 +43,11 @@ describe("FlatShape", () => {
     expect(ps.filter((p) => Math.abs(p[1] - lowest) < 0.05)).toHaveLength(2);
   });
 
+  test("says an eight-pointed star", () => {
+    render(<FlatShape shape="star" sides={8} />);
+    expect(screen.getByRole("img", { name: "An 8-pointed star" })).toBeTruthy();
+  });
+
   test("takes a colour and a name", () => {
     const { container } = render(<FlatShape shape="regular" sides={6} fill="#ff0000" label="A shape" />);
     expect(screen.getByRole("img", { name: "A shape" })).toBeTruthy();
@@ -72,7 +77,7 @@ describe("Solid with parameters", () => {
     expect(a).not.toBe(b);
   });
 
-  test.each([{ size: { width: 2 } }, { sides: 9 }])("refuses %o", (props) => {
+  test.each([{ size: { width: 2 } }, { sides: 9 }, { sides: 0 }])("refuses %o", (props) => {
     expect(() => render(<Solid shape="prism" {...props} />)).toThrow(RangeError);
   });
 });

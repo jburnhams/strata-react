@@ -155,7 +155,7 @@ function Round({ cone, w, h }: { cone: boolean; w: number; h: number }) {
 }
 
 function Drawing({ shape, size, sides }: Pick<SolidProps, "shape" | "size" | "sides">) {
-  if (size || sides) {
+  if (size || sides !== undefined) {
     const { width = 1, height = 1, depth = 1 } = size ?? {};
     for (const v of [width, height, depth]) {
       if (!(v >= 0.2 && v <= 1)) throw new RangeError(`A solid's width, height and depth are 0.2 to 1, not ${v}.`);
