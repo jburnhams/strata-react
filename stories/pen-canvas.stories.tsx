@@ -344,3 +344,105 @@ export const LineSums: Story = {
     defaultValue: saved([{ seq: 1, t: 0, type: "value", node: "a", value: 5 }]),
   },
 };
+
+const area = (x: number, y: number, w: number, h: number): [number, number][] => [
+  [x, y],
+  [x + w, y],
+  [x + w, y + h],
+  [x, y + h],
+];
+
+// Flags to colour in patterns, with sentences long enough to wrap.
+const flags: PenCanvasStimulus = {
+  kind: "pen_canvas",
+  scene: {
+    size: [1000, 700],
+    objects: [
+      ...["orange", "white", "stripes", "spots", "triangles"].map((ink, i) => ({
+        id: ink,
+        kind: "flag",
+        shape: area(30 + i * 192, 60, 170, 120),
+      })),
+      {
+        id: "story",
+        kind: "card",
+        shape: area(40, 240, 330, 200),
+        label: "Tom has six flags and gives two of them to Sam. How many flags does Tom have now?",
+      },
+      { id: "word", kind: "word", shape: area(440, 300, 200, 60), label: "elephant", hidden: true },
+      {
+        id: "side",
+        kind: "side",
+        shape: [
+          [700, 260],
+          [930, 420],
+        ],
+        line: true,
+        hidden: true,
+        priority: 1,
+      },
+    ],
+    regions: [{ id: "place", polygon: area(700, 480, 250, 180), hidden: true }],
+  },
+  tools: ["pen", "fill"],
+  inks: ["black", "orange", "white", "stripes", "spots", "triangles"],
+  instruction: "Colour each flag.",
+  tasks: [{ id: "t1", type: "colour" }],
+};
+
+const patterned = ["orange", "white", "stripes", "spots", "triangles", "stripes"].map((ink, i) => ({
+  seq: i + 1,
+  t: i,
+  type: "fill" as const,
+  object: i === 5 ? "side" : ink,
+  ink,
+}));
+
+export const Textures: Story = {
+  args: {
+    stimulus: flags,
+    defaultValue: {
+      kind: "canvas",
+      version: 1,
+      submittedAt: 0,
+      events: [
+        ...patterned,
+        ...["white", "stripes", "spots", "triangles"].map((ink, i) => ({
+          seq: 7 + i,
+          t: 7 + i,
+          type: "stroke" as const,
+          pointer: "pen" as const,
+          ink,
+          points: [[60, 500 + i * 45, 0, 0.5] as const, [600, 520 + i * 45, 100, 0.5] as const],
+        })),
+      ],
+    },
+  },
+};
+
+export const NoneAndSign: Story = {
+  args: {
+    stimulus: {
+      kind: "pen_canvas",
+      scene: {
+        size: [1000, 700],
+        objects: flags.scene.objects.slice(0, 1),
+        regions: [{ id: "r", polygon: area(250, 240, 500, 360) }],
+      },
+      tools: ["pen"],
+      inks: ["black"],
+      instruction: "6 kg is balanced by how many 5 kg balls?",
+      tasks: [{ id: "t1", type: "place", region: "r", none: true, sign: true }],
+    },
+    onSubmit: () => {},
+    defaultValue: {
+      kind: "canvas",
+      version: 1,
+      submittedAt: 0,
+      events: [
+        { seq: 1, t: 0, type: "none", task: "t1" },
+        { seq: 2, t: 1, type: "sign", task: "t1", value: ">" },
+      ],
+    },
+  },
+};

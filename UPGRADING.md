@@ -13,6 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-24
 
+- `CanvasEvent` also has `none` and `sign` (an exhaustive `switch` over `type` needs them), and `CanvasSheet` has `nones` and `signs`.
 - `SceneViewport mode="fly"`: the arrow keys turn the head; they no longer walk. Walk with W A S D.
 - `MEP_BOARD_KINDS` also has `diagram_entry`; pass `ExerciseBoard` an `art` for drawings sent by reference.
 - `EquationFromPictureStimulus`'s board also takes `mode: "stated"` (`StatedStimulus`, answered with `sentences`); `times` number tiles join up to six digits (was four). `MathText` draws shape glyphs (`□ △ ○` ...) as `img`s named by the character.
