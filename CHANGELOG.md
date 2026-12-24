@@ -43,6 +43,15 @@
 - **`src/components/exercise-mep-boards.tsx`** dispatches it; **`src/index.ts`**, **`README.md`**, **`UPGRADING.md`**.
 - **Tests:** `tests/unit/diagram-entry.test.tsx` (new). **Stories:** `stories/diagram-entry.stories.tsx` and `stories/fixtures/diagram-entry-rounds.json` (rounds built by strata-python), with baselines.
 
+## 2026-12-24 (composer: stated lines)
+
+**`EquationFromPictureBoard` draws strata-python's `stated` mode and the new `times` slots (branch `claude/mep-composer-board`).** Screen support for the MEP composer additions (strata-python #337).
+
+- **new** `src/components/stated-composer.tsx`: lines with printed `prefix` and `suffix` tiles, one tile per digit, up to 61 a line.
+- **`src/components/times-composer.tsx`**: `slots[].stem` is printed and left out of the response; a `#` in a template is a number box; numbers take six digits.
+- **`src/components/equation-rows.tsx`** (`frames`, `runDigits`), **`rule-parts.tsx`** (`DigitBox digits`), **`math-text.tsx`** draws the shape glyphs no bundled face has, **`equation-from-picture.tsx`**, **`src/index.ts`**.
+- **Tests:** **new** `tests/unit/stated-composer.test.tsx` with rounds built by strata-python in `fixtures/composer-rounds.json`. **Stories:** `stories/equation-from-picture.stories.tsx` and their baselines.
+
 ## 2026-12-24 (rulers, shapes and flags)
 
 **`Ruler`, `FlatShape`, `Flag` and `Solid` proportions (branch `claude/project-thread-wgzjqd`).** Asked: pictures where many variants and accuracy matter should be components; a ruler with different lengths, metric and imperial; flags and 2-D and 3-D shapes constructed with parameters. Flag colours were checked against the `flag-icons` package's files; it is not a dependency.

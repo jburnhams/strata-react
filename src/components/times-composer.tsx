@@ -31,7 +31,9 @@ export type TimesStimulus = {
   task: "picture" | "story" | "signs" | "open" | "rule" | "table";
   instruction: string;
   tiles: readonly string[];
-  slots: readonly { template?: readonly string[]; picture?: number }[];
+  /** A `template`'s `"?"` takes one tile, `"_"` up to two and `"#"` a typed number; a `stem` is printed before the line
+   * and is not part of the response. */
+  slots: readonly { template?: readonly string[]; picture?: number; stem?: readonly string[] }[];
   gap_tiles?: readonly string[];
   scene?: SceneData;
   text?: string;
@@ -61,10 +63,10 @@ const MAX_TOKENS = 41;
 const isDigit = (t: string) => /^\d$/.test(t);
 const isNumber = (t: string | undefined) => !!t && /^\d+$/.test(t);
 
-/** A tile on the end of a line: a digit joins the number before it (up to four digits). */
+/** A tile on the end of a line: a digit joins the number before it (up to six digits). */
 export function withToken(line: readonly string[], tile: string): string[] {
   const last = line.at(-1);
-  if (isDigit(tile) && isNumber(last) && last!.length < 4) return [...line.slice(0, -1), last! + tile];
+  if (isDigit(tile) && isNumber(last) && last!.length < 6) return [...line.slice(0, -1), last! + tile];
   return [...line, tile];
 }
 
@@ -74,6 +76,31 @@ export function withoutToken(line: readonly string[]): string[] {
   if (isNumber(last) && last!.length > 1) return [...line.slice(0, -1), last!.slice(0, -1)];
   return line.slice(0, -1);
 }
+
+const isGap = (t: string) => t === "?" || t === "_" || t === "#";
+
+/** The part of a slot's template that the response fills: the server's template covers the printed stem too. */
+function templateOf(slot: TimesStimulus["slots"][number] | undefined) {
+  const t = slot?.template;
+  const stem = slot?.stem ?? [];
+  const rest = t && stem.every((x, i) => t[i] === x) ? t.slice(stem.length) : t;
+  return rest?.length ? rest : undefined;
+}
+
+const SHAPES: Record<string, string> = {
+  "□": "square",
+  "■": "black square",
+  "△": "triangle",
+  "▲": "black triangle",
+  "○": "circle",
+  "●": "black circle",
+  "◇": "diamond",
+  "◆": "black diamond",
+  "☆": "star",
+  "★": "black star",
+  "♥": "heart",
+  "♡": "white heart",
+};
 
 const name = (t: string) =>
   t === "rem" || t === "r"
@@ -86,7 +113,7 @@ const name = (t: string) =>
           ? "times"
           : t === "÷"
             ? "divided by"
-            : tileWord(t);
+            : (SHAPES[t] ?? tileWord(t));
 
 /**
  * Which tiles sit in each gap of a written line, or all empty when it is not this template's. The whole line must fit, so
@@ -96,23 +123,23 @@ function gapsOf(template: readonly string[], line: readonly string[], tiles: rea
   const fit = (n: number, at: number): string[][] | null => {
     const want = template[n];
     if (want === undefined) return at === line.length ? [] : null;
-    if (want !== "?" && want !== "_") return line[at] === want ? fit(n + 1, at + 1) : null;
+    if (!isGap(want)) return line[at] === want ? fit(n + 1, at + 1) : null;
     // One tile first, then none, then two.
-    for (const size of want === "?" ? [1, 0] : [1, 0, 2]) {
+    for (const size of want === "_" ? [1, 0, 2] : [1, 0]) {
       const held = line.slice(at, at + size);
-      if (held.length < size || !held.every((t) => tiles.includes(t))) continue;
+      if (held.length < size || !held.every((t) => (want === "#" ? isNumber(t) : tiles.includes(t)))) continue;
       const rest = fit(n + 1, at + size);
       if (rest) return [held, ...rest];
     }
     return null;
   };
-  return fit(0, 0) ?? template.filter((t) => t === "?" || t === "_").map(() => []);
+  return fit(0, 0) ?? template.filter(isGap).map(() => []);
 }
 
 function sentenceOf(template: readonly string[], gaps: readonly (readonly string[])[]): string[] {
   if (gaps.every((g) => !g.length)) return [];
   let next = 0;
-  return template.flatMap((t) => (t === "?" || t === "_" ? [...gaps[next++]!] : [t]));
+  return template.flatMap((t) => (isGap(t) ? [...gaps[next++]!] : [t]));
 }
 
 function Tile({ tile }: { tile: string }) {
@@ -130,10 +157,16 @@ type Lines = {
 
 function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
   // The line, and on a sign line the gap, that tiles go to.
-  const [active, setActive] = React.useState<[number, number]>([0, 0]);
+  const [active, setActive] = React.useState<[number, number]>(() => [
+    0,
+    Math.max(
+      0,
+      (templateOf(s.slots[0])?.filter(isGap) ?? []).findIndex((x) => x !== "#"),
+    ),
+  ]);
   const [pad, setPad] = React.useState(false);
   const [kept, setKept] = React.useState<Record<number, string[][]>>({});
-  const template = (i: number) => s.slots[i]?.template;
+  const template = (i: number) => templateOf(s.slots[i]);
   const gaps = (i: number) => {
     const t = template(i)!;
     const held = kept[i];
@@ -147,13 +180,15 @@ function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
   };
   const write = (i: number, next: string[]) => onLines(s.slots.map((_, k) => (k === i ? next : (lines[k] ?? []))));
   const put = (i: number, gap: number, tile: string) => {
-    setActive([i, gap]);
     const t = template(i);
+    const asked = t?.filter(isGap)[gap];
+    // A number box is typed in; tiles do not go there.
+    if (asked === "#") return;
+    setActive([i, gap]);
     if (!t) {
       if ((lines[i] ?? []).length < MAX_TOKENS) write(i, withToken(lines[i] ?? [], tile));
       return;
     }
-    const asked = t.filter((x) => x === "?" || x === "_")[gap];
     const now = gaps(i);
     const room = asked === "?" ? 1 : 2;
     const next = now.map((g, k) =>
@@ -180,29 +215,53 @@ function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
       <ol aria-label="Number sentences" className="flex w-full flex-col items-center gap-2">
         {s.slots.map((slot, k) => {
           const line = lines[k] ?? [];
+          const stem = slot.stem ?? [];
+          const shape = templateOf(slot);
           let g = 0;
           return (
             <li key={k} className="flex max-w-full flex-col items-center gap-1">
               {slot.picture !== undefined && <span className="type-caption">{rowName(k)}</span>}
               <div
                 role="group"
-                aria-label={`${rowName(k)}: ${words(line)}${statuses?.[k] ? `, ${statuses[k]}` : ""}`}
+                aria-label={`${rowName(k)}: ${words([...stem, ...line])}${statuses?.[k] ? `, ${statuses[k]}` : ""}`}
                 className={cn(
                   "flex max-w-full flex-wrap items-center justify-center gap-1 rounded-surface border border-border p-2",
                   !off && i === k && "ring-2 ring-primary",
                   statusClass(statuses?.[k]),
                 )}
               >
-                {slot.template ? (
-                  slot.template.map((t, n) => {
-                    if (t !== "?" && t !== "_")
+                {stem.map((t, n) => (
+                  <span key={`s${n}`} className={cn(box, "bg-muted")}>
+                    <Tile tile={t} />
+                  </span>
+                ))}
+                {shape ? (
+                  shape.map((t, n) => {
+                    if (!isGap(t))
                       return (
                         <span key={n} className={cn(box, "bg-muted")}>
-                          {t}
+                          <Tile tile={t} />
                         </span>
                       );
                     const at = g++;
                     const held = gaps(k)[at] ?? [];
+                    if (t === "#")
+                      return (
+                        <DigitBox
+                          key={n}
+                          label={`${rowName(k)}, number`}
+                          digits={6}
+                          value={held[0] === undefined ? null : Number(held[0])}
+                          disabled={off}
+                          onValue={(v) =>
+                            writeGaps(
+                              k,
+                              gaps(k).map((x, m) => (m === at ? (v === null ? [] : [String(v)]) : x)),
+                            )
+                          }
+                          className="w-24"
+                        />
+                      );
                     const target = drag.target(`${k}:${at}`);
                     return (
                       <span key={n} ref={target.ref} className="flex">
@@ -239,7 +298,10 @@ function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
                       aria-pressed={!off && i === k}
                       isDisabled={off}
                       onPress={() => (drag.held ? drag.target(`${k}:0`).onClick() : setActive([k, 0]))}
-                      className="flex min-h-12 min-w-60 cursor-pointer flex-wrap items-center justify-center gap-1"
+                      className={cn(
+                        "flex min-h-12 cursor-pointer flex-wrap items-center gap-1",
+                        stem.length ? "min-w-40 justify-start" : "min-w-60 justify-center",
+                      )}
                     >
                       {line.map((t, n) => (
                         <span key={n} className={cn(box, "bg-muted")}>
@@ -263,7 +325,7 @@ function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
                 <Button
                   variant="outline"
                   aria-label={`Tile ${name(tile)}`}
-                  className="h-(--control-h-touch) min-w-12 type-title"
+                  className="h-(--control-h-touch) min-w-12 type-title [&_svg]:size-5"
                   onPress={() => !drag.dragged() && put(i, gap, tile)}
                 >
                   <Tile tile={tile} />
@@ -300,13 +362,19 @@ function Sentences({ s, lines, onLines, statuses, messages, off }: Lines) {
             <HandwritingBox
               kind="numbers"
               label="Write a number"
-              accepts={(t) => /^\d{1,4}$/.test(t) && !template(i)}
+              accepts={(t) => /^\d{1,6}$/.test(t) && !template(i)}
               onUse={(t) => write(i, [...(lines[i] ?? []), t])}
             />
           )}
         </>
       )}
-      <DragGhost drag={drag.drag}>{(t) => <span className="type-title">{t}</span>}</DragGhost>
+      <DragGhost drag={drag.drag}>
+        {(t) => (
+          <span className="type-title">
+            <Tile tile={t} />
+          </span>
+        )}
+      </DragGhost>
     </div>
   );
 }
@@ -338,7 +406,7 @@ function Columns({
             {table.rows.map((row) => (
               <tr key={row}>
                 <th scope="row" className="border border-border px-3 type-title">
-                  {row}
+                  <Tile tile={row} />
                 </th>
                 {table.printed.map((c, i) => (
                   <td key={`p${i}`} className="border border-border bg-muted px-3 text-center type-title tabular-nums">
@@ -348,6 +416,8 @@ function Columns({
                 {Array.from({ length: count }, (_, i) => (
                   <td key={i} className={cn("border border-border p-1", statusClass(statuses?.[i]))}>
                     <DigitBox
+                      digits={6}
+                      className={(column(i)[row] ?? 0) > 9999 ? "w-24" : undefined}
                       label={`Column ${i + 1}, ${row}`}
                       value={column(i)[row]}
                       disabled={off}

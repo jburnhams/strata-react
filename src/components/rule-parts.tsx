@@ -46,11 +46,14 @@ export function DigitBox({
   status,
   className,
   single = false,
+  digits: most = 4,
 }: {
   label: string;
   value: number | null | undefined;
   /** One digit, and the one just typed replaces it wherever the caret is. */
   single?: boolean;
+  /** The most digits it takes. */
+  digits?: number;
   onValue: (next: number | null) => void;
   disabled?: boolean;
   status?: ItemStatus;
@@ -66,7 +69,7 @@ export function DigitBox({
       disabled={disabled}
       value={value ?? ""}
       onChange={(e) => {
-        let digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+        let digits = e.target.value.replace(/\D/g, "").slice(0, most);
         if (single && digits.length > 1) {
           const typed = (e.nativeEvent as InputEvent).data?.match(/\d$/)?.[0];
           digits = typed ?? digits.replace(String(value ?? ""), "").slice(-1);
