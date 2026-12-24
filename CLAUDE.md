@@ -38,8 +38,12 @@ First use: the live demos and examples in ux-research. Then other products.
 **Adding, replacing or removing a dependency (runtime, peer or dev) needs Jonathan's decision
 before it happens. This is critically important.** Spike on a scratch branch if you need to try
 one, never leave it installed, and put the options to him (what it replaces, size, fit with the
-token-only styling, alternatives). The same applies to a major-version pin. The stack table below
+token-only styling, alternatives). Updating a dependency is not one of these (below). The stack table below
 is his decision; do not change it on your own. Same rule in ux-research's `CLAUDE.md`.
+
+## Dependencies: stay current
+
+**Updating needs no permission: stay current, major versions included.** A third-party release must be 48 hours old before we take it, in case it was hijacked; our own packages are exempt. `[tool.uv]` `exclude-newer`, `.npmrc` `min-release-age` and the Dependabot `cooldown` enforce this where the repo has them. Override it only with the owner's permission, per package, with a comment saying why (`exclude-newer-package` in `pyproject.toml`; `min-release-age-exclude[]` in `.npmrc`; and `cooldown.exclude` in `.github/dependabot.yml`, or Dependabot keeps holding it). Dependabot security updates skip the cooldown, and one can fail on a fix younger than 48 hours: that needs the same override.
 
 ## The stack (fixed; do not swap pieces without changing this file and the changelog)
 
