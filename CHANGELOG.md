@@ -16,6 +16,17 @@
 - **`package.json`**, **`vite.config.ts`**: the entry; `three` as an optional peer, `three` and `@types/three` for development. **`README.md`**, **`CLAUDE.md`**: their rows.
 - **Tests:** **new** `tests/unit/model-viewer.test.tsx` (three.js reads real GLB bytes; `tests/utils/gl.ts` answers what it asks of a context); `tests/integration/package.test.ts`: `three` is reached only from this entry. **Stories:** **new** `stories/model-viewer.stories.tsx` and baselines; `stories/fixtures/models/` is a burger by Kay Lousberg (CC0).
 
+## 2026-12-24 (one ruler drawing)
+
+**Every ruler draws its markings with the same code (branch `claude/project-thread-wgzjqd`).** Asked: combine the separate rulers.
+
+- **new** `src/components/ruler-marks.tsx`: ticks and numbers for any ruler, not exported.
+- `ruler.tsx`, `ruler-board.tsx`, `mirror-fold.tsx`, `measure-parts.tsx` (`MarkRuler`, the slide-to-zero demonstration),
+  `picture-scene-art.tsx`: use it. Each keeps its body, colours, behaviour and how finely it marks, so half ticks are now
+  the same relative height everywhere.
+- Baselines: the ruler and measuring boards and picture scenes.
+- **Tests:** `tests/unit/ruler.test.tsx`: the half-tick height at every fineness, unnumbered units and the finer ticks' paint.
+
 ## 2026-12-24 (rulers, shapes and flags)
 
 **`Ruler`, `FlatShape`, `Flag` and `Solid` proportions (branch `claude/project-thread-wgzjqd`).** Asked: pictures where many variants and accuracy matter should be components; a ruler with different lengths, metric and imperial; flags and 2-D and 3-D shapes constructed with parameters. Flag colours were checked against the `flag-icons` package's files; it is not a dependency.

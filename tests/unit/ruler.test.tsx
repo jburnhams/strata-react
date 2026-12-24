@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vite-plus/test";
+import { RulerMarks } from "../../src/components/ruler-marks";
 import { Ruler, rulerWords } from "../../src";
 
 const ticks = (el: Element) => Array.from(el.querySelectorAll("line"), (l) => Number(l.getAttribute("x1")));
@@ -42,5 +43,31 @@ describe("Ruler", () => {
     { length: 5, unit: "in" as const, divisions: 10 },
   ])("refuses a ruler that does not exist: %o", (props) => {
     expect(() => render(<Ruler {...props} />)).toThrow(RangeError);
+  });
+});
+
+describe("RulerMarks", () => {
+  const marks = (props: Partial<Parameters<typeof RulerMarks>[0]>) => {
+    const { container } = render(
+      <svg>
+        <RulerMarks length={2} per={100} tall={46} major={{ className: "major" }} {...props} />
+      </svg>,
+    );
+    return container;
+  };
+
+  test("half ticks are the same share of a whole one however finely the ruler is marked", () => {
+    for (const parts of [2, 4, 8, 10, 16]) {
+      const lines = marks({ parts }).querySelectorAll("line");
+      expect(lines[0].getAttribute("y2")).toBe("46");
+      expect(lines[parts / 2].getAttribute("y2")).toBe("34");
+    }
+  });
+
+  test("unnumbered units have no number, and finer ticks take the major paint unless given their own", () => {
+    const el = marks({ parts: 2, text: {}, labelled: (n) => n !== 1 });
+    expect(Array.from(el.querySelectorAll("text"), (t) => t.textContent)).toEqual(["0", "2"]);
+    expect(el.querySelectorAll("line.major")).toHaveLength(5);
+    expect(marks({ parts: 2, minor: { className: "minor" } }).querySelectorAll("line.minor")).toHaveLength(2);
   });
 });
