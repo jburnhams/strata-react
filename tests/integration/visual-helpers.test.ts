@@ -27,6 +27,19 @@ beforeAll(async () => {
       document.documentElement.classList.toggle("dark", p === "dark");
       var root = document.getElementById("root");
       root.textContent = "preference " + p;
+      // Something that draws late, as a 3D model does, with another far below the window that never will.
+      if (location.search === "?late") {
+        var late = document.createElement("div");
+        late.setAttribute("data-visual-wait", ""); late.textContent = "drawing";
+        var never = late.cloneNode(true); never.style.marginTop = "5000px";
+        var aside = late.cloneNode(true); aside.style.cssText = "position:absolute;left:5000px;top:0";
+        var blind = document.createElement("div");
+        blind.innerHTML = '<p data-no-webgl="">no</p><div data-visual-wait="">still</div>';
+        var own = document.createElement("div");
+        own.appendChild(late);
+        root.append(own, blind, never, aside); // blind stays in the window: only its mark excuses it
+        setTimeout(function () { late.removeAttribute("data-visual-wait"); late.id = "done"; }, 1500);
+      }
       var zone = document.createElement("div");
       zone.id = "zone"; zone.textContent = "drop here"; zone.style.cssText = "width:200px;height:80px";
       root.appendChild(zone);
@@ -64,6 +77,21 @@ const shot = (theme: "light" | "dark", extra: Partial<Shot> = {}): Shot => ({
 });
 
 describe("capture", () => {
+  it("waits for what is on screen to finish drawing, not for what is off it", async () => {
+    let done = 0;
+    const got = await capture(
+      browser,
+      shot("light", {
+        path: "/?late",
+        clip: "paint",
+        setup: async (page) => void (done = await page.locator("#done").count()),
+      }),
+      { baseUrl: server.url, checkFonts: false },
+    );
+    expect(done).toBe(1);
+    expect(got.problems).toEqual([]);
+  }, 60_000);
+
   it("reaches an app that defaults to dark with the light theme", async () => {
     let seen = "";
     await capture(

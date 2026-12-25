@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 (a shot waits for a 3D model to be drawn)
+
+**`strata-visual` waits for a model on screen to be drawn (branch `claude/project-thread-nqsy7b`).** A compare page with several models passed locally and failed on CI, where the shot caught stills still standing in for some of them.
+
+- **`src/model/model-viewer.tsx`**: the still is marked `data-visual-wait` once the file has arrived and until the model is drawn.
+- **`src/visual/capture.ts`**: waits for no `data-visual-wait` in the window, and says so on the shot after 15 s.
+
 ## 2026-12-25 (sounds with movements)
 
 **`ModelViewer` plays sounds with a model's movements** (branch `claude/project-thread-ig7gcl`). Asked: make sounds available with the animations of 3D assets.

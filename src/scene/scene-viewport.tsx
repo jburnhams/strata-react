@@ -415,7 +415,12 @@ export function SceneViewport({
           </Button>
         )}
       </div>
-      {unavailable && <p className="type-body-sm text-muted-foreground">This browser cannot draw the 3D view.</p>}
+      {unavailable && (
+        // The mark says nothing here will ever be drawn, so `strata-visual` does not wait for it.
+        <p data-no-webgl="" className="type-body-sm text-muted-foreground">
+          This browser cannot draw the 3D view.
+        </p>
+      )}
       <VisuallyHidden>
         <span role="status">{said}</span>
       </VisuallyHidden>

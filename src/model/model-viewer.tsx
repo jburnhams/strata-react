@@ -67,7 +67,7 @@ export type ModelViewerProps = {
 
 export type { ModelFacts };
 
-type Reading = { src: string; attempt: number; model?: LoadedModel; failed?: string };
+type Reading = { src: string; attempt: number; model?: LoadedModel; failed?: string; arrived?: boolean };
 
 const reason = (status: number) =>
   status === 404 ? "The model's file is not there." : `The server did not send the model (${status}).`;
@@ -136,6 +136,7 @@ export function ModelViewer({
           throw new Error(failed);
         }
         const bytes = await answer.arrayBuffer();
+        setReading({ src, attempt, arrived: true });
         failed = "The model's file cannot be read.";
         const read = await readModel(bytes, new URL(src, document.baseURI).href);
         if (abort.signal.aborted) return read.dispose();
@@ -247,6 +248,9 @@ export function ModelViewer({
         />
         {!showing && (
           <div
+            // The file is here and not yet drawn: `strata-visual` waits for this to go, so a shot never catches the still
+            // on a slow machine.
+            data-visual-wait={now.arrived || model ? "" : undefined}
             className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden rounded-surface bg-surface-sunken"
             style={{ aspectRatio: aspect }}
           >
