@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-25 (anything with a weight can be played with)
+
+**`ScenePlayer physics`: drag, throw and toss a model, and work its joints (branch `claude/project-thread-db51p5`).** Asked: take the bicycle ride and make it a general physics sandpit for any object, with controls inferred from what moves.
+
+- **new** `src/interactive/sandbox.ts`: grab-and-drag as a spring from the held point, Toss, and a control per joint (Pull/Push, Open/Close, Turn, Spin/Stop) from its limits, worked by Havok's constraint motors; at rest the motors are the friction that keeps a drawer or lid where it was put.
+- `src/interactive/physics.ts`: `KHR_implicit_shapes` box and sphere colliders (what threedee writes for pack models), jointed parts with no mass fixed to the world, and each joint's kind and range.
+- `src/interactive/player-stage.ts`, `scene-player.tsx`, `index.ts`: the `physics` prop, the part outline, `Movable` exported. A press on a part takes hold of it; a press beside it still turns the view.
+- `stories/scene-player.stories.tsx` and two fixtures (`play-crate.glb`, written by hand in threedee's sized-pack shape; `play-chest.glb`, the movers pack's chest of drawers), baselines, `tests/unit/scene-player.test.tsx`, `README.md`.
+- Not done: vehicle mode beyond the bicycle, couplings a joint cannot say (a pedal that lifts a lid), and parts colliding with each other.
+
 ## 2026-12-25 (one error no longer takes the app down)
 
 **Errors are contained where they happen, with a notice and details (branch `claude/project-thread-738ib8`).** Asked: better global error handling so apps don't die, after Etch's review screen was replaced by React Router's error page over one unexpected `null`.

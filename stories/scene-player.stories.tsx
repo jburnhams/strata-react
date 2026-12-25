@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScenePlayer } from "../src/interactive";
 import havok from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import bicycle from "./fixtures/models/ride-bicycle.glb?url";
+import chest from "./fixtures/models/play-chest.glb?url";
+import crate from "./fixtures/models/play-crate.glb?url";
 import box from "./fixtures/models/tap-box.glb?url";
 
 const meta = { title: "Data/ScenePlayer", component: ScenePlayer } satisfies Meta<typeof ScenePlayer>;
@@ -21,6 +23,19 @@ export const Bicycle: Story = {
     className: "max-w-xl",
   },
 };
+
+const played = {
+  havokUrl: havok,
+  physics: true,
+  camera: { yaw: -125, pitch: -20, distance: 4 },
+  className: "max-w-xl",
+};
+
+/** With `physics`, any file with a weight is dragged, thrown and tossed. */
+export const Play: Story = { args: { src: crate, label: "Crate", ...played } };
+
+/** Each joint gets a control from what it lets move: here three drawers to pull and push. */
+export const PlayJoints: Story = { args: { src: chest, label: "Chest of drawers", ...played } };
 
 /** A file that is not there. */
 export const Missing: Story = { args: { src: "no-such-scene.glb", label: "Box", className: "max-w-xl" } };

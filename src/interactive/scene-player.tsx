@@ -7,6 +7,7 @@ import { cn } from "../lib/utils";
 import { SceneViewport, useOrbitCamera, type SceneViewportHandle } from "../scene/scene-viewport";
 import type { OrbitCamera, SceneFrame } from "../scene/camera";
 import type { Ride } from "./bicycle";
+import type { Drive, Movable } from "./sandbox";
 import { loadScene, PhysicsError, type PlayerStage, type SceneFacts } from "./player-stage";
 
 // An authored 3D scene (a GLB with its behaviour) a person plays: tap a thing and it does what the file says. Babylon.js
@@ -15,6 +16,9 @@ import { loadScene, PhysicsError, type PlayerStage, type SceneFacts } from "./pl
 //
 // - **A tap is a press that did not drag** (a drag turns the view). The keyboard and screen readers get a button that
 //   taps the scene, shown when the file listens for taps.
+// - **With `physics`, anything with a weight is played with** (Jonathan, 2026-12-25): a press on a part takes hold of it
+//   (a press beside it still turns the view), and the joints get buttons from what they are, so nothing is written per
+//   model. A button is one tap, never a hold, for small hands; the part worked is chosen by touching it or by name.
 // - **The view follows** the middle of what is drawn, so a ride does not leave the picture.
 // - **Still first, drawn on change**, and continuously only while something moves.
 // - **A vehicle is ridden live** (Jonathan, 2026-12-25): a file with bodies, joints and a `vehicle` record gets Havok,
@@ -40,11 +44,33 @@ const want = (held: Set<Control>): Ride => ({
   turn: Number(held.has("right")) - Number(held.has("left")),
 });
 
+/** The buttons for each kind of joint: what it says and which way it drives. */
+const WORKS: Record<Movable["kind"], [string, Drive][]> = {
+  slide: [
+    ["Pull", 1],
+    ["Push", -1],
+  ],
+  hinge: [
+    ["Open", 1],
+    ["Close", -1],
+  ],
+  turn: [
+    ["Turn", 1],
+    ["Turn back", -1],
+  ],
+  spin: [
+    ["Spin", 1],
+    ["Stop", 0],
+  ],
+};
+
 export type ScenePlayerProps = {
   /** The GLB file's URL (put it through `withBase` or `api.url` as any other). */
   src: string;
   /** What the scene is: "Bicycle". Names the view. Required. */
   label: string;
+  /** Play with the thing: drag, throw and toss it and work its joints. For any file with physics bodies; needs `@babylonjs/havok`. */
+  physics?: boolean;
   /** Where the camera starts and Reset goes; distances are in scene radii. */
   camera?: Partial<OrbitCamera>;
   /** The shape of the box. Default 16/9. */
@@ -52,7 +78,7 @@ export type ScenePlayerProps = {
   /** The scene was read. */
   onLoad?: (facts: SceneFacts) => void;
   /**
-   * Where Havok's `HavokPhysics.wasm` is served, for a scene with a vehicle. A Vite app passes
+   * Where Havok's `HavokPhysics.wasm` is served, for `physics` or a scene with a vehicle. A Vite app passes
    * `import url from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url"`; without it the file is looked for beside the code.
    */
   havokUrl?: string;
@@ -61,7 +87,7 @@ export type ScenePlayerProps = {
 
 type Reading = { src: string; attempt: number; bytes?: Uint8Array; failed?: string };
 
-/** A GLB scene to play: tap what it lets you tap, pick a movement, ride its bicycle, turn and zoom. Needs `@babylonjs/core` and `@babylonjs/loaders`, and `@babylonjs/havok` for a vehicle. */
+/** A GLB scene to play: tap what it lets you tap, pick a movement, ride its bicycle, play with its physics, turn and zoom. Needs `@babylonjs/core` and `@babylonjs/loaders`, and `@babylonjs/havok` for physics. */
 export function ScenePlayer({
   src,
   label,
@@ -69,6 +95,7 @@ export function ScenePlayer({
   aspect = "16/9",
   onLoad,
   havokUrl,
+  physics = false,
   className,
 }: ScenePlayerProps) {
   const { camera, setCamera, home } = useOrbitCamera({ ...CAMERA, ...start }, LIMITS);
@@ -76,7 +103,15 @@ export function ScenePlayer({
   const [attempt, setAttempt] = React.useState(0);
   const [reading, setReading] = React.useState<Reading>({ src, attempt });
   const now: Reading = reading.src === src && reading.attempt === attempt ? reading : { src, attempt };
-  const player = React.useRef<{ context: number; bytes: Uint8Array; engine: Engine; stage?: PlayerStage } | null>(null);
+  const player = React.useRef<{
+    context: number;
+    bytes: Uint8Array;
+    physics: boolean;
+    engine: Engine;
+    stage?: PlayerStage;
+  } | null>(null);
+  const [chosen, setChosen] = React.useState("");
+  const holding = React.useRef(false);
   const [facts, setFacts] = React.useState<{ bytes: Uint8Array; facts: SceneFacts } | null>(null);
   const [clip, setClip] = React.useState("");
   const [moving, setMoving] = React.useState(false);
@@ -121,7 +156,7 @@ export function ScenePlayer({
     player.current = null;
   }, []);
   React.useEffect(() => drop, [drop]);
-  React.useEffect(() => viewport.current?.invalidate(), [now.bytes]);
+  React.useEffect(() => viewport.current?.invalidate(), [now.bytes, physics]);
 
   const havok = async () => {
     const { default: HavokPhysics } = await import("@babylonjs/havok");
@@ -133,17 +168,19 @@ export function ScenePlayer({
     const bytes = now.bytes;
     if (!bytes) return;
     let shown = player.current;
-    if (shown?.context !== frame.context || shown.bytes !== bytes) {
+    if (shown?.context !== frame.context || shown.bytes !== bytes || shown.physics !== physics) {
       drop();
       const engine = new Engine(gl, true);
-      const next: NonNullable<typeof shown> = { context: frame.context, bytes, engine };
+      const next: NonNullable<typeof shown> = { context: frame.context, bytes, physics, engine };
       player.current = shown = next;
-      loadScene(engine, bytes, havok).then(
+      holding.current = false;
+      loadScene(engine, bytes, havok, { play: physics }).then(
         (stage) => {
           if (player.current !== next) return stage.dispose();
           next.stage = stage;
           stage.ride(want(held.current)); // a control held while the scene was read
           setFacts({ bytes, facts: stage.facts });
+          setChosen("");
           viewport.current?.invalidate();
           told.current?.(stage.facts);
         },
@@ -173,6 +210,22 @@ export function ScenePlayer({
     setMoving(true);
     viewport.current?.invalidate();
   };
+  const redraw = () => {
+    owed.current = SETTLE;
+    setMoving(true);
+    viewport.current?.invalidate();
+  };
+  const movables = loaded?.movables ?? [];
+  const part = movables.find((m) => m.part === chosen) ?? movables[0];
+  const choose = (name: string) => {
+    setChosen(name);
+    player.current?.stage?.mark(movables.length > 1 ? name : null);
+    viewport.current?.invalidate();
+  };
+  const at = (e: React.PointerEvent) => {
+    const box = viewport.current!.canvas!.getBoundingClientRect();
+    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  };
   const hold = (control: Control, down: boolean) => {
     if (down) held.current.add(control);
     else if (!held.current.delete(control)) return;
@@ -185,6 +238,7 @@ export function ScenePlayer({
   };
   const again = () => {
     held.current.clear();
+    holding.current = false;
     clock.current = null;
     setFallen(false);
     setMoving(false);
@@ -209,16 +263,44 @@ export function ScenePlayer({
     >
       <div
         className="min-w-0"
+        // A press on a part takes hold of it before the view does: captured on the way down, so the drag is not a turn.
+        onPointerDownCapture={(e) => {
+          const onCanvas = e.target === viewport.current?.canvas;
+          if (!loaded?.physics || !onCanvas || !e.isPrimary || e.button !== 0) return;
+          const got = player.current?.stage?.grab(at(e));
+          if (!got) return;
+          e.stopPropagation();
+          e.preventDefault();
+          (e.target as Element).setPointerCapture?.(e.pointerId);
+          holding.current = true;
+          press.current = { x: e.clientX, y: e.clientY };
+          if (movables.some((m) => m.part === got)) choose(got);
+          redraw();
+        }}
+        onPointerMoveCapture={(e) => {
+          if (!holding.current) return;
+          e.stopPropagation();
+          player.current?.stage?.drag(at(e));
+          redraw();
+        }}
+        onPointerCancel={() => {
+          holding.current = false;
+          press.current = null;
+          player.current?.stage?.release();
+        }}
         onPointerDown={(e) => {
           press.current = e.target instanceof HTMLButtonElement ? null : { x: e.clientX, y: e.clientY };
         }}
         onPointerUp={(e) => {
+          if (holding.current) {
+            holding.current = false;
+            player.current?.stage?.release();
+            redraw();
+          }
           const from = press.current;
           press.current = null;
-          const canvas = viewport.current?.canvas;
-          if (!from || !canvas || Math.hypot(e.clientX - from.x, e.clientY - from.y) > SLOP) return;
-          const box = canvas.getBoundingClientRect();
-          tap({ x: e.clientX - box.left, y: e.clientY - box.top });
+          if (!from || !viewport.current?.canvas || Math.hypot(e.clientX - from.x, e.clientY - from.y) > SLOP) return;
+          tap(at(e));
         }}
       >
         <SceneViewport
@@ -242,6 +324,60 @@ export function ScenePlayer({
               Tap {label}
             </Button>
           )}
+          {loaded.physics && part && (
+            <div role="group" aria-label={`Move ${label}`} className="flex flex-wrap items-center gap-2">
+              {movables.length > 1 ? (
+                <NativeSelect
+                  aria-label={`Part of ${label}`}
+                  size="sm"
+                  className="w-auto"
+                  value={part.part}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  {movables.map((m) => (
+                    <option key={m.part} value={m.part}>
+                      {m.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : (
+                <span className="type-label">{part.label}</span>
+              )}
+              {WORKS[part.kind].map(([name, way]) => (
+                <Button
+                  key={name}
+                  size="sm"
+                  onPress={() => {
+                    player.current?.stage?.drive(part.part, way);
+                    redraw();
+                  }}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          )}
+          {loaded.physics && (
+            <>
+              <Button
+                size="sm"
+                onPress={() => {
+                  player.current?.stage?.toss();
+                  redraw();
+                }}
+              >
+                Toss
+              </Button>
+              {!loaded.vehicle && (
+                <>
+                  <Button size="sm" variant="ghost" onPress={again}>
+                    Start again
+                  </Button>
+                  <span className="type-caption text-muted-foreground">Drag it to move or throw it.</span>
+                </>
+              )}
+            </>
+          )}
           {loaded.vehicle && (
             <>
               <div role="group" aria-label={`Ride ${label}`} className="flex flex-wrap gap-2">
@@ -264,7 +400,7 @@ export function ScenePlayer({
               <span className="type-caption text-muted-foreground">Hold to ride, or use W, A, S and D.</span>
             </>
           )}
-          {!loaded.vehicle && loaded.clips.length > 0 && (
+          {!loaded.vehicle && !loaded.physics && loaded.clips.length > 0 && (
             <NativeSelect
               aria-label={`Movement of ${label}`}
               size="sm"
