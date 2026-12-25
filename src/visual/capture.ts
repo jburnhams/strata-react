@@ -201,6 +201,7 @@ export async function capture(browser: Browser, shot: Shot, options: CaptureOpti
       });
     if (shot.waitFor) await page.locator(shot.waitFor).first().waitFor({ state: "visible", timeout: 15_000 });
     await settle(page);
+    await drawn(page, problems);
     // Only a whole-page shot: a component's shot is of its own box, and scrolling a story moved virtualised lists on (their shots got shorter).
     const lazy = options.scrollThrough !== false && shot.clip === "page";
     if (lazy) await scrollThrough(page, problems);
@@ -289,9 +290,31 @@ async function scrollThrough(page: Page, problems: string[]) {
       `${late.length} ${late.length === 1 ? "picture" : "pictures"} had not loaded after ${PICTURES_WAIT_MS / 1000}s (${shown.join(", ")}${late.length > 3 ? ", …" : ""})`,
     );
   }
+  await drawn(page, problems);
   if (!grew) return;
   await page.setViewportSize(size);
   await settle(page);
+}
+
+/**
+ * What is on screen and says it is still drawing (`data-visual-wait`, on a `ModelViewer` whose file has arrived) has
+ * finished. A 3D picture is not an image the pictures' wait knows of, and on a slow runner a shot caught the still
+ * standing in for it. Only what is in the window: a viewport off screen draws nothing until it is scrolled to.
+ */
+async function drawn(page: Page, problems: string[]) {
+  await page
+    .waitForFunction(
+      () =>
+        ![...document.querySelectorAll("[data-visual-wait]")].some((el) => {
+          const box = el.getBoundingClientRect();
+          return box.bottom > 0 && box.top < window.innerHeight;
+        }),
+      undefined,
+      { timeout: PICTURES_WAIT_MS },
+    )
+    .catch(() => {
+      problems.push(`something on screen was still drawing after ${PICTURES_WAIT_MS / 1000}s`);
+    });
 }
 
 async function settle(page: Page) {

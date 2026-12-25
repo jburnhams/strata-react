@@ -160,6 +160,14 @@ describe("ModelViewer", () => {
     expect(moved).not.toHaveBeenCalled();
   });
 
+  it("marks the still while the file it has is not yet drawn", async () => {
+    serve("/models/a.glb", () => HttpResponse.arrayBuffer(triangleGlb()));
+    const { container } = renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" still="/a.png" />);
+    expect(container.querySelector("[data-visual-wait]")).toBeNull(); // nothing has arrived yet
+    await waitFor(() => expect(gl.draws).toBeGreaterThan(0));
+    await waitFor(() => expect(container.querySelector("[data-visual-wait]")).toBeNull());
+  });
+
   it("keeps the still when the file is missing, says so, and tries again", async () => {
     serve("/models/a.glb", () => new HttpResponse(null, { status: 404 }));
     renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" still="/a.png" />);
