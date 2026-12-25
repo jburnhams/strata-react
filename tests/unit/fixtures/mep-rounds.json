@@ -15,5 +15,148 @@
 {"generator": "rubric_marker", "label": "rubric add_rows", "params": {"rubric": {"mode": "constraint", "input": "slots", "prompt": "Write every way to make 4 by adding two numbers.", "open_rows": true, "slots": [{"id": "a", "max": 4}, {"id": "b", "max": 4}], "constraints": [{"members": ["a", "b"], "rows": [[0, 4], [1, 3], [2, 2], [3, 1], [4, 0]]}]}}, "seed": 0, "stimulus": {"kind": "rubric", "instruction": "Write every way to make 4 by adding two numbers.", "input": "slots", "slots": [{"id": "a", "type": "int", "max": 4}, {"id": "b", "type": "int", "max": 4}], "add_rows": true}, "answer": {"input": "slots", "rows": [{"a": 0, "b": 4}, {"a": 1, "b": 3}, {"a": 2, "b": 2}, {"a": 3, "b": 1}, {"a": 4, "b": 0}]}},
 {"generator": "rubric_marker", "label": "rubric sign", "params": {"rubric": {"mode": "constraint", "input": "slots", "prompt": "Put the right sign between 7 and 9.", "slots": [{"id": "s", "type": "sign"}], "constraints": [{"relation": [7, "s", 9]}]}}, "seed": 0, "stimulus": {"kind": "rubric", "instruction": "Put the right sign between 7 and 9.", "input": "slots", "slots": [{"id": "s", "type": "sign"}], "rows": 1}, "answer": {"input": "slots", "rows": [{"s": "<"}]}},
 {"generator": "rubric_marker", "label": "rubric word choices", "params": {"rubric": {"mode": "constraint", "input": "slots", "prompt": "Who is older: Ann, who is 7, or Ben, who is 5? By how long?", "slots": [{"id": "who", "type": "word", "choices": ["Ann", "Ben", "the same"]}, {"id": "years", "max": 20}, {"id": "ay", "max": 20}, {"id": "am", "max": 11}, {"id": "by", "max": 20}, {"id": "bm", "max": 11}, {"id": "m", "max": 11}], "constraints": [{"difference": {"a": ["ay", "am"], "b": ["by", "bm"], "is": ["years", "m"]}, "older": "who", "names": ["Ann", "Ben", "the same"]}, {"relation": ["ay", "=", 7]}, {"relation": ["by", "=", 5]}], "solution": [{"who": "Ann", "years": 2, "ay": 7, "am": 0, "by": 5, "bm": 0, "m": 0}]}}, "seed": 0, "stimulus": {"kind": "rubric", "instruction": "Who is older: Ann, who is 7, or Ben, who is 5? By how long?", "input": "slots", "slots": [{"id": "who", "type": "word", "choices": ["Ann", "Ben", "the same"]}, {"id": "years", "type": "int", "max": 20}, {"id": "ay", "type": "int", "max": 20}, {"id": "am", "type": "int", "max": 11}, {"id": "by", "type": "int", "max": 20}, {"id": "bm", "type": "int", "max": 11}, {"id": "m", "type": "int", "max": 11}], "rows": 1}, "answer": {"input": "slots", "rows": [{"who": "Ann", "years": 2, "ay": 7, "am": 0, "by": 5, "bm": 0, "m": 0}]}},
-{"generator": "rubric_marker", "label": "rubric exact keys", "params": {"rubric": {"mode": "exact", "input": "text", "prompt": "Write the number sentence that says three times four is twelve.", "forms": ["3 × 4 = 12"]}}, "seed": 0, "stimulus": {"kind": "rubric", "instruction": "Write the number sentence that says three times four is twelve.", "input": "text", "keys": [".", ",", "+", "-", "×", "÷", "<", ">"]}, "answer": {"input": "text", "text": "3 × 4 = 12", "confidence": 1.0}}
+{"generator": "rubric_marker", "label": "rubric exact keys", "params": {"rubric": {"mode": "exact", "input": "text", "prompt": "Write the number sentence that says three times four is twelve.", "forms": ["3 × 4 = 12"]}}, "seed": 0, "stimulus": {"kind": "rubric", "instruction": "Write the number sentence that says three times four is twelve.", "input": "text", "keys": [".", ",", "+", "-", "×", "÷", "<", ">"]}, "answer": {"input": "text", "text": "3 × 4 = 12", "confidence": 1.0}},
+{
+  "generator": "strata.maths.number_order@1",
+  "label": "number_order number_order",
+  "stimulus": {
+    "kind": "number_order",
+    "values": [
+      37,
+      23,
+      34,
+      15,
+      8
+    ],
+    "descending": false
+  },
+  "answer": {
+    "values": [
+      8,
+      15,
+      23,
+      34,
+      37
+    ]
+  }
+},
+{
+  "generator": "strata.maths.place_value@1",
+  "label": "place_value place_value",
+  "stimulus": {
+    "kind": "place_value",
+    "width": 3,
+    "headings": [
+      100,
+      10,
+      1
+    ],
+    "prompts": [
+      "647",
+      "271"
+    ],
+    "blank_leading_zero": true
+  },
+  "answer": {
+    "rows": [
+      [
+        6,
+        4,
+        7
+      ],
+      [
+        2,
+        7,
+        1
+      ]
+    ]
+  }
+},
+{
+  "generator": "strata.maths.roman_numerals@1",
+  "label": "roman_numerals to_roman",
+  "stimulus": {
+    "kind": "roman_numerals",
+    "values": [
+      6,
+      6
+    ],
+    "to_roman": true
+  },
+  "answer": {
+    "values": [
+      "VI",
+      "VI"
+    ]
+  }
+},
+{
+  "generator": "strata.maths.roman_numerals@1",
+  "label": "roman_numerals from_roman",
+  "stimulus": {
+    "kind": "roman_numerals",
+    "values": [
+      "XX",
+      "VII"
+    ],
+    "to_roman": false
+  },
+  "answer": {
+    "values": [
+      20,
+      7
+    ]
+  }
+},
+{
+  "generator": "strata.maths.measurement_conversion@1",
+  "label": "measurement_conversion conversion",
+  "stimulus": {
+    "kind": "measurement_conversion",
+    "dimension": "length",
+    "from_unit": "km",
+    "to_unit": "m",
+    "values": [
+      405,
+      667
+    ]
+  },
+  "answer": {
+    "values": [
+      "405000",
+      "667000"
+    ]
+  }
+},
+{
+  "generator": "strata.maths.shape_properties@1",
+  "label": "shape_properties solid",
+  "stimulus": {
+    "kind": "shape_properties",
+    "shape": "tall-cuboid",
+    "property": "edges",
+    "rows": []
+  },
+  "answer": {
+    "value": 12
+  }
+},
+{
+  "generator": "strata.maths.shape_properties@1",
+  "label": "shape_properties grid",
+  "stimulus": {
+    "kind": "shape_properties",
+    "shape": "unit-grid",
+    "property": "perimeter",
+    "rows": [
+      "1100",
+      "1100",
+      "1111",
+      "1111"
+    ]
+  },
+  "answer": {
+    "value": 16
+  }
+}
 ]

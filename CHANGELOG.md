@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 (boards for five number and shape kinds)
+
+**`ExerciseBoard` draws `number_order`, `place_value`, `roman_numerals`, `measurement_conversion` and `shape_properties`.** It had no board for them, so an app showed only an answer box and never the number or shape asked about.
+
+- **new** `src/components/number-boards.tsx`: the five boards, exported and in `MEP_BOARD_KINDS`. Each sends the response its `strata_python.maths` checker reads.
+- **Tests and stories:** **new** `tests/unit/number-boards.test.tsx`, `stories/number-boards.stories.tsx`, `stories/fixtures/number-boards-rounds.json` (built by strata-python), and baselines.
+
 ## 2026-12-24 (pen canvas: hidden things, textures, None and the sign)
 
 **`PenCanvas` draws the `pen_canvas` additions of strata-python #340 (branch `claude/mep-pen-board`).** Every change is additive; the response stays `canvas` version 1.
