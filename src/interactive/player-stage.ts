@@ -54,7 +54,6 @@ export async function loadScene(
   scene.detachControl(); // taps come through `tap`: Babylon listening to the canvas too would do each one twice
   scene.useRightHandedSystem = true; // glTF's own handedness, and the viewport's matrices'
   const camera = new FreeCamera("view", new Vector3(0, 0, 4), scene);
-  camera.minZ = 0.05;
   new HemisphericLight("sky", new Vector3(0.3, 1, 0.2), scene).intensity = 0.9;
   new DirectionalLight("sun", new Vector3(-0.4, -1, -0.6), scene).intensity = 1.2;
   let graph = false;
@@ -110,6 +109,7 @@ export async function loadScene(
   // Scaled to a radius of 1 as the model viewer does it, but by moving the camera: physics and behaviour keep real units.
   const start = bounds();
   const size = start.radius || 1;
+  camera.minZ = size * 0.01; // both planes go with the file's own units
   camera.maxZ = size * 100;
   // Shaders compile after the file is read, and a view drawn only on change would otherwise stay empty.
   await scene.whenReadyAsync();
