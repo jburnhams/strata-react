@@ -7,6 +7,14 @@
 - **`src/model/model-viewer.tsx`**: the still is marked `data-visual-wait` once the file has arrived and until the model is drawn.
 - **`src/visual/capture.ts`**: waits for no `data-visual-wait` in the window, and says so on the shot after 15 s.
 
+## 2026-12-25 (sounds with movements)
+
+**`ModelViewer` plays sounds with a model's movements** (branch `claude/project-thread-ig7gcl`). Asked: make sounds available with the animations of 3D assets.
+
+- **new** `src/model/sounds.ts`: `ModelSound` (`clip`, `at`, `src`), which sounds are due, and playing them.
+- `src/model/model-viewer.tsx`: the `sounds` prop and a Sound button. `model-stage.ts`: `LoadedModel.time`. `index.ts`: exports the type.
+- `tests/unit/model-viewer.test.tsx`, `README.md`.
+
 ## 2026-12-25 (pictures from a library)
 
 **`PictureSources` lets an app say where a `Picture` comes from (branch `claude/picture-source`).** Asked: Flashtap calls the picture library directly.

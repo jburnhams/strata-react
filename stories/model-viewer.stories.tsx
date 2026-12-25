@@ -58,3 +58,15 @@ export const Failed: Story = {
   args: { src: "/models/gone.glb", label: "Burger", still, className: "max-w-sm" },
   beforeEach: ({ msw }) => msw.use(http.get("/models/gone.glb", () => new Response(null, { status: 404 }))),
 };
+
+/** A movement with a sound: it plays as the movement comes round, and Sound silences it. */
+export const MovingWithSound: Story = {
+  args: {
+    src: hopping,
+    label: "Box",
+    clip: "Hop",
+    sounds: [{ clip: "Hop", src: "/sounds/hop.wav" }],
+    className: "max-w-sm",
+  },
+  tags: ["no-visual"],
+};
