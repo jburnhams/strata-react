@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
+import { ErrorBoundary, ErrorNotice } from "./error-boundary";
 import { cn } from "../lib/utils";
 import type { IconComponent } from "../lib/icon";
 
@@ -35,6 +36,7 @@ export function AppShell({
   children: React.ReactNode;
   className?: string;
 }) {
+  const { pathname } = useLocation();
   return (
     <div className={cn("min-h-dvh md:grid md:grid-cols-[14rem_minmax(0,1fr)]", className)}>
       <aside className="border-b border-border md:border-r md:border-b-0">
@@ -47,8 +49,12 @@ export function AppShell({
       </aside>
       <div className="min-w-0">
         {topBar && <div className="flex items-center gap-3 border-b border-border px-4 py-2 md:px-8">{topBar}</div>}
-        <main className="px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="px-4 py-6 md:px-8 md:py-8">
+          {/* A page that throws leaves the nav working, and going elsewhere clears it. */}
+          <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
+        </main>
       </div>
+      <ErrorNotice />
     </div>
   );
 }
