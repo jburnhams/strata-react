@@ -1,5 +1,6 @@
 import {
   AnimationMixer,
+  type AnimationAction,
   Box3,
   DirectionalLight,
   Group,
@@ -38,6 +39,8 @@ export type LoadedModel = {
   play: (clip: string | null) => void;
   /** Moves the playing clip on. */
   advance: (seconds: number) => void;
+  /** How far into its loop the playing clip is, in seconds; 0 when nothing plays. */
+  time: () => number;
   dispose: () => void;
 };
 
@@ -74,6 +77,7 @@ export async function readModel(bytes: ArrayBuffer, url: string): Promise<Loaded
   root.position.copy(sphere.center).multiplyScalar(-1 / sphere.radius);
   root.add(scene);
   const mixer = new AnimationMixer(scene);
+  let action: AnimationAction | null = null;
   return {
     root,
     facts: {
@@ -84,10 +88,11 @@ export async function readModel(bytes: ArrayBuffer, url: string): Promise<Loaded
     play: (name) => {
       mixer.stopAllAction(); // puts back what the last clip had moved
       const clip = animations.find((a) => a.name === name);
-      if (clip) mixer.clipAction(clip).play();
+      action = clip ? mixer.clipAction(clip).play() : null;
       mixer.update(0);
     },
     advance: (seconds) => void mixer.update(seconds),
+    time: () => action?.time ?? 0,
     dispose: () => disposeOf(scene),
   };
 }
