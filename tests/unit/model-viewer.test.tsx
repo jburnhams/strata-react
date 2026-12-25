@@ -6,6 +6,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MODEL_LOOKS, MODEL_CAMERA, ModelViewer, type ModelFacts, type ModelLook } from "../../src/model";
 import { readModel } from "../../src/model/model-stage";
+import { due } from "../../src/model/sounds";
 import { renderWithStrata } from "../../src/testing";
 import { server } from "../utils/server";
 import { installFakeGl, type FakeGl } from "../utils/gl";
@@ -292,5 +293,59 @@ describe("ModelViewer movements", () => {
     renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" />);
     await waitFor(() => expect(gl.draws).toBeGreaterThan(0));
     expect(screen.queryByRole("combobox")).toBeNull();
+  });
+});
+
+describe("due", () => {
+  const sounds = [
+    { clip: "Walk", src: "a" },
+    { clip: "Walk", at: 1, src: "b" },
+    { clip: "Run", src: "c" },
+  ];
+  const srcs = (from: number, to: number) => due(sounds, "Walk", from, to).map((s) => s.src);
+
+  it("gives each moment once as the clip passes it, and again when it goes round", () => {
+    expect(srcs(-1, 0)).toEqual(["a"]); // just started
+    expect(srcs(0, 0.5)).toEqual([]);
+    expect(srcs(0.5, 1)).toEqual(["b"]);
+    expect(srcs(1.9, 0.1)).toEqual(["a"]); // round again
+  });
+
+  it("picks one take of a moment", () => {
+    const takes = ["x", "y"].map((src) => ({ clip: "Walk", src }));
+    expect(due(takes, "Walk", -1, 0)).toHaveLength(1);
+  });
+});
+
+describe("ModelViewer sounds", () => {
+  let gl: FakeGl;
+  const played: string[] = [];
+  beforeEach(() => {
+    gl = installFakeGl();
+    played.length = 0;
+    // jsdom has no audio: the elements are real, and only the noise is stood in for.
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (this: HTMLMediaElement) {
+      played.push(this.getAttribute("src") ?? "");
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    server.use(http.get("/models/a.glb", () => HttpResponse.arrayBuffer(triangleGlb({ clips: ["Walk", "Sit"] }))));
+  });
+  afterEach(() => {
+    gl.uninstall();
+    vi.restoreAllMocks();
+  });
+
+  it("plays a movement's sound, offers to silence it, and offers nothing for a silent movement", async () => {
+    renderWithStrata(<ModelViewer src="/models/a.glb" label="Cow" sounds={[{ clip: "Walk", src: "/moo.wav" }]} />);
+    const list = await screen.findByRole("combobox");
+    expect(played).toEqual([]);
+    await userEvent.selectOptions(list, "Walk");
+    await waitFor(() => expect(played).toContain("/moo.wav"));
+    const sound = screen.getByRole("button", { name: "Sound" });
+    expect(sound).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(sound);
+    expect(sound).toHaveAttribute("aria-pressed", "false");
+    await userEvent.selectOptions(list, "Sit");
+    expect(screen.queryByRole("button", { name: "Sound" })).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import { SceneViewport, useOrbitCamera, type SceneViewportHandle } from "../scen
 import type { OrbitCamera, SceneFrame } from "../scene/camera";
 import type { ModelLook } from "./looks";
 import { ModelStage, readModel, type LoadedModel, type ModelFacts } from "./model-stage";
+import { due, SoundPlayer, type ModelSound } from "./sounds";
 
 // One 3D model (a GLB file) a person turns round and looks at, for the strata apps' model library and for a round
 // that shows an object. The frame, the camera, the keys, the words and Reset are `SceneViewport`'s; three.js reads
@@ -25,6 +26,8 @@ import { ModelStage, readModel, type LoadedModel, type ModelFacts } from "./mode
 // - **Movements are offered, never started for them.** A file with animation clips gets a list of them and a Pause;
 //   it opens still. An app that sets `clip` itself starts paused for a person who asked for less motion. The list is
 //   a `NativeSelect`: a short list, best picked by the platform on a touch screen.
+// - **Sound follows the movement.** `sounds` are played as the clip passes their moments, never while still or
+//   paused, and a Sound button silences them.
 // - **The view can be shared.** `view` and `onViewChange` hand the camera to the app, so several models being
 //   compared turn and zoom as one; every model is fitted to the same size, so one camera suits them all.
 // Compressed files (Draco, Meshopt, KTX2) are not read: each needs a decoder shipped beside the app.
@@ -55,6 +58,8 @@ export type ModelViewerProps = {
   clip?: string | null;
   /** The person chose a movement, or "Still" (`null`). */
   onClipChange?: (clip: string | null) => void;
+  /** Sounds tied to the movements, played as each passes. A Sound button is shown for a movement that has some. */
+  sounds?: readonly ModelSound[];
   /** The model was read: its real size, its triangles and its movements. */
   onLoad?: (facts: ModelFacts) => void;
   className?: string;
@@ -90,6 +95,7 @@ export function ModelViewer({
   look = "standard",
   clip,
   onClipChange,
+  sounds = [],
   onLoad,
   className,
 }: ModelViewerProps) {
@@ -162,10 +168,20 @@ export function ModelViewer({
   const running = playing !== null && !paused;
   const last = React.useRef<number | null>(null);
   if (!running) last.current = null; // time spent paused is not played through on resuming
+  const [muted, setMuted] = React.useState(false);
+  const speaker = React.useRef<SoundPlayer>(null);
+  speaker.current ??= new SoundPlayer();
+  const heard = React.useRef(-1); // the clip's time at the last frame; below zero, it has not started
   React.useEffect(() => {
     model?.play(playing);
+    heard.current = -1;
     viewport.current?.invalidate();
+    return () => speaker.current?.stop();
   }, [model, playing]);
+  React.useEffect(() => {
+    if (paused || muted) speaker.current?.stop();
+  }, [paused, muted]);
+  const audible = playing !== null && sounds.some((s) => s.clip === playing);
   React.useEffect(() => viewport.current?.invalidate(), [model, look]);
   // A drawing is seen square on, from whichever side shows more of the thing: a fish from its side, a chair from its
   // front. Turned only when the look or the model changes, so a person can still turn it.
@@ -198,6 +214,13 @@ export function ModelViewer({
       // A tab left in the background does not jump ahead when it comes back.
       model?.advance(Math.min((now - (last.current ?? now)) / 1000, 0.1));
       last.current = now;
+      // Nothing is heard until the file is read: its movement has not started.
+      if (model) {
+        const to = model.time();
+        if (!muted && to !== heard.current)
+          for (const sound of due(sounds, playing, heard.current, to)) speaker.current?.play(sound.src);
+        heard.current = to;
+      }
     }
     stage.current.stage.draw(frame, model?.root ?? null, look);
     if (drawn !== model) setDrawn(model);
@@ -257,6 +280,7 @@ export function ModelViewer({
             ))}
           </NativeSelect>
           {playing !== null && <Toggle size="sm" label="Pause" pressed={paused} onChange={setHeld} />}
+          {audible && <Toggle size="sm" label="Sound" pressed={!muted} onChange={(on) => setMuted(!on)} />}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
