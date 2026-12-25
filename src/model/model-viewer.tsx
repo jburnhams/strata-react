@@ -25,6 +25,8 @@ import { ModelStage, readModel, type LoadedModel, type ModelFacts } from "./mode
 // - **Movements are offered, never started for them.** A file with animation clips gets a list of them and a Pause;
 //   it opens still. An app that sets `clip` itself starts paused for a person who asked for less motion. The list is
 //   a `NativeSelect`: a short list, best picked by the platform on a touch screen.
+// - **The view can be shared.** `view` and `onViewChange` hand the camera to the app, so several models being
+//   compared turn and zoom as one; every model is fitted to the same size, so one camera suits them all.
 // Compressed files (Draco, Meshopt, KTX2) are not read: each needs a decoder shipped beside the app.
 
 /** The camera a `ModelViewer` opens on and resets to: from the front (glTF models face +z), a little to one side and above. */
@@ -41,6 +43,10 @@ export type ModelViewerProps = {
   still?: string;
   /** Where the camera starts and Reset goes, over `MODEL_CAMERA`: the model has radius 1 round the origin. */
   camera?: Partial<OrbitCamera>;
+  /** The camera now, held by the app: give several viewers the same one to turn them together. Start it at `MODEL_CAMERA`. */
+  view?: OrbitCamera;
+  /** The person (or a `look`) moved the camera. */
+  onViewChange?: (view: OrbitCamera) => void;
   /** How it is drawn. Default `"standard"`. `"flat"` turns the view side on, and leaving it turns it back. */
   look?: ModelLook;
   /** The shape of the box. Default 1. */
@@ -78,6 +84,8 @@ export function ModelViewer({
   label,
   still,
   camera: start,
+  view,
+  onViewChange,
   aspect = 1,
   look = "standard",
   clip,
@@ -88,7 +96,20 @@ export function ModelViewer({
   // The view's angle is its height's, so a box narrower than it is tall needs the eye further back to keep the sides in.
   const [w = 1, h = 1] = String(aspect).split("/").map(Number);
   const back = MODEL_CAMERA.distance / Math.min(1, w / h);
-  const { camera, setCamera, home } = useOrbitCamera({ ...MODEL_CAMERA, distance: back, ...start }, LIMITS);
+  const own = useOrbitCamera({ ...MODEL_CAMERA, distance: back, ...start }, LIMITS);
+  const { home } = own;
+  const camera = view ?? own.camera;
+  const moved = React.useRef(onViewChange);
+  moved.current = onViewChange;
+  const setOwn = own.setCamera;
+  // Stable, as the effects below depend on it.
+  const setCamera = React.useCallback(
+    (next: OrbitCamera) => {
+      setOwn(next);
+      moved.current?.(next);
+    },
+    [setOwn],
+  );
   const viewport = React.useRef<SceneViewportHandle>(null);
   const stage = React.useRef<{ context: number; stage: ModelStage } | null>(null);
   const [attempt, setAttempt] = React.useState(0);
