@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 (a player for interactive scenes)
+
+**`ScenePlayer` plays authored 3D scenes with behaviour.** Asked: Babylon.js as the runtime for scenes we author and store; Jonathan approved it and Havok as dependencies.
+
+- **new** `src/interactive/` (entry `strata-react/interactive`): `ScenePlayer` and `player-stage.ts`. `@babylonjs/core` and `@babylonjs/loaders` are optional peers. Havok is not added yet: nothing uses live physics.
+- **Tests and stories:** **new** `tests/unit/scene-player.test.tsx`, `stories/scene-player.stories.tsx`, `stories/fixtures/models/tap-box.glb` (the hopping box with a tap graph), baselines.
+- `CLAUDE.md`, `README.md`, `vite.config.ts`, the package test.
+
 ## 2026-12-25 (movements in the model viewer)
 
 **`ModelViewer` plays a model's animation clips.** Asked: motion for 3D assets. A model with clips gets a list of them ("Still" first) and a Pause; it opens still, and a `clip` set by the app is held for a person who asked for reduced motion. Works under every `look`.
