@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 (the scene player under Node)
+
+**An app's tests can load `strata-react/interactive`.** Vitest leaves the built package to Node, which wants file names in full; the player imported Babylon's files without them, so a page with a `ScenePlayer` failed in an app's tests.
+
+- `src/interactive/`: every `@babylonjs` path ends in its file's name. `tests/integration/package.test.ts` imports the built entry with Node.
+
 ## 2026-12-25 (a player for interactive scenes)
 
 **`ScenePlayer` plays authored 3D scenes with behaviour.** Asked: Babylon.js as the runtime for scenes we author and store; Jonathan approved it and Havok as dependencies.

@@ -1,18 +1,18 @@
-import type { Scene } from "@babylonjs/core/scene";
-import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
-import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
-import { PhysicsMotionType, PhysicsConstraintAxis } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
-import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import type { Scene } from "@babylonjs/core/scene.js";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
+import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin.js";
+import { PhysicsMotionType, PhysicsConstraintAxis } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin.js";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody.js";
 import {
   PhysicsShapeBox,
   PhysicsShapeContainer,
   PhysicsShapeConvexHull,
-} from "@babylonjs/core/Physics/v2/physicsShape";
-import { Physics6DoFConstraint } from "@babylonjs/core/Physics/v2/physicsConstraint";
-import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
+} from "@babylonjs/core/Physics/v2/physicsShape.js";
+import { Physics6DoFConstraint } from "@babylonjs/core/Physics/v2/physicsConstraint.js";
+import "@babylonjs/core/Physics/joinedPhysicsEngineComponent.js";
 
 // The rigid bodies and joints a glTF file declares (the KHR_physics_rigid_bodies draft, glTF PR 2424), built in Havok
 // over the nodes Babylon loaded. Babylon reads none of it itself. What is read: `motion` (mass, centre of mass, inertia),

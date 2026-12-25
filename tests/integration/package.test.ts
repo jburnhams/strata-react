@@ -171,6 +171,17 @@ describe("peer contract", () => {
     });
   });
 
+  it("lets Node load the scene player, as an app's tests do", () => {
+    execFileSync(
+      process.execPath,
+      ["-e", `await import(${JSON.stringify(join(root, "dist/interactive.js"))})`, "--input-type=module"],
+      {
+        cwd: root,
+        stdio: "pipe",
+      },
+    );
+  });
+
   it("keeps each optional peer behind the entry that needs it", () => {
     const reached = (key: string) => packagesReached(entries.find(([k]) => k === key)![1]);
     expect([...reached("./map")].filter((p) => optional.has(p))).toEqual(["leaflet"]);

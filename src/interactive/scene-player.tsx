@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Engine } from "@babylonjs/core/Engines/engine";
+import { Engine } from "@babylonjs/core/Engines/engine.js";
 import { Button } from "../components/button";
 import { Skeleton } from "../components/data-view";
 import { NativeSelect } from "../components/field";
