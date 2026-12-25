@@ -12,8 +12,10 @@ import { installFakeGl, type FakeGl } from "../utils/gl";
 // the visual suite, in Chromium.
 
 /** A GLB of one triangle, 2 wide, 4 high and flat, standing off the origin; `scale` is its node's. */
-function triangleGlb({ scale = 1, points = [10, 0, 0, 12, 0, 0, 10, 4, 0] } = {}): ArrayBuffer {
-  const bin = new Uint8Array(new Float32Array(points).buffer);
+function triangleGlb({ scale = 1, points = [10, 0, 0, 12, 0, 0, 10, 4, 0], clips = [] as string[] } = {}): ArrayBuffer {
+  // Each clip lifts the node from 0 to 5 over two seconds.
+  const track = [0, 2, 0, 0, 0, 0, 5, 0];
+  const bin = new Uint8Array(new Float32Array(clips.length ? [...points, ...track] : points).buffer);
   const json = new TextEncoder().encode(
     JSON.stringify({
       asset: { version: "2.0" },
@@ -21,9 +23,32 @@ function triangleGlb({ scale = 1, points = [10, 0, 0, 12, 0, 0, 10, 4, 0] } = {}
       scenes: [{ nodes: points.length ? [0] : [] }],
       nodes: [{ mesh: 0, scale: [scale, scale, scale] }],
       meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [10, 0, 0], max: [12, 4, 0] }],
-      bufferViews: [{ buffer: 0, byteLength: 36 }],
-      buffers: [{ byteLength: 36 }],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [10, 0, 0], max: [12, 4, 0] },
+        ...(clips.length
+          ? [
+              { bufferView: 1, componentType: 5126, count: 2, type: "SCALAR", min: [0], max: [2] },
+              { bufferView: 2, componentType: 5126, count: 2, type: "VEC3" },
+            ]
+          : []),
+      ],
+      bufferViews: [
+        { buffer: 0, byteLength: 36 },
+        ...(clips.length
+          ? [
+              { buffer: 0, byteOffset: 36, byteLength: 8 },
+              { buffer: 0, byteOffset: 44, byteLength: 24 },
+            ]
+          : []),
+      ],
+      buffers: [{ byteLength: bin.length }],
+      animations: clips.length
+        ? clips.map((name) => ({
+            name,
+            samplers: [{ input: 1, output: 2 }],
+            channels: [{ sampler: 0, target: { node: 0, path: "translation" } }],
+          }))
+        : undefined,
     }),
   );
   const padded = Math.ceil(json.length / 4) * 4;
@@ -40,12 +65,24 @@ function triangleGlb({ scale = 1, points = [10, 0, 0, 12, 0, 0, 10, 4, 0] } = {}
 describe("readModel", () => {
   it("tells the real size and stands the model in a sphere of radius 1 round the origin", async () => {
     const model = await readModel(triangleGlb({ scale: 100 }), "http://localhost/a.glb");
-    expect(model.facts).toEqual({ size: { width: 200, height: 400, depth: 0 }, triangles: 1 });
+    expect(model.facts).toEqual({ size: { width: 200, height: 400, depth: 0 }, triangles: 1, clips: [] });
     // The middle is (1100, 200, 0) and every corner of a right triangle in its box is √(100² + 200²) from it.
     const reach = Math.hypot(100, 200);
     expect(model.root.scale.x).toBeCloseTo(1 / reach);
     expect(model.root.position.x).toBeCloseTo(-1100 / reach);
     expect(model.root.position.y).toBeCloseTo(-200 / reach);
+  });
+
+  it("names the movements, plays one and puts the model back at rest", async () => {
+    const model = await readModel(triangleGlb({ clips: ["Walk"] }), "http://localhost/a.glb");
+    expect(model.facts.clips).toEqual(["Walk"]);
+    const node = model.root.children[0]!.children[0]!;
+    model.play("Walk");
+    model.advance(1);
+    expect(node.position.y).toBeCloseTo(2.5);
+    model.play(null);
+    expect(node.position.y).toBe(0);
+    model.dispose();
   });
 
   it("refuses a file with nothing in it, and one that is not a model", async () => {
@@ -78,7 +115,7 @@ describe("ModelViewer", () => {
     await waitFor(() => expect(still()).toBeNull());
     expect(gl.draws).toBeGreaterThan(0);
     expect(screen.queryByText("Loading Kite…")).toBeNull();
-    expect(facts).toEqual([{ size: { width: 2, height: 4, depth: 0 }, triangles: 1 }]);
+    expect(facts).toEqual([{ size: { width: 2, height: 4, depth: 0 }, triangles: 1, clips: [] }]);
     expect(screen.getByRole("group", { name: "Kite" })).toBeInTheDocument();
   });
 
@@ -154,5 +191,55 @@ describe("ModelViewer looks", () => {
     expect(camera()).not.toBe(opening); // `flat` is last
     rerender(view("standard"));
     await waitFor(() => expect(camera()).toBe(opening));
+  });
+});
+
+describe("ModelViewer movements", () => {
+  let gl: FakeGl;
+  beforeEach(() => void (gl = installFakeGl()));
+  afterEach(() => gl.uninstall());
+  const serve = (clips: string[]) =>
+    server.use(http.get("/models/a.glb", () => HttpResponse.arrayBuffer(triangleGlb({ clips }))));
+
+  it("lists them in words, opens still, and plays and pauses the one chosen", async () => {
+    serve(["Armature|Dino_Walk", "Armature|Dino_Tail_Swish"]);
+    const chosen: (string | null)[] = [];
+    renderWithStrata(<ModelViewer src="/models/a.glb" label="Dino" onClipChange={(c) => void chosen.push(c)} />);
+    const list = await screen.findByRole("combobox", { name: "Movement of Dino" });
+    expect([...list.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Still", "Walk", "Tail swish"]);
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+    await userEvent.selectOptions(list, "Walk");
+    const before = gl.draws;
+    await waitFor(() => expect(gl.draws).toBeGreaterThan(before + 2)); // it keeps drawing
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.selectOptions(list, "Still");
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+    expect(chosen).toEqual(["Armature|Dino_Walk", null]);
+  });
+
+  it("holds a movement the app chose for someone who asked for less motion", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      ({
+        matches: query.includes("reduced-motion"),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList;
+    try {
+      serve(["Walk"]);
+      renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" clip="Walk" />);
+      expect(await screen.findByRole("button", { name: "Pause" })).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
+  it("offers nothing for a model with no movements", async () => {
+    serve([]);
+    renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" />);
+    await waitFor(() => expect(gl.draws).toBeGreaterThan(0));
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 });

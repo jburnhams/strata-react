@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ModelViewer } from "../src/model";
 import { delay, http } from "msw";
+import hopping from "./fixtures/models/hopping-box.glb?url";
 import burger from "./fixtures/models/burger.glb?url";
 import still from "./fixtures/models/burger.png?url";
 
@@ -30,6 +31,15 @@ export const Toon: Story = { args: { src: burger, label: "Burger", look: "toon",
 
 /** No light and no perspective: a drawing, side on. */
 export const Flat: Story = { args: { src: burger, label: "Burger", look: "flat", className: "max-w-sm" } };
+
+/** A file with movements offers them in a list, and opens still. */
+export const WithMovements: Story = { args: { src: hopping, label: "Box", className: "max-w-sm" } };
+
+/** One playing, with Pause. */
+export const Moving: Story = {
+  args: { src: hopping, label: "Box", clip: "Hop", className: "max-w-sm" },
+  tags: ["no-visual"],
+};
 
 /** The still stands in until the model can be drawn. */
 export const Loading: Story = {
