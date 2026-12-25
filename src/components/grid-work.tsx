@@ -8,19 +8,32 @@ import {
   ArrowUp,
   ArrowUpLeft,
   ArrowUpRight,
+  FlipHorizontal2,
+  RotateCw,
   Undo2,
+  X,
 } from "lucide-react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { Act, NumberKeys } from "./answer-chips";
+import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import { Button } from "./button";
 import { DragGhost, type DragReturn, dragReturn } from "./drag-ghost";
+import { Input } from "./field";
+import {
+  GridSheetTask,
+  isSheetTask,
+  sheetAnswer,
+  type SheetResponse,
+  type SheetStimulus,
+  type SheetTask,
+} from "./grid-work-sheets";
 import { QuestionFrame, type QuestionBoardProps } from "./question-frame";
 import { useDraft } from "./use-draft";
 import { usePickPlace } from "./use-pick-place";
 
 // Grid questions (`strata.maths.grid_work@1`, the MEP grid-and-shapes spec): lay printed shapes on a number grid or an
-// outline, follow arrows from a dot, and say where cut picture pieces belong. Shaped that way because:
+// outline, follow or write arrows, say where cut picture pieces belong, and the sheet tasks of `grid-work-sheets`
+// (split, draw, plot, lines, shade, terms), with any numbers and choices asked beside them. Shaped that way because:
 // - Cells and dots are 48px buttons, so a finger hits one; a grid wider than the screen scrolls.
 // - A shape or piece is dragged, or tapped and then its square tapped (`usePickPlace`), which is the keyboard's way.
 //   A shape goes down by its first cell (topmost, then leftmost).
@@ -30,37 +43,67 @@ import { usePickPlace } from "./use-pick-place";
 /** A cell or dot: column and row from the top left. */
 export type GridAt = readonly [number, number];
 
+/** A template of a `find` question. */
+export type GridTemplate = {
+  id: string;
+  cells: readonly GridAt[];
+  colour?: string;
+  rule?: { sum?: number; product?: number };
+};
+
 /** `strata.maths.grid_work@1` stimulus. */
-export type GridWorkStimulus = {
+export type GridWorkStimulus = SheetStimulus & {
   kind: "grid_work";
-  task: "find" | "path" | "pieces";
+  task: "find" | "path" | "pieces" | SheetTask;
   prompt: string;
   instruction: string;
-  /** `find`: rows of digits, `.` for no cell. An `outline` prints no digits. */
-  grid?: readonly string[];
-  templates?: readonly { id: string; cells: readonly GridAt[]; colour?: string }[];
+  /** `find`: rows of digits (`.` for no cell) or of numbers (null for none). An `outline` prints none. */
+  templates?: readonly GridTemplate[];
   outline?: boolean;
   total?: number | null;
   need?: number;
-  write?: boolean;
+  /** `find`: the covered numbers are written too. `path`: the pupil writes the moves. */
+  write?: boolean | "cells";
+  /** `find`: shapes may be turned (`rotate`), or turned and flipped (`any`). */
+  orient?: "rotate" | "any";
+  /** `find`: each shape laid is coloured. */
+  colour?: boolean;
+  /** `path`: the moves are of the pupil's own drawing. */
+  own?: boolean;
+  /** `path`: the drawing whose moves are written. */
+  shape?: readonly GridAt[];
   /** `path` and `pieces`. */
   cols?: number;
   rows?: number;
   start?: GridAt;
   steps?: readonly Way[];
   pieces?: readonly { id: string; art: string }[];
+  /** `pieces`: a square is named by its two labels. */
+  col_labels?: readonly string[];
+  row_labels?: readonly string[];
+  /** Numbers and choices asked beside the task, answered in `values`. */
+  boxes?: readonly { id: string; label?: string }[];
+  choices?: readonly { id: string; label?: string; options: readonly string[] }[];
 };
 
 type Way = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
 
 /** A shape laid on the grid; `written` holds the numbers in its outline, in the template's cell order. */
-export type GridPlacement = { template: string; at: [number, number]; written?: (number | null)[] };
+export type GridPlacement = {
+  template: string;
+  at: [number, number];
+  turn?: number;
+  flip?: boolean;
+  colour?: string;
+  written?: (number | null)[];
+};
 
-/** `strata.maths.grid_work@1` response: the field of the task. */
-export type GridWorkResponse = {
+/** `strata.maths.grid_work@1` response: the fields of the task, and `values` for boxes and choices. */
+export type GridWorkResponse = SheetResponse & {
   placements?: GridPlacement[];
-  points?: [number, number][];
+  moves?: { way: Way; n: number }[];
   pieces?: Record<string, string>;
+  values?: Record<string, string | string[]>;
 };
 
 /** Props of `GridWorkBoard`. */
@@ -91,6 +134,18 @@ const anchor = (cells: readonly GridAt[]) => [...cells].sort((a, b) => a[1] - b[
 function covered(cells: readonly GridAt[], at: GridAt): [number, number][] {
   return cells.map(([c, r]) => [c + at[0], r + at[1]]);
 }
+
+/** A template flipped left to right, then turned clockwise by quarters, its cells in order and starting from 0. */
+function turned(cells: readonly GridAt[], turn = 0, flip = false): [number, number][] {
+  let out = cells.map(([c, r]): [number, number] => [flip ? -c : c, r]);
+  for (let i = 0; i < turn % 4; i++) out = out.map(([c, r]) => [-r, c]);
+  const x = Math.min(...out.map((p) => p[0]));
+  const y = Math.min(...out.map((p) => p[1]));
+  return out.map(([c, r]) => [c - x, r - y]);
+}
+
+const ruleSaid = (rule: NonNullable<GridTemplate["rule"]>) =>
+  rule.product === undefined ? `adds to ${rule.sum}` : `multiplies to ${rule.product}`;
 
 /** The outside edges of a set of unit cells. */
 function edges(cells: readonly GridAt[]): string {
@@ -133,8 +188,14 @@ const PICK =
 
 function Find({ stimulus, response, set, off }: Part) {
   const templates = stimulus.templates ?? [];
-  const grid = stimulus.grid ?? [];
+  const grid = (stimulus.grid ?? []).map((row) =>
+    typeof row === "string" ? [...row].map((v) => (v === "." ? null : Number(v))) : row,
+  );
   const cols = Math.max(0, ...grid.map((row) => row.length));
+  const largest = Math.max(0, ...grid.flatMap((row) => row.map((v) => v ?? 0)));
+  const colours = [...new Set(templates.flatMap((t) => (t.colour ? [t.colour] : [])))];
+  const [pen, setPen] = React.useState<string>();
+  const [turns, setTurns] = React.useState<Record<string, { turn: number; flip: boolean }>>({});
   const placements = response.placements ?? [];
   const [back, setBack] = React.useState<DragReturn | null>(null);
   const [writing, setWriting] = React.useState<readonly [number, number] | null>(null);
@@ -142,21 +203,28 @@ function Find({ stimulus, response, set, off }: Part) {
     templates.find(
       (t) => t.id === (source.startsWith("at:") ? placements[+source.slice(3)]?.template : source.slice(4)),
     );
-  const exists = ([c, r]: GridAt) => !!grid[r]?.[c] && grid[r]![c] !== ".";
+  /** How the shape picked up from `source` lies. */
+  const lie = (source: string): { turn?: number; flip?: boolean } =>
+    source.startsWith("at:") ? (placements[+source.slice(3)] ?? {}) : (turns[source.slice(4)] ?? {});
+  const shapeOf = (source: string) => {
+    const t = templateOf(source);
+    return t ? turned(t.cells, lie(source).turn, lie(source).flip) : [];
+  };
+  const exists = ([c, r]: GridAt) => (grid[r]?.[c] ?? null) !== null;
   /** Where the template's own origin lands when its first cell goes on `cell`, or `null` if it would hang off. */
   const origin = (source: string, cell: string): [number, number] | null => {
-    const t = templateOf(source);
-    if (!t) return null;
+    const shape = shapeOf(source);
+    if (!shape.length) return null;
     const [c, r] = cell.split(":").map(Number) as [number, number];
-    const first = anchor(t.cells);
+    const first = anchor(shape);
     const at: [number, number] = [c - first[0], r - first[1]];
-    return covered(t.cells, at).every(exists) ? at : null;
+    return covered(shape, at).every(exists) ? at : null;
   };
   const remove = (i: number) => {
     setWriting(null);
     // What was held is named by its place in the list, which now means another shape.
     pick.hold(null);
-    set({ placements: placements.filter((_, k) => k !== i) });
+    set({ ...response, placements: placements.filter((_, k) => k !== i) });
   };
   const pick = usePickPlace({
     locked: off,
@@ -166,13 +234,19 @@ function Find({ stimulus, response, set, off }: Part) {
       const template = templateOf(source)!.id;
       const moved = source.startsWith("at:") ? +source.slice(3) : null;
       // What was written belongs to the numbers underneath, so a moved shape starts blank.
+      const { turn, flip } = lie(source);
+      const colour = moved === null ? pen : placements[moved]?.colour;
       const next: GridPlacement = {
         template,
         at,
+        ...(turn ? { turn } : {}),
+        ...(flip ? { flip } : {}),
+        ...(stimulus.colour && colour ? { colour } : {}),
         ...(stimulus.write ? { written: templateOf(source)!.cells.map(() => null) } : {}),
       };
       setWriting(null);
       set({
+        ...response,
         placements: moved === null ? [...placements, next] : placements.map((p, k) => (k === moved ? next : p)),
       });
     },
@@ -182,25 +256,73 @@ function Find({ stimulus, response, set, off }: Part) {
       else setBack(dragReturn(source, at, from));
     },
   });
-  const cellsOf = (p: GridPlacement) => covered(templates.find((t) => t.id === p.template)?.cells ?? [], p.at);
-  const colourOf = (id: string) => templates.find((t) => t.id === id)?.colour;
+  const shapeAt = (p: GridPlacement) =>
+    turned(templates.find((t) => t.id === p.template)?.cells ?? [[0, 0]], p.turn, p.flip);
+  const write = (i: number, box: number, n: number | null) =>
+    set({
+      ...response,
+      placements: placements.map((p, k) =>
+        k === i ? { ...p, written: shapeAt(p).map((_, j) => (j === box ? n : (p.written?.[j] ?? null))) } : p,
+      ),
+    });
+  const cellsOf = (p: GridPlacement) => covered(shapeAt(p), p.at);
+  const colourOf = (p: GridPlacement) =>
+    stimulus.colour ? p.colour : templates.find((t) => t.id === p.template)?.colour;
   return (
     <>
       <p className="type-caption">Drag a shape onto the grid, or tap it and then the square for its first corner.</p>
       <div role="group" aria-label="Shapes to use" className="flex flex-wrap justify-center gap-2">
-        {templates.map((t, i) => (
-          <AriaButton
-            key={t.id}
-            isDisabled={off}
-            aria-label={`Shape ${i + 1}, ${t.cells.length} squares`}
-            aria-pressed={pick.held === `new:${t.id}`}
-            className={PICK}
-            {...pick.source(`new:${t.id}`)}
-          >
-            <Outline cells={t.cells} colour={t.colour} />
-          </AriaButton>
-        ))}
+        {templates.map((t, i) => {
+          const name = `Shape ${i + 1}`;
+          const now = turns[t.id] ?? { turn: 0, flip: false };
+          return (
+            <div key={t.id} className="flex flex-col items-center gap-1">
+              <AriaButton
+                isDisabled={off}
+                aria-label={`${name}, ${t.cells.length} squares${t.rule ? `, ${ruleSaid(t.rule)}` : ""}${stimulus.colour && t.colour ? `, ${t.colour}` : ""}`}
+                aria-pressed={pick.held === `new:${t.id}`}
+                className={cn(PICK, "flex-1")}
+                {...pick.source(`new:${t.id}`)}
+              >
+                <Outline cells={turned(t.cells, now.turn, now.flip)} colour={t.colour} />
+              </AriaButton>
+              {t.rule && <span className="type-caption">{ruleSaid(t.rule)}</span>}
+              {stimulus.orient && (
+                <span className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    disabled={off}
+                    aria-label={`Turn ${name.toLowerCase()}`}
+                    onPress={() => setTurns({ ...turns, [t.id]: { ...now, turn: (now.turn + 1) % 4 } })}
+                  >
+                    <RotateCw aria-hidden />
+                  </Button>
+                  {stimulus.orient === "any" && (
+                    <Button
+                      variant="ghost"
+                      disabled={off}
+                      aria-label={`Flip ${name.toLowerCase()}`}
+                      // Flipped as it is seen: a flip after a turn turns the other way.
+                      onPress={() => setTurns({ ...turns, [t.id]: { turn: (4 - now.turn) % 4, flip: !now.flip } })}
+                    >
+                      <FlipHorizontal2 aria-hidden />
+                    </Button>
+                  )}
+                </span>
+              )}
+            </div>
+          );
+        })}
       </div>
+      {stimulus.colour && (
+        <div role="group" aria-label="Colour for the next shape" className="flex flex-wrap justify-center gap-2">
+          {colours.map((c) => (
+            <Chip key={c} on={pen === c} disabled={off} label={`Colour ${c}`} onPress={() => setPen(c)}>
+              {c}
+            </Chip>
+          ))}
+        </div>
+      )}
       <div className="max-w-full overflow-auto p-1">
         <div
           role="group"
@@ -223,7 +345,8 @@ function Find({ stimulus, response, set, off }: Part) {
                   {...target}
                   {...(lift ? { onClick: lift.onClick, onPointerDown: lift.onPointerDown } : {})}
                   className={cn(
-                    "size-12 cursor-pointer border border-border type-heading data-[over]:bg-muted",
+                    "size-12 cursor-pointer border border-border data-[over]:bg-muted",
+                    largest >= 100 ? "type-body-sm tabular-nums" : "type-heading",
                     top >= 0 && "touch-none",
                   )}
                 >
@@ -240,7 +363,7 @@ function Find({ stimulus, response, set, off }: Part) {
           >
             {placements.map((p, i) => (
               <g key={`${i}:${p.template}:${p.at.join()}`} data-placed={p.template} className="enter-moment">
-                <Shape cells={cellsOf(p)} colour={colourOf(p.template)} />
+                <Shape cells={cellsOf(p)} colour={colourOf(p)} />
               </g>
             ))}
           </svg>
@@ -249,8 +372,8 @@ function Find({ stimulus, response, set, off }: Part) {
       {placements.length > 0 && (
         <ol aria-label="Your shapes" className="grid gap-2">
           {placements.map((p, i) => {
-            const t = templates.find((x) => x.id === p.template)!;
-            const where = `Shape at column ${p.at[0] + anchor(t.cells)[0] + 1}, row ${p.at[1] + anchor(t.cells)[1] + 1}`;
+            const shape = shapeAt(p);
+            const where = `Shape at column ${p.at[0] + anchor(shape)[0] + 1}, row ${p.at[1] + anchor(shape)[1] + 1}`;
             return (
               <li key={i} className="grid justify-items-center gap-1">
                 <div className="flex items-center gap-2">
@@ -259,24 +382,41 @@ function Find({ stimulus, response, set, off }: Part) {
                       role="group"
                       aria-label={`${where}: numbers`}
                       className="grid gap-px"
-                      style={{ gridAutoColumns: "3rem", gridAutoRows: "3rem" }}
+                      style={{ gridAutoColumns: largest > 9 ? "4rem" : "3rem", gridAutoRows: "3rem" }}
                     >
-                      {t.cells.map(([c, r], k) => (
-                        <AriaButton
-                          key={k}
-                          isDisabled={off}
-                          aria-label={`${where}, box ${k + 1}: ${p.written?.[k] ?? "empty"}`}
-                          aria-pressed={writing?.[0] === i && writing[1] === k}
-                          onPress={() => setWriting([i, k])}
-                          style={{ gridColumn: c + 1, gridRow: r + 1 }}
-                          className="cursor-pointer border border-foreground type-heading aria-pressed:bg-muted"
-                        >
-                          {p.written?.[k] ?? ""}
-                        </AriaButton>
-                      ))}
+                      {shape.map(([c, r], k) =>
+                        largest > 9 ? (
+                          <Input
+                            key={k}
+                            inputMode="numeric"
+                            maxLength={5}
+                            disabled={off}
+                            aria-label={`${where}, box ${k + 1}`}
+                            value={p.written?.[k] ?? ""}
+                            onChange={(e) => {
+                              const digits = e.target.value.replace(/\D/g, "");
+                              write(i, k, digits ? Number(digits) : null);
+                            }}
+                            style={{ gridColumn: c + 1, gridRow: r + 1 }}
+                            className="h-12 w-16 px-1 text-center tabular-nums"
+                          />
+                        ) : (
+                          <AriaButton
+                            key={k}
+                            isDisabled={off}
+                            aria-label={`${where}, box ${k + 1}: ${p.written?.[k] ?? "empty"}`}
+                            aria-pressed={writing?.[0] === i && writing[1] === k}
+                            onPress={() => setWriting([i, k])}
+                            style={{ gridColumn: c + 1, gridRow: r + 1 }}
+                            className="cursor-pointer border border-foreground type-heading aria-pressed:bg-muted"
+                          >
+                            {p.written?.[k] ?? ""}
+                          </AriaButton>
+                        ),
+                      )}
                     </div>
                   ) : (
-                    <Outline cells={t.cells} colour={t.colour} />
+                    <Outline cells={shape} colour={colourOf(p)} />
                   )}
                   <Act disabled={off} label={`Remove ${where.toLowerCase()}`} onPress={() => remove(i)}>
                     Remove
@@ -287,18 +427,7 @@ function Find({ stimulus, response, set, off }: Part) {
                     label={`Number in box ${writing[1] + 1}`}
                     value={p.written?.[writing[1]]}
                     max={9}
-                    onValue={(n) =>
-                      set({
-                        placements: placements.map((q, k) =>
-                          k === i
-                            ? {
-                                ...q,
-                                written: t.cells.map((_, j) => (j === writing[1] ? n : (q.written?.[j] ?? null))),
-                              }
-                            : q,
-                        ),
-                      })
-                    }
+                    onValue={(n) => write(i, writing[1], n)}
                   />
                 )}
               </li>
@@ -309,7 +438,7 @@ function Find({ stimulus, response, set, off }: Part) {
       <DragGhost drag={pick.drag} back={back} onReturned={() => setBack(null)}>
         {(id) => {
           const t = templateOf(id);
-          return t ? <Outline cells={t.cells} colour={t.colour} /> : null;
+          return t ? <Outline cells={shapeOf(id)} colour={t.colour} /> : null;
         }}
       </DragGhost>
     </>
@@ -335,18 +464,21 @@ const MAX_POINTS = 100;
 const next = (a: GridAt, b: GridAt) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) === 1;
 
 function Path({ stimulus, response, set, off }: Part) {
-  const { cols = 1, rows = 1, start = [0, 0], steps = [] } = stimulus;
-  const points = response.points ?? [[start[0], start[1]] as [number, number]];
+  const { cols = 1, rows = 1, steps = [] } = stimulus;
+  // Their own drawing starts wherever they first tap.
+  const own = !!stimulus.own;
+  const points = response.points ?? (own ? [] : [[...(stimulus.start ?? [0, 0])] as [number, number]]);
+  const start = own ? points[0] : (stimulus.start ?? [0, 0]);
   // Several moves can arrive before a render, so the drag reads the line from here.
   const line = React.useRef(points);
   line.current = points;
   const drawing = React.useRef<number | null>(null);
   const board = React.useRef<HTMLDivElement>(null);
   const extend = (to: [number, number]) => {
-    const tip = line.current.at(-1)!;
-    if (off || !next(tip, to) || line.current.length >= MAX_POINTS) return;
+    const tip = line.current.at(-1);
+    if (off || (tip && !next(tip, to)) || line.current.length >= MAX_POINTS) return;
     line.current = [...line.current, to];
-    set({ points: line.current });
+    set({ ...response, points: line.current });
   };
   const move = (e: React.PointerEvent) => {
     if (drawing.current !== e.pointerId || !board.current) return;
@@ -357,10 +489,12 @@ function Path({ stimulus, response, set, off }: Part) {
     if (Math.hypot(x - (to[0] + 0.5) * DOT_PX, y - (to[1] + 0.5) * DOT_PX) <= SNAP_PX) extend(to);
   };
   const lift = () => (drawing.current = null);
-  const tip = points.at(-1)!;
+  const tip = points.at(-1);
   return (
     <>
-      <p className="type-caption">Drag from the end of your line, or tap the next dot.</p>
+      <p className="type-caption">
+        {own && !tip ? "Tap a dot to start your shape." : "Drag from the end of your line, or tap the next dot."}
+      </p>
       <ol aria-label="Arrows" className="flex flex-wrap justify-center gap-2 type-title">
         {steps.map((way, i) => {
           const [Arrow, name] = ARROWS[way];
@@ -405,8 +539,8 @@ function Path({ stimulus, response, set, off }: Part) {
           </svg>
           {Array.from({ length: cols * rows }, (_, i) => {
             const at: [number, number] = [i % cols, Math.floor(i / cols)];
-            const isStart = at[0] === start[0] && at[1] === start[1];
-            const isTip = at[0] === tip[0] && at[1] === tip[1];
+            const isStart = !!start && at[0] === start[0] && at[1] === start[1];
+            const isTip = !!tip && at[0] === tip[0] && at[1] === tip[1];
             return (
               <button
                 key={i}
@@ -438,8 +572,8 @@ function Path({ stimulus, response, set, off }: Part) {
       </div>
       <Button
         variant="outline"
-        disabled={off || points.length < 2}
-        onPress={() => set({ points: points.slice(0, -1) })}
+        disabled={off || points.length < (own ? 1 : 2)}
+        onPress={() => set({ ...response, points: points.slice(0, -1) })}
         aria-label="Undo one step"
       >
         <Undo2 aria-hidden />
@@ -449,16 +583,200 @@ function Path({ stimulus, response, set, off }: Part) {
   );
 }
 
+/** A shape on its dots, the first stretch arrowed so that its moves have one order. */
+function ShapeDrawing({ cols, rows, shape }: { cols: number; rows: number; shape: readonly GridAt[] }) {
+  const [a, b = a!] = shape;
+  const angle = (Math.atan2(b[1] - a![1], b[0] - a![0]) * 180) / Math.PI;
+  const mid = [(a![0] + b[0]) / 2 + 0.5, (a![1] + b[1]) / 2 + 0.5];
+  const said = shape.map(([c, r]) => `${c + 1}, ${r + 1}`).join(" to ");
+  return (
+    <div className="max-w-full overflow-auto p-1">
+      <svg
+        role="img"
+        aria-label={`Shape drawn from dot ${said}`}
+        viewBox={`0 0 ${cols} ${rows}`}
+        width={cols * 40}
+        height={rows * 40}
+      >
+        {Array.from({ length: cols * rows }, (_, i) => (
+          <circle
+            key={i}
+            cx={(i % cols) + 0.5}
+            cy={Math.floor(i / cols) + 0.5}
+            r={0.08}
+            className="fill-muted-foreground"
+          />
+        ))}
+        <polyline
+          points={shape.map(([c, r]) => `${c + 0.5},${r + 0.5}`).join(" ")}
+          className="fill-none stroke-foreground"
+          strokeWidth={0.1}
+          strokeLinejoin="round"
+        />
+        <circle cx={a![0] + 0.5} cy={a![1] + 0.5} r={0.22} className="fill-primary" />
+        <path
+          d="M-0.18 -0.24L0.22 0L-0.18 0.24Z"
+          transform={`translate(${mid.join(" ")}) rotate(${angle})`}
+          className="fill-primary"
+        />
+      </svg>
+    </div>
+  );
+}
+
+/** The moves, in order: a way and how many steps of it. */
+function Moves({ response, set, off }: Part) {
+  const moves = response.moves ?? [];
+  const change = (next: typeof moves) => set({ ...response, moves: next });
+  return (
+    <>
+      <p className="type-caption">Add each move in turn, then set how many steps it goes.</p>
+      {moves.length > 0 && (
+        <ol aria-label="Your moves" className="grid gap-1">
+          {moves.map((m, i) => {
+            const [Arrow, name] = ARROWS[m.way];
+            const step = (n: number) =>
+              change(moves.map((x, k) => (k === i ? { ...x, n: Math.max(1, Math.min(100, n)) } : x)));
+            return (
+              <li key={i} className="flex items-center justify-center gap-2">
+                <Arrow aria-hidden className="size-6" />
+                <span className="w-32 type-label">{name}</span>
+                <Button
+                  variant="outline"
+                  disabled={off || m.n <= 1}
+                  aria-label={`Move ${i + 1}, one fewer`}
+                  onPress={() => step(m.n - 1)}
+                >
+                  −
+                </Button>
+                <output
+                  aria-label={`Move ${i + 1}: ${m.n} ${name}`}
+                  className="w-8 text-center type-title tabular-nums"
+                >
+                  {m.n}
+                </output>
+                <Button
+                  variant="outline"
+                  disabled={off}
+                  aria-label={`Move ${i + 1}, one more`}
+                  onPress={() => step(m.n + 1)}
+                >
+                  +
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={off}
+                  aria-label={`Remove move ${i + 1}`}
+                  onPress={() => change(moves.filter((_, k) => k !== i))}
+                >
+                  <X aria-hidden />
+                </Button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <div role="group" aria-label="Add a move" className="flex flex-wrap justify-center gap-2">
+        {(Object.keys(ARROWS) as Way[]).map((way) => {
+          const [Arrow, name] = ARROWS[way];
+          return (
+            <Button
+              key={way}
+              variant="outline"
+              disabled={off || moves.length >= 100}
+              aria-label={`Add a move ${name}`}
+              onPress={() => change([...moves, { way, n: 1 }])}
+            >
+              <Arrow aria-hidden />
+            </Button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** A typed square's name (either label first) as the grid's `B3`, or null. */
+function squareFor(stimulus: GridWorkStimulus, typed: string): string | null {
+  const { col_labels: cols, row_labels: rows } = stimulus;
+  if (!cols?.length || !rows?.length) return typed;
+  const said = typed.replace(/\s+/g, "").toLowerCase();
+  for (const [c, col] of cols.entries()) {
+    for (const [r, row] of rows.entries()) {
+      if (said === `${col}${row}`.toLowerCase() || said === `${row}${col}`.toLowerCase()) {
+        return `${String.fromCharCode(65 + c)}${r + 1}`;
+      }
+    }
+  }
+  return null;
+}
+
+/** Numbers and choices asked beside the task. */
+function Extras({ stimulus, response, set, off }: Part) {
+  const values = response.values ?? {};
+  const put = (id: string, v: string | string[]) => set({ ...response, values: { ...values, [id]: v } });
+  return (
+    <>
+      {stimulus.boxes?.map((b, i) => (
+        <label key={b.id} className="flex items-center gap-2 type-label">
+          {b.label || `Answer ${i + 1}`}
+          <Input
+            maxLength={16}
+            disabled={off}
+            value={(values[b.id] as string | undefined) ?? ""}
+            onChange={(e) => put(b.id, e.target.value)}
+            className="w-28 text-center tabular-nums"
+          />
+        </label>
+      ))}
+      {stimulus.choices?.map((c, i) => {
+        const name = c.label || `Question ${i + 1}`;
+        const picked = [values[c.id] ?? []].flat();
+        return (
+          <div key={c.id} role="group" aria-label={name} className="grid justify-items-center gap-1">
+            <p className="type-label">{name}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {c.options.map((o) => (
+                <Chip
+                  key={o}
+                  on={picked.includes(o)}
+                  disabled={off}
+                  label={o}
+                  onPress={() => put(c.id, toggled(picked, o))}
+                >
+                  {o}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: string) => string | undefined }) {
   const { cols = 1, rows = 1, pieces = [] } = stimulus;
-  const placed = response.pieces ?? {};
+  const written = response.pieces ?? {};
+  const labelled = !!stimulus.col_labels?.length;
+  const placed: Record<string, string> = Object.fromEntries(
+    Object.entries(written).flatMap(([id, v]) => {
+      const square = squareFor(stimulus, v);
+      return square ? [[id, square]] : [];
+    }),
+  );
+  /** A square as the answer names it: its two labels where the grid has them. */
+  const nameOf = (square: string) =>
+    labelled
+      ? `${stimulus.col_labels![square.charCodeAt(0) - 65]}${stimulus.row_labels![Number(square.slice(1)) - 1]}`
+      : square;
   const [back, setBack] = React.useState<DragReturn | null>(null);
   // A piece put down is a new button: the one that was pressed is gone, and focus must not go with it.
   const landed = React.useRef<string | null>(null);
   const take = (id: string, square: string | null) => {
     // One square holds one piece: what was there goes back.
-    const rest = Object.entries(placed).filter(([p, s]) => p !== id && s !== square);
-    set({ pieces: Object.fromEntries(square ? [...rest, [id, square]] : rest) });
+    const rest = Object.entries(written).filter(([p]) => p !== id && !(square && placed[p] === square));
+    set({ ...response, pieces: Object.fromEntries(square ? [...rest, [id, nameOf(square)]] : rest) });
   };
   const pick = usePickPlace({
     locked: off,
@@ -508,14 +826,14 @@ function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: strin
           style={{ gridTemplateColumns: `2rem repeat(${cols}, 4rem)` }}
         >
           <span />
-          {letters.map((l) => (
+          {letters.map((l, c) => (
             <span key={l} className="type-label">
-              {l}
+              {stimulus.col_labels?.[c] ?? l}
             </span>
           ))}
           {Array.from({ length: rows }, (_, r) => (
             <React.Fragment key={r}>
-              <span className="type-label">{r + 1}</span>
+              <span className="type-label">{stimulus.row_labels?.[r] ?? r + 1}</span>
               {letters.map((l) => {
                 const square = `${l}${r + 1}`;
                 const there = pieces.find((p) => placed[p.id] === square)?.id;
@@ -523,7 +841,7 @@ function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: strin
                   return (
                     <AriaButton
                       key={square}
-                      aria-label={`Square ${square}, taken`}
+                      aria-label={`Square ${nameOf(square)}, taken`}
                       {...pick.target(square)}
                       className="size-16 cursor-pointer border border-border p-1 data-[over]:bg-muted"
                     >
@@ -538,7 +856,7 @@ function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: strin
                   <AriaButton
                     key={square}
                     isDisabled={off}
-                    aria-label={`Square ${square}`}
+                    aria-label={`Square ${nameOf(square)}`}
                     {...pick.target(square)}
                     className="size-16 cursor-pointer border border-border data-[over]:bg-muted data-[open]:border-dashed"
                   />
@@ -548,6 +866,31 @@ function Pieces({ stimulus, response, set, off, art }: Part & { art?: (id: strin
           ))}
         </div>
       </div>
+      {labelled && (
+        <div role="group" aria-label="Type the squares" className="flex flex-wrap justify-center gap-2">
+          {pieces.map((p, i) => (
+            <label key={p.id} className="flex items-center gap-2 type-label">
+              Piece {i + 1}
+              <Input
+                maxLength={12}
+                autoCapitalize="off"
+                disabled={off}
+                value={written[p.id] ?? ""}
+                onChange={(e) => {
+                  const typed = e.target.value;
+                  // As when tapped, a square holds one piece: typing it takes it from whichever had it.
+                  const square = squareFor(stimulus, typed);
+                  const rest = Object.entries(written).filter(
+                    ([id]) => id !== p.id && !(square && placed[id] === square),
+                  );
+                  set({ ...response, pieces: Object.fromEntries(typed ? [...rest, [p.id, typed]] : rest) });
+                }}
+                className="w-20 text-center"
+              />
+            </label>
+          ))}
+        </div>
+      )}
       <DragGhost drag={pick.drag} back={back} onReturned={() => setBack(null)}>
         {picture}
       </DragGhost>
@@ -571,18 +914,26 @@ function Question({
   const part = { stimulus, response, set, off };
   let out: GridWorkResponse;
   let ready: boolean;
-  if (stimulus.task === "find") {
+  const { task, write, own } = stimulus;
+  if (isSheetTask(task)) {
+    [out, ready] = sheetAnswer(task, stimulus, response);
+  } else if (task === "find") {
     out = { placements: response.placements ?? [] };
     ready =
       out.placements!.length > 0 &&
-      (!stimulus.write || out.placements!.every((p) => p.written?.every((n) => n !== null)));
-  } else if (stimulus.task === "path") {
+      (!write || out.placements!.every((p) => p.written?.every((n) => n !== null))) &&
+      (!stimulus.colour || out.placements!.every((p) => p.colour));
+  } else if (task === "path" && write) {
+    out = { moves: response.moves ?? [], ...(own ? { points: response.points ?? [] } : {}) };
+    ready = out.moves!.length > 0 && (!own || out.points!.length > 1);
+  } else if (task === "path") {
     out = { points: response.points ?? [[...(stimulus.start ?? [0, 0])] as [number, number]] };
     ready = out.points!.length > 1;
   } else {
     out = { pieces: response.pieces ?? {} };
     ready = Object.keys(out.pieces!).length === (stimulus.pieces?.length ?? 0);
   }
+  if (stimulus.boxes?.length || stimulus.choices?.length) out = { ...out, values: response.values ?? {} };
   return (
     <QuestionFrame
       label={label}
@@ -593,18 +944,30 @@ function Question({
       submit={onSubmit && (() => onSubmit(out))}
       className={className}
     >
-      {stimulus.task === "find" ? (
+      {isSheetTask(task) ? (
+        <GridSheetTask task={task} stimulus={stimulus} response={response} set={set} off={off} />
+      ) : task === "find" ? (
         <Find {...part} />
-      ) : stimulus.task === "path" ? (
+      ) : task === "path" && write ? (
+        <>
+          {own ? (
+            <Path {...part} />
+          ) : (
+            <ShapeDrawing cols={stimulus.cols ?? 1} rows={stimulus.rows ?? 1} shape={stimulus.shape ?? [[0, 0]]} />
+          )}
+          <Moves {...part} />
+        </>
+      ) : task === "path" ? (
         <Path {...part} />
       ) : (
         <Pieces {...part} art={art} />
       )}
+      <Extras {...part} />
     </QuestionFrame>
   );
 }
 
-/** A grid question: lay shapes, follow arrows, or place picture pieces. */
+/** A grid question: lay shapes, follow or write arrows, place picture pieces, or work on a drawing sheet. */
 export function GridWorkBoard(props: GridWorkBoardProps) {
   // Keyed by the question: what was laid or picked up must not carry into the next one.
   return <Question key={JSON.stringify(props.stimulus)} {...props} />;

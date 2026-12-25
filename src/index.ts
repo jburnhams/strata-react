@@ -1480,10 +1480,13 @@ export {
   GridWorkBoard,
   type GridAt,
   type GridPlacement,
+  type GridTemplate,
   type GridWorkBoardProps,
   type GridWorkResponse,
   type GridWorkStimulus,
 } from "./components/grid-work";
+export type { GridDrawItem, GridFigure, GridShadeItem, GridShownLine } from "./components/grid-work-sheets";
+export type { Lattice, LatticeFigureData, LatticePoint, LatticeSegment } from "./components/grid-lattice";
 export {
   /** Pieces to drag, turn and flip, or a floor to tile. */
   ArrangePiecesBoard,

@@ -13,6 +13,8 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-24
 
+- `GridWorkStimulus.task` also has `split`, `draw`, `plot`, `lines`, `shade` and `terms`, and `grid` rows may be arrays of numbers (null for no square). An app reading these types has more cases.
+- `find` with `write` gives typed boxes, not number chips, where the grid holds a number over 9; any `grid_work` response may carry `values`.
 - `SceneViewport mode="fly"`: the arrow keys turn the head; they no longer walk. Walk with W A S D.
 - `MEP_BOARD_KINDS` also has `diagram_entry`; pass `ExerciseBoard` an `art` for drawings sent by reference.
 - `EquationFromPictureStimulus`'s board also takes `mode: "stated"` (`StatedStimulus`, answered with `sentences`); `times` number tiles join up to six digits (was four). `MathText` draws shape glyphs (`□ △ ○` ...) as `img`s named by the character.
