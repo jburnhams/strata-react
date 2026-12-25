@@ -45,7 +45,7 @@ export type ModelViewerProps = {
   camera?: Partial<OrbitCamera>;
   /** The camera now, held by the app: give several viewers of one `aspect` the same one to turn them together. It is used as it is (no fitting to the box, and `flat` does not re-aim it), so leave it out, or set it back to `undefined` on a change of look, for each viewer's own. */
   view?: OrbitCamera;
-  /** The person (or a `look`) moved the camera. */
+  /** The person moved the camera. A `look` turning a viewer's own camera is not reported. */
   onViewChange?: (view: OrbitCamera) => void;
   /** How it is drawn. Default `"standard"`. `"flat"` turns the view side on, and leaving it turns it back. */
   look?: ModelLook;
@@ -102,7 +102,6 @@ export function ModelViewer({
   const moved = React.useRef(onViewChange);
   moved.current = onViewChange;
   const setOwn = own.setCamera;
-  // Stable, as the effects below depend on it.
   const setCamera = React.useCallback(
     (next: OrbitCamera) => {
       setOwn(next);

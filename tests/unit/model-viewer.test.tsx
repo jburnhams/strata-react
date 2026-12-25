@@ -150,6 +150,16 @@ describe("ModelViewer", () => {
     await waitFor(() => expect(words()).not.toBe(before));
   });
 
+  it("leaves a held view as it is when a flat model loads", async () => {
+    serve("/models/a.glb", () => HttpResponse.arrayBuffer(triangleGlb()));
+    const moved = vi.fn<(view: OrbitCamera) => void>();
+    renderWithStrata(
+      <ModelViewer src="/models/a.glb" label="Kite" look="flat" view={MODEL_CAMERA} onViewChange={moved} />,
+    );
+    await waitFor(() => expect(gl.draws).toBeGreaterThan(0));
+    expect(moved).not.toHaveBeenCalled();
+  });
+
   it("keeps the still when the file is missing, says so, and tries again", async () => {
     serve("/models/a.glb", () => new HttpResponse(null, { status: 404 }));
     renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" still="/a.png" />);

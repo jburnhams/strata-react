@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { filledButtons } from "../../src/testing/buttons";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -15,6 +14,7 @@ import {
 import {
   asyncButtonPhase,
   expectOneFilledButton,
+  filledButtons,
   installFakeIntersectionObserver,
   renderWithStrata,
 } from "../../src/testing";
