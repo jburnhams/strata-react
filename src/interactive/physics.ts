@@ -1,0 +1,232 @@
+import type { Scene } from "@babylonjs/core/scene";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+import { PhysicsMotionType, PhysicsConstraintAxis } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import {
+  PhysicsShapeBox,
+  PhysicsShapeContainer,
+  PhysicsShapeConvexHull,
+} from "@babylonjs/core/Physics/v2/physicsShape";
+import { Physics6DoFConstraint } from "@babylonjs/core/Physics/v2/physicsConstraint";
+import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
+
+// The rigid bodies and joints a glTF file declares (the KHR_physics_rigid_bodies draft, glTF PR 2424), built in Havok
+// over the nodes Babylon loaded. Babylon reads none of it itself. What is read: `motion` (mass, centre of mass, inertia),
+// `collider` as the convex hull of a node's mesh, physics materials, and joints between two bodies. Nodes are matched by
+// name. Bodies touch the ground and not each other: a jointed machine's parts overlap by design.
+
+type Collider = { geometry?: { node?: number; mesh?: number }; physicsMaterial?: number };
+type Physics = {
+  motion?: { mass?: number; centerOfMass?: [number, number, number]; inertiaDiagonal?: [number, number, number] };
+  collider?: Collider;
+  joint?: { connectedNode: number; joint: number };
+};
+type Limit = { linearAxes?: number[]; angularAxes?: number[]; min?: number; max?: number };
+export type GltfJson = {
+  nodes?: { name?: string; children?: number[]; extensions?: { KHR_physics_rigid_bodies?: Physics } }[];
+  scenes?: { extras?: { strata?: { vehicle?: unknown } } }[];
+  extensions?: {
+    KHR_physics_rigid_bodies?: {
+      physicsMaterials?: { dynamicFriction?: number; restitution?: number }[];
+      physicsJoints?: { limits?: Limit[] }[];
+    };
+  };
+};
+
+/** Havok's compiled module, as `@babylonjs/havok` hands it out. */
+export type Havok = unknown;
+
+export type Joint = { parent: string; child: string; axis: Vector3 };
+
+export type World = {
+  /** Seconds one step advances. */
+  dt: number;
+  step: () => void;
+  bodies: Map<string, { node: TransformNode; body: PhysicsBody }>;
+  /** Each joint's two bodies and its axis in the world as the file stands. */
+  joints: Joint[];
+  /** The height the lowest collider rests on. */
+  floor: number;
+};
+
+const DT = 1 / 600; // a thin wheel on a plane needs small steps
+const AXES = [
+  [PhysicsConstraintAxis.LINEAR_X, PhysicsConstraintAxis.LINEAR_Y, PhysicsConstraintAxis.LINEAR_Z],
+  [PhysicsConstraintAxis.ANGULAR_X, PhysicsConstraintAxis.ANGULAR_Y, PhysicsConstraintAxis.ANGULAR_Z],
+];
+const GROUND = 2;
+const PART = 1;
+
+export function hasBodies(json: GltfJson): boolean {
+  return !!json.nodes?.some((n) => n.extensions?.KHR_physics_rigid_bodies?.motion);
+}
+
+/** Builds the file's bodies. The scene must hold the loaded file, untouched. */
+export function buildWorld(scene: Scene, json: GltfJson, havok: Havok): World {
+  const nodes = json.nodes ?? [];
+  const physics = (i: number) => nodes[i]?.extensions?.KHR_physics_rigid_bodies;
+  const shared = json.extensions?.KHR_physics_rigid_bodies;
+  const plugin = new HavokPlugin(false, havok);
+  scene.enablePhysics(new Vector3(0, -9.81, 0), plugin);
+  scene.physicsEnabled = false; // stepped here, by the clock, never once per drawn frame
+  plugin.setTimeStep(DT);
+  const engine = scene.getPhysicsEngine() as unknown as { _step: (dt: number) => void };
+
+  const loaded = (i: number): TransformNode => {
+    const name = nodes[i]?.name;
+    const found = scene.transformNodes.find((n) => n.name === name) ?? scene.meshes.find((m) => m.name === name);
+    if (!found) throw new Error(`The scene's physics names a node it does not hold (${name ?? i}).`);
+    return found;
+  };
+  // Which body each node belongs to: the nearest node with `motion` at or above it.
+  const owner = new Map<number, number>();
+  const children = new Set(nodes.flatMap((n) => n.children ?? []));
+  const walk = (i: number, body: number | undefined) => {
+    const mine = physics(i)?.motion ? i : body;
+    if (mine !== undefined) owner.set(i, mine);
+    for (const c of nodes[i]?.children ?? []) walk(c, mine);
+  };
+  nodes.forEach((_, i) => {
+    if (!children.has(i)) walk(i, undefined);
+  });
+
+  // Everything is measured before anything moves: a body's pose, its hulls' points and each joint's frames.
+  const poses = new Map<number, { node: TransformNode; inverse: Matrix }>();
+  for (const body of new Set(owner.values())) {
+    const node = loaded(body);
+    const world = node.computeWorldMatrix(true);
+    const at = new Vector3();
+    const turn = new Quaternion();
+    world.decompose(undefined, turn, at);
+    poses.set(body, { node, inverse: Matrix.Compose(Vector3.One(), turn, at).invert() });
+  }
+  let floor = Infinity;
+  const hulls = new Map<number, { points: number[]; material: number | undefined }[]>();
+  nodes.forEach((_, i) => {
+    const collider = physics(i)?.collider;
+    const body = owner.get(i);
+    const source = collider?.geometry?.node;
+    if (body === undefined || source === undefined) return;
+    const from = loaded(source);
+    const meshes = [from, ...from.getChildMeshes()].filter(
+      (m): m is Mesh => "getTotalVertices" in m && (m as Mesh).getTotalVertices() > 0,
+    );
+    const points: number[] = [];
+    for (const m of meshes) {
+      const world = m.computeWorldMatrix(true);
+      const data = m.getVerticesData("position")!;
+      for (let k = 0; k < data.length; k += 3) {
+        const p = Vector3.TransformCoordinates(Vector3.FromArray(data, k), world);
+        floor = Math.min(floor, p.y);
+        const local = Vector3.TransformCoordinates(p, poses.get(body)!.inverse);
+        points.push(local.x, local.y, local.z);
+      }
+    }
+    if (points.length) hulls.set(body, [...(hulls.get(body) ?? []), { points, material: collider?.physicsMaterial }]);
+  });
+  const frames = nodes.flatMap((_, i) => {
+    const joint = physics(i)?.joint;
+    if (!joint) return [];
+    const a = owner.get(i);
+    const b = owner.get(joint.connectedNode);
+    if (a === undefined || b === undefined) return [];
+    const side = (n: number, body: number) => {
+      const world = loaded(n).computeWorldMatrix(true);
+      const { inverse } = poses.get(body)!;
+      const at = world.getTranslation();
+      const x = Vector3.TransformNormal(Vector3.Right(), world).normalize();
+      const y = Vector3.TransformNormal(Vector3.Up(), world).normalize();
+      return {
+        pivot: Vector3.TransformCoordinates(at, inverse),
+        x: Vector3.TransformNormal(x, inverse),
+        y: Vector3.TransformNormal(y, inverse),
+        axis: x,
+      };
+    };
+    return [
+      {
+        a,
+        b,
+        limits: shared?.physicsJoints?.[joint.joint]?.limits ?? [],
+        A: side(i, a),
+        B: side(joint.connectedNode, b),
+      },
+    ];
+  });
+
+  const bodies = new Map<string, { node: TransformNode; body: PhysicsBody }>();
+  for (const [index, { node }] of poses) {
+    node.setParent(null);
+    const shape = new PhysicsShapeContainer(scene);
+    for (const [k, hull] of (hulls.get(index) ?? []).entries()) {
+      const mesh = new Mesh(`hull ${index} ${k}`, scene);
+      const data = new VertexData();
+      data.positions = hull.points;
+      data.indices = Array.from({ length: hull.points.length / 3 }, (_, i) => i);
+      data.applyToMesh(mesh);
+      const part = new PhysicsShapeConvexHull(mesh, scene);
+      mesh.dispose();
+      const material = shared?.physicsMaterials?.[hull.material ?? -1];
+      part.material = { friction: material?.dynamicFriction ?? 0.5, restitution: material?.restitution ?? 0 };
+      part.filterMembershipMask = PART;
+      part.filterCollideMask = GROUND;
+      shape.addChild(part);
+    }
+    shape.filterMembershipMask = PART;
+    shape.filterCollideMask = GROUND;
+    const body = new PhysicsBody(node, PhysicsMotionType.DYNAMIC, false, scene);
+    body.shape = shape;
+    const motion = physics(index)!.motion!;
+    const computed = body.computeMassProperties();
+    body.setMassProperties({
+      ...computed,
+      mass: motion.mass ?? computed.mass,
+      ...(motion.centerOfMass ? { centerOfMass: Vector3.FromArray(motion.centerOfMass) } : {}),
+      ...(motion.inertiaDiagonal ? { inertia: Vector3.FromArray(motion.inertiaDiagonal) } : {}),
+    });
+    body.setLinearDamping(0);
+    body.setAngularDamping(0);
+    bodies.set(node.name, { node, body });
+  }
+
+  const joints: Joint[] = frames.map((f) => {
+    const parent = bodies.get(poses.get(f.a)!.node.name)!;
+    const child = bodies.get(poses.get(f.b)!.node.name)!;
+    const limits = f.limits.flatMap((l) =>
+      [l.linearAxes, l.angularAxes].flatMap((axes, kind) =>
+        (axes ?? []).map((n) => ({ axis: AXES[kind]![n]!, minLimit: l.min, maxLimit: l.max })),
+      ),
+    );
+    parent.body.addConstraint(
+      child.body,
+      new Physics6DoFConstraint(
+        {
+          pivotA: f.A.pivot,
+          pivotB: f.B.pivot,
+          axisA: f.A.x,
+          axisB: f.B.x,
+          perpAxisA: f.A.y,
+          perpAxisB: f.B.y,
+          collision: false,
+        },
+        limits,
+        scene,
+      ),
+    );
+    return { parent: parent.node.name, child: child.node.name, axis: f.A.axis };
+  });
+
+  const ground = new TransformNode("ground", scene);
+  ground.position.y = floor - 0.5;
+  const slab = new PhysicsShapeBox(Vector3.Zero(), Quaternion.Identity(), new Vector3(2000, 1, 2000), scene);
+  slab.material = { friction: 0.9, restitution: 0 };
+  slab.filterMembershipMask = GROUND;
+  slab.filterCollideMask = PART;
+  new PhysicsBody(ground, PhysicsMotionType.STATIC, false, scene).shape = slab;
+
+  return { dt: DT, step: () => engine._step(DT), bodies, joints, floor };
+}

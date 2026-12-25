@@ -42,6 +42,7 @@ export default defineConfig({
       panorama: "src/panorama/index.ts",
       scene: "src/scene/index.ts",
       model: "src/model/index.ts",
+      interactive: "src/interactive/index.ts",
       visual: "src/visual/index.ts",
       "visual-cli": "src/visual/cli.ts",
       "api-types": "src/api-types/index.ts",
