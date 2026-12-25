@@ -25,7 +25,10 @@ const press = (el: HTMLElement) => fireEvent.click(el);
 
 async function say() {
   press(talk());
-  press(await screen.findByRole("button", { name: "Stop" }));
+  // The button reads "Stop" while the microphone is still opening, disabled then: a press in that moment is lost.
+  const stop = await screen.findByRole("button", { name: "Stop" });
+  await waitFor(() => expect(stop).toBeEnabled());
+  press(stop);
 }
 
 afterEach(() => vi.useRealTimers());
@@ -88,7 +91,10 @@ describe("SpokenAnswerBoard", () => {
     if (recognise) {
       press(talk());
       const stop = await waitFor(() => screen.queryByRole("button", { name: "Stop" }) ?? screen.getByRole("alert"));
-      if (stop.tagName === "BUTTON") press(stop);
+      if (stop.tagName === "BUTTON") {
+        await waitFor(() => expect(stop).toBeEnabled()); // as in `say`
+        press(stop);
+      }
     }
     await waitFor(() => expect(adult()).toBeInTheDocument());
   });

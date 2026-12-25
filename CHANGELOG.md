@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 (a flaky spoken-answer test)
+
+**The spoken-answer tests wait for Stop to be pressable.** The button reads "Stop" while the microphone is still opening, disabled then, so on a slow runner the test's press was lost. It failed the 3.7.0 publish.
+
+- **`tests/unit/spoken-answer.test.tsx`**: `say` and the no-recogniser case wait until the button is enabled. No library change.
+
 ## 2026-12-25 (looks for the model viewer)
 
 **`ModelViewer` draws a model four ways: `look="realistic" | "standard" | "toon" | "flat"`.** Asked: different rendering options, from super realistic to flattened 2D. `standard` is the default and is unchanged.
