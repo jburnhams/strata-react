@@ -103,6 +103,12 @@ export type SceneViewportProps = {
   home?: OrbitCamera;
   /** Draws the scene. Called when the camera or size changed, or after `invalidate()`; the viewport is set. */
   render: (gl: WebGL2RenderingContext, frame: SceneFrame) => void;
+  /**
+   * Draws onto a canvas the app takes the context of itself (WebGPU), in place of `render`. The viewport then makes no
+   * context and leaves the canvas's size to the app (`frame.width` and `frame.height`), since an engine that owns a
+   * canvas must see the size change. A canvas keeps its first kind of context, so give the viewport a new `key` to change.
+   */
+  surface?: (canvas: HTMLCanvasElement, frame: SceneFrame) => void;
   /** `"orbit"` (default) circles a target; `"fly"` is the eye itself, for a walkthrough; `"look"` is an eye that stands still and turns its head. Give the last two a camera with `distance` 0. */
   mode?: SceneMode;
   /** Which of the world's axes points up. Default `"y"`. */
@@ -142,6 +148,7 @@ export function SceneViewport({
   onCameraChange,
   home,
   render,
+  surface,
   mode = "orbit",
   up = "y",
   describe = describeCamera,
@@ -162,6 +169,7 @@ export function SceneViewport({
     camera,
     onCameraChange,
     render,
+    surface,
     mode,
     up,
     fov,
@@ -172,7 +180,21 @@ export function SceneViewport({
     home: target,
     time,
   });
-  live.current = { camera, onCameraChange, render, mode, up, fov, near, far, limits, flySpeed, home: target, time };
+  live.current = {
+    camera,
+    onCameraChange,
+    render,
+    surface,
+    mode,
+    up,
+    fov,
+    near,
+    far,
+    limits,
+    flySpeed,
+    home: target,
+    time,
+  };
   const change = React.useCallback((next: OrbitCamera) => {
     live.current.onCameraChange(clampCamera(next, live.current.limits));
   }, []);
@@ -215,27 +237,28 @@ export function SceneViewport({
     const c = canvas.current;
     const ctx = gl.current;
     const { size: s, inView: visible, continuous: again } = current.current;
-    if (!c || !ctx || !visible || s.width === 0 || s.height === 0) return;
+    const l = live.current;
+    if (!c || (!ctx && !l.surface) || !visible || s.width === 0 || s.height === 0) return;
     const dpr = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, 2);
     const w = Math.max(1, Math.round(s.width * dpr));
     const h = Math.max(1, Math.round(s.height * dpr));
-    if (c.width !== w || c.height !== h) {
-      c.width = w;
-      c.height = h;
+    const frame = frameFor(l.camera, w, h, {
+      fov: l.fov,
+      near: l.near,
+      far: l.far,
+      context: context.current,
+      time: l.time,
+      up: l.up,
+    });
+    if (l.surface) l.surface(c, frame);
+    else {
+      if (c.width !== w || c.height !== h) {
+        c.width = w;
+        c.height = h;
+      }
+      ctx!.viewport(0, 0, w, h);
+      l.render(ctx!, frame);
     }
-    ctx.viewport(0, 0, w, h);
-    const l = live.current;
-    l.render(
-      ctx,
-      frameFor(l.camera, w, h, {
-        fov: l.fov,
-        near: l.near,
-        far: l.far,
-        context: context.current,
-        time: l.time,
-        up: l.up,
-      }),
-    );
     if (again) frameHandle.current = requestAnimationFrame(paint);
   }, []);
   const schedule = React.useCallback(() => {
@@ -247,6 +270,13 @@ export function SceneViewport({
   React.useEffect(() => {
     const c = canvas.current;
     if (!c) return;
+    if (live.current.surface) {
+      schedule();
+      return () => {
+        if (frameHandle.current) cancelAnimationFrame(frameHandle.current);
+        frameHandle.current = 0;
+      };
+    }
     const make = () => {
       gl.current = c.getContext("webgl2") as WebGL2RenderingContext | null;
       setUnavailable(gl.current === null);

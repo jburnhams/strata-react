@@ -338,4 +338,25 @@ describe("time (#386)", () => {
     expect(seen.frames.length).toBeGreaterThan(count);
     expect(seen.frames.at(-1)!.time).toBe(1.5);
   });
+
+  it("hands the canvas to an app that takes its own context, and leaves its size alone", async () => {
+    const drawn: { canvas: HTMLCanvasElement; frame: SceneFrame }[] = [];
+    function Own() {
+      const { camera, setCamera } = useOrbitCamera();
+      return (
+        <SceneViewport
+          label="Own"
+          camera={camera}
+          onCameraChange={setCamera}
+          render={() => expect.fail("no context is made")}
+          surface={(canvas, frame) => void drawn.push({ canvas, frame })}
+        />
+      );
+    }
+    renderWithStrata(<Own />);
+    await frames();
+    expect(gl.contexts).toBe(0);
+    expect(drawn.at(-1)!.canvas).toBe(screen.getByRole("img"));
+    expect(drawn.at(-1)!.canvas.width).toBe(300); // a new canvas's own size
+  });
 });
