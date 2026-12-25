@@ -4,6 +4,7 @@ import { Skeleton } from "../components/data-view";
 import { cn } from "../lib/utils";
 import { SceneViewport, useOrbitCamera, type SceneViewportHandle } from "../scene/scene-viewport";
 import type { OrbitCamera, SceneFrame } from "../scene/camera";
+import type { ModelLook } from "./looks";
 import { ModelStage, readModel, type LoadedModel, type ModelFacts } from "./model-stage";
 
 // One 3D model (a GLB file) a person turns round and looks at, for the strata apps' model library and for a round
@@ -34,6 +35,8 @@ export type ModelViewerProps = {
   still?: string;
   /** Where the camera starts and Reset goes, over `MODEL_CAMERA`: the model has radius 1 round the origin. */
   camera?: Partial<OrbitCamera>;
+  /** How it is drawn. Default `"standard"`. `"flat"` turns the view side on, and leaving it turns it back. */
+  look?: ModelLook;
   /** The shape of the box. Default 1. */
   aspect?: number | `${number}/${number}`;
   /** The model was read: its real size and its triangles. */
@@ -49,7 +52,16 @@ const reason = (status: number) =>
   status === 404 ? "The model's file is not there." : `The server did not send the model (${status}).`;
 
 /** A 3D model from a GLB file, to turn, zoom and pan by pointer, touch or keyboard, with a still while it loads and words when it cannot. Needs `three`. */
-export function ModelViewer({ src, label, still, camera: start, aspect = 1, onLoad, className }: ModelViewerProps) {
+export function ModelViewer({
+  src,
+  label,
+  still,
+  camera: start,
+  aspect = 1,
+  look = "standard",
+  onLoad,
+  className,
+}: ModelViewerProps) {
   // The view's angle is its height's, so a box narrower than it is tall needs the eye further back to keep the sides in.
   const [w = 1, h = 1] = String(aspect).split("/").map(Number);
   const back = MODEL_CAMERA.distance / Math.min(1, w / h);
@@ -95,7 +107,18 @@ export function ModelViewer({ src, label, still, camera: start, aspect = 1, onLo
   // What was read belongs to the `src` it was read from: a render with a new one shows its still, not the last model.
   const now: Reading = reading.src === src && reading.attempt === attempt ? reading : { src, attempt };
   const model = now.model ?? null;
-  React.useEffect(() => viewport.current?.invalidate(), [model]);
+  React.useEffect(() => viewport.current?.invalidate(), [model, look]);
+  // A drawing is seen square on, from whichever side shows more of the thing: a fish from its side, a chair from its
+  // front. Turned only when the look or the model changes, so a person can still turn it.
+  const size = model?.facts.size;
+  const sideways = size !== undefined && size.depth > size.width * 1.2;
+  const flat = look === "flat";
+  const wasFlat = React.useRef(false);
+  React.useEffect(() => {
+    if (flat) setCamera({ ...home, yaw: sideways ? 90 : 180, pitch: 0 });
+    else if (wasFlat.current) setCamera(home);
+    wasFlat.current = flat;
+  }, [flat, sideways, home, setCamera]);
   React.useEffect(
     () => () => {
       stage.current?.stage.dispose();
@@ -110,7 +133,7 @@ export function ModelViewer({ src, label, still, camera: start, aspect = 1, onLo
       stage.current?.stage.dispose();
       stage.current = { context: frame.context, stage: new ModelStage(gl) };
     }
-    stage.current.stage.draw(frame, model?.root ?? null);
+    stage.current.stage.draw(frame, model?.root ?? null, look);
     if (drawn !== model) setDrawn(model);
   };
 

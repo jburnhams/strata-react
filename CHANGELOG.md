@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 (looks for the model viewer)
+
+**`ModelViewer` draws a model four ways: `look="realistic" | "standard" | "toon" | "flat"`.** Asked: different rendering options, from super realistic to flattened 2D. `standard` is the default and is unchanged.
+
+- **new** `src/model/looks.ts`: the looks (tone mapping and a ground shadow; toon materials; unlit paint; an ink outline pass), `ModelLook` and `MODEL_LOOKS`.
+- **`src/model/model-stage.ts`**: `draw` takes the look; `flat` is drawn with no perspective. **`model-viewer.tsx`**: the `look` prop; `flat` turns the view side on.
+- **Stories and baselines:** `Realistic`, `Toon` and `Flat`.
+
 ## 2026-12-25 (boards for five number and shape kinds)
 
 **`ExerciseBoard` draws `number_order`, `place_value`, `roman_numerals`, `measurement_conversion` and `shape_properties`.** It had no board for them, so an app showed only an answer box and never the number or shape asked about.
