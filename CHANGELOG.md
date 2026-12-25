@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 (pictures from a library)
+
+**`PictureSources` lets an app say where a `Picture` comes from (branch `claude/picture-source`).** Asked: Flashtap calls the picture library directly.
+
+- **`src/components/picture.tsx`**: `PictureSources`, `PictureSource`; a failed address falls back to the bundled file. **`src/index.ts`**, **`README.md`**.
+- **Tests:** **new** `tests/unit/picture-sources.test.tsx`.
+
 ## 2026-12-25 (the scene player under Node)
 
 **An app's tests can load `strata-react/interactive`.** Vitest leaves the built package to Node, which wants file names in full; the player imported Babylon's files without them, so a page with a `ScenePlayer` failed in an app's tests.

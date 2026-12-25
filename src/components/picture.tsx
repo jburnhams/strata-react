@@ -1,3 +1,4 @@
+import * as React from "react";
 import { withBase } from "../lib/base";
 import { pictureRef } from "../lib/pictures";
 import { cn } from "../lib/utils";
@@ -27,13 +28,31 @@ export type PictureProps = {
   className?: string;
 };
 
+/**
+ * Where a picture is fetched from, given its `set:icon` name (an alias is already resolved): an address, used as it is,
+ * or `null` for the bundled file. For an app whose pictures a library serves.
+ */
+export type PictureSource = (name: string) => string | null;
+
+const Source = React.createContext<PictureSource | null>(null);
+
+/** Draws every `Picture` below it from `source`, falling back to the bundled file where that address fails. */
+export function PictureSources({ source, children }: { source: PictureSource; children: React.ReactNode }) {
+  return <Source.Provider value={source}>{children}</Source.Provider>;
+}
+
 /** A named picture: an emoji or a line icon, as an `<img>`. */
 export function Picture({ name, label, size, className }: PictureProps) {
   const { set, icon } = pictureRef(name);
-  const src = withBase(`/${PICTURES_DIR}${set}/${icon}.svg`);
+  const bundled = withBase(`/${PICTURES_DIR}${set}/${icon}.svg`);
+  const source = React.useContext(Source);
+  const served = source?.(`${set}:${icon}`) ?? null;
+  // The address that failed, not a flag, so a tile that goes on to show another picture asks the library again.
+  const [failed, setFailed] = React.useState<string | null>(null);
   return (
     <img
-      src={src}
+      src={served === null || served === failed ? bundled : served}
+      onError={served === null ? undefined : () => setFailed(served)}
       alt={label}
       aria-hidden={label === "" ? true : undefined}
       width={size}

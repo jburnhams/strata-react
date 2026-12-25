@@ -1316,7 +1316,7 @@ export {
   type PictureRowsProps,
 } from "./components/picture-group";
 export { TallyMarks, tallyWords, type TallyMarksProps } from "./components/tally-marks";
-export { Picture, type PictureProps } from "./components/picture";
+export { Picture, PictureSources, type PictureProps, type PictureSource } from "./components/picture";
 export { ALIASES as PICTURE_ALIASES, pictureRef, type PictureRef, type PictureSet } from "./lib/pictures";
 export { BaseTenBlocks, baseTenWords, type BaseTenBlocksProps } from "./components/base-ten-blocks";
 export { EqualGroups, equalGroupsWords, type EqualGroupsProps } from "./components/equal-groups";
