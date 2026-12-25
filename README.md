@@ -41,7 +41,7 @@ it against the built files:
 | `strata-react/hls` | `hls.js` (optional peer, `^1.6.0`) | `attachHls` for `MediaPlayer attach` and `useAttachedSource`: HLS through hls.js wherever the browser has Media Source Extensions (the element's own where not), recovered quietly where it can be, and a stream still being made |
 | `strata-react/panorama` | none | `PanoramaViewer`: a 360 (equirectangular) picture or video as a window you pan and zoom, WebGL2 with a flat fallback; its own entry so an app with no 360 ships no GL code |
 | `strata-react/scene` | none | `SceneViewport`: the frame, input and camera for a 3D scene the app draws (WebGL2); its own entry so an app with no 3D ships none of it |
-| `strata-react/model` | `three` (optional peer, `>=0.186.0 <1`) | `ModelViewer`: a GLB model to turn, zoom and pan, with a still while it loads and words when it cannot be drawn |
+| `strata-react/model` | `three` (optional peer, `>=0.186.0 <1`) | `ModelViewer`: a GLB model to turn, zoom and pan, drawn realistic, standard, toon or flat (`look`), with a still while it loads and words when it cannot be drawn |
 | `strata-react/search` | none | Search algorithms in plain TypeScript: no React, DOM or Node, so they run in a web worker and in Node; see "Search" in [Components](#components) |
 | `strata-react/visual`, `strata-visual` | `playwright` (exact version), `msw`, `vite` | The screenshot runner; see [Visual regression for apps](#visual-regression-for-apps) |
 

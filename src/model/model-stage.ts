@@ -3,6 +3,7 @@ import {
   DirectionalLight,
   Group,
   Mesh,
+  OrthographicCamera,
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
@@ -16,6 +17,7 @@ import {
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { SceneFrame } from "../scene/camera";
+import { Looks, type ModelLook } from "./looks";
 
 // The three.js half of `ModelViewer`: a model read from bytes, and a stage that draws it into a context somebody else
 // owns. No React here, so each half can be read (and tested) on its own.
@@ -79,7 +81,10 @@ export class ModelStage {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
   private readonly environment: Texture;
+  private readonly looks: Looks;
+  private readonly flatCamera = new OrthographicCamera();
   private model: Group | null = null;
+  private floor = -1;
   private width = 0;
   private height = 0;
 
@@ -98,15 +103,21 @@ export class ModelStage {
     const lamp = new DirectionalLight(0xffffff, 1);
     lamp.position.set(0.35, 0.8, 0.5);
     this.scene.add(lamp);
+    this.looks = new Looks(this.renderer, this.scene, lamp);
     // The matrices are the viewport's, set in `draw`: three must not work them out again from a position it was never given.
     this.camera.matrixAutoUpdate = false;
     this.camera.matrixWorldAutoUpdate = false;
+    this.flatCamera.matrixAutoUpdate = false;
+    this.flatCamera.matrixWorldAutoUpdate = false;
   }
 
-  draw(frame: SceneFrame, model: Group | null) {
+  draw(frame: SceneFrame, model: Group | null, look: ModelLook = "standard") {
     if (model !== this.model) {
       if (this.model) this.scene.remove(this.model);
-      if (model) this.scene.add(model);
+      if (model) {
+        this.scene.add(model);
+        this.floor = new Box3().setFromObject(model, true).min.y;
+      }
       this.model = model;
     }
     // The viewport sizes the canvas; three has to be told, and is told only when it changes, as setting a size clears it.
@@ -115,15 +126,30 @@ export class ModelStage {
       this.height = frame.height;
       this.renderer.setSize(frame.width, frame.height, false);
     }
-    const c = this.camera;
-    c.projectionMatrix.fromArray(frame.projection);
+    this.looks.wear(look, model, this.floor);
+    // A flat drawing has no perspective: the same place and direction, with parallel rays that keep the size the
+    // middle of the model had.
+    const flat = look === "flat";
+    const c = flat ? this.flatCamera : this.camera;
+    if (flat) {
+      const half = frame.camera.distance / (frame.projection[5] as number);
+      const wide = (half * frame.width) / frame.height;
+      this.flatCamera.left = -wide;
+      this.flatCamera.right = wide;
+      this.flatCamera.top = half;
+      this.flatCamera.bottom = -half;
+      this.flatCamera.near = 0.1;
+      this.flatCamera.far = 20;
+      this.flatCamera.updateProjectionMatrix();
+    } else c.projectionMatrix.fromArray(frame.projection);
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     c.matrixWorldInverse.fromArray(frame.view);
     c.matrixWorld.copy(c.matrixWorldInverse).invert();
-    this.renderer.render(this.scene, c);
+    this.looks.render(c, frame.width, frame.height);
   }
 
   dispose() {
+    this.looks.dispose();
     if (this.model) this.scene.remove(this.model);
     this.environment.dispose();
     this.renderer.dispose();

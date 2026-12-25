@@ -22,6 +22,15 @@ export const FromTheSide: Story = {
   args: { src: burger, label: "Burger", camera: { yaw: 90, pitch: 0 }, aspect: "16/9", className: "max-w-xl" },
 };
 
+/** Lit like a photograph, with its shadow on the ground. */
+export const Realistic: Story = { args: { src: burger, label: "Burger", look: "realistic", className: "max-w-sm" } };
+
+/** Flat tones and an ink outline. */
+export const Toon: Story = { args: { src: burger, label: "Burger", look: "toon", className: "max-w-sm" } };
+
+/** No light and no perspective: a drawing, side on. */
+export const Flat: Story = { args: { src: burger, label: "Burger", look: "flat", className: "max-w-sm" } };
+
 /** The still stands in until the model can be drawn. */
 export const Loading: Story = {
   args: { src: "/models/slow.glb", label: "Burger", still, className: "max-w-sm" },

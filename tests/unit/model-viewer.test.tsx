@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ModelViewer, type ModelFacts } from "../../src/model";
+import { MODEL_LOOKS, ModelViewer, type ModelFacts, type ModelLook } from "../../src/model";
 import { readModel } from "../../src/model/model-stage";
 import { renderWithStrata } from "../../src/testing";
 import { server } from "../utils/server";
@@ -131,5 +131,28 @@ describe("ModelViewer", () => {
     expect(await screen.findByText("This browser cannot draw the 3D view.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Loading Kite…")).toBeNull());
     expect(still()).toBeInTheDocument();
+  });
+});
+
+describe("ModelViewer looks", () => {
+  let gl: FakeGl;
+  beforeEach(() => void (gl = installFakeGl()));
+  afterEach(() => gl.uninstall());
+
+  it("draws each look, turns a flat one side on and turns it back", async () => {
+    server.use(http.get("/models/a.glb", () => HttpResponse.arrayBuffer(triangleGlb())));
+    const view = (look: ModelLook) => <ModelViewer src="/models/a.glb" label="Kite" look={look} />;
+    const { rerender } = renderWithStrata(view("standard"));
+    await waitFor(() => expect(gl.draws).toBeGreaterThan(0));
+    const camera = () => screen.getByRole("img").getAttribute("aria-label");
+    const opening = camera();
+    for (const look of MODEL_LOOKS.filter((l) => l !== "standard")) {
+      const before = gl.draws;
+      rerender(view(look));
+      await waitFor(() => expect(gl.draws).toBeGreaterThan(before));
+    }
+    expect(camera()).not.toBe(opening); // `flat` is last
+    rerender(view("standard"));
+    await waitFor(() => expect(camera()).toBe(opening));
   });
 });
