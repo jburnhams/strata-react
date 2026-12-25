@@ -208,5 +208,6 @@ export class Looks {
     this.normals?.dispose();
     this.ink?.target.dispose();
     this.ink?.material.dispose();
+    this.ink?.scene.traverse((o) => o instanceof Mesh && o.geometry.dispose());
   }
 }
