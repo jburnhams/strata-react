@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 (movements in the model viewer)
+
+**`ModelViewer` plays a model's animation clips.** Asked: motion for 3D assets. A model with clips gets a list of them ("Still" first) and a Pause; it opens still, and a `clip` set by the app is held for a person who asked for reduced motion. Works under every `look`.
+
+- **`src/model/model-viewer.tsx`**: the `clip` and `onClipChange` props, the list and Pause. **`model-stage.ts`**: `ModelFacts.clips`, playing through three's `AnimationMixer`.
+- **Tests and stories:** movement cases in `tests/unit/model-viewer.test.tsx`; `WithMovements` and `Moving` with **new** `stories/fixtures/models/hopping-box.glb` (made by script for this).
+
 ## 2026-12-25 (a flaky spoken-answer test)
 
 **The spoken-answer tests wait for Stop to be pressable.** The button reads "Stop" while the microphone is still opening, disabled then, so on a slow runner the test's press was lost. It failed the 3.7.0 publish.

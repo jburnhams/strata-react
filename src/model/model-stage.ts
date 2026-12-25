@@ -1,4 +1,5 @@
 import {
+  AnimationMixer,
   Box3,
   DirectionalLight,
   Group,
@@ -22,15 +23,28 @@ import { Looks, type ModelLook } from "./looks";
 // The three.js half of `ModelViewer`: a model read from bytes, and a stage that draws it into a context somebody else
 // owns. No React here, so each half can be read (and tested) on its own.
 
-/** What a loaded model is: its size in the file's units (metres in glTF) and how many triangles it has. */
-export type ModelFacts = { size: { width: number; height: number; depth: number }; triangles: number };
+/** What a loaded model is: its size in the file's units (metres in glTF), how many triangles it has and the names of
+ * the movements (animation clips) in the file, in the file's order. */
+export type ModelFacts = {
+  size: { width: number; height: number; depth: number };
+  triangles: number;
+  clips: string[];
+};
 
-export type LoadedModel = { root: Group; facts: ModelFacts; dispose: () => void };
+export type LoadedModel = {
+  root: Group;
+  facts: ModelFacts;
+  /** Starts a clip from its beginning, looping; `null` (or a name the file has not) puts the model back at rest. */
+  play: (clip: string | null) => void;
+  /** Moves the playing clip on. */
+  advance: (seconds: number) => void;
+  dispose: () => void;
+};
 
 /** Reads a GLB (or a glTF whose files are beside `url`) and stands it in a sphere of radius 1 round the origin. */
 export async function readModel(bytes: ArrayBuffer, url: string): Promise<LoadedModel> {
   const base = url.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
-  const { scene } = await new GLTFLoader().parseAsync(bytes, base);
+  const { scene, animations } = await new GLTFLoader().parseAsync(bytes, base);
   const box = new Box3().setFromObject(scene, true);
   if (box.isEmpty()) {
     disposeOf(scene);
@@ -44,6 +58,8 @@ export async function readModel(bytes: ArrayBuffer, url: string): Promise<Loaded
   const p = new Vector3();
   scene.traverse((o) => {
     if (!(o instanceof Mesh)) return;
+    // A limb can move outside the bounds three measured at rest, and would then be left out of the picture.
+    if (animations.length) o.frustumCulled = false;
     const position = o.geometry.getAttribute("position");
     triangles += Math.floor((o.geometry.index?.count ?? position.count) / 3);
     for (let i = 0; i < position.count; i++) {
@@ -57,9 +73,21 @@ export async function readModel(bytes: ArrayBuffer, url: string): Promise<Loaded
   root.scale.setScalar(1 / sphere.radius);
   root.position.copy(sphere.center).multiplyScalar(-1 / sphere.radius);
   root.add(scene);
+  const mixer = new AnimationMixer(scene);
   return {
     root,
-    facts: { size: { width: extent.x, height: extent.y, depth: extent.z }, triangles },
+    facts: {
+      size: { width: extent.x, height: extent.y, depth: extent.z },
+      triangles,
+      clips: animations.map((a) => a.name),
+    },
+    play: (name) => {
+      mixer.stopAllAction(); // puts back what the last clip had moved
+      const clip = animations.find((a) => a.name === name);
+      if (clip) mixer.clipAction(clip).play();
+      mixer.update(0);
+    },
+    advance: (seconds) => void mixer.update(seconds),
     dispose: () => disposeOf(scene),
   };
 }
