@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-25
+
+- `ModelViewer`: a model with animation clips now shows a list of movements and, while one plays, Pause. `ModelFacts` (from `onLoad`) has `clips`.
+
 ## 2026-12-24
 
 - `CanvasEvent` also has `none` and `sign` (an exhaustive `switch` over `type` needs them), and `CanvasSheet` has `nones` and `signs`.
