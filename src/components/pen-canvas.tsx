@@ -395,7 +395,7 @@ function KeyboardPencil({
         tabIndex={0}
         aria-label={
           stamps
-            ? `${label}: ${stamps} stamp. Arrow keys move it, Space stamps.`
+            ? `${label}: ${stamps} stamp. Arrow keys move it, Space stamps or takes a stamp off.`
             : `${label}: pencil. Arrow keys move it, Space puts it down and lifts it.`
         }
         className="fill-transparent focus-visible:stroke-ring focus-visible:outline-none"
