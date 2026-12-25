@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, ArrowRight, Eraser, PaintBucket, Pencil, Stamp as StampIcon, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eraser, PaintBucket, Pencil, Stamp as StampIcon, Undo2 } from "lucide-react";
 import {
   CANVAS_LIMITS,
   canvasFull,
@@ -26,8 +26,9 @@ import { isUnjudged, unjudgedMessage } from "../lib/verdict";
 import { useOwnedSay } from "../query/clips";
 import { SayAgain } from "./say-again";
 import { SketchPad } from "./sketch-pad";
+import { InkPatterns, paint, plain, swatchImage, textured, TexturedLine } from "./pen-canvas-inks";
 import { DiagramLines, DiagramValues, JoinControls, JoinMarks, useJoining } from "./pen-canvas-join";
-import { bounds, centre, colourable, edgeDistance, inside, labelOf, names, points } from "./pen-canvas-shapes";
+import { bounds, centre, colourable, fitted, hit, inside, labelOf, names, points } from "./pen-canvas-shapes";
 import { useAdopt } from "./use-draft";
 
 // A printed scene to work on with a pen, a finger or a mouse (the MEP `pen-canvas` component): draw,
@@ -51,16 +52,6 @@ import { useAdopt } from "./use-draft";
 //   the answer as `read` events naming the strokes read. They are made from the log each time and
 //   never kept in it, so Undo and the rubber need not know them. The reading is shown, not marked.
 
-const INKS: Record<string, string> = {
-  red: "#d92d20",
-  blue: "#1f5fbf",
-  green: "#1f8a4c",
-  yellow: "#f2c200",
-  brown: "#8a5a2b",
-  black: "#1b1b1f",
-  pink: "#e5589b",
-  violet: "#7a3fc4",
-};
 const TAP_MOVE = 12;
 const TAP_MS = 500;
 const PEN_NEAR_MS = 2000;
@@ -84,6 +75,10 @@ export type PenCanvasObject = {
   labelFrom?: string;
   /** A picture id, drawn inside the shape when the app's `art` gives an address for it. */
   art?: string;
+  /** No outline or printed fill (a word in a passage, a side of a solid); it can still be tapped and coloured. */
+  hidden?: boolean;
+  /** Where hit areas overlap, a tap takes the highest (1 to 9). */
+  priority?: number;
 };
 
 /** What the board must know to take one task's answer. Never which answer is right. */
@@ -100,7 +95,18 @@ export type PenCanvasTask = {
     | "copyrow"
     | "write"
     | "shapes"
-    | "group";
+    | "group"
+    // Answered with pen strokes alone.
+    | "points"
+    | "containers"
+    | "clusters"
+    | "copy"
+    | "portion"
+    | "bridge";
+  /** A `place` task that offers "None". */
+  none?: boolean;
+  /** A `place` task with a box for `<`, `>` or `=`. */
+  sign?: boolean;
   /** The region a `write` or `shapes` task is done in. */
   region?: string;
   /** What a `write` task's writing can be read as; absent when the reader cannot help (signs, a mixture). */
@@ -138,7 +144,8 @@ export type PenCanvasStimulus = {
   scene: {
     size: readonly [number, number];
     objects: readonly PenCanvasObject[];
-    regions: readonly { id: string; polygon: readonly SheetPoint[] }[];
+    /** A `hidden` region is never outlined: that would give the place away. */
+    regions: readonly { id: string; polygon: readonly SheetPoint[]; hidden?: boolean }[];
   };
   tools: readonly PenCanvasTool[];
   inks: readonly string[];
@@ -201,6 +208,19 @@ const CROSS = [
   [22, -22],
   [-22, 22],
 ] as const;
+
+const SIGNS = [
+  { value: "<", label: "Less than", picture: <span className="type-title">&lt;</span> },
+  { value: ">", label: "Greater than", picture: <span className="type-title">&gt;</span> },
+  { value: "=", label: "Equals", picture: <span className="type-title">=</span> },
+];
+
+/** The least radius a hidden thing's colour is drawn at, in scene units. */
+const SPECK = 10;
+const speck = (o: PenCanvasObject) => {
+  const { w, h } = bounds(o.shape);
+  return !!o.hidden && !o.line && Math.max(w, h) < SPECK * 2;
+};
 
 const BLANK_QUESTION = "Nothing to colour?";
 /** The least a cell to copy into, and a line to write on, may be high in CSS px. */
@@ -322,9 +342,12 @@ function KeyboardPencil({
   label,
   colour,
   dots = false,
+  stamps,
   onLine,
 }: {
   label: string;
+  /** Places a stamp instead: Space puts one where the pointer is. */
+  stamps?: string;
   colour: string;
   /** A pencil put down and lifted in one place is reported too. */
   dots?: boolean;
@@ -354,7 +377,8 @@ function KeyboardPencil({
       setAt(next);
       if (line) setLine([...line, next]);
     } else if (e.key === " " || e.key === "Enter") {
-      if (line) lift();
+      if (stamps) onLine([at]);
+      else if (line) lift();
       else setLine([at]);
     } else if (e.key === "Escape") setLine(null);
     else return;
@@ -369,7 +393,11 @@ function KeyboardPencil({
         height={692}
         role="application"
         tabIndex={0}
-        aria-label={`${label}: pencil. Arrow keys move it, Space puts it down and lifts it.`}
+        aria-label={
+          stamps
+            ? `${label}: ${stamps} stamp. Arrow keys move it, Space stamps or takes a stamp off.`
+            : `${label}: pencil. Arrow keys move it, Space puts it down and lifts it.`
+        }
         className="fill-transparent focus-visible:stroke-ring focus-visible:outline-none"
         strokeWidth={8}
         onKeyDown={key}
@@ -499,6 +527,10 @@ export function PenCanvas({
   const cache = React.useRef(new Map<CanvasEvent, Stroke>());
   const sheet = React.useMemo(() => replayCanvas(events), [events]);
   const diagram = stimulus.tasks.some((t) => t.type === "linesum");
+  // Ids for this sheet's textures: several sheets may share a page.
+  const textures = `ink${React.useId().replace(/[^\w-]/g, "")}`;
+  const noneTasks = stimulus.tasks.filter((t) => t.type === "place" && t.none);
+  const signTasks = stimulus.tasks.filter((t) => t.type === "place" && t.sign);
   const labels = React.useMemo(() => names(scene.objects), [scene.objects]);
 
   const reads = stimulus.tasks.some((t) => t.type === "write" && !!t.reads);
@@ -563,7 +595,7 @@ export function PenCanvas({
             type: "stroke",
             pointer: event.pointer,
             tool: "draw",
-            ink: INKS[event.ink] ?? event.ink,
+            ink: plain(event.ink),
             width,
             end: "up",
             samples: event.points.map(([x, y, dt, p]) => [x, y, dt, p, null, null] as const),
@@ -578,6 +610,8 @@ export function PenCanvas({
       case "erase":
         return erase(seqs(event.targets));
       case "value":
+      case "none":
+      case "sign":
       case "combo":
       case "read":
         // Not pen marks: the recording of the ink has nothing to hold for them.
@@ -590,12 +624,15 @@ export function PenCanvas({
     }
   };
 
+  // The pad's canvas is over the SVG, so once one line is textured every line is drawn in the SVG, in order.
+  const under = sheet.strokes.some((e) => textured(e.ink));
   const strokes = sheet.strokes.map((e) => {
+    const colour = under ? "transparent" : plain(e.ink);
     let s = cache.current.get(e);
-    if (!s) {
+    if (!s || s.brush.colour !== colour) {
       s = {
         id: String(e.seq),
-        brush: { ...BRUSHES.marker, colour: INKS[e.ink] ?? e.ink, width, opacity: 1 },
+        brush: { ...BRUSHES.marker, colour, width, opacity: 1 },
         points: e.points.map(([x, y, dt, p]) => [x, y, p, dt] as const),
       };
       cache.current.set(e, s);
@@ -663,12 +700,7 @@ export function PenCanvas({
   const tap = (at: SheetPoint, reach: number) => {
     const now = replayCanvas(latest.current);
     const stamped = now.stamps.findLast((s) => Math.hypot(s.at[0] - at[0], s.at[1] - at[1]) <= Math.max(30, reach));
-    // Topmost first: inside beats near, and a later object lies over an earlier one.
-    const object = scene.objects
-      .filter(colourable)
-      .map((o, i) => ({ o, i, d: edgeDistance(at, o) }))
-      .filter(({ d }) => d <= reach)
-      .sort((a, b) => a.d - b.d || b.i - a.i)[0]?.o;
+    const object = hit(scene.objects.filter(colourable), at, reach);
     if (tool === "fill") {
       if (object) colour(object.id);
     } else if (tool === "stamp") {
@@ -756,7 +788,7 @@ export function PenCanvas({
   };
   const done = () => {
     const now = replayCanvas(latest.current);
-    const blank = !now.strokes.length && !now.stamps.length && !now.fills.size;
+    const blank = !now.strokes.length && !now.stamps.length && !now.fills.size && !now.nones.size && !now.signs.size;
     if (stimulus.allow_blank && !asked && blank && !now.values.size && !now.combos.length) {
       setAsked(true);
       say(BLANK_QUESTION);
@@ -772,6 +804,17 @@ export function PenCanvas({
         : unjudged
           ? "There is nothing on the sheet yet."
           : "Not quite. Have another look.");
+  // Where "None" can be said, an empty sheet is not an answer until it is.
+  const unsaid =
+    noneTasks.length > 0 &&
+    !stimulus.allow_blank &&
+    !sheet.strokes.length &&
+    !sheet.stamps.length &&
+    !sheet.fills.size &&
+    !sheet.values.size &&
+    !sheet.combos.length &&
+    !sheet.nones.size &&
+    !sheet.signs.size;
   // "Have another look" keeps a wrong sheet open; a right or unjudged one is finished.
   const active = !disabled && !verdict?.correct && !isUnjudged(verdict);
   const toolTiles = {
@@ -815,7 +858,7 @@ export function PenCanvas({
             className="absolute inset-0"
             state={pad}
             label={label}
-            brush={{ ...BRUSHES.marker, colour: INKS[ink] ?? ink, width, opacity: 1 }}
+            brush={{ ...BRUSHES.marker, colour: plain(ink), width, opacity: 1 }}
             multiply={width > LINE_WIDTH}
             recorder={recorder}
             rubber="strokes"
@@ -826,19 +869,24 @@ export function PenCanvas({
             underlay={
               <svg viewBox="0 0 1000 700" className="size-full" aria-hidden data-testid="pen-canvas-scene">
                 {background}
-                {scene.regions.map((r) => (
-                  <polygon
-                    key={r.id}
-                    data-region={r.id}
-                    points={points(r.polygon)}
-                    fill="none"
-                    stroke="#8a8f98"
-                    strokeWidth={3}
-                    strokeDasharray="12 10"
-                    className={cn(marked.has(r.id) && "origin-center stroke-danger beckon")}
-                    style={{ transformBox: "fill-box" }}
-                  />
-                ))}
+                <InkPatterns id={textures} />
+                {scene.regions.flatMap((r) =>
+                  r.hidden
+                    ? []
+                    : [
+                        <polygon
+                          key={r.id}
+                          data-region={r.id}
+                          points={points(r.polygon)}
+                          fill="none"
+                          stroke="#8a8f98"
+                          strokeWidth={3}
+                          strokeDasharray="12 10"
+                          className={cn(marked.has(r.id) && "origin-center stroke-danger beckon")}
+                          style={{ transformBox: "fill-box" }}
+                        />,
+                      ],
+                )}
                 {stimulus.tasks.map((t) => {
                   const region = t.type === "write" && scene.regions.find((r) => r.id === t.region);
                   if (!region) return null;
@@ -868,8 +916,34 @@ export function PenCanvas({
                 )}
                 <DiagramLines stimulus={stimulus} />
                 {scene.objects.map((o) => {
-                  const filled = sheet.fills.get(o.id)?.ink ?? o.fill;
+                  // A hidden thing shows only what the learner put on it, and the mark after marking.
+                  const filled = sheet.fills.get(o.id)?.ink ?? (o.hidden ? undefined : o.fill);
                   const Shape = o.line ? "polyline" : "polygon";
+                  const edged = o.hidden
+                    ? o.line && filled
+                      ? paint(filled, textures)
+                      : "none"
+                    : o.kind === "guide"
+                      ? "#b4b9c1"
+                      : "#1b1b1f";
+                  // A hidden corner is a few units across, or a single point: its colour is a dot that can be seen.
+                  if (speck(o))
+                    return (
+                      <circle
+                        key={o.id}
+                        data-object={o.id}
+                        data-ink={sheet.fills.get(o.id)?.ink}
+                        data-marked={marked.has(o.id) || undefined}
+                        cx={centre(o.shape)[0]}
+                        cy={centre(o.shape)[1]}
+                        r={SPECK}
+                        fill={filled ? paint(filled, textures) : "none"}
+                        className={cn(marked.has(o.id) && "stroke-danger beckon")}
+                        stroke="none"
+                        strokeWidth={6}
+                        style={{ transformBox: "fill-box", transformOrigin: "center" }}
+                      />
+                    );
                   return (
                     <Shape
                       key={o.id}
@@ -880,13 +954,13 @@ export function PenCanvas({
                       fill={
                         o.line || !filled
                           ? // A diagram's lines run behind its places.
-                            diagram && !o.line && o.kind !== "guide"
+                            diagram && !o.line && !o.hidden && o.kind !== "guide"
                             ? "#fff"
                             : "none"
-                          : (INKS[filled] ?? filled)
+                          : paint(filled, textures)
                       }
-                      stroke={o.kind === "guide" ? "#b4b9c1" : "#1b1b1f"}
-                      strokeWidth={marked.has(o.id) ? 10 : o.kind === "guide" ? 12 : 4}
+                      stroke={edged}
+                      strokeWidth={marked.has(o.id) || (o.hidden && o.line) ? 10 : o.kind === "guide" ? 12 : 4}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       className={cn(marked.has(o.id) && "origin-center stroke-danger beckon")}
@@ -916,6 +990,7 @@ export function PenCanvas({
                   const text = labelOf(o, values);
                   if (!text) return null;
                   const [x, y] = centre(o.shape);
+                  const { size, lines } = fitted(text, o.shape);
                   return (
                     <text
                       key={o.id}
@@ -924,13 +999,19 @@ export function PenCanvas({
                       y={y}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fontSize={34}
+                      fontSize={size}
                       fill="#1b1b1f"
                       stroke="#fff"
                       strokeWidth={6}
                       paintOrder="stroke"
                     >
-                      {text}
+                      {lines.length === 1
+                        ? text
+                        : lines.map((line, i) => (
+                            <tspan key={i} x={x} y={y + (i - (lines.length - 1) / 2) * size * 1.15}>
+                              {line}
+                            </tspan>
+                          ))}
                     </text>
                   );
                 })}
@@ -949,8 +1030,35 @@ export function PenCanvas({
                       })
                     : [],
                 )}
+                {under &&
+                  sheet.strokes.map((e) => {
+                    const xy = e.points.map(([x, y]) => [x, y] as const);
+                    const line = points(xy.length > 1 ? xy : [xy[0]!, xy[0]!]);
+                    return textured(e.ink) ? (
+                      <TexturedLine
+                        key={e.seq}
+                        data-textured={e.seq}
+                        points={line}
+                        ink={e.ink}
+                        id={textures}
+                        width={width}
+                      />
+                    ) : (
+                      <polyline
+                        key={e.seq}
+                        data-line={e.seq}
+                        points={line}
+                        fill="none"
+                        stroke={plain(e.ink)}
+                        strokeWidth={width}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        style={width > LINE_WIDTH ? { mixBlendMode: "multiply" } : undefined}
+                      />
+                    );
+                  })}
                 {sheet.stamps.map((s) => (
-                  <StampArt key={s.seq} id={s.id} kind={s.kind} at={s.at} fill={INKS[s.ink ?? "black"] ?? "#1b1b1f"} />
+                  <StampArt key={s.seq} id={s.id} kind={s.kind} at={s.at} fill={paint(s.ink ?? "black", textures)} />
                 ))}
               </svg>
             }
@@ -975,17 +1083,24 @@ export function PenCanvas({
                     tool === "fill"
                       ? button(`Colour ${name} ${ink}${fill ? `, now ${fill.ink}` : ""}`, () => colour(o.id))
                       : button(`Rub out the colour of ${name}`, () => rubOut(fill!.seq));
-                  return <polygon key={o.id} points={points(o.shape)} {...act} />;
+                  if (speck(o)) {
+                    const [cx, cy] = centre(o.shape);
+                    return <circle key={o.id} cx={cx} cy={cy} r={SPECK} {...act} />;
+                  }
+                  const Area = o.line ? "polyline" : "polygon";
+                  return <Area key={o.id} points={points(o.shape)} {...act} />;
                 })}
               {tool === "stamp" &&
                 stamp &&
-                scene.regions.map((r, i) => (
-                  <polygon
-                    key={r.id}
-                    points={points(r.polygon)}
-                    {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => addStamp(spot(r.polygon)))}
-                  />
-                ))}
+                scene.regions
+                  .filter((r) => !r.hidden)
+                  .map((r, i) => (
+                    <polygon
+                      key={r.id}
+                      points={points(r.polygon)}
+                      {...button(`Stamp a ${stamp.kind} in box ${i + 1}`, () => addStamp(spot(r.polygon)))}
+                    />
+                  ))}
               {tool === "stamp" &&
                 stamp &&
                 !scene.regions.length &&
@@ -1029,11 +1144,20 @@ export function PenCanvas({
             </svg>
           )}
           <JoinMarks join={join} active={active} label={label} />
+          {/* A hidden place has no button of its own: the stamp is moved there instead. */}
+          {active && tool === "stamp" && stamp && scene.regions.some((r) => r.hidden) && (
+            <KeyboardPencil
+              stamps={stamp.kind}
+              label={label}
+              colour={plain(ink)} // As a tap does: Space on a stamp takes it off.
+              onLine={([at]) => tap(at!, 30)}
+            />
+          )}
           {active && tool === "pen" && join.draws && (
             <KeyboardPencil
               dots={stimulus.tap_crosses || stimulus.taps}
               label={label}
-              colour={INKS[ink] ?? ink}
+              colour={plain(ink)}
               onLine={(line) =>
                 // No pointer drew it, so the recording takes the stroke from here.
                 record(
@@ -1067,6 +1191,34 @@ export function PenCanvas({
                     : `I read ${r.text}.`}
           </p>
         ))}
+      {active && (noneTasks.length > 0 || signTasks.length > 0) && (
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {signTasks.map((t, i) => (
+            <TilePicker
+              key={t.id}
+              label={signTasks.length > 1 ? `Sign ${i + 1}` : "Sign"}
+              value={sheet.signs.get(t.id) ?? ""}
+              onChange={(v) => record({ type: "sign", task: t.id, value: v as "<" | ">" | "=" })}
+              tiles={SIGNS}
+            />
+          ))}
+          {noneTasks.map((t, i) => {
+            const seq = sheet.nones.get(t.id);
+            return (
+              <Button
+                key={t.id}
+                variant="outline"
+                aria-pressed={seq !== undefined}
+                // Pressed again, it is taken back.
+                onPress={() => record(seq === undefined ? { type: "none", task: t.id } : { type: "undo", target: seq })}
+              >
+                {seq !== undefined && <Check aria-hidden />}
+                {noneTasks.length > 1 ? `None in box ${i + 1}` : "None"}
+              </Button>
+            );
+          })}
+        </div>
+      )}
       {active && (
         <div className="flex flex-wrap items-center justify-center gap-3">
           {tools.length > 1 && (
@@ -1082,9 +1234,14 @@ export function PenCanvas({
             <SwatchPicker
               label="Colour"
               size="lg"
-              value={INKS[ink] ?? ink}
-              onChange={(v) => setInk(inks.find((name) => (INKS[name] ?? name) === v) ?? v)}
-              colours={inks.map((name) => ({ value: INKS[name] ?? name, label: name }))}
+              value={ink}
+              onChange={setInk}
+              colours={inks.map((name) => ({
+                value: name,
+                label: name,
+                colour: name === "white" ? "#ffffff" : plain(name),
+                image: swatchImage(name),
+              }))}
             />
           )}
           <Button
@@ -1111,7 +1268,9 @@ export function PenCanvas({
                   !sheet.stamps.length &&
                   !sheet.fills.size &&
                   !sheet.values.size &&
-                  !sheet.combos.length
+                  !sheet.combos.length &&
+                  !sheet.nones.size &&
+                  !sheet.signs.size
                 }
               >
                 Clear
@@ -1120,7 +1279,7 @@ export function PenCanvas({
           />
           {onSubmit && (
             // Writing handed in before the reader has arrived would go unread.
-            <Button disabled={!model && !failed && found.length > 0} onPress={done}>
+            <Button disabled={unsaid || (!model && !failed && found.length > 0)} onPress={done}>
               Done
             </Button>
           )}

@@ -24,6 +24,10 @@ export type CanvasEvent = CanvasEventBase &
     | { type: "combo"; ids: string[] }
     /** What the device read in the `strokes` (their `seq`s) of a `write` task's writing. */
     | { type: "read"; task: string; text: string; strokes: number[] }
+    /** "None" pressed on a `place` task: nothing is the answer. */
+    | { type: "none"; task: string }
+    /** The sign written for a `place` task; the latest wins. */
+    | { type: "sign"; task: string; value: "<" | ">" | "=" }
     | { type: "erase"; targets: number[] }
     | { type: "undo"; target: number }
     | { type: "clear" }
@@ -54,6 +58,10 @@ export type CanvasSheet = {
   /** Node id to the number typed on it. */
   values: Map<string, number>;
   combos: CanvasEventOf<"combo">[];
+  /** Task id to the event that answered "None". */
+  nones: Map<string, number>;
+  /** Task id to the sign chosen. */
+  signs: Map<string, "<" | ">" | "=">;
 };
 
 function undone(events: readonly CanvasEvent[]): Set<number> {
@@ -63,7 +71,7 @@ function undone(events: readonly CanvasEvent[]): Set<number> {
 /** The sheet after every event, in order. */
 export function replayCanvas(events: readonly CanvasEvent[]): CanvasSheet {
   const skip = undone(events);
-  const live = new Map<number, CanvasEventOf<"stroke" | "stamp" | "fill" | "value" | "combo">>();
+  const live = new Map<number, CanvasEventOf<"stroke" | "stamp" | "fill" | "value" | "combo" | "none" | "sign">>();
   for (const e of events) {
     if (e.type === "undo" || e.type === "read" || skip.has(e.seq)) continue;
     if (e.type === "clear") live.clear();
@@ -72,11 +80,21 @@ export function replayCanvas(events: readonly CanvasEvent[]): CanvasSheet {
       for (const [seq, other] of live) if (other.type === "stamp" && other.id === e.id) live.delete(seq);
     } else live.set(e.seq, e);
   }
-  const sheet: CanvasSheet = { strokes: [], stamps: [], fills: new Map(), values: new Map(), combos: [] };
+  const sheet: CanvasSheet = {
+    strokes: [],
+    stamps: [],
+    fills: new Map(),
+    values: new Map(),
+    combos: [],
+    nones: new Map(),
+    signs: new Map(),
+  };
   for (const e of live.values()) {
     if (e.type === "stroke") sheet.strokes.push(e);
     else if (e.type === "stamp") sheet.stamps.push(e);
     else if (e.type === "combo") sheet.combos.push(e);
+    else if (e.type === "none") sheet.nones.set(e.task, e.seq);
+    else if (e.type === "sign") sheet.signs.set(e.task, e.value);
     else if (e.type === "value") {
       if (e.value === null) sheet.values.delete(e.node);
       else sheet.values.set(e.node, e.value);

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-24 (pen canvas: hidden things, textures, None and the sign)
+
+**`PenCanvas` draws the `pen_canvas` additions of strata-python #340 (branch `claude/mep-pen-board`).** Every change is additive; the response stays `canvas` version 1.
+
+- **`src/components/pen-canvas.tsx`**: `hidden` objects and regions, labels wrapped inside their shape, the None button and the sign box (`none` and `sign` events), and the six new task types (answered with strokes, so nothing is drawn for them).
+- **new** `src/components/pen-canvas-inks.tsx`: the inks, with orange, white, stripes, spots and triangles. A textured line is drawn in the SVG under the pad; the live line is one plain colour until it lifts, as a canvas cannot take an SVG pattern.
+- **`src/components/pen-canvas-shapes.ts`**: a tap takes the highest `priority` in reach, as the server does; a hidden line can be coloured. **`src/lib/canvas-events.ts`**: the two events. **`paint-pickers.tsx`**: a swatch can be a texture.
+- **After review:** a hidden region has no stamp button (it gave the place away; a keyboard user moves a stamp to it, finding it from the picture as anyone does), lines keep their order once one is textured, and a hidden corner's colour shows as a dot.
+- **Tests:** **new** `tests/unit/pen-canvas-board.test.tsx`. **Stories:** `Textures` and `NoneAndSign` in `stories/pen-canvas.stories.tsx`, with baselines.
+
 ## 2026-12-24
 
 **The rubric board's new question forms (`claude/mep-rubric-board`).** `strata_python` 1.0.37 (strata-python #338) added rows the pupil adds, a sign slot, a tapped word slot and symbol keys for exact answers; `OpenAnswerBoard` could show none of them.

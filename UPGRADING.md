@@ -13,6 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-24
 
+- `CanvasEvent` also has `none` and `sign` (an exhaustive `switch` over `type` needs them), and `CanvasSheet` has `nones` and `signs`.
 - `GridWorkStimulus.task` also has `split`, `draw`, `plot`, `lines`, `shade` and `terms`, and `grid` rows may be arrays of numbers (null for no square). An app reading these types has more cases.
 - `find` with `write` gives typed boxes, not number chips, where the grid holds a number over 9; any `grid_work` response may carry `values`.
 - `SceneViewport mode="fly"`: the arrow keys turn the head; they no longer walk. Walk with W A S D.

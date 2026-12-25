@@ -36,7 +36,14 @@ function Chooser({ label, value, onChange, className, children }: ChooserProps &
 }
 
 /** A paint colour and the word for it. */
-export type Swatch = { value: string; label: string };
+export type Swatch = {
+  value: string;
+  label: string;
+  /** The paint's colour, where `value` is not one. */
+  colour?: string;
+  /** A CSS `background-image` for a paint that is a texture. */
+  image?: string;
+};
 
 /** Big round colour buttons, one chosen. */
 export function SwatchPicker({
@@ -55,7 +62,7 @@ export function SwatchPicker({
         >
           <span
             className={cn(size === "lg" ? "size-12" : "size-9", "rounded-pill border border-muted-foreground")}
-            style={{ backgroundColor: c.value }}
+            style={{ backgroundColor: c.colour ?? c.value, backgroundImage: c.image }}
           />
         </Radio>
       ))}
