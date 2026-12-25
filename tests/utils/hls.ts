@@ -13,6 +13,7 @@ export function fakeHlsEngine() {
       FRAG_LOADED: "hlsFragLoaded",
       LEVEL_SWITCHED: "hlsLevelSwitched",
       BUFFER_CODECS: "hlsBufferCodecs",
+      MANIFEST_PARSED: "hlsManifestParsed",
     } as const;
     static ErrorTypes = {
       NETWORK_ERROR: "networkError",
@@ -30,7 +31,8 @@ export function fakeHlsEngine() {
     recoveries = 0;
     destroyed = false;
     /** What a multivariant playlist declared, and the engine's estimate of the connection (the stats panel reads both). */
-    levels: { bitrate: number; videoCodec?: string; audioCodec?: string }[] = [];
+    levels: { bitrate: number; videoCodec?: string; audioCodec?: string; name?: string; height?: number }[] = [];
+    nextLevel = -1;
     bandwidthEstimate = 0;
     constructor(public config: Record<string, unknown>) {
       log.created.push(this);

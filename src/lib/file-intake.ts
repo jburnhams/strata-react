@@ -23,7 +23,7 @@ export type FileOutcome =
   | { id: string; name: string; size: number; status: "failed"; reason: string };
 
 export type FileIntakeOptions = {
-  /** What is accepted, as the picker's `accept` list: extensions (`.gpx`), exact types (`audio/mpeg`) or families (`video/*`). */
+  /** What is accepted, as the picker's `accept` list: extensions (`.gpx`), exact types (`audio/mpeg`), families (`video/*`), or `*` for anything. */
   accept: readonly string[];
   /** The accepted kinds in words, used in the rejection reason and the drop hint: "a video, an audio file or a GPX track". */
   acceptLabel: string;
@@ -58,6 +58,7 @@ export function matchesAccept(file: { name: string; type: string }, accept: read
   const type = file.type.toLowerCase();
   return accept.some((entry) => {
     const a = entry.trim().toLowerCase();
+    if (a === "*" || a === "*/*") return true;
     if (a.startsWith(".")) return name.endsWith(a);
     if (a.endsWith("/*")) return type.startsWith(a.slice(0, -1));
     return type === a;
