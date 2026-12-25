@@ -214,10 +214,13 @@ export function ModelViewer({
       // A tab left in the background does not jump ahead when it comes back.
       model?.advance(Math.min((now - (last.current ?? now)) / 1000, 0.1));
       last.current = now;
-      const to = model?.time() ?? 0;
-      if (!muted && to !== heard.current)
-        for (const sound of due(sounds, playing, heard.current, to)) speaker.current?.play(sound.src);
-      heard.current = to;
+      // Nothing is heard until the file is read: its movement has not started.
+      if (model) {
+        const to = model.time();
+        if (!muted && to !== heard.current)
+          for (const sound of due(sounds, playing, heard.current, to)) speaker.current?.play(sound.src);
+        heard.current = to;
+      }
     }
     stage.current.stage.draw(frame, model?.root ?? null, look);
     if (drawn !== model) setDrawn(model);
