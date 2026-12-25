@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-25 (anything with a weight can be played with)
+
+**`ScenePlayer physics`: drag, throw and toss a model, and work its joints (branch `claude/project-thread-db51p5`).** Asked: take the bicycle ride and make it a general physics sandpit for any object, with controls inferred from what moves.
+
+- **new** `src/interactive/sandbox.ts`: grab-and-drag as a spring from the held point, Toss, and a control per joint (Pull/Push, Open/Close, Turn, Spin/Stop) from its limits, worked by Havok's constraint motors; at rest the motors are the friction that keeps a drawer or lid where it was put.
+- `src/interactive/physics.ts`: `KHR_implicit_shapes` box and sphere colliders (what threedee writes for pack models), jointed parts with no mass fixed to the world, and each joint's kind and range.
+- `src/interactive/player-stage.ts`, `scene-player.tsx`, `index.ts`: the `physics` prop, the part outline, `Movable` exported. A press on a part takes hold of it; a press beside it still turns the view.
+- `stories/scene-player.stories.tsx` and two fixtures (`play-crate.glb`, written by hand in threedee's sized-pack shape; `play-chest.glb`, the movers pack's chest of drawers), baselines, `tests/unit/scene-player.test.tsx`, `README.md`.
+- Not done: vehicle mode beyond the bicycle, couplings a joint cannot say (a pedal that lifts a lid), and parts colliding with each other.
+
 ## 2026-12-25 (a shot waits for a 3D model to be drawn)
 
 **`strata-visual` waits for a model on screen to be drawn (branch `claude/project-thread-nqsy7b`).** A compare page with several models passed locally and failed on CI, where the shot caught stills still standing in for some of them.

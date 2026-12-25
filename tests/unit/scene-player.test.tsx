@@ -80,6 +80,67 @@ describe("a bicycle", () => {
   });
 });
 
+describe("playing with a thing", () => {
+  const wasm = () =>
+    new Uint8Array(readFileSync(join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm")));
+  const havok = () => HavokPhysics({ wasmBinary: wasm().buffer as ArrayBuffer }) as Promise<unknown>;
+  const open = async (name: string) => {
+    const engine = new NullEngine();
+    const stage = await loadScene(engine, file(name), havok, { play: true });
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 10; i++) stage.advance(0.1);
+    };
+    const close = () => {
+      stage.dispose();
+      engine.dispose();
+    };
+    return { stage, run, close };
+  };
+
+  it("offers a control for each joint, from what the joint lets move, and works it", async () => {
+    const { stage, run, close } = await open("play-chest.glb");
+    expect(stage.facts.physics).toBe(true);
+    expect(stage.facts.movables).toEqual([
+      { part: "bottom_drawer", label: "Bottom drawer", kind: "slide" },
+      { part: "middle_drawer", label: "Middle drawer", kind: "slide" },
+      { part: "top_drawer", label: "Top drawer", kind: "slide" },
+    ]);
+    run(1);
+    expect(stage.moving()).toBe(false);
+    stage.drive("top_drawer", 1);
+    run(0.3);
+    expect(stage.moving()).toBe(true);
+    run(2);
+    expect(stage.moving()).toBe(false); // it has reached the end of its travel
+    stage.drive("top_drawer", -1);
+    run(0.3);
+    expect(stage.moving()).toBe(true);
+    close();
+  });
+
+  it("tosses a pack model with a box for a collider, which comes to rest", async () => {
+    const { stage, run, close } = await open("play-crate.glb");
+    expect(stage.facts).toMatchObject({ physics: true, movables: [] });
+    stage.toss();
+    run(0.2);
+    expect(stage.moving()).toBe(true);
+    run(10);
+    expect(stage.moving()).toBe(false);
+    close();
+  });
+
+  it("builds no physics unless asked, or for a file without bodies", async () => {
+    const engine = new NullEngine();
+    const looked = await loadScene(engine, file("play-chest.glb"), havok);
+    expect(looked.facts).toMatchObject({ physics: false, movables: [] });
+    looked.dispose();
+    const none = await loadScene(engine, file("tap-box.glb"), havok, { play: true });
+    expect(none.facts.physics).toBe(false);
+    none.dispose();
+    engine.dispose();
+  });
+});
+
 describe("a physics engine that does not start", () => {
   it("is said to be that, not a bad file", async () => {
     const engine = new NullEngine();
