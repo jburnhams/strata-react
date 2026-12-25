@@ -76,3 +76,65 @@ export const Hint: Story = {
     />
   ),
 };
+
+/** A count the pupil must find: the table grows and rows can be taken away. */
+export const GrownRows: Story = {
+  render: () => (
+    <OpenAnswerBoard
+      stimulus={{
+        kind: "rubric",
+        instruction: "Write every way to make 4 by adding two numbers.",
+        input: "slots",
+        add_rows: true,
+        slots: [{ id: "first" }, { id: "second" }],
+      }}
+      defaultValue={{
+        input: "slots",
+        rows: [
+          { first: 0, second: 4 },
+          { first: 1, second: 3 },
+        ],
+      }}
+      onSubmit={() => {}}
+    />
+  ),
+};
+
+/** A sign and a word, each tapped, on a phone. */
+export const SignAndChoice: Story = {
+  tags: ["visual-phone"],
+  render: () => (
+    <OpenAnswerBoard
+      stimulus={{
+        kind: "rubric",
+        instruction: "Compare Ann's 7 with Ben's 5. Choose the sign, then who has more.",
+        input: "slots",
+        rows: 1,
+        slots: [
+          { id: "sign", type: "sign" },
+          { id: "who", type: "word", choices: ["Ann", "Ben", "the same"] },
+        ],
+      }}
+      defaultValue={{ input: "slots", rows: [{ sign: ">", who: "Ann" }] }}
+      onSubmit={() => {}}
+    />
+  ),
+};
+
+/** Symbol keys beside the text box, under a long instruction, on a phone. */
+export const SymbolKeys: Story = {
+  tags: ["visual-phone"],
+  render: () => (
+    <OpenAnswerBoard
+      stimulus={{
+        kind: "rubric",
+        instruction:
+          "A farmer has three pens with four hens in each. In the morning she counts them one pen at a time, and then all together. Write the number sentence that says how many hens she has, using numbers and signs.",
+        input: "text",
+        keys: [".", ",", "+", "-", "×", "÷", "<", ">"],
+      }}
+      defaultValue={{ input: "text", text: "3 × 4 = 12" }}
+      onSubmit={() => {}}
+    />
+  ),
+};

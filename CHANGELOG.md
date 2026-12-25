@@ -10,6 +10,14 @@
 - **After review:** a hidden region has no stamp button (it gave the place away; a keyboard user moves a stamp to it, finding it from the picture as anyone does), lines keep their order once one is textured, and a hidden corner's colour shows as a dot.
 - **Tests:** **new** `tests/unit/pen-canvas-board.test.tsx`. **Stories:** `Textures` and `NoneAndSign` in `stories/pen-canvas.stories.tsx`, with baselines.
 
+## 2026-12-24
+
+**The rubric board's new question forms (`claude/mep-rubric-board`).** `strata_python` 1.0.37 (strata-python #338) added rows the pupil adds, a sign slot, a tapped word slot and symbol keys for exact answers; `OpenAnswerBoard` could show none of them.
+
+- **`src/components/open-answer.tsx`:** `add_rows` (one row to start, "Add another", rows removable, at most 30, every row sent); `sign` slots and `word` slots with `choices` are tapped; `keys` draws symbol keys that write at the cursor, with the box limited to 120 characters.
+- **`tests/unit/byte-view.test.tsx`:** the 50 MB test has a 30 s timeout; it ran just over 5 s on CI.
+- **`stories/open-answer.stories.tsx`, `tests/unit/open-answer.test.tsx`, `tests/unit/fixtures/mep-rounds.json`, baselines:** three stories, their tests, and four rounds built by the Python generator.
+
 ## 2026-12-24 (the rest of the grid questions)
 
 **`GridWorkBoard` draws every `strata.maths.grid_work@1` task (branch `claude/mep-grid-board`).** strata-python #342 (1.0.37) added splits, drawn figures, plots, lines, shading, fraction diagrams, typed moves and lattice figures; the board drew three tasks. Every response was checked against its marker.

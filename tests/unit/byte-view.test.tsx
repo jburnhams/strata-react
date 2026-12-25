@@ -29,7 +29,8 @@ describe("ByteView", () => {
     renderWithStrata(<ByteView bytes={bytes(50 * 1024 * 1024)} label="big" height={200} />);
     expect(document.querySelectorAll("[data-row]").length).toBeLessThan(30);
     expect(screen.getByRole("group", { name: "big, 52,428,800 bytes" })).toBeInTheDocument();
-  });
+    // Making the 50 MB takes over the 5 s default on a CI runner under coverage.
+  }, 30_000);
 
   it("moves by byte, row and page from the keyboard, and says where it is", async () => {
     const onSelectionChange = vi.fn();
