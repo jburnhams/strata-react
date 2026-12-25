@@ -1548,6 +1548,23 @@ export {
 /** The big colour, brush-size and picture-tile choosers of a painting toolbar. */
 export { SwatchPicker, SizePicker, TilePicker, type Swatch, type DotSize, type Tile } from "./components/paint-pickers";
 /** The picture, pen and game `stimulus.kind` values `ExerciseBoard` draws, their payload union, and how a `game_engine` round is played. */
+export {
+  NumberOrderBoard,
+  PlaceValueBoard,
+  RomanNumeralsBoard,
+  MeasurementConversionBoard,
+  ShapePropertiesBoard,
+  type NumberOrderStimulus,
+  type NumberOrderResponse,
+  type PlaceValueStimulus,
+  type PlaceValueResponse,
+  type RomanNumeralsStimulus,
+  type RomanNumeralsResponse,
+  type MeasurementConversionStimulus,
+  type MeasurementConversionResponse,
+  type ShapePropertiesStimulus,
+  type ShapePropertiesResponse,
+} from "./components/number-boards";
 export { MEP_BOARD_KINDS, type ExerciseGame, type MepBoardStimulus } from "./components/exercise-mep-boards";
 /** Tells a verdict that is neither right nor wrong (`answered`, `review`, `unsure`, `unscored`) from a wrong one, and words it. */
 export { isUnjudged, unjudgedMessage } from "./lib/verdict";

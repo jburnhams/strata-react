@@ -1,0 +1,131 @@
+{
+  "number_order": {
+    "stimulus": {
+      "kind": "number_order",
+      "values": [
+        37,
+        23,
+        34,
+        15,
+        8
+      ],
+      "descending": false
+    },
+    "answer": {
+      "values": [
+        8,
+        15,
+        23,
+        34,
+        37
+      ]
+    }
+  },
+  "place_value": {
+    "stimulus": {
+      "kind": "place_value",
+      "width": 3,
+      "headings": [
+        100,
+        10,
+        1
+      ],
+      "prompts": [
+        "647",
+        "271"
+      ],
+      "blank_leading_zero": true
+    },
+    "answer": {
+      "rows": [
+        [
+          6,
+          4,
+          7
+        ],
+        [
+          2,
+          7,
+          1
+        ]
+      ]
+    }
+  },
+  "to_roman": {
+    "stimulus": {
+      "kind": "roman_numerals",
+      "values": [
+        6,
+        6
+      ],
+      "to_roman": true
+    },
+    "answer": {
+      "values": [
+        "VI",
+        "VI"
+      ]
+    }
+  },
+  "from_roman": {
+    "stimulus": {
+      "kind": "roman_numerals",
+      "values": [
+        "XX",
+        "VII"
+      ],
+      "to_roman": false
+    },
+    "answer": {
+      "values": [
+        20,
+        7
+      ]
+    }
+  },
+  "conversion": {
+    "stimulus": {
+      "kind": "measurement_conversion",
+      "dimension": "length",
+      "from_unit": "km",
+      "to_unit": "m",
+      "values": [
+        405,
+        667
+      ]
+    },
+    "answer": {
+      "values": [
+        "405000",
+        "667000"
+      ]
+    }
+  },
+  "solid": {
+    "stimulus": {
+      "kind": "shape_properties",
+      "shape": "tall-cuboid",
+      "property": "edges",
+      "rows": []
+    },
+    "answer": {
+      "value": 12
+    }
+  },
+  "grid": {
+    "stimulus": {
+      "kind": "shape_properties",
+      "shape": "unit-grid",
+      "property": "perimeter",
+      "rows": [
+        "1100",
+        "1100",
+        "1111",
+        "1111"
+      ]
+    },
+    "answer": {
+      "value": 16
+    }
+  }
+}

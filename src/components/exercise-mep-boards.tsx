@@ -30,6 +30,18 @@ import { RulerBoard, type RulerStimulus } from "./ruler-board";
 import { GridWorkBoard, type GridWorkStimulus } from "./grid-work";
 import { InequalitySetBoard, type InequalitySetStimulus } from "./inequality-set";
 import { ManipulativesBoard, type ManipulativesResponse, type ManipulativesStimulus } from "./manipulatives";
+import {
+  MeasurementConversionBoard,
+  NumberOrderBoard,
+  PlaceValueBoard,
+  RomanNumeralsBoard,
+  ShapePropertiesBoard,
+  type MeasurementConversionStimulus,
+  type NumberOrderStimulus,
+  type PlaceValueStimulus,
+  type RomanNumeralsStimulus,
+  type ShapePropertiesStimulus,
+} from "./number-boards";
 import { MeasureCompareBoard, type MeasureCompareStimulus } from "./measure-compare";
 import { MirrorFoldBoard, type MirrorFoldStimulus } from "./mirror-fold";
 import type { SymmetryStimulus } from "./symmetry-board";
@@ -106,6 +118,11 @@ export type MepBoardStimulus =
   | SequenceRuleStimulus
   | ShapeAttributesStimulus
   | ValueEntryStimulus
+  | NumberOrderStimulus
+  | PlaceValueStimulus
+  | RomanNumeralsStimulus
+  | MeasurementConversionStimulus
+  | ShapePropertiesStimulus
   | WordProblemStoryStimulus;
 
 /** How an app plays a `game_engine` round: the server's latest view, and where a player's action goes. */
@@ -344,6 +361,11 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   sequence_rule: plain(SequenceRuleBoard, false),
   shape_attributes: plain(ShapeAttributesBoard, true),
   value_entry: plain(ValueEntryBoard, false),
+  number_order: plain(NumberOrderBoard, false),
+  place_value: plain(PlaceValueBoard, false),
+  roman_numerals: plain(RomanNumeralsBoard, false),
+  measurement_conversion: plain(MeasurementConversionBoard, false),
+  shape_properties: plain(ShapePropertiesBoard, false),
   word_problem_story: plain(WordProblemStoryBoard, false),
 };
 
