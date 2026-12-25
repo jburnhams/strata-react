@@ -14,6 +14,7 @@ import {
 import {
   asyncButtonPhase,
   expectOneFilledButton,
+  filledButtons,
   installFakeIntersectionObserver,
   renderWithStrata,
 } from "../../src/testing";
@@ -153,5 +154,11 @@ describe("ReviewActions", () => {
     await user.click(screen.getAllByRole("button")[1]);
     expect(await screen.findByText("The server could not be reached. Nothing was changed.")).toBeInTheDocument();
     expect(names()).toEqual(["Approve", "Try again"]);
+  });
+
+  it("fills no button when quiet, for rows side by side", () => {
+    renderWithStrata(<ReviewActions label="Decide" status="candidate" quiet onDecide={() => Promise.resolve()} />);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(filledButtons()).toHaveLength(0);
   });
 });

@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import * as React from "react";
+import type { OrbitCamera } from "../../src/scene/camera";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MODEL_LOOKS, ModelViewer, type ModelFacts, type ModelLook } from "../../src/model";
+import { MODEL_LOOKS, MODEL_CAMERA, ModelViewer, type ModelFacts, type ModelLook } from "../../src/model";
 import { readModel } from "../../src/model/model-stage";
 import { renderWithStrata } from "../../src/testing";
 import { server } from "../utils/server";
@@ -117,6 +119,45 @@ describe("ModelViewer", () => {
     expect(screen.queryByText("Loading Kite…")).toBeNull();
     expect(facts).toEqual([{ size: { width: 2, height: 4, depth: 0 }, triangles: 1, clips: [] }]);
     expect(screen.getByRole("group", { name: "Kite" })).toBeInTheDocument();
+  });
+
+  it("turns every viewer that holds the same view together", async () => {
+    serve("/models/a.glb", () => HttpResponse.arrayBuffer(triangleGlb()));
+    const moved = vi.fn<(view: OrbitCamera) => void>();
+    function Two() {
+      const [view, setView] = React.useState(MODEL_CAMERA);
+      return ["Kite", "Box"].map((label) => (
+        <ModelViewer
+          key={label}
+          src="/models/a.glb"
+          label={label}
+          view={view}
+          onViewChange={(v) => {
+            moved(v);
+            setView(v);
+          }}
+        />
+      ));
+    }
+    renderWithStrata(<Two />);
+    const [first, second] = ["Kite", "Box"].map((name) => screen.getByRole("group", { name }));
+    const words = () => second.querySelector("canvas")?.getAttribute("aria-label");
+    const before = words();
+    first.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ distance: MODEL_CAMERA.distance }));
+    expect(moved.mock.lastCall?.[0].yaw).not.toBe(MODEL_CAMERA.yaw);
+    await waitFor(() => expect(words()).not.toBe(before));
+  });
+
+  it("leaves a held view as it is when a flat model loads", async () => {
+    serve("/models/a.glb", () => HttpResponse.arrayBuffer(triangleGlb()));
+    const moved = vi.fn<(view: OrbitCamera) => void>();
+    renderWithStrata(
+      <ModelViewer src="/models/a.glb" label="Kite" look="flat" view={MODEL_CAMERA} onViewChange={moved} />,
+    );
+    await waitFor(() => expect(gl.draws).toBeGreaterThan(0));
+    expect(moved).not.toHaveBeenCalled();
   });
 
   it("keeps the still when the file is missing, says so, and tries again", async () => {
