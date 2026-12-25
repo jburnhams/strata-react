@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import type { World } from "./physics";
 
 // The rider of a bicycle: the muscles and balance a file cannot hold. The file says which body is which
