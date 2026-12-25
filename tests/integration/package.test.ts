@@ -178,6 +178,7 @@ describe("peer contract", () => {
     expect([...reached("./model")].filter((p) => optional.has(p))).toEqual(["three"]);
     expect([...reached("./interactive")].filter((p) => optional.has(p)).sort()).toEqual([
       "@babylonjs/core",
+      "@babylonjs/havok",
       "@babylonjs/loaders",
     ]);
     expect([...reached("./testing")].filter((p) => optional.has(p))).toEqual(["@testing-library/react"]);

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
 import { screen } from "@testing-library/react";
+import HavokPhysics from "@babylonjs/havok";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { ScenePlayer } from "../../src/interactive";
 import { loadScene } from "../../src/interactive/player-stage";
@@ -40,6 +41,40 @@ describe("loadScene", () => {
     expect(stage.moving()).toBe(true);
     stage.play(null);
     expect(stage.moving()).toBe(false);
+    stage.dispose();
+    engine.dispose();
+  });
+});
+
+describe("a bicycle", () => {
+  const wasm = () =>
+    new Uint8Array(readFileSync(join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm")));
+  const havok = () => HavokPhysics({ wasmBinary: wasm().buffer as ArrayBuffer }) as Promise<unknown>;
+
+  it("stands still, is ridden upright, turns the way it is leant and stops", async () => {
+    const engine = new NullEngine();
+    const stage = await loadScene(engine, file("ride-bicycle.glb"), havok);
+    expect(stage.facts.vehicle).toBe("bicycle");
+    const go = (want: { pedal?: boolean; brake?: boolean; turn?: number }, seconds: number) => {
+      stage.ride({ pedal: false, brake: false, turn: 0, ...want });
+      for (let i = 0; i < seconds * 10; i++) stage.advance(0.1);
+      return stage.state()!;
+    };
+    stage.advance(1); // nothing happens until it is asked
+    expect(stage.moving()).toBe(false);
+    const off = go({ pedal: true }, 6);
+    expect(off.speed).toBeGreaterThan(2);
+    expect(stage.moving()).toBe(true);
+    const right = go({ pedal: true, turn: 1 }, 2);
+    expect(right.lean).toBeLessThan(-0.1); // leant to the right
+    expect(right.heading).toBeLessThan(off.heading - 0.5); // and so turned that way
+    expect(right.fallen).toBe(false);
+    go({ pedal: true }, 2);
+    const left = go({ pedal: true, turn: -1 }, 3);
+    expect(left.lean).toBeGreaterThan(0.1);
+    const stopped = go({ brake: true }, 6);
+    expect(stopped.speed).toBeLessThan(0.05);
+    expect(stopped.fallen).toBe(false);
     stage.dispose();
     engine.dispose();
   });

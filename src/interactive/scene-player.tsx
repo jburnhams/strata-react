@@ -6,6 +6,7 @@ import { NativeSelect } from "../components/field";
 import { cn } from "../lib/utils";
 import { SceneViewport, useOrbitCamera, type SceneViewportHandle } from "../scene/scene-viewport";
 import type { OrbitCamera, SceneFrame } from "../scene/camera";
+import type { Ride } from "./bicycle";
 import { loadScene, type PlayerStage, type SceneFacts } from "./player-stage";
 
 // An authored 3D scene (a GLB with its behaviour) a person plays: tap a thing and it does what the file says. Babylon.js
@@ -16,12 +17,28 @@ import { loadScene, type PlayerStage, type SceneFacts } from "./player-stage";
 //   taps the scene, shown when the file listens for taps.
 // - **The view follows** the middle of what is drawn, so a ride does not leave the picture.
 // - **Still first, drawn on change**, and continuously only while something moves.
-// - No physics engine yet: what moves is the file's clips. Havok comes with the first scene that needs it live.
+// - **A vehicle is ridden live** (Jonathan, 2026-12-25): a file with bodies, joints and a `vehicle` record gets Havok,
+//   loaded only then, and controls to hold, by touch or with W, A, S and D (the arrows stay the camera's).
 
 const CAMERA: OrbitCamera = { target: [0, 0, 0], distance: 5, yaw: 90, pitch: -15 };
 const LIMITS = { minDistance: 1.4, maxDistance: 20, maxPitch: 89 };
 const SETTLE = 10;
 const SLOP = 5; // pixels a press may wander and still be a tap
+const STEP = 0.05; // the most one drawn frame lets the physics run, so a tab left behind does not leap
+
+type Control = "pedal" | "brake" | "left" | "right";
+const KEYS: Record<string, Control> = { w: "pedal", s: "brake", a: "left", d: "right" };
+const CONTROLS: { control: Control; name: string; key: string }[] = [
+  { control: "left", name: "Left", key: "A" },
+  { control: "pedal", name: "Pedal", key: "W" },
+  { control: "brake", name: "Brake", key: "S" },
+  { control: "right", name: "Right", key: "D" },
+];
+const want = (held: Set<Control>): Ride => ({
+  pedal: held.has("pedal"),
+  brake: held.has("brake"),
+  turn: Number(held.has("right")) - Number(held.has("left")),
+});
 
 export type ScenePlayerProps = {
   /** The GLB file's URL (put it through `withBase` or `api.url` as any other). */
@@ -34,13 +51,26 @@ export type ScenePlayerProps = {
   aspect?: number | `${number}/${number}`;
   /** The scene was read. */
   onLoad?: (facts: SceneFacts) => void;
+  /**
+   * Where Havok's `HavokPhysics.wasm` is served, for a scene with a vehicle. A Vite app passes
+   * `import url from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url"`; without it the file is looked for beside the code.
+   */
+  havokUrl?: string;
   className?: string;
 };
 
 type Reading = { src: string; attempt: number; bytes?: Uint8Array; failed?: string };
 
-/** A GLB scene to play: tap what it lets you tap, pick a movement, turn and zoom. Needs `@babylonjs/core` and `@babylonjs/loaders`. */
-export function ScenePlayer({ src, label, camera: start, aspect = "16/9", onLoad, className }: ScenePlayerProps) {
+/** A GLB scene to play: tap what it lets you tap, pick a movement, ride its bicycle, turn and zoom. Needs `@babylonjs/core` and `@babylonjs/loaders`, and `@babylonjs/havok` for a vehicle. */
+export function ScenePlayer({
+  src,
+  label,
+  camera: start,
+  aspect = "16/9",
+  onLoad,
+  havokUrl,
+  className,
+}: ScenePlayerProps) {
   const { camera, setCamera, home } = useOrbitCamera({ ...CAMERA, ...start }, LIMITS);
   const viewport = React.useRef<SceneViewportHandle>(null);
   const [attempt, setAttempt] = React.useState(0);
@@ -54,12 +84,18 @@ export function ScenePlayer({ src, label, camera: start, aspect = "16/9", onLoad
   const owed = React.useRef(0);
   const told = React.useRef(onLoad);
   told.current = onLoad;
+  const held = React.useRef(new Set<Control>());
+  const clock = React.useRef<number | null>(null);
+  const [fallen, setFallen] = React.useState(false);
 
   React.useEffect(() => {
     const abort = new AbortController();
     setReading({ src, attempt });
     setClip("");
     setMoving(false);
+    setFallen(false);
+    held.current.clear();
+    clock.current = null;
     void (async () => {
       try {
         const answer = await fetch(src, { signal: abort.signal });
@@ -87,17 +123,22 @@ export function ScenePlayer({ src, label, camera: start, aspect = "16/9", onLoad
   React.useEffect(() => drop, [drop]);
   React.useEffect(() => viewport.current?.invalidate(), [now.bytes]);
 
+  const havok = async () => {
+    const { default: HavokPhysics } = await import("@babylonjs/havok");
+    return HavokPhysics(havokUrl ? { locateFile: () => havokUrl } : {}) as Promise<unknown>;
+  };
+
   // The scene is built on the viewport's context, so it is made at the first draw, and again after a lost context.
   const render = (gl: WebGL2RenderingContext, frame: SceneFrame) => {
     const bytes = now.bytes;
     if (!bytes) return;
-    let held = player.current;
-    if (held?.context !== frame.context || held.bytes !== bytes) {
+    let shown = player.current;
+    if (shown?.context !== frame.context || shown.bytes !== bytes) {
       drop();
       const engine = new Engine(gl, true);
-      const next: NonNullable<typeof held> = { context: frame.context, bytes, engine };
-      player.current = held = next;
-      loadScene(engine, bytes).then(
+      const next: NonNullable<typeof shown> = { context: frame.context, bytes, engine };
+      player.current = shown = next;
+      loadScene(engine, bytes, havok).then(
         (stage) => {
           if (player.current !== next) return stage.dispose();
           next.stage = stage;
@@ -110,11 +151,17 @@ export function ScenePlayer({ src, label, camera: start, aspect = "16/9", onLoad
         },
       );
     }
-    if (!held.stage) return;
-    held.engine.setSize(frame.width, frame.height);
-    held.stage.draw(frame);
+    const { stage } = shown;
+    if (!stage) return;
+    shown.engine.setSize(frame.width, frame.height);
+    const now_ = performance.now();
+    stage.advance(Math.min((now_ - (clock.current ?? now_ - 1000 / 60)) / 1000, STEP));
+    stage.draw(frame);
     if (owed.current > 0) owed.current -= 1;
-    setMoving(owed.current > 0 || held.stage.moving());
+    const going = owed.current > 0 || stage.moving();
+    clock.current = going ? now_ : null;
+    setMoving(going);
+    setFallen(!!stage.state()?.fallen);
   };
 
   const loaded = facts && facts.bytes === now.bytes && !now.failed ? facts.facts : null;
@@ -124,9 +171,40 @@ export function ScenePlayer({ src, label, camera: start, aspect = "16/9", onLoad
     setMoving(true);
     viewport.current?.invalidate();
   };
+  const hold = (control: Control, down: boolean) => {
+    if (down) held.current.add(control);
+    else if (!held.current.delete(control)) return;
+    player.current?.stage?.ride(want(held.current));
+    setMoving(true);
+    viewport.current?.invalidate();
+  };
+  const letGo = () => {
+    for (const c of [...held.current]) hold(c, false);
+  };
+  const again = () => {
+    held.current.clear();
+    clock.current = null;
+    setFallen(false);
+    setMoving(false);
+    drop();
+    viewport.current?.invalidate();
+  };
+  const keys = (down: boolean) => (e: React.KeyboardEvent) => {
+    const control = KEYS[e.key.toLowerCase()];
+    if (!loaded?.vehicle || !control || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.repeat) hold(control, down);
+  };
   const press = React.useRef<{ x: number; y: number } | null>(null);
   return (
-    <div className={cn("grid min-w-0 gap-2", className)}>
+    <div
+      className={cn("grid min-w-0 gap-2", className)}
+      onKeyDown={keys(true)}
+      onKeyUp={keys(false)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) letGo();
+      }}
+    >
       <div
         className="min-w-0"
         onPointerDown={(e) => {
@@ -162,7 +240,29 @@ export function ScenePlayer({ src, label, camera: start, aspect = "16/9", onLoad
               Tap {label}
             </Button>
           )}
-          {loaded.clips.length > 0 && (
+          {loaded.vehicle && (
+            <>
+              <div role="group" aria-label={`Ride ${label}`} className="flex flex-wrap gap-2">
+                {CONTROLS.map(({ control, name, key }) => (
+                  <Button
+                    key={control}
+                    size="sm"
+                    className="touch-none select-none"
+                    aria-keyshortcuts={key}
+                    onPressStart={() => hold(control, true)}
+                    onPressEnd={() => hold(control, false)}
+                  >
+                    {name}
+                  </Button>
+                ))}
+              </div>
+              <Button size="sm" variant="ghost" onPress={again}>
+                Start again
+              </Button>
+              <span className="type-caption text-muted-foreground">Hold to ride, or use W, A, S and D.</span>
+            </>
+          )}
+          {!loaded.vehicle && loaded.clips.length > 0 && (
             <NativeSelect
               aria-label={`Movement of ${label}`}
               size="sm"
@@ -187,7 +287,7 @@ export function ScenePlayer({ src, label, camera: start, aspect = "16/9", onLoad
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span role="status" className="type-body-sm text-muted-foreground empty:hidden">
-          {now.failed ?? (loaded ? null : `Loading ${label}…`)}
+          {now.failed ?? (loaded ? (fallen ? `${label} fell over. Start again to ride.` : null) : `Loading ${label}…`)}
         </span>
         {now.failed && (
           <Button size="sm" onPress={() => setAttempt((n) => n + 1)}>

@@ -4,8 +4,9 @@
 
 **`ScenePlayer` plays authored 3D scenes with behaviour.** Asked: Babylon.js as the runtime for scenes we author and store; Jonathan approved it and Havok as dependencies.
 
-- **new** `src/interactive/` (entry `strata-react/interactive`): `ScenePlayer` and `player-stage.ts`. `@babylonjs/core` and `@babylonjs/loaders` are optional peers. Havok is not added yet: nothing uses live physics.
-- **Tests and stories:** **new** `tests/unit/scene-player.test.tsx`, `stories/scene-player.stories.tsx`, `stories/fixtures/models/tap-box.glb` (the hopping box with a tap graph), baselines.
+- **new** `src/interactive/` (entry `strata-react/interactive`): `ScenePlayer` and `player-stage.ts`. `@babylonjs/core` and `@babylonjs/loaders` are optional peers.
+- **A bicycle is ridden live** (asked: play it all, including controlling the bike): **new** `physics.ts` (bodies, hulls and joints from the `KHR_physics_rigid_bodies` draft, in Havok, on a ground with a metre grid) and `bicycle.ts` (pedal, chain, brake, steering that balances by turning into the lean, a foot down at a stop; the gains come from the USDCraft bicycle trial). Buttons to hold and W, A, S, D. `@babylonjs/havok` is a third optional peer, imported only for a vehicle; `havokUrl` says where its wasm is.
+- **Tests and stories:** **new** `tests/unit/scene-player.test.tsx`, `stories/scene-player.stories.tsx`, `stories/fixtures/models/tap-box.glb` (the hopping box with a tap graph) and `ride-bicycle.glb` (a small jointed bicycle), baselines. The ride is tested in real Havok under Node.
 - `CLAUDE.md`, `README.md`, `vite.config.ts`, the package test.
 
 ## 2026-12-25 (movements in the model viewer)
