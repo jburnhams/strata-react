@@ -6,6 +6,7 @@ import { isUnjudged } from "../lib/verdict";
 import { Chip } from "./answer-chips";
 import { Button } from "./button";
 import { Input } from "./field";
+import { LatticeFigure, type LatticeFigureData } from "./grid-lattice";
 import { MARKED, type ListBoardProps } from "./list-parts";
 import { PictureScene, type PictureSceneStimulus } from "./picture-scene";
 import { statusClass, useBoardValue, type ItemStatus } from "./rule-parts";
@@ -26,8 +27,9 @@ import { WriteNumber } from "./write-number";
 /** How a box of figures is written: one box, stacked boxes, or stacked boxes with a whole number. */
 export type ValueEntryInput = "text" | "fraction" | "mixed";
 
-/** A field's drawing: a scene, or a picture the app knows by reference. */
+/** A field's drawing: a scene, a lattice figure, or a picture the app knows by reference. */
 export type ValueEntryArt = {
+  figure?: LatticeFigureData;
   scene?: PictureSceneStimulus["scene"];
   picture?: string;
   alt: string;
@@ -311,6 +313,7 @@ function Board({
   };
 
   const drawing = (a: ValueEntryArt) => {
+    if (a.figure) return <LatticeFigure figure={a.figure} alt={a.alt} />;
     if (a.scene)
       return (
         <PictureScene
