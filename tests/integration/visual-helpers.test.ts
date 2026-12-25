@@ -37,7 +37,7 @@ beforeAll(async () => {
         blind.innerHTML = '<p data-no-webgl="">no</p><div data-visual-wait="">still</div>';
         var own = document.createElement("div");
         own.appendChild(late);
-        root.append(own, never, aside, blind);
+        root.append(own, blind, never, aside); // blind stays in the window: only its mark excuses it
         setTimeout(function () { late.removeAttribute("data-visual-wait"); late.id = "done"; }, 1500);
       }
       var zone = document.createElement("div");
