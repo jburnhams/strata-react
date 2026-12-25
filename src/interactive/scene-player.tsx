@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine.js";
 import { Engine } from "@babylonjs/core/Engines/engine.js";
 import { Button } from "../components/button";
 import { Skeleton } from "../components/data-view";
@@ -20,6 +21,9 @@ import { loadScene, PhysicsError, type PlayerStage, type SceneFacts } from "./pl
 //   (a press beside it still turns the view), and the joints get buttons from what they are, so nothing is written per
 //   model. A button is one tap, never a hold, for small hands; the part worked is chosen by touching it or by name.
 // - **The view follows** the middle of what is drawn, so a ride does not leave the picture.
+// - **WebGPU where the browser has an adapter, WebGL otherwise** (Jonathan, 2026-12-25). Asked first, because a canvas
+//   keeps its first kind of context; if WebGPU then fails to start or to read the scene, the view is made again on
+//   WebGL. Its engine is its own chunk, so a WebGL browser does not load it.
 // - **Still first, drawn on change**, and continuously only while something moves.
 // - **A vehicle is ridden live** (Jonathan, 2026-12-25): a file with bodies, joints and a `vehicle` record gets Havok,
 //   loaded only then, and controls to hold, by touch or with W, A, S and D (the arrows stay the camera's).
@@ -43,6 +47,17 @@ const want = (held: Set<Control>): Ride => ({
   brake: held.has("brake"),
   turn: Number(held.has("right")) - Number(held.has("left")),
 });
+
+type Backend = "asking" | "webgpu" | "webgl";
+type Gpu = { requestAdapter: () => Promise<unknown> };
+const gpu = () => (typeof navigator === "undefined" ? undefined : (navigator as { gpu?: Gpu }).gpu);
+
+async function startWebGpu(canvas: HTMLCanvasElement): Promise<AbstractEngine> {
+  const { WebGPUEngine } = await import("@babylonjs/core/Engines/webgpuEngine.js");
+  const engine = new WebGPUEngine(canvas, { antialias: true, premultipliedAlpha: true });
+  await engine.initAsync();
+  return engine;
+}
 
 /** The buttons for each kind of joint: what it says and which way it drives. */
 const WORKS: Record<Movable["kind"], [string, Drive][]> = {
@@ -107,9 +122,10 @@ export function ScenePlayer({
     context: number;
     bytes: Uint8Array;
     physics: boolean;
-    engine: Engine;
+    engine?: AbstractEngine;
     stage?: PlayerStage;
   } | null>(null);
+  const [backend, setBackend] = React.useState<Backend>(() => (gpu() ? "asking" : "webgl"));
   const [chosen, setChosen] = React.useState("");
   const holding = React.useRef(false);
   const [facts, setFacts] = React.useState<{ bytes: Uint8Array; facts: SceneFacts } | null>(null);
@@ -152,30 +168,45 @@ export function ScenePlayer({
 
   const drop = React.useCallback(() => {
     player.current?.stage?.dispose();
-    player.current?.engine.dispose();
+    player.current?.engine?.dispose();
     player.current = null;
   }, []);
   React.useEffect(() => drop, [drop]);
   React.useEffect(() => viewport.current?.invalidate(), [now.bytes, physics]);
+
+  React.useEffect(() => {
+    if (backend !== "asking") return;
+    let gone = false;
+    const answer = (got: unknown) => !gone && setBackend(got ? "webgpu" : "webgl");
+    gpu()!
+      .requestAdapter()
+      .then(answer, () => answer(null));
+    return () => void (gone = true);
+  }, [backend]);
+  React.useEffect(() => viewport.current?.invalidate(), [backend]);
 
   const havok = async () => {
     const { default: HavokPhysics } = await import("@babylonjs/havok");
     return HavokPhysics(havokUrl ? { locateFile: () => havokUrl } : {}) as Promise<unknown>;
   };
 
-  // The scene is built on the viewport's context, so it is made at the first draw, and again after a lost context.
-  const render = (gl: WebGL2RenderingContext, frame: SceneFrame) => {
+  // The scene is built on the viewport's canvas, so it is made at the first draw, and again after a lost context.
+  const draw = (start: () => AbstractEngine | Promise<AbstractEngine>, frame: SceneFrame) => {
     const bytes = now.bytes;
     if (!bytes) return;
     let shown = player.current;
     if (shown?.context !== frame.context || shown.bytes !== bytes || shown.physics !== physics) {
       drop();
-      const engine = new Engine(gl, true);
-      const next: NonNullable<typeof shown> = { context: frame.context, bytes, physics, engine };
+      const next: NonNullable<typeof shown> = { context: frame.context, bytes, physics };
       player.current = shown = next;
       holding.current = false;
-      loadScene(engine, bytes, havok, { play: physics }).then(
-        (stage) => {
+      const read = async (engine: AbstractEngine) => {
+        if (player.current !== next) return engine.dispose();
+        next.engine = engine;
+        // A device lost before the first picture would leave "Loading" for good; after it, Babylon restores.
+        if (backend === "webgpu")
+          engine.onContextLostObservable.addOnce(() => !next.stage && failed(new Error("The device was lost.")));
+        return loadScene(engine, bytes, havok, { play: physics }).then((stage) => {
           if (player.current !== next) return stage.dispose();
           next.stage = stage;
           stage.ride(want(held.current)); // a control held while the scene was read
@@ -183,16 +214,26 @@ export function ScenePlayer({
           setChosen("");
           viewport.current?.invalidate();
           told.current?.(stage.facts);
-        },
-        (failed: unknown) => {
-          const why = failed instanceof PhysicsError ? failed.message : "The scene's file cannot be read.";
-          if (player.current === next) setReading({ src, attempt, failed: why });
-        },
-      );
+        });
+      };
+      const failed = (why: unknown) => {
+        if (player.current !== next) return;
+        if (!(why instanceof PhysicsError) && backend === "webgpu") {
+          drop();
+          return setBackend("webgl");
+        }
+        setReading({
+          src,
+          attempt,
+          failed: why instanceof PhysicsError ? why.message : "The scene's file cannot be read.",
+        });
+      };
+      const engine = start();
+      (engine instanceof Promise ? engine.then(read) : read(engine)).catch(failed);
     }
-    const { stage } = shown;
-    if (!stage) return;
-    shown.engine.setSize(frame.width, frame.height);
+    const { stage, engine } = shown;
+    if (!stage || !engine) return;
+    engine.setSize(frame.width, frame.height);
     const now_ = performance.now();
     stage.advance(Math.min((now_ - (clock.current ?? now_ - 1000 / 60)) / 1000, STEP));
     stage.draw(frame);
@@ -201,6 +242,10 @@ export function ScenePlayer({
     clock.current = going ? now_ : null;
     setMoving(going);
     setFallen(!!stage.state()?.fallen);
+  };
+  const render = (gl: WebGL2RenderingContext, frame: SceneFrame) => draw(() => new Engine(gl, true), frame);
+  const surface = (canvas: HTMLCanvasElement, frame: SceneFrame) => {
+    if (backend === "webgpu") draw(() => startWebGpu(canvas), frame);
   };
 
   const loaded = facts && facts.bytes === now.bytes && !now.failed ? facts.facts : null;
@@ -223,8 +268,11 @@ export function ScenePlayer({
     viewport.current?.invalidate();
   };
   const at = (e: React.PointerEvent) => {
-    const box = viewport.current!.canvas!.getBoundingClientRect();
-    return { x: e.clientX - box.left, y: e.clientY - box.top };
+    const canvas = viewport.current!.canvas!;
+    const box = canvas.getBoundingClientRect();
+    // Babylon picks in the canvas's own pixels, which are not the page's on a dense screen.
+    const dense = box.width ? canvas.width / box.width : 1;
+    return { x: (e.clientX - box.left) * dense, y: (e.clientY - box.top) * dense };
   };
   const hold = (control: Control, down: boolean) => {
     if (down) held.current.add(control);
@@ -304,6 +352,8 @@ export function ScenePlayer({
         }}
       >
         <SceneViewport
+          key={backend === "webgl" ? "webgl" : "webgpu"}
+          surface={backend === "webgl" ? undefined : surface}
           label={label}
           camera={camera}
           onCameraChange={setCamera}

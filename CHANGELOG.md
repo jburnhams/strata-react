@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 (the scene player draws with WebGPU)
+
+**`ScenePlayer`: WebGPU with a WebGL fallback, and grabbing fixed on dense screens (branch `claude/project-thread-db51p5`).** Asked: support both, preferring WebGPU.
+
+- `src/interactive/scene-player.tsx`: asks for a WebGPU adapter and uses Babylon's `WebGPUEngine` (its own chunk); WebGL with none, or if WebGPU fails to start or loses its device before the first picture. **Fixed:** a press was picked in page pixels, so on a screen with a device pixel ratio above 1 `physics` turned the view instead of taking hold, and a tap could miss (checked in Chromium at ratio 2, before and after).
+- `src/scene/scene-viewport.tsx`: **new** `surface` prop, for an app that takes the canvas's context itself.
+- Tests in `tests/unit/`. Checked in Chromium with SwiftShader WebGPU: crate, chest and bicycle stories drawn, drawer pulled, dragged, resized; no shader fetched from outside. Not tried on real GPU hardware, and no speed was measured.
+
 ## 2026-12-25 (anything with a weight can be played with)
 
 **`ScenePlayer physics`: drag, throw and toss a model, and work its joints (branch `claude/project-thread-db51p5`).** Asked: take the bicycle ride and make it a general physics sandpit for any object, with controls inferred from what moves.

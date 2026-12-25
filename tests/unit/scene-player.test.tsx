@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
 import { screen } from "@testing-library/react";
 import HavokPhysics from "@babylonjs/havok";
@@ -152,6 +152,22 @@ describe("a physics engine that does not start", () => {
 });
 
 describe("ScenePlayer", () => {
+  it("asks for a WebGPU adapter and falls back to WebGL when there is none", async () => {
+    const requestAdapter = vi.fn().mockResolvedValue(null);
+    Object.defineProperty(navigator, "gpu", { configurable: true, value: { requestAdapter } });
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    try {
+      server.use(http.get("/gone.glb", () => new HttpResponse(null, { status: 404 })));
+      renderWithStrata(<ScenePlayer src="/gone.glb" label="Box" />);
+      expect(await screen.findByText("This browser cannot draw the 3D view.")).toBeDefined();
+      expect(requestAdapter).toHaveBeenCalledOnce();
+      expect(context).toHaveBeenCalledWith("webgl2");
+    } finally {
+      context.mockRestore();
+      delete (navigator as { gpu?: unknown }).gpu;
+    }
+  });
+
   it("says why a file did not come, and offers to try again", async () => {
     server.use(http.get("/gone.glb", () => new HttpResponse(null, { status: 404 })));
     renderWithStrata(<ScenePlayer src="/gone.glb" label="Box" />);
