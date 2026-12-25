@@ -236,6 +236,16 @@ describe("ModelViewer movements", () => {
     }
   });
 
+  it("opens the next model still, though it has a movement of the same name", async () => {
+    serve(["Walk"]);
+    server.use(http.get("/models/b.glb", () => HttpResponse.arrayBuffer(triangleGlb({ clips: ["Walk"] }))));
+    const { rerender } = renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" />);
+    await userEvent.selectOptions(await screen.findByRole("combobox"), "Walk");
+    rerender(<ModelViewer src="/models/b.glb" label="Kite" />);
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue(""));
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+  });
+
   it("offers nothing for a model with no movements", async () => {
     serve([]);
     renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" />);

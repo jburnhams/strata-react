@@ -130,8 +130,10 @@ export function ModelViewer({
   // What was read belongs to the `src` it was read from: a render with a new one shows its still, not the last model.
   const now: Reading = reading.src === src && reading.attempt === attempt ? reading : { src, attempt };
   const model = now.model ?? null;
-  const [chosen, setChosen] = React.useState<string | null>(null);
-  const wanted = clip === undefined ? chosen : clip;
+  // The choice belongs to the model it was made on: another file opens still, even with a clip of the same name.
+  const [choice, setChoice] = React.useState<{ src: string; clip: string | null }>({ src, clip: null });
+  if (choice.src !== src) setChoice({ src, clip: null });
+  const wanted = clip === undefined ? (choice.src === src ? choice.clip : null) : clip;
   const playing = wanted !== null && model?.facts.clips.includes(wanted) ? wanted : null;
   const less = useReducedMotion();
   // `null` until the person says: then it is theirs, and until then it follows their motion setting.
@@ -221,7 +223,7 @@ export function ModelViewer({
             value={playing ?? ""}
             onChange={(e) => {
               const next = e.target.value || null;
-              setChosen(next);
+              setChoice({ src, clip: next });
               setHeld(false); // choosing one is asking to see it move
               onClipChange?.(next);
             }}
