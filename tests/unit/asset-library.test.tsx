@@ -154,4 +154,10 @@ describe("ReviewActions", () => {
     expect(await screen.findByText("The server could not be reached. Nothing was changed.")).toBeInTheDocument();
     expect(names()).toEqual(["Approve", "Try again"]);
   });
+
+  it("fills no button when quiet, for rows side by side", () => {
+    renderWithStrata(<ReviewActions label="Decide" status="candidate" quiet onDecide={() => Promise.resolve()} />);
+    const [approve, reject] = screen.getAllByRole("button");
+    expect(approve.className).toBe(reject.className);
+  });
 });

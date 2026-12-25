@@ -40,11 +40,13 @@ export type ReviewActionsProps = {
   label: string;
   /** Carry it out, and update the asset the screen shows. What it throws is said under the buttons. */
   onDecide: (action: ReviewAction) => Promise<unknown>;
+  /** No button is filled: for rows of them side by side, where a view has one filled button at most. */
+  quiet?: boolean;
   className?: string;
 };
 
 /** Approve, reject, put back to waiting or prefer: the decisions open to one asset of a library, each an `AsyncButton`, one at a time. The app's `onDecide` makes the request. */
-export function ReviewActions({ status, preferred, label, onDecide, className }: ReviewActionsProps) {
+export function ReviewActions({ status, preferred, label, onDecide, quiet, className }: ReviewActionsProps) {
   const [pressed, setPressed] = React.useState<(Row & { action: ReviewAction }) | null>(null);
   const { phase, error, run } = useAsyncAction(onDecide);
   const row: Row = phase === "idle" || !pressed ? { status, actions: reviewActions(status, preferred) } : pressed;
@@ -56,7 +58,7 @@ export function ReviewActions({ status, preferred, label, onDecide, className }:
           return (
             <AsyncButton
               key={action}
-              variant={i === 0 && action !== "reopen" ? "default" : "outline"}
+              variant={!quiet && i === 0 && action !== "reopen" ? "default" : "outline"}
               phase={mine ? phase : "idle"}
               error={mine ? error : undefined}
               disabled={!mine && phase === "pending"}
