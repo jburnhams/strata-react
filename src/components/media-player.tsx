@@ -649,9 +649,14 @@ export type StreamContext = {
   onProblem: (message: string) => void;
   /** The source is still being made (`MediaPlayer growing`): its start exists and the edge moves, so a first load starts at the beginning, not at the newest part. */
   growing?: boolean;
+  /** Tell the player which qualities the stream offers, which the person chose and which is playing: with more than one, it shows a Quality menu. */
+  onQualities?: (qualities: StreamQualities) => void;
   /** Tell the player what is being played (codecs, bitrate, bytes fetched), for its stats panel; each report adds to the last. Optional for an engine. */
   onStats?: (stats: StreamStats) => void;
 };
+
+/** The qualities of an adaptive stream. `names` are in the engine's order and `playing` indexes them; `chosen` is the person's pick, -1 to follow the connection. */
+export type StreamQualities = { names: readonly string[]; chosen: number; playing: number };
 
 /** A stream engine's hold on an element, so the player can end it and restart it. */
 export type StreamAttachment = {
@@ -659,6 +664,8 @@ export type StreamAttachment = {
   detach: () => void;
   /** Starts again from `at` seconds (the player's Try again). */
   reload: (at: number) => void;
+  /** Play this quality (an index of {@link StreamQualities.names}), or -1 to follow the connection again. For an engine that reports `onQualities`. */
+  setQuality?: (index: number) => void;
 };
 
 /**
@@ -681,7 +688,8 @@ export function useAttachedSource(
   growing?: boolean,
   start?: number,
   onStats?: (stats: StreamStats) => void,
-): { reload: (at: number) => void } {
+  onQualities?: (qualities: StreamQualities | null) => void,
+): { reload: (at: number) => void; setQuality: (index: number) => void } {
   const hold = React.useRef<{
     el: HTMLMediaElement;
     src: string;
@@ -694,6 +702,8 @@ export function useAttachedSource(
   grows.current = growing;
   const stats = React.useRef(onStats);
   stats.current = onStats;
+  const qualities = React.useRef(onQualities);
+  qualities.current = onQualities;
   // Where the first load begins (issue #271); later sources start at their own beginning.
   // Kept for the first source, not consumed by its first attach: React StrictMode runs the effect, its cleanup and the effect again.
   const first = React.useRef<{ src: string | undefined; start: number | undefined }>({ src: undefined, start });
@@ -706,6 +716,7 @@ export function useAttachedSource(
     if (now && now.el === el && now.src === src && now.attach === attach) return;
     now?.attachment.detach();
     hold.current = null;
+    if (now) qualities.current?.(null);
     if (!el || !attach || !src) return;
     first.current.src ??= src;
     const begin = src === first.current.src ? first.current.start : 0;
@@ -718,6 +729,7 @@ export function useAttachedSource(
         onProblem: (m) => problem.current?.(m),
         growing: grows.current,
         onStats: (s) => stats.current?.(s),
+        onQualities: (q) => qualities.current?.(q),
       }),
     };
   });
@@ -728,7 +740,13 @@ export function useAttachedSource(
     },
     [],
   );
-  return React.useMemo(() => ({ reload: (at: number) => hold.current?.attachment.reload(at) }), []);
+  return React.useMemo(
+    () => ({
+      reload: (at: number) => hold.current?.attachment.reload(at),
+      setQuality: (index: number) => hold.current?.attachment.setQuality?.(index),
+    }),
+    [],
+  );
 }
 
 /** One file in a sequence. */
@@ -964,7 +982,10 @@ export function MediaPlayer({
   const index = Math.min(controlledIndex ?? ownIndex, Math.max(list.length - 1, 0));
   const current = list[index];
   const ref = React.useRef<HTMLMediaElement>(null);
-  const stream = React.useRef<{ reload: (at: number) => void }>({ reload: () => {} });
+  const stream = React.useRef<{ reload: (at: number) => void; setQuality: (index: number) => void }>({
+    reload: () => {},
+    setQuality: () => {},
+  });
   const sourceIndex = React.useRef(index);
   const progress = React.useCallback(
     (r: MediaProgress) => onProgress?.({ ...r, index: sourceIndex.current }),
@@ -998,6 +1019,8 @@ export function MediaPlayer({
     engineStats.current = {};
   }
   const readEngineStats = React.useCallback(() => engineStats.current, []);
+  const [qualities, setQualities] = React.useState<StreamQualities | null>(null);
+  const [choosingQuality, setChoosingQuality] = React.useState(false);
   stream.current = useAttachedSource(
     ref,
     current?.src,
@@ -1006,6 +1029,7 @@ export function MediaPlayer({
     growing !== undefined,
     start,
     onStats,
+    setQualities,
   );
   const coarse = useCoarsePointer();
   const native = controls === "native" || (controls === "auto" && coarse);
@@ -1699,6 +1723,29 @@ export function MediaPlayer({
                         )}
                       </span>
                     )}
+                    {qualities && qualities.names.length > 1 && (
+                      <Menu
+                        label="Quality"
+                        open={choosingQuality}
+                        onOpenChange={setChoosingQuality}
+                        trigger={
+                          <Button size="sm" variant="ghost" aria-label={`Quality: ${qualityWords(qualities)}`}>
+                            {qualityWords(qualities)}
+                          </Button>
+                        }
+                        items={[
+                          {
+                            group: "Quality",
+                            items: [-1, ...qualities.names.map((_, i) => i).reverse()].map((i) => ({
+                              id: String(i),
+                              label: i < 0 ? "Auto" : qualities.names[i]!,
+                              checked: qualities.chosen === i,
+                              run: () => (stream.current.setQuality(i), setChoosingQuality(false)),
+                            })),
+                          },
+                        ]}
+                      />
+                    )}
                     <RateChoice rate={media.rate} onRateChange={media.setRate} rates={rates} />
                     <VolumeControl
                       volume={media.volume}
@@ -1725,6 +1772,11 @@ export function MediaPlayer({
     </FullscreenFrame>
   );
 }
+
+const qualityWords = (q: StreamQualities) => {
+  const playing = q.names[q.playing];
+  return q.chosen >= 0 ? (q.names[q.chosen] ?? "Auto") : playing ? `Auto (${playing})` : "Auto";
+};
 
 const NO_TRACKS: readonly MediaTextTrack[] = [];
 

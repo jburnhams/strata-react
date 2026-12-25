@@ -73,6 +73,7 @@ export function createHlsAttacher(
     const native = canNative && (prefer === "native" || !Engine.isSupported());
     let engine: Hls | null = null;
     let seekOnLoad: (() => void) | null = null;
+    let choose: (index: number) => void = () => {};
 
     const stop = () => {
       engine?.destroy();
@@ -81,6 +82,7 @@ export function createHlsAttacher(
       seekOnLoad = null;
     };
 
+    let chosen = -1; // kept across a reload
     const start = (at: number) => {
       stop();
       if (native) {
@@ -131,6 +133,24 @@ export function createHlsAttacher(
           report({ loaded, loadedSeconds, bandwidth: hls.bandwidthEstimate });
         });
       }
+      const offered = context.onQualities;
+      if (offered) {
+        let playing = -1;
+        const tell = () => offered({ names: hls.levels.map((l) => l.name || `${l.height}p`), chosen, playing });
+        hls.on(Engine.Events.MANIFEST_PARSED, () => {
+          if (chosen >= 0) hls.nextLevel = chosen;
+          tell();
+        });
+        hls.on(Engine.Events.LEVEL_SWITCHED, (_event, data) => {
+          playing = data.level;
+          tell();
+        });
+        choose = (index: number) => {
+          chosen = index;
+          hls.nextLevel = index; // from the next segment: what is buffered plays on, so nothing stalls
+          tell();
+        };
+      }
       let recoveries = 0;
       hls.on(Engine.Events.FRAG_LOADED, () => {
         recoveries = 0;
@@ -165,6 +185,7 @@ export function createHlsAttacher(
         if (native) el.removeAttribute("src");
       },
       reload: start,
+      setQuality: (index: number) => choose(index),
     };
   };
 }
