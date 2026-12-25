@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
 import { MediaPlayer, useAttachedSource, useMediaElement } from "../../src";
@@ -356,5 +356,27 @@ describe("what the engine says it plays (issue #414)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("choosing a quality", () => {
+  it("offers the stream's levels and keeps the choice", async () => {
+    const { Engine, log } = fakeHlsEngine();
+    const user = userEvent.setup();
+    render(
+      <MediaPlayer label="Film" kind="video" controls="strata" src="/a.m3u8" attach={createHlsAttacher(Engine)} />,
+    );
+    const engine = log.created.at(-1)!;
+    expect(screen.queryByRole("button", { name: /^Quality/ })).toBeNull();
+    engine.levels = [
+      { bitrate: 1, name: "480p" },
+      { bitrate: 2, height: 1080 },
+    ];
+    act(() => engine.emit("hlsManifestParsed"));
+    act(() => engine.emit("hlsLevelSwitched", { level: 0 }));
+    await user.click(screen.getByRole("button", { name: "Quality: Auto (480p)" }));
+    await user.click(within(screen.getByRole("menu")).getByText("1080p"));
+    expect(engine.nextLevel).toBe(1);
+    expect(screen.getByRole("button", { name: "Quality: 1080p" })).toBeTruthy();
   });
 });

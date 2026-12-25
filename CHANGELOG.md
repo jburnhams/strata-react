@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 (a folder in the browser)
+
+**`FileBrowser` and `FileViewer`, and a Quality menu on a stream.** Asked: a page over a shared folder with download and upload but no change or delete, viewing and playback of many formats, and lower bitrates for large 4K video.
+
+- **new** `src/lib/files.ts` (`filesApi`: the client of strata-python's `browse.add_browser`), `src/components/file-browser.tsx`, `file-viewer.tsx`.
+- **`media-player.tsx`, `hls/index.ts`**: a stream engine can report its qualities (`StreamContext.onQualities`, `StreamAttachment.setQuality`); with more than one, Strata's controls have a Quality menu (Auto, or one held).
+- **`lib/file-intake.ts`**: `accept: ["*"]` takes anything.
+
 ## 2026-12-25 (movements in the model viewer)
 
 **`ModelViewer` plays a model's animation clips.** Asked: motion for 3D assets. A model with clips gets a list of them ("Still" first) and a Pause; it opens still, and a `clip` set by the app is held for a person who asked for reduced motion. Works under every `look`.

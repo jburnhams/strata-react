@@ -215,6 +215,7 @@ export {
   type StreamContext,
   type StreamAttachment,
   type SourceAttacher,
+  type StreamQualities,
   type MediaProblem,
   type MediaSource,
   type MediaSession,
@@ -1991,3 +1992,15 @@ export type { GlobeMarker, GlobePlace, GlobeProps, GlobeView } from "./component
 export { SoundMix } from "./components/sound-mix";
 export type { MixSetting, SoundMixProps } from "./components/sound-mix";
 export { WORLD_LAND } from "./components/world-land";
+export { FileBrowser } from "./components/file-browser";
+export { FileViewer } from "./components/file-viewer";
+export {
+  filesApi,
+  type ArchiveContents,
+  type FileDetails,
+  type FileEntry,
+  type FileKind,
+  type FileListing,
+  type FilesApi,
+  type FileStream,
+} from "./lib/files";

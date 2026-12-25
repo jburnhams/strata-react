@@ -18,6 +18,10 @@ Node 26 · React 19 · TypeScript · Vite 8 · Tailwind v4 · class-variance-aut
 TanStack Query and Table · React Router · Vitest + Testing Library + MSW ·
 Storybook 10 · Playwright Chromium + pixelmatch visual regression · GitHub Actions.
 
+## A folder in the browser
+
+`<FileBrowser api="/api/files" attach={attachHls} />` is the front end of strata-python's `browse.add_browser`: walk a folder, view and play its files, download and upload. `FileViewer` shows one file. `attach` (from `strata-react/hls`) lets a video be converted to fit the browser and connection, with a Quality menu in the player. There is no rename or delete.
+
 ## Install
 
 ```bash
