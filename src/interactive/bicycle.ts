@@ -96,9 +96,8 @@ export function rider(world: World, vehicle: Vehicle) {
     const s = state();
     const across = turned(vehicle.frame, lefts.get(vehicle.frame)!);
     const axis = turned(vehicle.frame, headAxis);
-    const straight = turned(vehicle.frame, lefts.get(vehicle.frame)!);
     const barred = turned(vehicle.steer, lefts.get(vehicle.steer)!);
-    const steer = Math.atan2(Vector3.Dot(Vector3.Cross(straight, barred), axis), Vector3.Dot(straight, barred));
+    const steer = Math.atan2(Vector3.Dot(Vector3.Cross(across, barred), axis), Vector3.Dot(across, barred));
     const rate = before === null ? 0 : (s.lean - before) / dt;
     before = s.lean;
     const target = -LEAN * clamp(want.turn, 1);

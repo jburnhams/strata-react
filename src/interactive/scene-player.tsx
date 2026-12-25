@@ -7,7 +7,7 @@ import { cn } from "../lib/utils";
 import { SceneViewport, useOrbitCamera, type SceneViewportHandle } from "../scene/scene-viewport";
 import type { OrbitCamera, SceneFrame } from "../scene/camera";
 import type { Ride } from "./bicycle";
-import { loadScene, type PlayerStage, type SceneFacts } from "./player-stage";
+import { loadScene, PhysicsError, type PlayerStage, type SceneFacts } from "./player-stage";
 
 // An authored 3D scene (a GLB with its behaviour) a person plays: tap a thing and it does what the file says. Babylon.js
 // reads KHR_interactivity, which three.js does not (Jonathan, 2026-12-25); `ModelViewer` stays on three.js. The frame,
@@ -142,12 +142,14 @@ export function ScenePlayer({
         (stage) => {
           if (player.current !== next) return stage.dispose();
           next.stage = stage;
+          stage.ride(want(held.current)); // a control held while the scene was read
           setFacts({ bytes, facts: stage.facts });
           viewport.current?.invalidate();
           told.current?.(stage.facts);
         },
-        () => {
-          if (player.current === next) setReading({ src, attempt, failed: "The scene's file cannot be read." });
+        (failed: unknown) => {
+          const why = failed instanceof PhysicsError ? failed.message : "The scene's file cannot be read.";
+          if (player.current === next) setReading({ src, attempt, failed: why });
         },
       );
     }

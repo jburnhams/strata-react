@@ -41,6 +41,9 @@ export type PlayerStage = {
   dispose: () => void;
 };
 
+/** The file was read, but what it needs to be ridden did not start (Havok missing or failing, or its parts). */
+export class PhysicsError extends Error {}
+
 /** Reads a GLB. The camera's target is measured from the middle of the scene, which is followed as things move. */
 export async function loadScene(
   engine: AbstractEngine,
@@ -89,7 +92,7 @@ export async function loadScene(
       grid = road(scene, world.floor);
     } catch (failed) {
       scene.dispose();
-      throw failed;
+      throw new PhysicsError("The scene's physics could not be started.", { cause: failed });
     }
   }
   let want: Ride = { pedal: false, brake: false, turn: 0 };

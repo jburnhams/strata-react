@@ -80,6 +80,16 @@ describe("a bicycle", () => {
   });
 });
 
+describe("a physics engine that does not start", () => {
+  it("is said to be that, not a bad file", async () => {
+    const engine = new NullEngine();
+    await expect(
+      loadScene(engine, file("ride-bicycle.glb"), () => Promise.reject(new Error("no wasm"))),
+    ).rejects.toThrow("The scene's physics could not be started.");
+    engine.dispose();
+  });
+});
+
 describe("ScenePlayer", () => {
   it("says why a file did not come, and offers to try again", async () => {
     server.use(http.get("/gone.glb", () => new HttpResponse(null, { status: 404 })));
