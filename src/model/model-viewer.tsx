@@ -43,7 +43,7 @@ export type ModelViewerProps = {
   still?: string;
   /** Where the camera starts and Reset goes, over `MODEL_CAMERA`: the model has radius 1 round the origin. */
   camera?: Partial<OrbitCamera>;
-  /** The camera now, held by the app: give several viewers the same one to turn them together. Start it at `MODEL_CAMERA`. */
+  /** The camera now, held by the app: give several viewers of one `aspect` the same one to turn them together. It is used as it is (no fitting to the box, and `flat` does not re-aim it), so leave it out, or set it back to `undefined` on a change of look, for each viewer's own. */
   view?: OrbitCamera;
   /** The person (or a `look`) moved the camera. */
   onViewChange?: (view: OrbitCamera) => void;
@@ -173,12 +173,13 @@ export function ModelViewer({
   const size = model?.facts.size;
   const sideways = size !== undefined && size.depth > size.width * 1.2;
   const flat = look === "flat";
+  // Its own camera only: a model that finishes loading must not undo a turn the app is holding.
   const wasFlat = React.useRef(false);
   React.useEffect(() => {
-    if (flat) setCamera({ ...home, yaw: sideways ? 90 : 180, pitch: 0 });
-    else if (wasFlat.current) setCamera(home);
+    if (flat) setOwn({ ...home, yaw: sideways ? 90 : 180, pitch: 0 });
+    else if (wasFlat.current) setOwn(home);
     wasFlat.current = flat;
-  }, [flat, sideways, home, setCamera]);
+  }, [flat, sideways, home, setOwn]);
   React.useEffect(
     () => () => {
       stage.current?.stage.dispose();

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { filledButtons } from "../../src/testing/buttons";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -157,7 +158,7 @@ describe("ReviewActions", () => {
 
   it("fills no button when quiet, for rows side by side", () => {
     renderWithStrata(<ReviewActions label="Decide" status="candidate" quiet onDecide={() => Promise.resolve()} />);
-    const [approve, reject] = screen.getAllByRole("button");
-    expect(approve.className).toBe(reject.className);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(filledButtons()).toHaveLength(0);
   });
 });
