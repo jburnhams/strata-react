@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 (model views that turn together)
+
+**`ModelViewer` can share its camera.** Asked (strata-threedee): show and compare several candidate models of one thing.
+
+- **`src/model/model-viewer.tsx`**: `view` and `onViewChange`. A case in `tests/unit/model-viewer.test.tsx`.
+- **`src/components/review-actions.tsx`**: `quiet`, for several rows of decisions on one page. A case in its test.
+
 ## 2026-12-25 (the scene player under Node)
 
 **An app's tests can load `strata-react/interactive`.** Vitest leaves the built package to Node, which wants file names in full; the player imported Babylon's files without them, so a page with a `ScenePlayer` failed in an app's tests.

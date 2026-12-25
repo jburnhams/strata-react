@@ -25,6 +25,8 @@ import { ModelStage, readModel, type LoadedModel, type ModelFacts } from "./mode
 // - **Movements are offered, never started for them.** A file with animation clips gets a list of them and a Pause;
 //   it opens still. An app that sets `clip` itself starts paused for a person who asked for less motion. The list is
 //   a `NativeSelect`: a short list, best picked by the platform on a touch screen.
+// - **The view can be shared.** `view` and `onViewChange` hand the camera to the app, so several models being
+//   compared turn and zoom as one; every model is fitted to the same size, so one camera suits them all.
 // Compressed files (Draco, Meshopt, KTX2) are not read: each needs a decoder shipped beside the app.
 
 /** The camera a `ModelViewer` opens on and resets to: from the front (glTF models face +z), a little to one side and above. */
@@ -41,6 +43,10 @@ export type ModelViewerProps = {
   still?: string;
   /** Where the camera starts and Reset goes, over `MODEL_CAMERA`: the model has radius 1 round the origin. */
   camera?: Partial<OrbitCamera>;
+  /** The camera now, held by the app: give several viewers of one `aspect` the same one to turn them together. It is used as it is (no fitting to the box, and `flat` does not re-aim it), so leave it out, or set it back to `undefined` on a change of look, for each viewer's own. */
+  view?: OrbitCamera;
+  /** The person moved the camera. A `look` turning a viewer's own camera is not reported. */
+  onViewChange?: (view: OrbitCamera) => void;
   /** How it is drawn. Default `"standard"`. `"flat"` turns the view side on, and leaving it turns it back. */
   look?: ModelLook;
   /** The shape of the box. Default 1. */
@@ -78,6 +84,8 @@ export function ModelViewer({
   label,
   still,
   camera: start,
+  view,
+  onViewChange,
   aspect = 1,
   look = "standard",
   clip,
@@ -88,7 +96,19 @@ export function ModelViewer({
   // The view's angle is its height's, so a box narrower than it is tall needs the eye further back to keep the sides in.
   const [w = 1, h = 1] = String(aspect).split("/").map(Number);
   const back = MODEL_CAMERA.distance / Math.min(1, w / h);
-  const { camera, setCamera, home } = useOrbitCamera({ ...MODEL_CAMERA, distance: back, ...start }, LIMITS);
+  const own = useOrbitCamera({ ...MODEL_CAMERA, distance: back, ...start }, LIMITS);
+  const { home } = own;
+  const camera = view ?? own.camera;
+  const moved = React.useRef(onViewChange);
+  moved.current = onViewChange;
+  const setOwn = own.setCamera;
+  const setCamera = React.useCallback(
+    (next: OrbitCamera) => {
+      setOwn(next);
+      moved.current?.(next);
+    },
+    [setOwn],
+  );
   const viewport = React.useRef<SceneViewportHandle>(null);
   const stage = React.useRef<{ context: number; stage: ModelStage } | null>(null);
   const [attempt, setAttempt] = React.useState(0);
@@ -152,12 +172,13 @@ export function ModelViewer({
   const size = model?.facts.size;
   const sideways = size !== undefined && size.depth > size.width * 1.2;
   const flat = look === "flat";
+  // Its own camera only: a model that finishes loading must not undo a turn the app is holding.
   const wasFlat = React.useRef(false);
   React.useEffect(() => {
-    if (flat) setCamera({ ...home, yaw: sideways ? 90 : 180, pitch: 0 });
-    else if (wasFlat.current) setCamera(home);
+    if (flat) setOwn({ ...home, yaw: sideways ? 90 : 180, pitch: 0 });
+    else if (wasFlat.current) setOwn(home);
     wasFlat.current = flat;
-  }, [flat, sideways, home, setCamera]);
+  }, [flat, sideways, home, setOwn]);
   React.useEffect(
     () => () => {
       stage.current?.stage.dispose();
