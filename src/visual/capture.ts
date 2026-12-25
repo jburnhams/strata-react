@@ -302,18 +302,21 @@ async function scrollThrough(page: Page, problems: string[]) {
  * standing in for it. Only what is in the window: a viewport off screen draws nothing until it is scrolled to.
  */
 async function drawn(page: Page, problems: string[]) {
+  // The labels of what is on screen and still drawing; a viewport with no WebGL never will, so it is not waited for.
+  const pending = () =>
+    [...document.querySelectorAll("[data-visual-wait]")]
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        const onScreen =
+          box.bottom > 0 && box.top < window.innerHeight && box.right > 0 && box.left < window.innerWidth;
+        return onScreen && !el.parentElement?.querySelector("[data-no-webgl]");
+      })
+      .map((el) => el.parentElement?.querySelector("[aria-label]")?.getAttribute("aria-label") ?? el.tagName);
   await page
-    .waitForFunction(
-      () =>
-        ![...document.querySelectorAll("[data-visual-wait]")].some((el) => {
-          const box = el.getBoundingClientRect();
-          return box.bottom > 0 && box.top < window.innerHeight;
-        }),
-      undefined,
-      { timeout: PICTURES_WAIT_MS },
-    )
-    .catch(() => {
-      problems.push(`something on screen was still drawing after ${PICTURES_WAIT_MS / 1000}s`);
+    .waitForFunction(`(${pending.toString()})().length === 0`, undefined, { timeout: PICTURES_WAIT_MS })
+    .catch(async () => {
+      const left = (await page.evaluate(pending)).slice(0, 3).join(", ");
+      problems.push(`something on screen was still drawing after ${PICTURES_WAIT_MS / 1000}s (${left})`);
     });
 }
 

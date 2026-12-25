@@ -162,10 +162,18 @@ describe("ModelViewer", () => {
 
   it("marks the still while the file it has is not yet drawn", async () => {
     serve("/models/a.glb", () => HttpResponse.arrayBuffer(triangleGlb()));
+    // The state between arriving and drawn is brief, so every change to the page is watched for it.
+    let marked = false;
+    const watch = new MutationObserver(() => {
+      marked ||= document.querySelector("[data-visual-wait]") !== null;
+    });
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true });
     const { container } = renderWithStrata(<ModelViewer src="/models/a.glb" label="Kite" still="/a.png" />);
     expect(container.querySelector("[data-visual-wait]")).toBeNull(); // nothing has arrived yet
     await waitFor(() => expect(gl.draws).toBeGreaterThan(0));
     await waitFor(() => expect(container.querySelector("[data-visual-wait]")).toBeNull());
+    watch.disconnect();
+    expect(marked).toBe(true);
   });
 
   it("keeps the still when the file is missing, says so, and tries again", async () => {

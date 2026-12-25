@@ -32,7 +32,12 @@ beforeAll(async () => {
         var late = document.createElement("div");
         late.setAttribute("data-visual-wait", ""); late.textContent = "drawing";
         var never = late.cloneNode(true); never.style.marginTop = "5000px";
-        root.append(late, never);
+        var aside = late.cloneNode(true); aside.style.cssText = "position:absolute;left:5000px;top:0";
+        var blind = document.createElement("div");
+        blind.innerHTML = '<p data-no-webgl="">no</p><div data-visual-wait="">still</div>';
+        var own = document.createElement("div");
+        own.appendChild(late);
+        root.append(own, never, aside, blind);
         setTimeout(function () { late.removeAttribute("data-visual-wait"); late.id = "done"; }, 1500);
       }
       var zone = document.createElement("div");

@@ -13,6 +13,8 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-25
 
+- **`strata-visual` waits for a `ModelViewer` on screen to be drawn** (`data-visual-wait`), and after 15 s reports the shot as still drawing. Baselines that caught a model's still now show the model.
+
 - `ModelViewer`: a model with animation clips now shows a list of movements and, while one plays, Pause. `ModelFacts` (from `onLoad`) has `clips`.
 
 ## 2026-12-24
