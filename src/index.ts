@@ -486,6 +486,7 @@ export {
 } from "./components/undo";
 export { Done } from "./components/done";
 export { AppShell, SideNav, Breadcrumb, type NavItem } from "./components/app-shell";
+export { ErrorBoundary, ErrorNotice, RouteError, reportError, clearReportedError } from "./components/error-boundary";
 export { Tabs, type TabItem } from "./components/tabs";
 export { Density, type DensityName, type DensityProps } from "./components/density";
 export type { ControlSize } from "./lib/control";

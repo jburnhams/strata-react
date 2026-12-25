@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 (one error no longer takes the app down)
+
+**Errors are contained where they happen, with a notice and details (branch `claude/project-thread-738ib8`).** Asked: better global error handling so apps don't die, after Etch's review screen was replaced by React Router's error page over one unexpected `null`.
+
+- **new** `src/components/error-boundary.tsx`: `ErrorBoundary`, `ErrorNotice`, `RouteError`, `reportError`, `clearReportedError`. A notice of its own, not a toast: an error stays until read and needs no region.
+- `src/components/data-view.tsx`, `app-shell.tsx`: each has a boundary; the shell renders the notice. `src/index.ts`: exports.
+- **new** `tests/unit/error-boundary.test.tsx`, `stories/error-boundary.stories.tsx`, baselines; `README.md`, `UPGRADING.md`.
+
 ## 2026-12-25 (a shot waits for a 3D model to be drawn)
 
 **`strata-visual` waits for a model on screen to be drawn (branch `claude/project-thread-nqsy7b`).** A compare page with several models passed locally and failed on CI, where the shot caught stills still standing in for some of them.

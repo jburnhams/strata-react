@@ -1,6 +1,7 @@
 import * as React from "react";
 import { CircleAlert, History, RotateCcw } from "lucide-react";
 import { Button } from "./button";
+import { ErrorBoundary } from "./error-boundary";
 import { format } from "../lib/format";
 import { cn } from "../lib/utils";
 
@@ -90,11 +91,19 @@ export function DataView<T>({
       {state.status === "ready" && (
         <>
           {state.stale && staleNotice(state.stale)}
-          {isEmpty(state.data) ? empty : children(state.data)}
+          {/* A section that cannot draw its data fails alone; new data tries again. */}
+          <ErrorBoundary resetKey={state.data}>
+            <Drawn render={() => (isEmpty(state.data) ? empty : children(state.data))} />
+          </ErrorBoundary>
         </>
       )}
     </div>
   );
+}
+
+/** Calls `render` as a component, so that what it throws reaches the boundary round it. */
+function Drawn({ render }: { render: () => React.ReactNode }) {
+  return render();
 }
 
 /** When `readAt` was, for a person: the clock time today, else the weekday and time. */
