@@ -426,6 +426,8 @@ maxDiffPixels, includeAA }` only with evidence from your own screens. The summar
 many shots were pixel-identical and how many matched within tolerance (the five closest to
 failing are listed as `within`).
 
+**Heavy screens.** `alone: ["compare"]` takes the shots whose name contains any of those after the rest, one at a time: a screen drawing several 3D views in software can miss the wait for them when two run at once, and starve the shots beside it.
+
 **Speech.** Like animations, speech is held still in every page before the app runs: `HTMLMediaElement.play()` returns a promise that never settles and `speechSynthesis.speak` does nothing, so a screen that waits on a clip or a voice ending (`useReadAloud` lighting each tile in turn) is shot as it opens, the same on every run. A state whose point is a later moment (a player that has been playing until its controls hide) calls `await releaseSpeech(page)` from `strata-react/visual` in its `setup`, before the click on Play, and gets the page's own `play` and `speak` back.
 
 **Fonts.** Every face must be one the page loads: bundle it with `@fontsource` (or your own
