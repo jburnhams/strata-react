@@ -280,7 +280,7 @@ async function rasterizeSvgToPngDataUrl(
   const canvas = globalThis.document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
   const sourceSvg = stripBackground ? stripSvgBackground(svg) : svg;
   const img = new globalThis.Image();
@@ -492,7 +492,7 @@ export function createEtchFetch(options: EtchFetchOptions): FetchLike {
         !signal?.aborted &&
         typeof globalThis.document === "object" &&
         typeof globalThis.Image === "function" &&
-        globalThis.document.createElement("canvas").getContext("2d")
+        globalThis.document.createElement("canvas").getContext("2d", { willReadFrequently: true })
       ) {
         const cacheKey = JSON.stringify([absoluteBase, name, look, size, background, tag ?? null]);
         const svgUrl = buildSvgUrl(absoluteBase, name, look, tag, background);
