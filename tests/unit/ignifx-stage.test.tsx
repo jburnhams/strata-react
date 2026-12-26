@@ -24,7 +24,7 @@ describe("IgnifxStage", () => {
 
   it("shows a retryable error alert when ignifx fails to initialize", async () => {
     const onError = vi.fn();
-    renderWithStrata(
+    const { container } = renderWithStrata(
       <IgnifxStage
         label="BoingBox"
         webgpuAvailable
@@ -33,6 +33,8 @@ describe("IgnifxStage", () => {
         setup={() => undefined}
       />,
     );
+    const canvas = container.querySelector("canvas");
+    expect(canvas).toHaveClass("absolute", "inset-0");
     expect(screen.getByText("Score 10")).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not start game");
     expect(onError).toHaveBeenCalled();

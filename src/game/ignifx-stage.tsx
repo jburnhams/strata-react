@@ -279,7 +279,7 @@ export function IgnifxStage({
       data-ready={ready ? "true" : "false"}
       className={cn("relative min-h-64 w-full overflow-hidden rounded-surface border border-border bg-card", className)}
     >
-      <canvas ref={canvasRef} className="block size-full touch-none outline-none" />
+      <canvas ref={canvasRef} className="absolute inset-0 block size-full touch-none outline-none" />
       {overlay && <div className="pointer-events-none absolute inset-0">{overlay}</div>}
       {error && (
         <div className="absolute inset-0 grid place-items-center bg-background/90 p-6">
