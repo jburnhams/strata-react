@@ -71,6 +71,11 @@
       "import": "./dist/model.js",
       "default": "./dist/model.js"
     },
+    "./looks": {
+      "types": "./dist/looks.d.ts",
+      "import": "./dist/looks.js",
+      "default": "./dist/looks.js"
+    },
     "./search": {
       "types": "./dist/search.d.ts",
       "import": "./dist/search.js",

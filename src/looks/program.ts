@@ -1,0 +1,387 @@
+// The browser's program for looks: runs any look (a JSON file of numbers and passes, and the WGSL they name) over any
+// scene (the arrays strata-python's `looks.scene.prepare` makes). strata-python's `looks.draw` runs the same files on a
+// server, so a live view and a server's still are the same picture: change one program and the other has to follow.
+// Nothing here knows one look from another.
+
+/** One of a look's settings: a number, or two to four that go together (a colour, a direction). */
+export type LookNumber = number | readonly number[];
+/** Settings by name. */
+export type LookNumbers = Readonly<Record<string, LookNumber>>;
+
+/** One drawing step of a look. */
+export type LookPass = {
+  name: string;
+  /** What it draws: the scene's solid parts, its glass, or one triangle over the whole picture. */
+  draws: "solid" | "glass" | "picture";
+  vertex: string;
+  fragment?: string;
+  samples?: number;
+  depth?: boolean;
+  /** Its side in points when it is not the picture's (a shadow map). */
+  size?: number;
+  targets?: GPUTextureFormat[];
+  /** Earlier pictures: `pass.0`, a depth pass by name, or `under.0` and `under.shape` of the look it is laid over. */
+  reads?: string[];
+};
+
+/** A look's JSON file. */
+export type LookFile = {
+  name: string;
+  version: number;
+  title: string;
+  about: string;
+  collection: string;
+  /** The colour it is meant to stand on, `#rrggbb`. */
+  ground: string;
+  shader: string[];
+  numbers: LookNumbers;
+  passes: LookPass[];
+  credit?: { by: string; licence: string; from: string };
+  /** The look it is laid over, for one that works on a finished picture. */
+  over?: string;
+  gives?: { shape: string };
+};
+
+/** One part of a scene: a run of corners with one material. */
+export type ScenePart = {
+  first: number;
+  count: number;
+  colour: number[];
+  glow: number[];
+  metal: number;
+  rough: number;
+  transmission: number;
+  cutoff: number;
+  glass: boolean;
+  both: boolean;
+  wrap: number[];
+  image: number | null;
+};
+
+/** A scene's JSON file: what its data file holds, and where to see it from. */
+export type SceneFacts = {
+  points: number;
+  corners: number;
+  parts: ScenePart[];
+  images: Record<string, { at: number; width: number; height: number }>;
+  low: number[];
+  high: number[];
+  camera: { yaw: number; pitch: number; away: number };
+};
+
+/** Where from and how large: `view` is world to eye, column by column. */
+export type LookFrame = { view: Float32Array; width: number; height: number; time: number };
+
+export type ReadyLook = { file: LookFile; steps: Step[]; last: string; shape: string | undefined };
+export type ReadyScene = {
+  facts: SceneFacts;
+  points: GPUBuffer;
+  order: GPUBuffer;
+  parts: { part: ScenePart; group: GPUBindGroup }[];
+  dispose: () => void;
+};
+type Step = {
+  look: string;
+  pass: LookPass;
+  reads: string[];
+  layout: GPUBindGroupLayout;
+  pipe: GPURenderPipeline;
+  culled: GPURenderPipeline;
+};
+
+// The spec's usage flags, written out: TypeScript's DOM types name the WebGPU objects but not these.
+const BUFFER = { COPY_DST: 0x8, INDEX: 0x10, VERTEX: 0x20, UNIFORM: 0x40 };
+const TEXTURE = { COPY_DST: 0x2, BINDING: 0x4, ATTACHMENT: 0x10 };
+const VERTEX = 0x1;
+const FRAGMENT = 0x2;
+
+export const LENS = 30; // degrees up and down, as the server's
+const NEAR = 0.1;
+const FAR = 20;
+const HOLDS = [3, 3, 2, 3, 3]; // floats: where, facing, skin at, where at rest, colour
+const STRIDE = 56;
+const WRAPS: Record<number, GPUAddressMode> = { 33071: "clamp-to-edge", 33648: "mirror-repeat", 10497: "repeat" };
+
+const SHOW = `@group(0) @binding(0) var made: texture_2d<f32>;
+@vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0);
+}
+@fragment fn fragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let c = textureLoad(made, vec2i(at.xy), 0); return vec4f(c.rgb * c.a, c.a);
+}`;
+
+/** A number as WGSL has it. */
+export function wgsl(value: LookNumber): string {
+  if (typeof value !== "number") return `vec${value.length}f(${value.map((v) => wgsl(v)).join(", ")})`;
+  return Number.isInteger(value) ? value.toFixed(1) : String(value);
+}
+
+/** The colour `#rrggbb`, each part from 0 to 1. */
+export const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+/** What the shaders are told of the picture: 48 floats, in the order of `Frame` in `common.wgsl`. */
+export function frameNumbers(facts: SceneFacts, frame: LookFrame, ground: number[] | null): Float32Array {
+  const t = 1 / Math.tan((LENS * Math.PI) / 360);
+  const lens = [(t * frame.height) / frame.width, 0, 0, 0, 0, t, 0, 0];
+  // Depth from 0 to 1, as WebGPU has it; `SceneViewport`'s own is WebGL's, -1 to 1.
+  const deep = [0, 0, FAR / (NEAR - FAR), -1, 0, 0, (NEAR * FAR) / (NEAR - FAR), 0];
+  const about = [...facts.low, 0, ...facts.high, 0, frame.width, frame.height, frame.time, 0];
+  return new Float32Array([...frame.view, ...lens, ...deep, ...about, ...(ground ? [...ground, 1] : [0, 0, 0, 0])]);
+}
+
+/** Runs looks on one GPU device, for one canvas. */
+export class LookProgram {
+  /** Resolves when the GPU is taken away: make a new program then. */
+  readonly lost: Promise<unknown>;
+  private readonly frame: GPUBuffer;
+  private readonly frameLayout: GPUBindGroupLayout;
+  private readonly partLayout: GPUBindGroupLayout;
+  private readonly frameGroup: GPUBindGroup;
+  private readonly format: GPUTextureFormat;
+  private readonly showing: GPURenderPipeline;
+  private readonly canvasFor = new WeakSet<HTMLCanvasElement>();
+  private targets = new Map<string, GPUTexture>();
+  private targetsFor = "";
+
+  private constructor(private readonly device: GPUDevice) {
+    this.lost = device.lost;
+    const numbers = { binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} };
+    const smooth = { visibility: FRAGMENT, sampler: {} };
+    this.frameLayout = device.createBindGroupLayout({ entries: [numbers, { binding: 1, ...smooth }] });
+    this.partLayout = device.createBindGroupLayout({
+      entries: [numbers, { binding: 1, visibility: FRAGMENT, texture: {} }, { binding: 2, ...smooth }],
+    });
+    this.frame = device.createBuffer({ size: 192, usage: BUFFER.UNIFORM | BUFFER.COPY_DST });
+    this.frameGroup = this.group(this.frameLayout, [
+      { buffer: this.frame },
+      device.createSampler({ magFilter: "linear", minFilter: "linear" }),
+    ]);
+    this.format = navigator.gpu.getPreferredCanvasFormat();
+    const module = device.createShaderModule({ code: SHOW });
+    this.showing = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module },
+      fragment: { module, targets: [{ format: this.format }] },
+    });
+  }
+
+  /** Null where the browser has no WebGPU, or no graphics driver it will use. */
+  static async start(): Promise<LookProgram | null> {
+    try {
+      const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
+      return adapter ? new LookProgram(await adapter.requestDevice()) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Makes a look ready. `read` gives one of the looks' files as text; `numbers` go over the look's own. */
+  async look(name: string, read: (file: string) => Promise<string>, numbers: LookNumbers = {}): Promise<ReadyLook> {
+    const file = JSON.parse(await read(`${name}.json`)) as LookFile;
+    const [under, ...shader] = await Promise.all([
+      file.over ? this.look(file.over, read) : null,
+      ...file.shader.map((f) => read(f)),
+    ]);
+    // Only the look's own names go into the shader: what an app passes in is never code.
+    const constants = Object.keys(file.numbers).map(
+      (k) => `const ${k} = ${wgsl(numbers[k] ?? (file.numbers[k] as LookNumber))};\n`,
+    );
+    const module = this.device.createShaderModule({ code: constants.join("") + shader.join("\n") });
+    const full = (r: string) => {
+      if (r === "under.0") return under!.last;
+      if (r === "under.shape") return under!.shape!;
+      return `${name}/${r}`;
+    };
+    const steps = await Promise.all(file.passes.map((pass) => this.step(name, pass, module, full)));
+    return {
+      file,
+      steps: [...(under?.steps ?? []), ...steps],
+      last: `${name}/${file.passes.at(-1)!.name}.0`,
+      shape: file.gives ? `${name}/${file.gives.shape}` : under?.shape,
+    };
+  }
+
+  private async step(look: string, pass: LookPass, module: GPUShaderModule, full: (r: string) => string) {
+    const { device } = this;
+    const reads = pass.reads ?? [];
+    const model = pass.draws !== "picture";
+    const layout = device.createBindGroupLayout({
+      entries: reads.map((r, binding) => ({
+        binding,
+        visibility: FRAGMENT,
+        texture: { sampleType: r.includes(".") ? "float" : "depth" },
+      })),
+    });
+    let offset = 0;
+    const attributes = HOLDS.map((n, shaderLocation) => {
+      const a = { format: `float32x${n}` as GPUVertexFormat, offset, shaderLocation };
+      offset += 4 * n;
+      return a;
+    });
+    const pipe = (cullMode: GPUCullMode) =>
+      device.createRenderPipelineAsync({
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: model ? [this.frameLayout, layout, this.partLayout] : [this.frameLayout, layout],
+        }),
+        vertex: { module, entryPoint: pass.vertex, buffers: model ? [{ arrayStride: STRIDE, attributes }] : [] },
+        primitive: { cullMode },
+        ...(pass.depth && {
+          depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" } as const,
+        }),
+        multisample: { count: pass.samples ?? 1 },
+        ...(pass.fragment && {
+          fragment: { module, entryPoint: pass.fragment, targets: (pass.targets ?? []).map((format) => ({ format })) },
+        }),
+      });
+    const plain = pipe("none");
+    const [open, culled] = await Promise.all([plain, model && pass.targets ? pipe("back") : plain]);
+    return { look, pass, reads: reads.map(full), layout, pipe: open, culled };
+  }
+
+  /** Puts a scene's arrays on the GPU. */
+  scene(facts: SceneFacts, data: ArrayBuffer): ReadyScene {
+    const { device } = this;
+    const mine: { destroy: () => void }[] = [];
+    const buffer = (from: Uint8Array<ArrayBuffer> | Float32Array<ArrayBuffer>, usage: number) => {
+      const b = device.createBuffer({ size: from.byteLength, usage: usage | BUFFER.COPY_DST });
+      device.queue.writeBuffer(b, 0, from);
+      mine.push(b);
+      return b;
+    };
+    const skin = (width: number, height: number, from: Uint8Array<ArrayBuffer>) => {
+      const usage = TEXTURE.BINDING | TEXTURE.COPY_DST;
+      const texture = device.createTexture({ size: [width, height], format: "rgba8unorm-srgb", usage });
+      device.queue.writeTexture({ texture }, from, { bytesPerRow: width * 4 }, [width, height]);
+      mine.push(texture);
+      return texture.createView();
+    };
+    const white = skin(1, 1, new Uint8Array(4).fill(255));
+    const skins = Object.fromEntries(
+      Object.entries(facts.images).map(([key, i]) => [
+        key,
+        skin(i.width, i.height, new Uint8Array(data, i.at, i.width * i.height * 4)),
+      ]),
+    );
+    const parts = facts.parts.map((part) => {
+      const { colour, glow, metal, rough, transmission, cutoff } = part;
+      const numbers = new Float32Array([...colour, ...glow, metal, rough, transmission, cutoff, 0]);
+      const sampler = device.createSampler({
+        magFilter: "linear",
+        minFilter: "linear",
+        addressModeU: WRAPS[part.wrap[0]!] ?? "repeat",
+        addressModeV: WRAPS[part.wrap[1]!] ?? "repeat",
+      });
+      const image = (part.image === null ? undefined : skins[part.image]) ?? white;
+      return {
+        part,
+        group: this.group(this.partLayout, [{ buffer: buffer(numbers, BUFFER.UNIFORM) }, image, sampler]),
+      };
+    });
+    const split = facts.points * STRIDE;
+    return {
+      facts,
+      parts,
+      points: buffer(new Uint8Array(data, 0, split), BUFFER.VERTEX),
+      order: buffer(new Uint8Array(data, split, facts.corners * 4), BUFFER.INDEX),
+      dispose: () => mine.forEach((m) => m.destroy()),
+    };
+  }
+
+  /** Draws a look over a scene, filling the canvas. `ground` null leaves it cut out. */
+  draw(canvas: HTMLCanvasElement, look: ReadyLook, scene: ReadyScene, frame: LookFrame, ground: number[] | null) {
+    const { device } = this;
+    const { width, height } = frame;
+    const context = canvas.getContext("webgpu") as GPUCanvasContext;
+    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+    if (!this.canvasFor.has(canvas)) {
+      context.configure({ device, format: this.format, alphaMode: "premultiplied" });
+      this.canvasFor.add(canvas);
+    }
+    device.queue.writeBuffer(this.frame, 0, frameNumbers(scene.facts, frame, ground) as Float32Array<ArrayBuffer>);
+    const orders = device.createCommandEncoder();
+    this.keep(`${look.file.name} ${width} ${height}`);
+    for (const step of look.steps) this.run(orders, step, scene, width, height);
+    const made = this.targets.get(look.last)!;
+    const view = context.getCurrentTexture().createView();
+    const out = orders.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }] });
+    out.setPipeline(this.showing);
+    out.setBindGroup(0, this.group(this.showing.getBindGroupLayout(0), [made.createView()]));
+    out.draw(3);
+    out.end();
+    device.queue.submit([orders.finish()]);
+  }
+
+  private run(orders: GPUCommandEncoder, step: Step, scene: ReadyScene, width: number, height: number) {
+    const { pass } = step;
+    const size: [number, number] = pass.size ? [pass.size, pass.size] : [width, height];
+    const samples = pass.samples ?? 1;
+    const name = `${step.look}/${pass.name}`;
+    const colorAttachments = (pass.targets ?? []).map((format, i): GPURenderPassColorAttachment => {
+      const view = this.target(`${name}.${i}`, format, size).createView();
+      if (samples === 1) return { view, loadOp: "clear", storeOp: "store" };
+      const soft = this.target(`${name}.${i} soft`, format, size, samples).createView();
+      return { view: soft, resolveTarget: view, loadOp: "clear", storeOp: "discard" };
+    });
+    const e = orders.beginRenderPass({
+      colorAttachments,
+      ...(pass.depth && {
+        depthStencilAttachment: {
+          view: this.target(name, "depth32float", size, samples).createView(),
+          depthClearValue: 1,
+          depthLoadOp: "clear",
+          depthStoreOp: "store",
+        } as const,
+      }),
+    });
+    e.setBindGroup(0, this.frameGroup);
+    e.setBindGroup(
+      1,
+      this.group(
+        step.layout,
+        step.reads.map((r) => this.targets.get(r)!.createView()),
+      ),
+    );
+    if (pass.draws === "picture") {
+      e.setPipeline(step.pipe);
+      e.draw(3);
+    } else {
+      e.setVertexBuffer(0, scene.points);
+      e.setIndexBuffer(scene.order, "uint32");
+      for (const { part, group } of scene.parts) {
+        if (part.glass !== (pass.draws === "glass")) continue;
+        e.setPipeline(part.both ? step.pipe : step.culled);
+        e.setBindGroup(2, group);
+        e.drawIndexed(part.count, 1, part.first);
+      }
+    }
+    e.end();
+  }
+
+  private group(layout: GPUBindGroupLayout, resources: GPUBindingResource[]) {
+    return this.device.createBindGroup({
+      layout,
+      entries: resources.map((resource, binding) => ({ binding, resource })),
+    });
+  }
+
+  /** The pictures the passes draw into last from frame to frame, until the look or the size changes. */
+  private keep(what: string) {
+    if (this.targetsFor === what) return;
+    this.targets.forEach((t) => t.destroy());
+    this.targets = new Map();
+    this.targetsFor = what;
+  }
+
+  private target(key: string, format: GPUTextureFormat, size: [number, number], sampleCount = 1) {
+    const had = this.targets.get(key);
+    if (had) return had;
+    const usage = TEXTURE.ATTACHMENT | (sampleCount === 1 ? TEXTURE.BINDING : 0);
+    const made = this.device.createTexture({ size, format, sampleCount, usage });
+    this.targets.set(key, made);
+    return made;
+  }
+
+  dispose() {
+    this.device.destroy();
+  }
+}

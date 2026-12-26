@@ -2,6 +2,13 @@
 
 ## 2026-12-26 (the lamplit look, live)
 
+**`LookViewer` draws looks that are data (branch `claude/project-thread-jrxoyv`).** Jonathan asked whether a look could be data, so that a server and the browser draw the same picture from it, then for many looks and a page in Etch to try them on.
+
+- **new** `src/looks/program.ts`: runs any look's JSON and WGSL over a scene's arrays with WebGPU. strata-python's `model3d.looks.draw` runs the same files; with one graphics driver under both, 59 looks over three scenes came out the same to within 1 level of 255. What faces away is left out, except from a shadow.
+- **new** `src/looks/look-viewer.tsx`, `index.ts`: the viewer, in `SceneViewport`'s frame through its `surface`. A separate entry with no peer, and separate from `ModelViewer`, which reads GLB files itself and plays their movements.
+- **new** `stories/look-viewer.stories.tsx`, `stories/fixtures/looks/` (five of strata-python's looks and the burger made ready), 14 baselines, `tests/unit/look-viewer.test.tsx`, `tests/utils/gpu.ts` (WebGPU stood in for).
+- `package.json`, `vite.config.ts`, `README.md`, `tests/integration/package.test.ts`: the `strata-react/looks` entry.
+
 **`ModelViewer look="lamplit"` paints any model by hand in a dark room (branch `claude/project-thread-jrxoyv`).** Jonathan liked the painted look made for a game's stills and expected to turn it in the viewer, as he can the other looks.
 
 - **new** `src/model/lamplit.ts`: strata-python's `model3d.painted` as shaders, with the same lamp, moon, brush marks, colours and line widths. A shadow map and an estimate of dark corners stand in for Blender's traced light. Facets are smoothed under 50 degrees and glass is a thin coat over what is behind it, bent inwards. Normal maps are not read.
