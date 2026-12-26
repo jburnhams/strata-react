@@ -9,17 +9,20 @@ export type KhrJointLimit = {
   readonly max?: number;
 };
 
-/** Classifies a `KHR_physics_rigid_bodies` joint across axes 0 (X), 1 (Y), and 2 (Z). */
-export function classifyKhrJoint(limits: readonly KhrJointLimit[]): {
+/** Classifies a `KHR_physics_rigid_bodies` joint across the given axes (default `[0, 1, 2]`). */
+export function classifyKhrJoint(
+  limits: readonly KhrJointLimit[],
+  axes: readonly (0 | 1 | 2)[] = [0, 1, 2],
+): {
   kind: KhrJointKind;
   axis: 0 | 1 | 2;
   min: number;
   max: number;
 } {
   const isFree = (l: KhrJointLimit) => l.min === undefined || l.max === undefined || l.max > l.min;
-  const firstAxis = (axes?: readonly number[]): 0 | 1 | 2 | null => {
-    for (const a of [0, 1, 2] as const) {
-      if (axes?.includes(a)) return a;
+  const firstAxis = (list?: readonly number[]): 0 | 1 | 2 | null => {
+    for (const a of axes) {
+      if (list?.includes(a)) return a;
     }
     return null;
   };
@@ -27,9 +30,21 @@ export function classifyKhrJoint(limits: readonly KhrJointLimit[]): {
     const axis = firstAxis(l.linearAxes);
     if (axis !== null && isFree(l)) return { kind: "slide", axis, min: l.min ?? -1, max: l.max ?? 1 };
   }
-  const turn = limits.find((l) => firstAxis(l.angularAxes) !== null);
-  if (!turn) return { kind: "spin", axis: 0, min: -Infinity, max: Infinity };
-  const axis = firstAxis(turn.angularAxes) ?? 0;
-  if (isFree(turn)) return { kind: "hinge", axis, min: turn.min ?? -Math.PI, max: turn.max ?? Math.PI };
-  return { kind: "fixed", axis, min: 0, max: 0 };
+  for (const l of limits) {
+    const axis = firstAxis(l.angularAxes);
+    if (axis !== null && isFree(l)) return { kind: "hinge", axis, min: l.min ?? -Math.PI, max: l.max ?? Math.PI };
+  }
+  const lockedAngular = new Set<0 | 1 | 2>();
+  for (const l of limits) {
+    if (!isFree(l)) {
+      for (const a of axes) {
+        if (l.angularAxes?.includes(a)) lockedAngular.add(a);
+      }
+    }
+  }
+  const unlockedAxis = axes.find((a) => !lockedAngular.has(a));
+  if (unlockedAxis !== undefined) {
+    return { kind: "spin", axis: unlockedAxis, min: -Infinity, max: Infinity };
+  }
+  return { kind: "fixed", axis: axes[0] ?? 0, min: 0, max: 0 };
 }

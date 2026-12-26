@@ -79,7 +79,7 @@ describe("physics-3d glTF bridge", () => {
           name: "group",
           translation: [1, 2, 0],
           rotation: [0, halfSqrt2, 0, halfSqrt2], // +90 deg around Y
-          children: [1, 3, 4, 5, 6, 7, 12],
+          children: [1, 3, 4, 5, 6, 7, 13],
         },
         {
           name: "crate",
@@ -143,8 +143,12 @@ describe("physics-3d glTF bridge", () => {
           extensions: { KHR_physics_rigid_bodies: { joint: { connectedNode: 1, joint: 3 } } },
         },
         {
+          name: "wheel-joint",
+          extensions: { KHR_physics_rigid_bodies: { joint: { connectedNode: 1, joint: 4 } } },
+        },
+        {
           name: "tilted-body",
-          children: [13],
+          children: [14],
           extensions: { KHR_physics_rigid_bodies: { motion: { mass: 1 } } },
         },
         {
@@ -170,7 +174,8 @@ describe("physics-3d glTF bridge", () => {
             { limits: [{ linearAxes: [2], min: 0, max: 0.3 }] },
             { limits: [{ angularAxes: [0], min: -1.2, max: 1.2 }] },
             { limits: [] },
-            { limits: [{ angularAxes: [0], min: 0, max: 0 }] },
+            { limits: [{ angularAxes: [0, 1, 2], min: 0, max: 0 }] },
+            { limits: [{ angularAxes: [1, 2], min: 0, max: 0 }] },
           ],
         },
       },
@@ -213,7 +218,7 @@ describe("physics-3d glTF bridge", () => {
         { name: "tilted-body", reason: "body has no supported colliders" },
       ]),
     );
-    expect(parsed.joints.map((j) => j.kind)).toEqual(["slide", "hinge", "spin", "fixed"]);
+    expect(parsed.joints.map((j) => j.kind)).toEqual(["slide", "hinge", "spin", "fixed", "spin"]);
     expect(parsed.joints[0]).toMatchObject({ axis: 2, min: 0, max: 0.3, connectedName: "crate" });
   });
 

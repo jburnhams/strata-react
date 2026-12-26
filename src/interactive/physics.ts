@@ -82,7 +82,7 @@ const PART = 1;
 
 /** What a joint lets move, read from its limits: about or along its own first axis. */
 const kindOf = (limits: Limit[]): { kind: JointKind; min: number; max: number } => {
-  const { kind, min, max } = classifyKhrJoint(limits);
+  const { kind, min, max } = classifyKhrJoint(limits, [0]);
   return { kind, min, max };
 };
 
