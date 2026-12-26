@@ -438,7 +438,7 @@ async function platformFonts(page: Page, pinned?: string): Promise<string[]> {
 function paintedBox({ root: selector, margin }: { root: string; margin: number }) {
   const root = document.querySelector(selector);
   if (!root) return null;
-  const replaced = new Set(["IMG", "INPUT", "SELECT", "TEXTAREA", "CANVAS", "VIDEO", "svg", "HR"]);
+  const replaced = new Set(["IMG", "INPUT", "SELECT", "TEXTAREA", "CANVAS", "VIDEO", "IFRAME", "svg", "HR"]);
   const transparent = (c: string) => c === "transparent" || /rgba\(.*,\s*0\)$/.test(c) || /\/\s*0\)$/.test(c);
   const paints = (el: Element) => {
     const cs = getComputedStyle(el);
