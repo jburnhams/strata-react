@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import type { Browser } from "playwright";
 import { capture } from "./capture";
 import { compare, decode } from "./compare";
-import { launchChromium } from "./browser";
+import { launchChromium, WEBGPU_ARGS } from "./browser";
 import { pinSystemFont, type PinnedFonts } from "./fonts";
 import { serveStatic, type StaticServer } from "./serve";
 import { defaultThemes, routeShots, storybookShots } from "./targets";
@@ -156,9 +156,13 @@ export async function runVisual(config: VisualConfig, options: RunOptions = {}):
         `Playwright's pinned Chromium is not installed, so this run used ${fellBack} (${browser.version()}); a shot that differs may be the browser, and CI checks with the pinned one`,
       );
     const meta: Meta = { chromium: browser.version(), platform: `${process.platform}-${process.arch}` };
+    // Stories tagged `visual-webgpu` get a browser of their own: its flags change how everything else rasterises.
+    let gpu: Awaited<ReturnType<typeof launchChromium>> | undefined;
     try {
+      if (batches.some((b) => b.shots.some((s) => s.webgpu)))
+        gpu = await launchChromium(chromium, { ...launchOptions, args: [...launchOptions.args, ...WEBGPU_ARGS] });
       for (const batch of batches)
-        await runBatch(browser, batch, {
+        await runBatch(browser, gpu?.browser ?? browser, batch, {
           config,
           baselineDir,
           outputDir,
@@ -168,6 +172,7 @@ export async function runVisual(config: VisualConfig, options: RunOptions = {}):
           pinnedFamily: pinned?.family,
         });
     } finally {
+      await gpu?.browser.close();
       await browser.close();
     }
 
@@ -194,6 +199,7 @@ export async function runVisual(config: VisualConfig, options: RunOptions = {}):
 
 async function runBatch(
   browser: Browser,
+  gpuBrowser: Browser,
   batch: Batch,
   ctx: {
     config: VisualConfig;
@@ -212,7 +218,7 @@ async function runBatch(
       // A pin that cannot apply here (not Linux) was reported once, and its text is only a warning.
       const configured = ctx.config.systemFonts ?? "error";
       const fonts = typeof configured === "object" ? (ctx.pinnedFamily ? "error" : "warn") : configured;
-      const { png, problems, systemFonts } = await capture(browser, shot, {
+      const { png, problems, systemFonts } = await capture(shot.webgpu ? gpuBrowser : browser, shot, {
         baseUrl: batch.baseUrl,
         time: ctx.config.time,
         timezone: ctx.config.timezone,

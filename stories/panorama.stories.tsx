@@ -50,6 +50,7 @@ const card = (() => {
 const meta = {
   title: "Data/PanoramaViewer",
   component: PanoramaViewer,
+  tags: ["visual-webgpu"],
   args: { label: "360 view of the test room", image: card, className: "w-full max-w-3xl" },
   parameters: { layout: "padded" },
 } satisfies Meta<typeof PanoramaViewer>;
