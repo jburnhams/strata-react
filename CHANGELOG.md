@@ -9,6 +9,13 @@
 - `package.json`, `vite.config.ts`: added `./game-physics` export and optional peer/dev dependency `@ignifx/physics` (`^0.22.0`).
 - `tests/unit/game-etch.test.ts`, **new** `tests/unit/game-physics-3d.test.ts`, `tests/integration/package.test.ts`, `stories/game-stage.stories.tsx`: unit + real headless Havok 3D kinematic drawer carry test, export/peer contract, and `Playground3DFallback` visual baselines.
 
+## 2026-12-26 (heavy screens are shot one at a time)
+
+**`strata-visual`: `alone` names shots to take after the rest, one at a time (branch `claude/project-thread-db51p5`).** Etch's compare page draws several 3D models in software; on a busy CI runner two such shots at once missed the 15 s wait, and a shot beside them failed to capture.
+
+- `src/visual/types.ts`, `src/visual/run.ts`: the new config field.
+- Test in `tests/integration/visual.test.ts`; `README.md`.
+
 ## 2026-12-26 (a chair's seat turns with it)
 
 **`ScenePlayer physics`: a pushed thing's swivelling parts turn with it (branch `claude/project-thread-db51p5`).** Still seen on the live office chair after PR 678: holding Right turned it a little and stopped. The base turned as asked, but the seat is a free swivel and stayed behind (134° of 453° over 10 s), and the seat is what is seen. Correction: PR 678's test measured only the base.

@@ -10,6 +10,7 @@ import {
   rmSync,
   symlinkSync,
   writeFileSync,
+  statSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -294,6 +295,23 @@ export default defineVisualConfig({ themes: ["light"], systemFonts: "allow", app
 `,
       );
     };
+
+    it("takes the shots named in `alone` after the rest", () => {
+      relative();
+      writeFileSync(
+        join(app, "strata-visual.config.ts"),
+        `import { defineVisualConfig } from "strata-react/visual";
+export default defineVisualConfig({ themes: ["light"], systemFonts: "allow", alone: ["first"], app: { dir: "dist-relative", routes: [{ name: "first", path: "/books/1", states: { ready: [] } }, { name: "second", path: "/books/2", states: { ready: [] } }] } });
+`,
+      );
+      rmSync(join(app, "tests/visual/baselines"), { recursive: true, force: true });
+      const { out, code } = run(["--update"]);
+      expect(code, out).toBe(0);
+      // Listed first, written last: each baseline's time says when its shot was taken.
+      const taken = (name: string) =>
+        statSync(join(app, `tests/visual/baselines/${name}--ready--wide--light.png`)).mtimeMs;
+      expect(taken("first")).toBeGreaterThan(taken("second"));
+    }, 120_000);
 
     it("loads its script and writes a real baseline", () => {
       relative();
