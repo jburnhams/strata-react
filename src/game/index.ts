@@ -6,6 +6,7 @@ export {
   createEtchFetch,
   etchAssets,
   playFallbackTone,
+  stripSvgBackground,
   type EtchAssetsOptions,
   type EtchAttribution,
   type EtchFetchOptions,

@@ -9,6 +9,14 @@
 - `package.json`, `vite.config.ts`: added `./game-physics` export and optional peer/dev dependency `@ignifx/physics` (`^0.22.0`).
 - `tests/unit/game-etch.test.ts`, **new** `tests/unit/game-physics-3d.test.ts`, `tests/integration/package.test.ts`, `stories/game-stage.stories.tsx`: unit + real headless Havok 3D kinematic drawer carry test, export/peer contract, and `Playground3DFallback` visual baselines.
 
+## 2026-12-26 (Etch SVG sprite rasterization and IgnifxStage layout)
+
+**`strata-react/game`: client-side transparent SVG sprite rasterization and non-expanding stage canvas (branch `feat/game-svg-sprites-and-stage-layout`).**
+
+- `src/game/ignifx-stage.tsx`: positioned `<canvas>` with `absolute inset-0` so DPR backing-store resizing never stretches parent CSS Grid rows or introduces scrollbars.
+- `src/game/etch.ts`, `src/game/index.ts`: added `stripSvgBackground`, `EtchService.svgUrl`, `EtchSpriteOptions.background` (default `"transparent"`), `background=transparent` in `buildSpriteUrl`, and client-side SVG-to-transparent-PNG rasterization with caching in `createEtchFetch` (`rasterizeSvg`, default `true`, with graceful PNG fallback when offline or headless).
+- `tests/unit/game-etch.test.ts`, `tests/unit/ignifx-stage.test.tsx`: added tests for `stripSvgBackground`, `svgUrl`, `background=transparent`, SVG rasterization/caching/fallback, and stage canvas positioning.
+
 ## 2026-12-26 (fix Etch sprite URL format)
 
 **`strata-react/game`: send `format=png` instead of a `.png` path suffix (branch `fix/game-etch-picture-url`).** Live `strata-etch` serves `GET /api/v1/pictures/{name}?look=...&format=png&size=...` without `.png` on `{name}`, so the old `/v1/pictures/{name}.png` path returned 404.
