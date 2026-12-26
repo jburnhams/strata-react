@@ -218,7 +218,7 @@
     "@fontsource-variable/instrument-sans": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.1",
-    "@iconify-json/lucide": "1.2.164",
+    "@iconify-json/lucide": "1.2.169",
     "@iconify-json/noto": "1.2.10",
     "@tanstack/react-table": "^9.3.1",
     "class-variance-authority": "^0.7.1",
@@ -258,15 +258,15 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.2.1",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "hls.js": "^1.7.4",
-    "jsdom": "^31.0.0",
+    "jsdom": "31.0.1",
     "leaflet": "^1.9.4",
     "leaflet-node": "^3.0.2",
     "msw": "^3.0.4",
-    "msw-storybook-addon": "^3.0.3",
+    "msw-storybook-addon": "3.0.3",
     "openapi-typescript": "^7.13.0",
-    "playwright": "1.65.1",
+    "playwright": "1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.1",
@@ -276,9 +276,9 @@
     "typedoc": "^0.28.20",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript7": "npm:typescript@~7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0",
-    "vitest": "5.1.1"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1",
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=26.0.0"
@@ -298,7 +298,7 @@
       "typescript": "$typescript"
     },
     "vite-plus": "$vite-plus",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vitest": "5.1.1"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vitest": "5.1.2"
   }
 }
