@@ -151,6 +151,26 @@ describe("playing with a thing", () => {
     engine.dispose();
   });
 
+  it("pushes a thing on castors straight, and turns it either way", async () => {
+    const push = async (pedal: boolean, turn: number) => {
+      const engine = new NullEngine();
+      const stage = await loadScene(engine, file("play-office-chair.glb"), havok, { play: true });
+      stage.ride({ pedal, brake: false, turn });
+      for (let i = 0; i < 25; i++) stage.advance(0.05);
+      const base = engine.scenes[0]!.getTransformNodeByName("base") ?? engine.scenes[0]!.getMeshByName("base")!;
+      base.computeWorldMatrix(true);
+      const to = base.getWorldMatrix().getRow(2)!;
+      const got = { z: base.absolutePosition.z, yaw: Math.atan2(to.x, to.z) };
+      engine.dispose();
+      return got;
+    };
+    const on = await push(true, 0);
+    expect(on.z).toBeGreaterThan(0.6);
+    expect(Math.abs(on.yaw)).toBeLessThan(0.1); // left to its castors it walks round
+    expect((await push(false, 1)).yaw).toBeLessThan(-0.5);
+    expect((await push(false, -1)).yaw).toBeGreaterThan(0.5);
+  });
+
   it("builds no physics unless asked, or for a file without bodies", async () => {
     const engine = new NullEngine();
     const looked = await loadScene(engine, file("play-chest.glb"), havok);
