@@ -124,6 +124,24 @@ describe("AnimationPlayer", () => {
     expect(hard!.stopped).toBe(2);
   });
 
+  it("queues the new hits when they change during play, and not for an equal list", async () => {
+    const { started } = audio();
+    const user = userEvent.setup();
+    const sound = thud();
+    const player = (list: typeof impacts) => (
+      <AnimationPlayer label="Ball" svg={bounce} duration={3} impacts={list} sound={sound} />
+    );
+    const { rerender } = renderWithStrata(player(impacts));
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    await user.click(screen.getByRole("button", { name: "Play" }));
+    await waitFor(() => expect(started).toHaveLength(2));
+    rerender(player([...impacts]));
+    expect(started).toHaveLength(2);
+    rerender(player([{ t: 2.5, speed: 2 }]));
+    expect(started).toHaveLength(3);
+    expect(started[0]!.stopped).toBe(2);
+  });
+
   it("is silent without a take", async () => {
     const { started } = audio();
     const user = userEvent.setup();

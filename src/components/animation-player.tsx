@@ -162,10 +162,12 @@ export function AnimationPlayer({
   }, [clock.playing, clock.time]);
   const latest = React.useRef({ time: clock.time, impacts });
   latest.current = { time: clock.time, impacts };
+  // By value: an app (or the default) may hand over a new array each render, which must not restart the queue.
+  const hits = impacts.map((h) => `${h.t}:${h.speed}`).join();
   React.useEffect(() => {
     if (!clock.playing || !take || !context.current) return;
     return schedule(context.current, take, latest.current.impacts, latest.current.time, rate);
-  }, [clock.playing, lap, rate, take, context]);
+  }, [clock.playing, lap, rate, take, context, hits]);
 
   // A browser lets sound start from a press, so the context is woken in the press, not after it.
   const awake = {
