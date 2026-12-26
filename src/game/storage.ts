@@ -24,7 +24,39 @@ function trimTrailingSlash(url: string): string {
 }
 
 function encodeSegment(value: string): string {
-  return encodeURIComponent(value);
+  // Prefix dot-only segments (`"."`, `".."`) and leading `"~"` reversibly with `"~"` so URL
+  // normalization never strips opaque ignifx keys before they reach the server.
+  const escaped = value === "." || value === ".." || value.startsWith("~") ? `~${value}` : value;
+  return encodeURIComponent(escaped);
+}
+
+async function readJsonBody(
+  response: Response,
+  backend: string,
+  operation: string,
+  context: Readonly<Record<string, string | number | boolean | null>>,
+): Promise<unknown> {
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (cause) {
+    throw new IgnifxError(
+      CoreErrorCode.storageBackendFailed,
+      `The ${backend} storage backend could not ${operation}.`,
+      {
+        context,
+        cause,
+      },
+    );
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (cause) {
+    throw new IgnifxError(CoreErrorCode.storageValueCorrupt, `The ${backend} storage backend returned invalid JSON.`, {
+      context,
+      cause,
+    });
+  }
 }
 
 function encodeBytes(bytes: Uint8Array): string {
@@ -107,6 +139,9 @@ function failureForStatus(status: number, backend: string, operation: string): I
 /**
  * Creates an ignifx {@link StorageBackend} backed by a Strata app's HTTP storage endpoints:
  * `GET/DELETE {base}/{namespace}`, `GET/PUT/DELETE {base}/{namespace}/{key}`.
+ * Dot-only segments (`"."`, `".."`) and segments beginning with `"~"` are prefixed with `"~"`
+ * before `encodeURIComponent` so URL normalization cannot drop them; servers decode a leading
+ * `"~"` back off each segment.
  */
 export function createHttpStorageBackend(options: HttpStorageBackendOptions): StorageBackend {
   const base = trimTrailingSlash(options.baseUrl);
@@ -137,15 +172,7 @@ export function createHttpStorageBackend(options: HttpStorageBackendOptions): St
       const response = await request(keyUrl(namespace, key), { method: "GET" }, "read");
       if (response.status === 404) return null;
       if (!response.ok) throw failureForStatus(response.status, name, "read");
-      let raw: unknown;
-      try {
-        raw = await response.json();
-      } catch (cause) {
-        throw new IgnifxError(CoreErrorCode.storageValueCorrupt, `The ${name} storage backend returned invalid JSON.`, {
-          context: { backend: name, namespace, key },
-          cause,
-        });
-      }
+      const raw = await readJsonBody(response, name, "read", { backend: name, namespace, key });
       return fromWireValue(raw, name, namespace, key);
     },
     async set(namespace, key, value) {
@@ -170,15 +197,7 @@ export function createHttpStorageBackend(options: HttpStorageBackendOptions): St
       const response = await request(`${namespaceUrl(namespace)}${query}`, { method: "GET" }, "list keys");
       if (response.status === 404) return [];
       if (!response.ok) throw failureForStatus(response.status, name, "list keys");
-      let raw: unknown;
-      try {
-        raw = await response.json();
-      } catch (cause) {
-        throw new IgnifxError(CoreErrorCode.storageValueCorrupt, `The ${name} storage backend returned invalid JSON.`, {
-          context: { backend: name, namespace },
-          cause,
-        });
-      }
+      const raw = await readJsonBody(response, name, "list keys", { backend: name, namespace });
       const list = isRecord(raw) && Array.isArray(raw.keys) ? raw.keys : null;
       if (list === null || !list.every((item): item is string => typeof item === "string")) {
         throw new IgnifxError(CoreErrorCode.storageValueCorrupt, `The ${name} storage backend returned invalid keys.`, {

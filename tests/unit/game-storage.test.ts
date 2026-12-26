@@ -112,5 +112,38 @@ describe("createHttpStorageBackend", () => {
     await expect(networkFail.get("saves", "x")).rejects.toSatisfy(
       (err: unknown) => isIgnifxError(err) && err.code === "IGX-1425",
     );
+
+    const bodyReadFail = createHttpStorageBackend({
+      baseUrl: BASE,
+      fetch: () =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          text: () => Promise.reject(new TypeError("connection dropped")),
+        } as unknown as Response),
+    });
+    await expect(bodyReadFail.get("saves", "x")).rejects.toSatisfy(
+      (err: unknown) => isIgnifxError(err) && err.code === "IGX-1425",
+    );
+    await expect(bodyReadFail.keys("saves")).rejects.toSatisfy(
+      (err: unknown) => isIgnifxError(err) && err.code === "IGX-1425",
+    );
+  });
+
+  it("reversibly escapes dot-only and ~-prefixed segments so URL normalization cannot drop them", async () => {
+    const seen: string[] = [];
+    const backend = createHttpStorageBackend({
+      baseUrl: BASE,
+      fetch: (input) => {
+        const url = new Request(input).url;
+        seen.push(url);
+        return Promise.resolve(new Response(null, { status: 204 }));
+      },
+    });
+    await backend.set("saves", ".", { kind: "json", json: "1" });
+    await backend.set("saves", "..", { kind: "json", json: "2" });
+    await backend.set("saves", "~tilde", { kind: "json", json: "3" });
+    await backend.delete("saves", "..");
+    expect(seen).toEqual([`${BASE}/saves/~.`, `${BASE}/saves/~..`, `${BASE}/saves/~~tilde`, `${BASE}/saves/~..`]);
   });
 });

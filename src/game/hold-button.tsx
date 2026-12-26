@@ -1,5 +1,5 @@
 import * as React from "react";
-import { usePress } from "react-aria";
+import { mergeProps, usePress } from "react-aria";
 import type { VariantProps } from "class-variance-authority";
 import { buttonVariants } from "../components/button";
 import { cn } from "../lib/utils";
@@ -17,6 +17,8 @@ export type HoldToConfirmButtonProps = {
   holdingLabel?: string;
   /** Hold duration in milliseconds before `onConfirm` fires. Defaults to `1200`. */
   holdMs?: number;
+  /** Optional identity for the pending action; changing it cancels an in-progress hold. */
+  actionKey?: string | number;
   /** Called once when the hold completes. */
   onConfirm: () => void;
   variant?: VariantProps<typeof buttonVariants>["variant"];
@@ -33,6 +35,7 @@ export function HoldToConfirmButton({
   label,
   holdingLabel,
   holdMs = 1200,
+  actionKey,
   onConfirm,
   variant = "outline",
   size = "default",
@@ -45,7 +48,11 @@ export function HoldToConfirmButton({
   const frame = React.useRef<number | null>(null);
   const startedAt = React.useRef(0);
   const confirmedRef = React.useRef(onConfirm);
-  confirmedRef.current = onConfirm;
+  const hadRealPressStart = React.useRef(false);
+
+  React.useLayoutEffect(() => {
+    confirmedRef.current = onConfirm;
+  }, [onConfirm]);
 
   const stop = React.useCallback(() => {
     if (timer.current !== null) {
@@ -61,6 +68,12 @@ export function HoldToConfirmButton({
   }, []);
 
   React.useEffect(() => stop, [stop]);
+
+  // Cancel any in-progress hold when the duration, label or target action changes so the timer
+  // never confirms a different duration or replacement action without a fresh hold.
+  React.useEffect(() => {
+    stop();
+  }, [holdMs, label, actionKey, disabled, stop]);
 
   const start = React.useCallback(() => {
     if (disabled) return;
@@ -82,8 +95,27 @@ export function HoldToConfirmButton({
 
   const { pressProps } = usePress({
     isDisabled: disabled,
-    onPressStart: start,
+    onPressStart: (e) => {
+      if (e.pointerType === "virtual") {
+        hadRealPressStart.current = false;
+      } else {
+        hadRealPressStart.current = true;
+        start();
+      }
+    },
     onPressEnd: stop,
+    onPress: (e) => {
+      const isVirtual = e.pointerType === "virtual" && !hadRealPressStart.current;
+      hadRealPressStart.current = false;
+      if (isVirtual && !disabled) confirmedRef.current();
+    },
+  });
+
+  // Cancel on physical pointer release immediately rather than waiting for React Aria's
+  // 80 ms synthesized click window on touch devices.
+  const combinedProps = mergeProps(pressProps, {
+    onPointerUp: stop,
+    onPointerCancel: stop,
   });
 
   const shownLabel = holding ? (holdingLabel ?? label) : label;
@@ -91,12 +123,12 @@ export function HoldToConfirmButton({
   return (
     <button
       type="button"
-      {...pressProps}
+      {...combinedProps}
       disabled={disabled}
       data-variant={variant ?? "outline"}
       data-holding={holding ? "true" : undefined}
       aria-label={shownLabel}
-      aria-description={`Hold for ${(holdMs / 1000).toFixed(1)} seconds to confirm.`}
+      aria-description={`Hold for ${(holdMs / 1000).toFixed(1)} seconds, or activate with a screen reader, to confirm.`}
       className={cn(buttonVariants({ variant, size }), "relative touch-none overflow-hidden select-none", className)}
     >
       <span

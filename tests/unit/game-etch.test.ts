@@ -95,10 +95,59 @@ describe("etchAssets and createEtchFetch", () => {
     app.dispose();
   });
 
-  it("passes non-Etch requests through untouched", async () => {
-    server.use(http.get("http://localhost/other.json", () => HttpResponse.json({ ok: true })));
+  it("passes non-Etch requests through untouched, including query strings containing markers", async () => {
+    server.use(
+      http.get("http://localhost/other.json", () => HttpResponse.json({ ok: true })),
+      http.get("http://localhost/data", () => HttpResponse.json({ passed: true })),
+    );
     const fetcher = createEtchFetch({ baseUrl: "/api/etch" });
     const res = await fetcher("http://localhost/other.json");
     expect(await res.json()).toEqual({ ok: true });
+    const withQuery = await fetcher("http://localhost/data?next=etch-sprite/cat/child-vivid/256.atlas.json");
+    expect(await withQuery.json()).toEqual({ passed: true });
+  });
+
+  it("escapes ~ in clip/tags and preserves Request options when rewriting sound URLs", async () => {
+    let seenUrl = "";
+    let seenAuth = "";
+    const fetcher = createEtchFetch({
+      baseUrl: "/api/etch",
+      fetch: (input) => {
+        const req = input instanceof Request ? input : new Request(input);
+        seenUrl = req.url;
+        seenAuth = req.headers.get("Authorization") ?? "";
+        return Promise.resolve(new Response(null, { status: 204 }));
+      },
+    });
+    const encoded = `etch-sound/cat/meow/c_${encodeURIComponent("idle~t_loud").replace(/~/g, "%7E")}~t_${encodeURIComponent("a~b").replace(/~/g, "%7E")}.wav`;
+    await fetcher(new Request(`http://localhost/${encoded}`, { headers: { Authorization: "Bearer tok" } }));
+    const parsed = new URL(seenUrl);
+    expect(parsed.searchParams.get("clip")).toBe("idle~t_loud");
+    expect(parsed.searchParams.getAll("tag")).toEqual(["a~b"]);
+    expect(seenAuth).toBe("Bearer tok");
+  });
+
+  it("respects app.audio.masterVolume mute state", async () => {
+    server.use(
+      http.get(
+        "*/api/etch/v1/sounds/best.wav",
+        () => new HttpResponse(silentWav(), { headers: { "Content-Type": "audio/wav" } }),
+      ),
+    );
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const app = await createApp({
+      headless: true,
+      logLevel: "error",
+      extensions: [twoD(), audio(), etchAssets({ baseUrl: "/api/etch" })],
+      fetch: createEtchFetch({ baseUrl: "/api/etch" }),
+    });
+    app.audio.masterVolume = 0;
+    expect(await app.etch.playSound("cat", "meow")).toBe("muted");
+    app.dispose();
   });
 });

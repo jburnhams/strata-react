@@ -114,11 +114,17 @@ function buildSoundUrl(baseUrl: string, name: string, action: string, opts?: Etc
   return `${trimTrailingSlash(baseUrl)}/v1/sounds/best.wav?${params.toString()}`;
 }
 
+function encodeVariantValue(value: string): string {
+  // `encodeURIComponent` leaves `~` unescaped, so encode it explicitly as `%7E` (collision-free
+  // because literal `%` is already encoded as `%25`).
+  return encodeURIComponent(value).replace(/~/g, "%7E");
+}
+
 function encodeVariantKey(opts?: EtchSoundOptions): string {
   const parts: string[] = [];
   if (opts?.assetId !== undefined) parts.push(`a_${opts.assetId}`);
-  if (opts?.clip) parts.push(`c_${encodeURIComponent(opts.clip)}`);
-  for (const tag of opts?.tags ?? []) parts.push(`t_${encodeURIComponent(tag)}`);
+  if (opts?.clip) parts.push(`c_${encodeVariantValue(opts.clip)}`);
+  for (const tag of opts?.tags ?? []) parts.push(`t_${encodeVariantValue(tag)}`);
   return parts.length > 0 ? parts.join("~") : "default";
 }
 
@@ -140,6 +146,29 @@ function decodeVariantKey(encoded: string): EtchSoundOptions {
   return { assetId, clip, tags };
 }
 
+function matchSyntheticTail(raw: string, marker: string, suffix: string): string | null {
+  // Match only synthetic prefix or resolved URL pathname — never query strings or hashes.
+  const withoutQuery = raw.startsWith(marker) ? raw.split(/[?#]/, 1)[0]! : null;
+  if (withoutQuery !== null && withoutQuery.endsWith(suffix)) {
+    return withoutQuery.slice(marker.length, -suffix.length);
+  }
+  try {
+    const origin =
+      typeof globalThis.document === "object" && globalThis.document.baseURI
+        ? globalThis.document.baseURI
+        : "http://localhost/";
+    const pathname = new URL(raw, origin).pathname;
+    const prefix = `/${marker}`;
+    const at = pathname.indexOf(prefix);
+    if (at >= 0 && pathname.endsWith(suffix)) {
+      return pathname.slice(at + prefix.length, -suffix.length);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /**
  * Wraps `fetch` so synthetic `etch-sprite/...atlas.json` and `etch-sound/...wav` addresses
  * requested by ignifx resolve cleanly against an Etch API or reverse-proxy URL.
@@ -150,10 +179,9 @@ export function createEtchFetch(options: EtchFetchOptions): FetchLike {
 
   return (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const raw = extractUrlString(input);
-    const spriteAt = raw.indexOf(SPRITE_MARKER);
-    if (spriteAt >= 0) {
-      const tail = raw.slice(spriteAt + SPRITE_MARKER.length).replace(/\.atlas\.json$/, "");
-      const [rawName = "", rawLook = "child-vivid", rawSize = "256", rawTag = ""] = tail.split("/");
+    const spriteTail = matchSyntheticTail(raw, SPRITE_MARKER, ".atlas.json");
+    if (spriteTail !== null) {
+      const [rawName = "", rawLook = "child-vivid", rawSize = "256", rawTag = ""] = spriteTail.split("/");
       const name = decodeURIComponent(rawName);
       const look = decodeURIComponent(rawLook);
       const size = Math.max(16, Number(rawSize) || 256);
@@ -169,14 +197,18 @@ export function createEtchFetch(options: EtchFetchOptions): FetchLike {
       return Promise.resolve(new Response(JSON.stringify(atlas), { headers: { "Content-Type": "application/json" } }));
     }
 
-    const soundAt = raw.indexOf(SOUND_MARKER);
-    if (soundAt >= 0) {
-      const tail = raw.slice(soundAt + SOUND_MARKER.length).replace(/\.wav$/, "");
-      const [rawName = "", rawAction = "", rawVariant = "default"] = tail.split("/");
+    const soundTail = matchSyntheticTail(raw, SOUND_MARKER, ".wav");
+    if (soundTail !== null) {
+      const [rawName = "", rawAction = "", rawVariant = "default"] = soundTail.split("/");
       const name = decodeURIComponent(rawName);
       const action = decodeURIComponent(rawAction);
       const variant = decodeVariantKey(rawVariant);
-      return underlying(buildSoundUrl(absoluteBase, name, action, variant), init);
+      const targetUrl = buildSoundUrl(absoluteBase, name, action, variant);
+      if (input instanceof Request) {
+        const rewritten = init ? new Request(new Request(targetUrl, input), init) : new Request(targetUrl, input);
+        return underlying(rewritten);
+      }
+      return underlying(targetUrl, init);
     }
 
     return underlying(input, init);
@@ -286,7 +318,15 @@ export const etchAssets: (options: EtchAssetsOptions) => Extension = defineExten
       const seenAttr = new Set<string>();
       const handles: AssetHandle<unknown>[] = [];
       const soundHandles = new Map<string, AssetHandle<AudioClip>>();
-      const missingSounds = new Set<string>();
+      const missingUntil = new Map<string, number>();
+      const MISSING_RETRY_MS = 30_000;
+      let disposed = false;
+
+      const isCurrentlyMuted = () => {
+        if (isMuted()) return true;
+        const audio = getAudioService(app) as Partial<{ masterVolume: number }> | null;
+        return typeof audio?.masterVolume === "number" && audio.masterVolume === 0;
+      };
 
       const record = (entry: EtchAttribution) => {
         const key = `${entry.name}::${entry.action ?? ""}`;
@@ -319,17 +359,19 @@ export const etchAssets: (options: EtchAssetsOptions) => Extension = defineExten
           return handle;
         },
         async playSound(name, action, opts) {
-          if (isMuted()) return "muted";
+          if (disposed || isCurrentlyMuted()) return "muted";
           const fallback = opts?.fallback ?? "pop";
           const volume = opts?.volume ?? 0.85;
           const pitch = opts?.pitch ?? 1;
           record({ name, action });
           const address = soundAddress(name, action, opts);
           const audioService = getAudioService(app);
-          if (!audioService || missingSounds.has(address)) {
-            if (!app.isHeadless) playFallbackTone(fallback, { volume, pitch });
-            return "fallback";
+          const retryAt = missingUntil.get(address);
+          if (!audioService || (retryAt !== undefined && Date.now() < retryAt)) {
+            if (!app.isHeadless && !disposed && !isCurrentlyMuted()) playFallbackTone(fallback, { volume, pitch });
+            return disposed || isCurrentlyMuted() ? "muted" : "fallback";
           }
+          if (retryAt !== undefined) missingUntil.delete(address);
           let handle = soundHandles.get(address);
           if (!handle) {
             handle = app.assets.load<AudioClip>(address, { type: AudioClip.assetType });
@@ -338,10 +380,17 @@ export const etchAssets: (options: EtchAssetsOptions) => Extension = defineExten
           }
           try {
             const clip = await handle.promise;
+            if (disposed || isCurrentlyMuted()) return "muted";
             audioService.playOneShot(clip, { bus: opts?.bus ?? "SFX", volume, pitch });
             return "etch";
           } catch {
-            missingSounds.add(address);
+            if (disposed) return "muted";
+            missingUntil.set(address, Date.now() + MISSING_RETRY_MS);
+            if (soundHandles.get(address) === handle) {
+              soundHandles.delete(address);
+              handle.release();
+            }
+            if (isCurrentlyMuted()) return "muted";
             if (!app.isHeadless) playFallbackTone(fallback, { volume, pitch });
             return "fallback";
           }
@@ -354,12 +403,13 @@ export const etchAssets: (options: EtchAssetsOptions) => Extension = defineExten
       ctx.registerService(ETCH_SERVICE_KEY, service);
       ctx.defineAppProperty("etch", () => service);
       ctx.onDispose(() => {
+        disposed = true;
         for (const handle of handles) {
           handle.release();
         }
         handles.length = 0;
         soundHandles.clear();
-        missingSounds.clear();
+        missingUntil.clear();
       });
     },
   };

@@ -99,6 +99,8 @@ export function IgnifxStage({
   const fetchRef = React.useRef(fetch);
   const onErrorRef = React.useRef(onError);
   const mutedRef = React.useRef(muted);
+  const pauseOnHiddenRef = React.useRef(pauseOnHidden);
+  const pausedByVisibilityRef = React.useRef(false);
   setupRef.current = setup;
   extensionsRef.current = extensions;
   settingsRef.current = settings;
@@ -106,6 +108,7 @@ export function IgnifxStage({
   fetchRef.current = fetch;
   onErrorRef.current = onError;
   mutedRef.current = muted;
+  pauseOnHiddenRef.current = pauseOnHidden;
 
   const [attempt, setAttempt] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
@@ -116,6 +119,21 @@ export function IgnifxStage({
     if (audio) audio.masterVolume = muted ? 0 : 1;
   }, [muted]);
 
+  // Apply visibility policy changes without tearing down and recreating the running game.
+  React.useEffect(() => {
+    const app = appRef.current;
+    if (!app) return;
+    if (pauseOnHidden && document.hidden) {
+      if (!app.time.paused) {
+        app.pause();
+        pausedByVisibilityRef.current = true;
+      }
+    } else if (!pauseOnHidden && pausedByVisibilityRef.current) {
+      pausedByVisibilityRef.current = false;
+      app.resume();
+    }
+  }, [pauseOnHidden]);
+
   React.useEffect(() => {
     if (!supported) return;
     const canvas = canvasRef.current;
@@ -123,8 +141,42 @@ export function IgnifxStage({
     if (!canvas || !container) return;
 
     let cancelled = false;
+    let finalized = false;
+    let setupInFlight = false;
     let instance: App | null = null;
     let cleanup: IgnifxStageCleanup | null = null;
+    pausedByVisibilityRef.current = false;
+
+    const finalize = () => {
+      if (finalized) return;
+      finalized = true;
+      const app = instance;
+      const userCleanup = cleanup;
+      instance = null;
+      cleanup = null;
+      pausedByVisibilityRef.current = false;
+      try {
+        userCleanup?.();
+      } finally {
+        if (app) {
+          app.dispose();
+          if (appRef.current === app) appRef.current = null;
+        }
+      }
+    };
+
+    const syncVisibility = () => {
+      if (!instance || !pauseOnHiddenRef.current) return;
+      if (document.hidden) {
+        if (!instance.time.paused) {
+          instance.pause();
+          pausedByVisibilityRef.current = true;
+        }
+      } else if (pausedByVisibilityRef.current) {
+        pausedByVisibilityRef.current = false;
+        instance.resume();
+      }
+    };
 
     const resize = () => {
       const rect = container.getBoundingClientRect();
@@ -140,12 +192,7 @@ export function IgnifxStage({
     const observer = new ResizeObserver(resize);
     observer.observe(container);
 
-    const onVisibility = () => {
-      if (!pauseOnHidden || !instance) return;
-      if (document.hidden) instance.pause();
-      else instance.resume();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", syncVisibility);
 
     const onUnlock = () => {
       const audio = instance ? getAudioTarget(instance) : null;
@@ -175,17 +222,24 @@ export function IgnifxStage({
         appRef.current = app;
         const audio = getAudioTarget(app);
         if (audio) audio.masterVolume = mutedRef.current ? 0 : 1;
+        setupInFlight = true;
         const returned = await setupRef.current(app);
+        setupInFlight = false;
+        cleanup = typeof returned === "function" ? returned : null;
         if (cancelled) {
-          if (typeof returned === "function") returned();
-          app.dispose();
-          appRef.current = null;
+          finalize();
           return;
         }
-        cleanup = typeof returned === "function" ? returned : null;
         await app.start();
-        if (!cancelled) setReady(true);
+        if (cancelled) {
+          finalize();
+          return;
+        }
+        syncVisibility();
+        setReady(true);
       } catch (err) {
+        setupInFlight = false;
+        finalize();
         if (cancelled) return;
         const message = err instanceof Error ? err.message : String(err);
         setError(message);
@@ -196,13 +250,14 @@ export function IgnifxStage({
     return () => {
       cancelled = true;
       observer.disconnect();
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", syncVisibility);
       container.removeEventListener("pointerdown", onUnlock);
-      cleanup?.();
-      instance?.dispose();
-      appRef.current = null;
+      // If setup() is still pending, let its completion branch run user cleanup before disposing.
+      if (!setupInFlight) {
+        finalize();
+      }
     };
-  }, [supported, pauseOnHidden, attempt]);
+  }, [supported, attempt]);
 
   if (!supported) {
     return (
