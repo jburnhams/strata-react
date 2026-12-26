@@ -136,7 +136,14 @@ function buildSoundUrl(baseUrl: string, name: string, action: string, opts?: Etc
   return `${trimTrailingSlash(baseUrl)}/v1/sounds/best.wav?${params.toString()}`;
 }
 
+function assertModelName(name: string): void {
+  if (name === "." || name === "..") {
+    throw new Error(`Invalid Etch model name: ${JSON.stringify(name)}`);
+  }
+}
+
 function buildModelUrl(baseUrl: string, name: string, opts?: EtchModelOptions): string {
+  assertModelName(name);
   const params = new URLSearchParams();
   if (opts?.variant) params.set("variant", opts.variant);
   if (opts?.detail) params.set("detail", opts.detail);
@@ -145,6 +152,7 @@ function buildModelUrl(baseUrl: string, name: string, opts?: EtchModelOptions): 
 }
 
 function buildModelStillUrl(baseUrl: string, name: string, opts?: EtchModelStillOptions): string {
+  assertModelName(name);
   const params = new URLSearchParams({ look: opts?.look ?? "standard", detail: opts?.detail ?? "full" });
   if (opts?.variant) params.set("variant", opts.variant);
   if (opts?.size !== undefined) params.set("size", String(opts.size));
@@ -190,11 +198,15 @@ function matchSyntheticTail(raw: string, marker: string, suffix: string): string
     return withoutQuery.slice(marker.length, -suffix.length);
   }
   try {
-    const origin =
+    const baseOrigin =
       typeof globalThis.document === "object" && globalThis.document.baseURI
         ? globalThis.document.baseURI
         : "http://localhost/";
-    const pathname = new URL(raw, origin).pathname;
+    const resolvedBase = new URL(baseOrigin);
+    const resolved = new URL(raw, resolvedBase);
+    // Never rewrite cross-origin requests into the configured Etch service (avoids forwarding credentials).
+    if (resolved.origin !== resolvedBase.origin) return null;
+    const pathname = resolved.pathname;
     const prefix = `/${marker}`;
     const at = pathname.indexOf(prefix);
     if (at >= 0 && pathname.endsWith(suffix)) {
@@ -405,6 +417,7 @@ export const etchAssets: (options: EtchAssetsOptions) => Extension = defineExten
         `${SOUND_MARKER}${encodeURIComponent(name)}/${encodeURIComponent(action)}/${encodeVariantKey(opts)}.wav`;
 
       const modelAddress = (name: string, opts?: EtchModelOptions) => {
+        assertModelName(name);
         const variantPart = opts?.variant !== undefined ? `v_${encodeURIComponent(opts.variant)}` : "-";
         const detailPart = opts?.detail !== undefined ? `v_${encodeURIComponent(opts.detail)}` : "-";
         return `${MODEL_MARKER}${encodeURIComponent(name)}/${variantPart}/${detailPart}.glb`;

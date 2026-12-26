@@ -91,6 +91,11 @@
       "import": "./dist/game.js",
       "default": "./dist/game.js"
     },
+    "./game-physics": {
+      "types": "./dist/game-physics.d.ts",
+      "import": "./dist/game-physics.js",
+      "default": "./dist/game-physics.js"
+    },
     "./play": {
       "types": "./dist/play.d.ts",
       "import": "./dist/play.js",
@@ -140,7 +145,6 @@
     "@babylonjs/havok": ">=1.3.14 <2",
     "@babylonjs/loaders": ">=9.40.0 <10",
     "@ignifx/2d": "^0.22.0",
-    "@ignifx/3d": "^0.22.0",
     "@ignifx/audio": "^0.22.0",
     "@ignifx/core": "^0.22.0",
     "@ignifx/physics": "^0.22.0",
@@ -167,9 +171,6 @@
       "optional": true
     },
     "@ignifx/2d": {
-      "optional": true
-    },
-    "@ignifx/3d": {
       "optional": true
     },
     "@ignifx/audio": {
@@ -238,7 +239,6 @@
     "@dimforge/rapier2d-deterministic-compat": "^0.21.0",
     "@fontsource-variable/public-sans": "^5.3.0",
     "@ignifx/2d": "^0.22.0",
-    "@ignifx/3d": "^0.22.0",
     "@ignifx/audio": "^0.22.0",
     "@ignifx/core": "^0.22.0",
     "@ignifx/physics": "^0.22.0",

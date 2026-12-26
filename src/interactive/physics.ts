@@ -14,6 +14,7 @@ import {
 } from "@babylonjs/core/Physics/v2/physicsShape.js";
 import { Physics6DoFConstraint } from "@babylonjs/core/Physics/v2/physicsConstraint.js";
 import "@babylonjs/core/Physics/joinedPhysicsEngineComponent.js";
+import { classifyKhrJoint, type KhrJointKind, type KhrJointLimit } from "./khr-physics.js";
 
 // The rigid bodies and joints a glTF file declares (the KHR_physics_rigid_bodies draft, glTF PR 2424), built in Havok
 // over the nodes Babylon loaded. Babylon reads none of it itself. What is read: `motion` (mass, centre of mass, inertia),
@@ -28,7 +29,7 @@ type Physics = {
   collider?: Collider;
   joint?: { connectedNode: number; joint: number };
 };
-type Limit = { linearAxes?: number[]; angularAxes?: number[]; min?: number; max?: number };
+type Limit = KhrJointLimit;
 export type GltfJson = {
   nodes?: { name?: string; children?: number[]; extensions?: { KHR_physics_rigid_bodies?: Physics } }[];
   scenes?: { extras?: { strata?: { vehicle?: unknown } } }[];
@@ -44,7 +45,7 @@ export type GltfJson = {
 /** Havok's compiled module, as `@babylonjs/havok` hands it out. */
 export type Havok = unknown;
 
-export type JointKind = "slide" | "hinge" | "spin" | "fixed";
+export type JointKind = KhrJointKind;
 
 export type Joint = {
   parent: string;
@@ -80,15 +81,10 @@ const GROUND = 2;
 const PART = 1;
 
 /** What a joint lets move, read from its limits: about or along its own first axis. */
-function kindOf(limits: Limit[]): { kind: JointKind; min: number; max: number } {
-  const slide = limits.find((l) => l.linearAxes?.includes(0));
-  const turn = limits.find((l) => l.angularAxes?.includes(0));
-  const free = (l: Limit) => l.min === undefined || l.max === undefined || l.max > l.min;
-  if (slide && free(slide)) return { kind: "slide", min: slide.min ?? -1, max: slide.max ?? 1 };
-  if (!turn) return { kind: "spin", min: -Infinity, max: Infinity };
-  if (free(turn)) return { kind: "hinge", min: turn.min ?? -Math.PI, max: turn.max ?? Math.PI };
-  return { kind: "fixed", min: 0, max: 0 };
-}
+const kindOf = (limits: Limit[]): { kind: JointKind; min: number; max: number } => {
+  const { kind, min, max } = classifyKhrJoint(limits);
+  return { kind, min, max };
+};
 
 export function hasBodies(json: GltfJson): boolean {
   return !!json.nodes?.some((n) => n.extensions?.KHR_physics_rigid_bodies?.motion);

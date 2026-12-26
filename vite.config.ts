@@ -44,6 +44,7 @@ export default defineConfig({
       model: "src/model/index.ts",
       interactive: "src/interactive/index.ts",
       game: "src/game/index.ts",
+      "game-physics": "src/game/physics-3d.ts",
       play: "src/play/index.ts",
       visual: "src/visual/index.ts",
       "visual-cli": "src/visual/cli.ts",

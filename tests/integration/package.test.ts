@@ -73,9 +73,9 @@ describe("package exports", () => {
     ]) {
       expect(testing[name], name).toBeTypeOf("function");
     }
-    const game = await import(pathToFileURL(join(root, "dist/game.js")).href);
+    const gamePhysics = await import(pathToFileURL(join(root, "dist/game-physics.js")).href);
     for (const name of ["parseGlbJson", "parseGltfPhysics", "attachGltfPhysics", "createKinematicSlideDriver"]) {
-      expect(game[name], name).toBeTypeOf("function");
+      expect(gamePhysics[name], name).toBeTypeOf("function");
     }
   });
 
@@ -176,7 +176,7 @@ describe("peer contract", () => {
   });
 
   it("lets Node load the scene player and game entry, as an app's tests do", () => {
-    for (const entry of ["dist/interactive.js", "dist/game.js"]) {
+    for (const entry of ["dist/interactive.js", "dist/game.js", "dist/game-physics.js"]) {
       execFileSync(
         process.execPath,
         ["-e", `await import(${JSON.stringify(join(root, entry))})`, "--input-type=module"],
@@ -203,8 +203,8 @@ describe("peer contract", () => {
       "@ignifx/2d",
       "@ignifx/audio",
       "@ignifx/core",
-      "@ignifx/physics",
     ]);
+    expect([...reached("./game-physics")].filter((p) => optional.has(p)).sort()).toEqual(["@ignifx/physics"]);
     expect([...reached("./testing")].filter((p) => optional.has(p))).toEqual(["@testing-library/react"]);
     expect([...reached("./visual")].filter((p) => optional.has(p)).sort()).toEqual(["msw", "playwright"]);
     expect([...reached("./api-types")].filter((p) => optional.has(p))).toEqual(["openapi-typescript"]);

@@ -122,7 +122,7 @@ describe("etchAssets and createEtchFetch", () => {
       },
     });
     const encoded = `etch-sound/cat/meow/c_${encodeURIComponent("idle~t_loud").replace(/~/g, "%7E")}~t_${encodeURIComponent("a~b").replace(/~/g, "%7E")}.wav`;
-    await fetcher(new Request(`http://localhost/${encoded}`, { headers: { Authorization: "Bearer tok" } }));
+    await fetcher(new Request(`${window.location.origin}/${encoded}`, { headers: { Authorization: "Bearer tok" } }));
     const parsed = new URL(seenUrl);
     expect(parsed.searchParams.get("clip")).toBe("idle~t_loud");
     expect(parsed.searchParams.getAll("tag")).toEqual(["a~b"]);
@@ -180,6 +180,13 @@ describe("etchAssets and createEtchFetch", () => {
     await fetcher(`${origin}/etch-model/chair/v_default/v_default.glb`);
     expect(seenUrl).toBe(`${origin}/api/etch/v1/models/chair/model.glb?variant=default&detail=default`);
 
+    // Cross-origin URLs matching pathname must never be rewritten onto Etch (avoid forwarding Authorization).
+    await fetcher(
+      new Request("https://other.example/etch-model/chair/-/-.glb", { headers: { Authorization: "Bearer ext" } }),
+    );
+    expect(seenUrl).toBe("https://other.example/etch-model/chair/-/-.glb");
+    expect(seenAuth).toBe("Bearer ext");
+
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: false,
       media: query,
@@ -192,6 +199,9 @@ describe("etchAssets and createEtchFetch", () => {
       extensions: [twoD(), audio(), etchAssets({ baseUrl: "/api/etch" })],
       fetch: fetcher,
     });
+    expect(() => app.etch.modelAddress("..")).toThrow(/Invalid Etch model name/);
+    expect(() => app.etch.modelUrl(".")).toThrow(/Invalid Etch model name/);
+    expect(() => app.etch.modelStillUrl("..")).toThrow(/Invalid Etch model name/);
     expect(app.etch.modelAddress("chair")).toBe("etch-model/chair/-/-.glb");
     expect(app.etch.modelAddress("dog", { variant: "default" })).toBe("etch-model/dog/v_default/-.glb");
     expect(app.etch.modelAddress("dog", { variant: "pug", detail: "low" })).toBe("etch-model/dog/v_pug/v_low.glb");
