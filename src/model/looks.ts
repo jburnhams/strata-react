@@ -22,12 +22,14 @@ import {
   ShadowMaterial,
   Vector2,
   WebGLRenderTarget,
+  type Box3,
   type Camera,
   type DirectionalLight,
   type Material,
   type Object3D,
   type WebGLRenderer,
 } from "three";
+import { Lamplit } from "./lamplit";
 
 // How `ModelViewer` draws a model: the looks, from a lit photograph-like one to a flat drawing. Each is made from
 // the model's own materials (swapped while it shows, put back after), so any model has every look, and a clip that
@@ -39,10 +41,14 @@ import {
  *   surface, so a model painted in one plain colour stays plain.
  * - `toon`: two or three flat tones and an ink outline.
  * - `flat`: no light and no perspective, the paint as it is inside an ink outline, like a drawing seen side on.
+ * - `lamplit`: a hand-painted thing in a dark room, with a warm lamp up on the left and moonlight down its right side,
+ *   so models from anywhere fit one painted scene. strata-python's `model3d.painted` paints
+ *   stills with the same lamp, colours and brush; here the soft shadows, dark corners and glass are estimates, so the
+ *   two are close and not the same.
  */
-export type ModelLook = "realistic" | "standard" | "toon" | "flat";
+export type ModelLook = "realistic" | "standard" | "toon" | "flat" | "lamplit";
 
-export const MODEL_LOOKS: readonly ModelLook[] = ["realistic", "standard", "toon", "flat"];
+export const MODEL_LOOKS: readonly ModelLook[] = ["realistic", "standard", "toon", "flat", "lamplit"];
 
 /** Grey steps for `MeshToonMaterial`: the dark side, the middle and the lit side. */
 function tones() {
@@ -98,6 +104,7 @@ export class Looks {
     target: WebGLRenderTarget;
   } | null = null;
   private normals: MeshNormalMaterial | null = null;
+  private lamplit: Lamplit | null = null;
 
   constructor(
     private readonly renderer: WebGLRenderer,
@@ -105,8 +112,8 @@ export class Looks {
     private readonly lamp: DirectionalLight,
   ) {}
 
-  /** Dresses the scene for `look`. `floor` is the model's lowest point in the scene, for its shadow. */
-  wear(look: ModelLook, model: Object3D | null, floor: number) {
+  /** Dresses the scene for `look`. `box` is where the model stands in the scene at rest. */
+  wear(look: ModelLook, model: Object3D | null, box: Box3) {
     if (look === this.look && model === this.model) return;
     this.undress();
     this.look = look;
@@ -119,6 +126,11 @@ export class Looks {
     this.lamp.intensity = real ? 2 : look === "toon" ? 2.2 : 1;
     this.lamp.castShadow = real;
     if (!model) return;
+    if (look === "lamplit") {
+      this.lamplit ??= new Lamplit(this.renderer);
+      this.lamplit.dress(model, box);
+      return;
+    }
     if (real) {
       this.lamp.shadow.mapSize.set(2048, 2048);
       this.lamp.shadow.radius = 4;
@@ -132,7 +144,7 @@ export class Looks {
       view.updateProjectionMatrix();
       this.floor ??= new Mesh(new PlaneGeometry(8, 8).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.28 }));
       this.floor.receiveShadow = true;
-      this.floor.position.y = floor;
+      this.floor.position.y = box.min.y;
       this.scene.add(this.floor);
     }
     model.traverse((o) => {
@@ -149,6 +161,7 @@ export class Looks {
 
   /** Draws the scene as it is dressed. */
   render(camera: Camera, width: number, height: number) {
+    if (this.look === "lamplit" && this.model) return this.lamplit?.render(this.scene, camera, width, height);
     this.renderer.render(this.scene, camera);
     if ((this.look !== "toon" && this.look !== "flat") || !this.model) return;
     const ink = (this.ink ??= this.inkPass());
@@ -193,6 +206,7 @@ export class Looks {
 
   /** Puts the model's own materials back and takes the floor away. */
   private undress() {
+    this.lamplit?.undress();
     for (const [mesh, material] of this.own) mesh.material = material;
     this.own.clear();
     for (const m of this.made.splice(0)) m.dispose(); // not their textures: those are the model's
@@ -201,6 +215,7 @@ export class Looks {
 
   dispose() {
     this.undress();
+    this.lamplit?.dispose();
     this.model = null;
     this.ramp?.dispose();
     this.floor?.geometry.dispose();
