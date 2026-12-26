@@ -42,7 +42,9 @@ import { Lamplit } from "./lamplit";
  * - `toon`: two or three flat tones and an ink outline.
  * - `flat`: no light and no perspective, the paint as it is inside an ink outline, like a drawing seen side on.
  * - `lamplit`: a hand-painted thing in a dark room, with a warm lamp up on the left and moonlight down its right side,
- *   so models from anywhere fit one painted scene. strata-python's `model3d.painted` draws the same as a still.
+ *   so models from anywhere fit one painted scene. strata-python's `model3d.painted` paints
+ *   stills with the same lamp, colours and brush; here the soft shadows, dark corners and glass are estimates, so the
+ *   two are close and not the same.
  */
 export type ModelLook = "realistic" | "standard" | "toon" | "flat" | "lamplit";
 

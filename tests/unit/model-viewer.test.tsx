@@ -10,6 +10,7 @@ import {
   Scene,
   WebGLRenderer,
   type BufferGeometry,
+  type Material,
   type Matrix4,
   type ShaderMaterial,
 } from "three";
@@ -285,7 +286,7 @@ describe("the lamplit look", () => {
     const camera = new PerspectiveCamera(30, 1, 0.1, 20);
     camera.position.z = 4;
     camera.updateMatrixWorld();
-    return { look, mesh, own, scene, camera, worn: (mesh.material as unknown as ShaderMaterial).uniforms };
+    return { look, mesh, own, scene, camera, renderer, worn: (mesh.material as unknown as ShaderMaterial).uniforms };
   };
 
   it("paints with the model's own colours, without the shine of a pack's defaults, and gives everything back", async () => {
@@ -312,15 +313,32 @@ describe("the lamplit look", () => {
   });
 
   it("draws glass in a pass of its own, over what is behind it", async () => {
-    const draws = async (change?: (own: MeshPhysicalMaterial) => void) => {
-      const { look, scene, camera } = await dressed(change);
-      const before = gl.draws;
+    // A solid wall beside the model, and what each pass is given: which of the two show, and whether the pass that
+    // puts the glass over the rest is told there is any.
+    const passes = async (change?: (own: MeshPhysicalMaterial) => void) => {
+      const { look, mesh, scene, camera, renderer } = await dressed(change);
+      look.undress();
+      const root = mesh.parent!.parent!;
+      const wall = new Mesh(mesh.geometry, new MeshPhysicalMaterial());
+      root.add(wall);
+      look.dress(root, new Box3().setFromObject(root));
+      const seen: string[] = [];
+      const render = vi.spyOn(renderer, "render").mockImplementation((drawn) => {
+        if (drawn !== scene) {
+          const { panes } = ((drawn.children[0] as Mesh).material as ShaderMaterial).uniforms;
+          return void seen.push(panes ? `over: ${String(panes.value)}` : "paint");
+        }
+        if (scene.overrideMaterial) return void seen.push("shadow");
+        const shown = Object.entries({ model: mesh, wall }).filter(([, m]) => (m.material as Material).visible);
+        seen.push(shown.map(([name]) => name).join("+"));
+      });
       look.render(scene, camera, 100, 100);
+      render.mockRestore();
       look.dispose();
-      return gl.draws - before;
+      return seen;
     };
-    expect(await draws()).toBe(4); // the shadow, the model, the corners and lines, the painting
-    expect(await draws((m) => void (m.transmission = 1))).toBe(4); // the same four, with the glass in the solid's place
+    expect(await passes()).toEqual(["shadow", "model+wall", "over: false", "paint"]);
+    expect(await passes((m) => void (m.transmission = 1))).toEqual(["shadow", "wall", "model", "over: true", "paint"]);
     expect((await dressed((m) => void (m.transmission = 1))).worn.clear!.value).toBeCloseTo(0.2);
   });
 });

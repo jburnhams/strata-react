@@ -274,7 +274,7 @@ const PAINT = /* glsl */ `
     painted = vec4(colour, here);
   }`;
 
-const LAMP = new Vector3(-0.8, 0.8, 0.55).normalize(); // right, up and towards the eye: it hangs there in every view
+const LAMP = new Vector3(-0.8, 0.8, 0.55).normalize(); // left, up and towards the eye: it hangs there in every view
 const MOON = new Vector3(0.95, 0.25, -0.75).normalize();
 const SMOOTHED = (50 * Math.PI) / 180; // a game model's facets are its budget, not its shape: all but the real corners go
 const REACH = 1.6; // how far from the middle the shadow map looks: a limb leaves the unit sphere a resting model fills
