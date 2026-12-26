@@ -79,7 +79,7 @@ describe("physics-3d glTF bridge", () => {
           name: "group",
           translation: [1, 2, 0],
           rotation: [0, halfSqrt2, 0, halfSqrt2], // +90 deg around Y
-          children: [1, 3, 4, 5, 6, 7],
+          children: [1, 3, 4, 5, 6, 7, 12],
         },
         {
           name: "crate",
@@ -142,6 +142,16 @@ describe("physics-3d glTF bridge", () => {
           name: "fixed-joint",
           extensions: { KHR_physics_rigid_bodies: { joint: { connectedNode: 1, joint: 3 } } },
         },
+        {
+          name: "tilted-body",
+          children: [13],
+          extensions: { KHR_physics_rigid_bodies: { motion: { mass: 1 } } },
+        },
+        {
+          name: "tilted-col",
+          rotation: [0, 0, Math.sin(Math.PI / 8), Math.cos(Math.PI / 8)], // 45 deg around Z
+          extensions: { KHR_physics_rigid_bodies: { collider: { geometry: { shape: 0 } } } },
+        },
       ],
       extensions: {
         KHR_implicit_shapes: {
@@ -199,6 +209,8 @@ describe("physics-3d glTF bridge", () => {
         { name: "capsule-body", reason: "unsupported implicit shape type capsule" },
         { name: "mesh-wall", reason: "body has no supported colliders" },
         { name: "capsule-body", reason: "body has no supported colliders" },
+        { name: "tilted-col", reason: "rotated box colliders are not supported" },
+        { name: "tilted-body", reason: "body has no supported colliders" },
       ]),
     );
     expect(parsed.joints.map((j) => j.kind)).toEqual(["slide", "hinge", "spin", "fixed"]);

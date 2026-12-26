@@ -317,6 +317,14 @@ export function parseGltfPhysics(json: GltfPhysicsJson): ParsedGltfPhysics {
         restitution,
       });
     } else if (shape.box) {
+      if (owner !== idx) {
+        const rel = quatMul(quatConj(ownerWorld.r), world.r);
+        const qLen = Math.hypot(rel.x, rel.y, rel.z, rel.w);
+        if (qLen > 1e-9 && Math.hypot(rel.x, rel.y, rel.z) / qLen > 1e-4) {
+          skipped.push({ name: label, reason: "rotated box colliders are not supported" });
+          return;
+        }
+      }
       const [x, y, z] = shape.box.size ?? [1, 1, 1];
       list.push({
         kind: "box",
