@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-26 (360 viewer on WebGPU)
+
+**`PanoramaViewer` draws with WebGPU, with no WebGL fallback (branch `claude/project-thread-n1091b`).** Jonathan asked to standardise on WebGPU, Babylon Lite and Havok, and chose WebGPU only. This is the first surface; the model viewer, scene player and scene frame follow.
+
+- `src/panorama/gl.ts` becomes `gpu.ts`: the same shader in WGSL; `createRenderer` is async and reports a lost device.
+- `src/panorama/panorama-viewer.tsx`: makes the renderer asynchronously and again when the device is lost.
+- `src/visual/`: the story tag `visual-webgpu` shoots in a second browser with software WebGPU (`WEBGPU_ARGS`). A separate browser, because the flags moved SVG antialiasing in 44 unrelated shots.
+- `tests/utils/gl.ts` fakes the WebGPU calls; `stories/panorama.stories.tsx` carries the tag. Panorama baselines unchanged.
+- `README.md`, `CLAUDE.md`, `UPGRADING.md` updated.
+
 ## 2026-12-26 (fixes from round reviews)
 
 **Comparison, position, measuring and leaf boards read more clearly (branch `claude/mep-board-fixes`).**

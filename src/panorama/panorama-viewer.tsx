@@ -4,7 +4,7 @@ import { useInView } from "../lib/in-view";
 import { useSettledStatus, useViewPointers, useWheelZoom } from "../lib/viewer-input";
 import { cn } from "../lib/utils";
 import { Slider } from "../components/value-controls";
-import { createRenderer, type PanoramaPicture, type PanoramaRenderer } from "./gl";
+import { createRenderer, type PanoramaPicture, type PanoramaRenderer } from "./gpu";
 import {
   clampView,
   degreesPerPixel,
@@ -44,15 +44,15 @@ import {
 // - **An overlay in the picture's coordinates**: `overlay` gets `project(yaw, pitch)` (the place in the
 //   box, or null behind the camera), `unproject(x, y)` (the direction under a place) and the view, so
 //   an app draws markers, aim dots and frame outlines in DOM, where they are text and buttons and take
-//   focus. The same maths (projection.ts, with no GL) drives the shader.
+//   focus. The same maths (projection.ts, with no GPU) drives the shader.
 // - **Said in words.** The canvas is an image named by `label` and where it looks ("Looking 40° right,
 //   5° up"), always current; a polite status says it once the view has been still for a moment, never
 //   per frame.
-// - **No WebGL2, no blank box**: the flat picture is drawn instead, cropped to the same window with the
+// - **No WebGPU, no blank box**: the flat picture is drawn instead, cropped to the same window with the
 //   same controls, and a line says so. `project` and `unproject` follow the flat drawing there, so
 //   overlay markers still sit on what they mark.
 //
-// A GL context that is lost (a GPU reset, a tab in the background on a phone) is restored without the
+// A GPU that is taken away (a reset, a tab in the background on a phone) is asked for again without the
 // app doing anything: the picture is sent again and the view redrawn.
 
 export type PanoramaPictureSource =
@@ -67,7 +67,7 @@ export type PanoramaOverlayApi = {
   project: (yaw: number, pitch: number) => PanoramaPoint | null;
   /** The direction under a place in the box. */
   unproject: (x: number, y: number) => { yaw: number; pitch: number };
-  /** The flat picture is being drawn (no WebGL2). */
+  /** The flat picture is being drawn (no WebGPU). */
   flat: boolean;
 };
 
@@ -93,7 +93,7 @@ export type PanoramaViewerProps = PanoramaPictureSource & {
   fovSlider?: boolean;
   /** Markers and outlines drawn over the picture in its own coordinates. */
   overlay?: (api: PanoramaOverlayApi) => React.ReactNode;
-  /** `"flat"` draws the flat picture even where WebGL2 is available (a low-power mode, or to see what a browser without it shows). Default `"auto"`. */
+  /** `"flat"` draws the flat picture even where WebGPU is available (a low-power mode, or to see what a browser without it shows). Default `"auto"`. */
   mode?: "auto" | "flat";
   /** The shape of the box. Default 16/9. */
   aspect?: number | `${number}/${number}`;
@@ -250,27 +250,28 @@ export function PanoramaViewer({
     if (frame.current === 0) frame.current = requestAnimationFrame(paint);
   }, [paint]);
 
-  // The renderer: made once, restored if the context is lost, and the flat picture if there is none.
+  // The renderer: made once, made again if the GPU is taken away, and the flat picture if there is none.
+  // Making one is asynchronous, so nothing is drawn until it answers.
   React.useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    const make = () => {
-      renderer.current?.dispose();
-      renderer.current = mode === "flat" ? null : createRenderer(c);
-      setFlat(renderer.current === null);
+    let gone = false;
+    const make = async () => {
+      const made = mode === "flat" ? null : await createRenderer(c);
+      if (gone) return made?.dispose();
+      renderer.current = made;
+      setFlat(made === null);
       dirtyPicture.current = true;
       schedule();
+      void made?.lost.then(() => {
+        if (gone || renderer.current !== made) return;
+        renderer.current = null;
+        void make();
+      });
     };
-    make();
-    const lost = (e: Event) => {
-      e.preventDefault();
-      renderer.current = null;
-    };
-    c.addEventListener("webglcontextlost", lost);
-    c.addEventListener("webglcontextrestored", make);
+    void make();
     return () => {
-      c.removeEventListener("webglcontextlost", lost);
-      c.removeEventListener("webglcontextrestored", make);
+      gone = true;
       renderer.current?.dispose();
       renderer.current = null;
       if (frame.current) cancelAnimationFrame(frame.current);
@@ -407,7 +408,7 @@ export function PanoramaViewer({
         style={{ aspectRatio: aspect }}
       >
         <canvas
-          key={mode === "flat" ? "2d" : "gl"}
+          key={mode === "flat" ? "2d" : "gpu"}
           ref={canvas}
           role="img"
           aria-label={`${label}. ${direction}, field of view ${Math.round(view.fov)}°`}

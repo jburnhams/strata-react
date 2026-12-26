@@ -14,9 +14,11 @@ export type FakeGl = {
   contexts: number;
   uninstall: () => void;
   canvas: () => HTMLCanvasElement | null;
+  /** Takes the WebGPU device away, as a GPU reset does. */
+  lose: () => void;
 };
 
-export function installFakeGl({ webgl2 = true }: { webgl2?: boolean } = {}): FakeGl {
+export function installFakeGl({ webgl2 = true, webgpu = true }: { webgl2?: boolean; webgpu?: boolean } = {}): FakeGl {
   const proto = HTMLCanvasElement.prototype;
   const saved = Object.getOwnPropertyDescriptor(proto, "getContext");
   const state = {
@@ -83,12 +85,59 @@ export function installFakeGl({ webgl2 = true }: { webgl2?: boolean } = {}): Fak
     }),
     putImageData: (image: { width: number; height: number; data: Uint8ClampedArray }) => void state.puts.push(image),
   };
+  // The parts of WebGPU that `PanoramaViewer` calls. Losing the device is `lose()`.
+  let lose = () => {};
+  const nothing = () => {};
+  const device = () => ({
+    lost: new Promise<void>((resolve) => (lose = resolve)),
+    createShaderModule: () => ({}),
+    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    createBuffer: () => ({ destroy: nothing }),
+    createSampler: () => ({}),
+    createBindGroup: () => ({}),
+    createTexture: ({ size: [width, height] }: { size: number[] }) => ({
+      width,
+      height,
+      createView: () => ({}),
+      destroy: nothing,
+    }),
+    createCommandEncoder: () => ({
+      beginRenderPass: () => ({
+        setPipeline: nothing,
+        setBindGroup: nothing,
+        draw: () => void state.draws++,
+        end: nothing,
+      }),
+      finish: () => ({}),
+    }),
+    queue: {
+      copyExternalImageToTexture: () => void state.uploads++,
+      writeBuffer: (_buffer: unknown, _offset: number, values: Float32Array) => {
+        const [uYaw, uPitch, uTanHalf, uAspect] = values;
+        Object.assign(state.uniforms, { uYaw, uPitch, uTanHalf, uAspect });
+      },
+      submit: nothing,
+    },
+    destroy: nothing,
+  });
+  const gpu = {
+    requestAdapter: async () => ({
+      limits: { maxTextureDimension2D: 16384 },
+      requestDevice: async () => device(),
+    }),
+    getPreferredCanvasFormat: () => "bgra8unorm",
+  };
+  const savedGpu = Object.getOwnPropertyDescriptor(navigator, "gpu");
+  Object.defineProperty(navigator, "gpu", { configurable: true, value: webgpu ? gpu : undefined });
   Object.defineProperty(proto, "getContext", {
     configurable: true,
     value(this: HTMLCanvasElement, type: string) {
       last = this;
       state.contexts++;
       if (type === "webgl2") return webgl2 ? gl : null;
+      if (type === "webgpu") {
+        return { configure: nothing, getCurrentTexture: () => ({ createView: () => ({}) }) };
+      }
       if (type === "2d") return ctx2d;
       return null;
     },
@@ -113,7 +162,10 @@ export function installFakeGl({ webgl2 = true }: { webgl2?: boolean } = {}): Fak
       return state.contexts;
     },
     canvas: () => last,
+    lose: () => lose(),
     uninstall() {
+      if (savedGpu) Object.defineProperty(navigator, "gpu", savedGpu);
+      else delete (navigator as unknown as Record<string, unknown>).gpu;
       if (saved) Object.defineProperty(proto, "getContext", saved);
       else delete (proto as unknown as Record<string, unknown>).getContext;
     },

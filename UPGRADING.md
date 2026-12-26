@@ -11,6 +11,11 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-26
+
+- `PanoramaViewer` draws with WebGPU only. A browser without it (Firefox on Linux or Android today) shows the flat picture, even with WebGL2. A test that stubs `getContext("webgl2")` for it needs to stub `navigator.gpu` instead.
+- `strata-visual`: tag a story `visual-webgpu` if it draws with WebGPU, or it is shot as a browser without it (or blank).
+
 ## 2026-12-25
 
 - `ScenePlayer` draws with WebGPU where the browser has an adapter. A test that stubs `navigator.gpu` or reads the canvas's WebGL context needs updating.

@@ -271,23 +271,21 @@ describe("overlay", () => {
   });
 });
 
-describe("the GL context", () => {
-  it("sends the picture again and redraws when a lost context is restored", async () => {
+describe("the GPU", () => {
+  it("sends the picture again and redraws when a lost device is replaced", async () => {
     renderWithStrata(<Host />);
     await frames();
     const uploads = gl.uploads;
-    const canvas = gl.canvas()!;
-    canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
-    canvas.dispatchEvent(new Event("webglcontextrestored"));
+    gl.lose();
     await frames();
     expect(gl.uploads).toBeGreaterThan(uploads);
   });
 });
 
-describe("with no WebGL2", () => {
+describe("with no WebGPU", () => {
   it("says so, draws the flat picture cropped to the window with the same controls, and places overlay markers on the flat drawing", async () => {
     gl.uninstall();
-    gl = installFakeGl({ webgl2: false });
+    gl = installFakeGl({ webgpu: false });
     let flat: ReturnType<NonNullable<PanoramaViewerProps["overlay"]>> | boolean = false;
     let at: { x: number; y: number } | null = null;
     const onView = vi.fn();
