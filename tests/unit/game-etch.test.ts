@@ -138,7 +138,7 @@ describe("etchAssets and createEtchFetch", () => {
       },
     });
     const encoded = `etch-sound/cat/meow/c_${encodeURIComponent("idle~t_loud").replace(/~/g, "%7E")}~t_${encodeURIComponent("a~b").replace(/~/g, "%7E")}.wav`;
-    await fetcher(new Request(`http://localhost/${encoded}`, { headers: { Authorization: "Bearer tok" } }));
+    await fetcher(new Request(`${window.location.origin}/${encoded}`, { headers: { Authorization: "Bearer tok" } }));
     const parsed = new URL(seenUrl);
     expect(parsed.searchParams.get("clip")).toBe("idle~t_loud");
     expect(parsed.searchParams.getAll("tag")).toEqual(["a~b"]);
@@ -166,6 +166,69 @@ describe("etchAssets and createEtchFetch", () => {
     });
     app.audio.masterVolume = 0;
     expect(await app.etch.playSound("cat", "meow")).toBe("muted");
+    app.dispose();
+  });
+
+  it("rewrites synthetic 3D GLB model addresses and exposes model URLs and loadModel", async () => {
+    let seenUrl = "";
+    let seenAuth = "";
+    const fetcher = createEtchFetch({
+      baseUrl: "/api/etch",
+      fetch: (input) => {
+        const req = input instanceof Request ? input : new Request(input);
+        seenUrl = req.url;
+        seenAuth = req.headers.get("Authorization") ?? "";
+        return Promise.resolve(new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 }));
+      },
+    });
+    const origin = window.location.origin;
+    await fetcher(
+      new Request(`${origin}/etch-model/chest%20of%20drawers/v_oak/v_low.glb`, {
+        headers: { Authorization: "Bearer m" },
+      }),
+    );
+    expect(seenUrl).toBe(`${origin}/api/etch/v1/models/chest%20of%20drawers/model.glb?variant=oak&detail=low`);
+    expect(seenAuth).toBe("Bearer m");
+
+    await fetcher(`${origin}/etch-model/chair/-/-.glb`);
+    expect(seenUrl).toBe(`${origin}/api/etch/v1/models/chair/model.glb`);
+
+    await fetcher(`${origin}/etch-model/chair/v_default/v_default.glb`);
+    expect(seenUrl).toBe(`${origin}/api/etch/v1/models/chair/model.glb?variant=default&detail=default`);
+
+    // Cross-origin URLs matching pathname must never be rewritten onto Etch (avoid forwarding Authorization).
+    await fetcher(
+      new Request("https://other.example/etch-model/chair/-/-.glb", { headers: { Authorization: "Bearer ext" } }),
+    );
+    expect(seenUrl).toBe("https://other.example/etch-model/chair/-/-.glb");
+    expect(seenAuth).toBe("Bearer ext");
+
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const app = await createApp({
+      headless: true,
+      logLevel: "error",
+      extensions: [twoD(), audio(), etchAssets({ baseUrl: "/api/etch" })],
+      fetch: fetcher,
+    });
+    expect(() => app.etch.modelAddress("..")).toThrow(/Invalid Etch model name/);
+    expect(() => app.etch.modelUrl(".")).toThrow(/Invalid Etch model name/);
+    expect(() => app.etch.modelStillUrl("..")).toThrow(/Invalid Etch model name/);
+    expect(app.etch.modelAddress("chair")).toBe("etch-model/chair/-/-.glb");
+    expect(app.etch.modelAddress("dog", { variant: "default" })).toBe("etch-model/dog/v_default/-.glb");
+    expect(app.etch.modelAddress("dog", { variant: "pug", detail: "low" })).toBe("etch-model/dog/v_pug/v_low.glb");
+    expect(app.etch.modelUrl("dog", { variant: "pug" })).toBe("/api/etch/v1/models/dog/model.glb?variant=pug");
+    expect(app.etch.modelStillUrl("dog", { variant: "pug", look: "flat", size: 256, detail: "low" })).toBe(
+      "/api/etch/v1/models/dog/still.png?look=flat&detail=low&variant=pug&size=256",
+    );
+    const handle = app.etch.loadModel("chair");
+    const asset = await handle.promise;
+    expect(asset.sourceBytes?.byteLength).toBe(4);
+    expect(app.etch.attributions).toEqual([{ name: "chair" }]);
     app.dispose();
   });
 

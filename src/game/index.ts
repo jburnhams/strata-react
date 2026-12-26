@@ -10,6 +10,8 @@ export {
   type EtchAssetsOptions,
   type EtchAttribution,
   type EtchFetchOptions,
+  type EtchModelOptions,
+  type EtchModelStillOptions,
   type EtchService,
   type EtchSoundOptions,
   type EtchSpriteOptions,

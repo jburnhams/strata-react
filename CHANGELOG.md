@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-26 (3D GLB models and `KHR_physics_rigid_bodies` Havok bridge)
+
+**`strata-react/game`: 3D model loading and glTF physics bridge for `@ignifx/physics` (branch `feat/game-3d-physics`).**
+
+- `src/game/etch.ts`: added `EtchModelOptions`, `EtchModelStillOptions`, `modelAddress`, `modelUrl`, `modelStillUrl`, `loadModel`, and `etch-model/...glb` rewriting in `createEtchFetch`.
+- **new** `src/game/physics-3d.ts` (exported via **`strata-react/game-physics`** so `./game` stays compatible with 2D-only consumers) and **new** `src/interactive/khr-physics.ts`: `parseGlbJson`, `parseGltfPhysics` (handles `motion.isKinematic`, ancestor TRS composition, and `skipped` diagnostics for unsupported colliders/matrices), `attachGltfPhysics` (spawns root `@ignifx/physics` bodies to satisfy `IGX-0907`; leaves joints to callers), and `createKinematicSlideDriver` (`kinematicSync: "velocity"`, `interpolation: "none"`, Havok `PrestepMode.velocity`).
+- `package.json`, `vite.config.ts`: added `./game-physics` export and optional peer/dev dependency `@ignifx/physics` (`^0.22.0`).
+- `tests/unit/game-etch.test.ts`, **new** `tests/unit/game-physics-3d.test.ts`, `tests/integration/package.test.ts`, `stories/game-stage.stories.tsx`: unit + real headless Havok 3D kinematic drawer carry test, export/peer contract, and `Playground3DFallback` visual baselines.
+
 ## 2026-12-26 (heavy screens are shot one at a time)
 
 **`strata-visual`: `alone` names shots to take after the rest, one at a time (branch `claude/project-thread-db51p5`).** Etch's compare page draws several 3D models in software; on a busy CI runner two such shots at once missed the 15 s wait, and a shot beside them failed to capture.

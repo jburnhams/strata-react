@@ -91,6 +91,11 @@
       "import": "./dist/game.js",
       "default": "./dist/game.js"
     },
+    "./game-physics": {
+      "types": "./dist/game-physics.d.ts",
+      "import": "./dist/game-physics.js",
+      "default": "./dist/game-physics.js"
+    },
     "./play": {
       "types": "./dist/play.d.ts",
       "import": "./dist/play.js",
@@ -142,6 +147,7 @@
     "@ignifx/2d": "^0.22.0",
     "@ignifx/audio": "^0.22.0",
     "@ignifx/core": "^0.22.0",
+    "@ignifx/physics": "^0.22.0",
     "@tanstack/react-query": "^5.0.0",
     "@testing-library/react": "^16.0.0",
     "hls.js": "^1.6.0",
@@ -171,6 +177,9 @@
       "optional": true
     },
     "@ignifx/core": {
+      "optional": true
+    },
+    "@ignifx/physics": {
       "optional": true
     },
     "@testing-library/react": {
@@ -232,6 +241,7 @@
     "@ignifx/2d": "^0.22.0",
     "@ignifx/audio": "^0.22.0",
     "@ignifx/core": "^0.22.0",
+    "@ignifx/physics": "^0.22.0",
     "@storybook/addon-a11y": "^10.6.6",
     "@storybook/addon-docs": "^10.6.6",
     "@storybook/react-vite": "^10.6.6",
