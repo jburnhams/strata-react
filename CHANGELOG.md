@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-26 (throw the ball yourself)
+
+**`LivePlay` in `strata-react/play` (branch `claude/live-play`).** Asked: live play for Etch's animations; Jonathan approved Rapier 2D as an optional peer.
+
+- **new** `src/play/world.ts`, `live-play.tsx`, `index.ts`: one round body in Rapier 2D, with the baker's step, hit rule and squash; drag, throw, drop again; each hit sounds as hard as it was.
+- `src/components/animation-frame.ts`, `animation-sound.ts`: **new**, the frame and the one-take sound moved out of `animation-player.tsx` so both use them.
+- `package.json` (export `./play`, optional peer `@dimforge/rapier2d-deterministic-compat`), `vite.config.ts`, `tests/integration/package.test.ts`, stories, `tests/unit/live-play.test.tsx`, baselines, `README.md`.
+- Not done: hinged things (a swing), and 3D.
+
 ## 2026-12-26 (a chair on castors goes straight)
 
 **`ScenePlayer physics`: a thing with wheels all round holds its heading (branch `claude/project-thread-db51p5`).** Seen on the live office chair: Forward and Back walked it round in an arc (38 degrees in 5 s when measured here), because nothing held its heading against the castors.

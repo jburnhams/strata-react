@@ -52,3 +52,11 @@ export function thud() {
   }
   return `data:audio/wav;base64,${btoa(String.fromCharCode(...new Uint8Array(view.buffer)))}`;
 }
+
+/** A ball in the parts strata-etch names, on a 600 by 400 stage with the floor at 350, for `LivePlay`. */
+export const playable =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">' +
+  '<rect width="600" height="400" fill="#ffffff"/><rect y="350" width="600" height="50" fill="#e8eef4"/>' +
+  '<ellipse id="etch-shade" rx="36" ry="6" fill="#000000" style="transform:translate(150px,350px);opacity:0.2"/>' +
+  '<g id="etch-move" style="transform:translate(150px,150px)"><g id="etch-give"><g id="etch-turn">' +
+  '<circle r="40" fill="#d94f3d"/><path d="M-40 0H40" stroke="#ffffff" stroke-width="8"/></g></g></g></svg>';

@@ -1,5 +1,7 @@
 import * as React from "react";
 import { cn } from "../lib/utils";
+import { frameDocument, shape } from "./animation-frame";
+import { strike, useTake, type Take } from "./animation-sound";
 import { TimelinePlayer } from "./timeline-player";
 import { useTimeline } from "./use-timeline";
 
@@ -35,97 +37,15 @@ export type AnimationPlayerProps = {
 };
 
 const RATES = [0.25, 0.5, 1] as const;
-/** Seconds of the take used from its attack, and faded at its end. */
-const TAKE = 0.6;
-const FADE = 0.08;
-
-const POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
-
-function frameDocument(svg: string) {
-  const still = svg.replace(/@media\s*\(\s*prefers-reduced-motion[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "");
-  return (
-    `<!doctype html><meta http-equiv="Content-Security-Policy" content="${POLICY}">` +
-    `<style>html,body{margin:0;height:100%;overflow:hidden}body>svg{display:block;width:100%;height:100%}</style>${still}`
-  );
-}
-
-/** Width over height, from the drawing's `viewBox`; square when it has none. */
-function shape(svg: string) {
-  const box = /<svg\b[^>]*?\bviewBox\s*=\s*["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(svg);
-  const ratio = box ? Number(box[1]) / Number(box[2]) : 1;
-  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
-}
-
-/** How one hit of `speed` sounds beside the hardest: its level, the low-pass cutoff in Hz and the playback rate. */
-function voice(speed: number, hardest: number) {
-  const strength = hardest > 0 ? Math.min(Math.max(speed / hardest, 0), 1) : 0;
-  return { level: 0.9 * strength ** 1.3, cutoff: 1500 + 9000 * strength ** 2, rate: 1 + 0.08 * (1 - strength) };
-}
-
-type Take = { buffer: AudioBuffer; start: number; peak: number };
-
-/** Where the take's attack is and how loud it gets. */
-function measure(buffer: AudioBuffer): Take {
-  const samples = buffer.getChannelData(0);
-  let peak = 0;
-  for (const s of samples) peak = Math.max(peak, Math.abs(s));
-  const first = samples.findIndex((s) => Math.abs(s) > 0.2 * peak);
-  return { buffer, start: Math.max(0, first / buffer.sampleRate - 0.004), peak: peak || 1 };
-}
-
-/** Loads the take once there is one, and gives back what makes the context ready from a press. */
-function useTake(url: string | undefined) {
-  const context = React.useRef<AudioContext | null>(null);
-  const [take, setTake] = React.useState<Take | null>(null);
-  React.useEffect(() => {
-    if (!url || typeof window.AudioContext !== "function") return;
-    const audio = new AudioContext();
-    context.current = audio;
-    const stop = new AbortController();
-    // A take that cannot be had leaves the player silent; the picture is what was asked for.
-    fetch(url, { signal: stop.signal })
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .then((bytes) => audio.decodeAudioData(bytes))
-      .then((buffer) => !stop.signal.aborted && setTake(measure(buffer)))
-      .catch(() => {});
-    return () => {
-      stop.abort();
-      setTake(null);
-      context.current = null;
-      void audio.close();
-    };
-  }, [url]);
-  const wake = React.useCallback(() => void context.current?.resume(), []);
-  return { context, take, wake };
-}
 
 /** Queues the hits from `time` on and gives back what silences them. */
 function schedule(audio: AudioContext, take: Take, impacts: readonly AnimationImpact[], time: number, speed: number) {
   const hardest = Math.max(0, ...impacts.map((h) => h.speed));
   const sources = impacts
     .filter((h) => h.t >= time - 0.02)
-    .map((hit) => {
-      const { level, cutoff, rate } = voice(hit.speed, hardest);
-      const when = audio.currentTime + Math.max(0, hit.t - time) / speed;
-      const length = Math.min(TAKE, take.buffer.duration - take.start) / rate;
-      const source = audio.createBufferSource();
-      source.buffer = take.buffer;
-      source.playbackRate.value = rate;
-      const tone = audio.createBiquadFilter();
-      tone.type = "lowpass";
-      tone.frequency.value = cutoff;
-      const gain = audio.createGain();
-      gain.gain.setValueAtTime(level / take.peak, when);
-      gain.gain.setValueAtTime(level / take.peak, when + Math.max(0, length - FADE));
-      gain.gain.linearRampToValueAtTime(0, when + length);
-      source.connect(tone).connect(gain).connect(audio.destination);
-      source.start(when, take.start);
-      source.stop(when + length);
-      return source;
-    });
+    .map((hit) => strike(audio, take, hit.speed, hardest, Math.max(0, hit.t - time) / speed));
   return () => sources.forEach((s) => s.stop());
 }
-
 /** A moving drawing (an animated SVG) with a video's controls: play, seek, step, speed, and the sound of its impacts. */
 export function AnimationPlayer({
   label,
