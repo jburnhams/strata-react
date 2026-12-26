@@ -280,7 +280,7 @@ function Question({
                     label={`Arrow ${itemName(item.id)}`}
                     onPress={() => join(item.id, "pairs")}
                   >
-                    Arrow
+                    {first === item.id ? "From here" : first ? "To here" : "Arrow"}
                   </Chip>
                 )}
                 {stimulus.pick && (

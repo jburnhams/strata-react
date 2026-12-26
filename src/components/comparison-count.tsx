@@ -40,6 +40,8 @@ export type ComparisonCountStimulus = {
   prompt: string;
   instruction: string;
   dimension: "count" | "length" | "width" | "height";
+  /** `compare` asks which has more or fewer. */
+  direction?: string | null;
   /** The two sides for `compare`, else the items asked about. */
   ids: readonly string[] | readonly (readonly string[])[];
   difference: boolean;
@@ -334,7 +336,13 @@ function Question({
         </div>
         {stimulus.difference && response.side !== "same" && (
           <NumberKeys
-            label="How many more or fewer"
+            label={
+              stimulus.direction === "more"
+                ? "How many more"
+                : stimulus.direction === "fewer"
+                  ? "How many fewer"
+                  : "How many more or fewer"
+            }
             value={response.difference}
             max={keys}
             disabled={off}
