@@ -13,6 +13,8 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-26
 
+- `PanoramaViewer` draws with WebGPU only. A browser without it (Firefox on Linux or Android today) shows the flat picture, even with WebGL2. A test that stubs `getContext("webgl2")` for it needs to stub `navigator.gpu` instead.
+- `strata-visual`: tag a story that draws with WebGPU `visual-webgpu`, so it is shot in a browser with software WebGPU. Untagged, the shot shows what a browser without WebGPU gets.
 - `ModelLook` and `MODEL_LOOKS` also have `lamplit` (a `Record<ModelLook, …>` or an exhaustive `switch` needs it). A server that names looks for its stills has it as strata-python's `model3d.painted`.
 
 ## 2026-12-25

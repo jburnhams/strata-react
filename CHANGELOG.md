@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-26 (360 viewer on WebGPU)
+
+**`PanoramaViewer` draws with WebGPU, with no WebGL fallback (branch `claude/project-thread-n1091b`).** Jonathan asked to standardise on WebGPU, Babylon Lite and Havok, and chose WebGPU only. This is the first surface; the model viewer, scene player and scene frame follow.
+
+- `src/panorama/gl.ts` becomes `gpu.ts`: the same shader in WGSL; `createRenderer` is async and reports a lost device.
+- `src/panorama/panorama-viewer.tsx`: makes the renderer asynchronously and again when the device is lost.
+- `src/visual/`: the story tag `visual-webgpu` shoots in a second browser with software WebGPU (`WEBGPU_ARGS`). A separate browser, because the flags moved SVG antialiasing in 44 unrelated shots.
+- `tests/utils/gl.ts` fakes the WebGPU calls; `stories/panorama.stories.tsx` carries the tag. Panorama baselines unchanged.
+- `README.md`, `CLAUDE.md`, `UPGRADING.md` updated.
+- After review: a superseded renderer no longer touches the canvas (nor does a picture arriving remake it), a lost device gets a new canvas, `data-visual-wait` until the first paint, a `visual-webgpu` shot fails where there is no adapter, and the second browser closes the first if it cannot start.
+
 ## 2026-12-26 (the lamplit look, live)
 
 **`ModelViewer look="lamplit"` paints any model by hand in a dark room (branch `claude/project-thread-jrxoyv`).** Jonathan liked the painted look made for a game's stills and expected to turn it in the viewer, as he can the other looks.

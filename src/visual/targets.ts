@@ -35,7 +35,8 @@ interface IndexEntry {
 /**
  * Shots for every story in a built Storybook (its `index.json`), in each theme. Tags pick the
  * viewport: `visual-phone` 390×844, `visual-wide` 1440×900, otherwise 1024 wide; `no-visual`
- * skips the story. A story's own tag beats its file's, since Storybook merges both.
+ * skips the story; `visual-webgpu`
+ * shoots it in a browser that draws WebGPU. A story's own tag beats its file's, since Storybook merges both.
  */
 export function storybookShots(
   target: StorybookTarget & { dir: string },
@@ -59,6 +60,7 @@ export function storybookShots(
         root: "#storybook-root",
         clip: "paint" as const,
         darkClass: false as const,
+        ...(story.tags?.includes("visual-webgpu") && { webgpu: true }),
       }));
     });
 }

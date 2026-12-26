@@ -194,6 +194,9 @@ export async function capture(browser: Browser, shot: Shot, options: CaptureOpti
     });
     await page.goto(resolveShotUrl(shot.path, options.baseUrl), { waitUntil: "load" });
     await page.addStyleTag({ content: freeze });
+    // A browser with no adapter draws the story's fallback, which `--update` would keep as the baseline.
+    if (shot.webgpu && !(await page.evaluate("navigator.gpu?.requestAdapter().then(Boolean)")))
+      throw new Error("tagged visual-webgpu, but this browser has no WebGPU adapter");
     await page
       .waitForFunction((root) => (document.querySelector(root)?.childElementCount ?? 0) > 0, shot.root, {
         timeout: 15_000,
@@ -299,7 +302,7 @@ async function scrollThrough(page: Page, problems: string[]) {
 }
 
 /**
- * What is on screen and says it is still drawing (`data-visual-wait`, on a `ModelViewer` whose file has arrived) has
+ * What is on screen and says it is still drawing (`data-visual-wait`, on a `ModelViewer` whose file has arrived or a `PanoramaViewer` with nothing drawn yet) has
  * finished. A 3D picture is not an image the pictures' wait knows of, and on a slow runner a shot caught the still
  * standing in for it. Only what is in the window: a viewport off screen draws nothing until it is scrolled to.
  */

@@ -94,3 +94,16 @@ export async function launchChromium(
     throw error;
   }
 }
+
+/**
+ * Software WebGPU for headless shots. Without these a runner with no GPU either has no adapter, or has one
+ * whose canvas screenshots as blank white (measured 2026-12-26: only this set drew the canvas).
+ */
+export const WEBGPU_ARGS = [
+  "--enable-unsafe-webgpu",
+  "--enable-unsafe-swiftshader",
+  "--enable-features=Vulkan",
+  "--use-vulkan=swiftshader",
+  "--use-angle=swiftshader",
+  "--disable-vulkan-surface",
+];
