@@ -3,6 +3,7 @@ import { ModelViewer } from "../src/model";
 import { delay, http } from "msw";
 import hopping from "./fixtures/models/hopping-box.glb?url";
 import burger from "./fixtures/models/burger.glb?url";
+import wheelbarrow from "./fixtures/models/play-wheelbarrow.glb?url";
 import still from "./fixtures/models/burger.png?url";
 
 // One GLB, turned round. The burger is from KayKit's Restaurant Bits by Kay Lousberg (CC0,
@@ -31,6 +32,14 @@ export const Toon: Story = { args: { src: burger, label: "Burger", look: "toon",
 
 /** No light and no perspective: a drawing, side on. */
 export const Flat: Story = { args: { src: burger, label: "Burger", look: "flat", className: "max-w-sm" } };
+
+/** Painted by hand in a dark room: a warm lamp up on the left, moonlight down the right side. */
+export const LamplitLook: Story = { args: { src: burger, label: "Burger", look: "lamplit", className: "max-w-sm" } };
+
+/** The same lamp hangs there from every side, so things painted apart fit one picture. */
+export const LamplitWheelbarrow: Story = {
+  args: { src: wheelbarrow, label: "Wheelbarrow", look: "lamplit", camera: { yaw: 230 }, className: "max-w-sm" },
+};
 
 /** A file with movements offers them in a list, and opens still. */
 export const WithMovements: Story = { args: { src: hopping, label: "Box", className: "max-w-sm" } };

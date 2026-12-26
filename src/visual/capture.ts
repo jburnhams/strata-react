@@ -12,6 +12,8 @@ const COLOR_SCHEME_STORAGE_KEY = "strata-color-scheme";
 
 // How long a whole-page shot waits for the pictures that have started loading (issue #331).
 const PICTURES_WAIT_MS = 15_000;
+/** Longer than a picture's: a 3D look compiles its shaders on the first draw, on the processor, shared with other pages. */
+const DRAWING_WAIT_MS = 60_000;
 
 // Animations and transitions off, caret hidden: a screenshot is of the settled state.
 const freeze = `*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }`;
@@ -316,10 +318,10 @@ async function drawn(page: Page, problems: string[]) {
       })
       .map((el) => el.parentElement?.querySelector("[aria-label]")?.getAttribute("aria-label") ?? el.tagName);
   await page
-    .waitForFunction(`(${pending.toString()})().length === 0`, undefined, { timeout: PICTURES_WAIT_MS })
+    .waitForFunction(`(${pending.toString()})().length === 0`, undefined, { timeout: DRAWING_WAIT_MS })
     .catch(async () => {
       const left = (await page.evaluate(pending)).slice(0, 3).join(", ");
-      problems.push(`something on screen was still drawing after ${PICTURES_WAIT_MS / 1000}s (${left})`);
+      problems.push(`something on screen was still drawing after ${DRAWING_WAIT_MS / 1000}s (${left})`);
     });
 }
 

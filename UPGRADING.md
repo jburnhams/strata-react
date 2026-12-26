@@ -15,12 +15,13 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 - `PanoramaViewer` draws with WebGPU only. A browser without it (Firefox on Linux or Android today) shows the flat picture, even with WebGL2. A test that stubs `getContext("webgl2")` for it needs to stub `navigator.gpu` instead.
 - `strata-visual`: tag a story that draws with WebGPU `visual-webgpu`, so it is shot in a browser with software WebGPU. Untagged, the shot shows what a browser without WebGPU gets.
+- `ModelLook` and `MODEL_LOOKS` also have `lamplit` (a `Record<ModelLook, …>` or an exhaustive `switch` needs it). A server that names looks for its stills has it as strata-python's `model3d.painted`.
 
 ## 2026-12-25
 
 - `ScenePlayer` draws with WebGPU where the browser has an adapter. A test that stubs `navigator.gpu` or reads the canvas's WebGL context needs updating.
 - A render error inside a `DataView` or an `AppShell` page no longer reaches the router: the failed part says "This part could not be shown." and `AppShell` draws an error notice (also for uncaught errors and unhandled rejections). A test that expected the throw, or has a second `role="alert"`, needs updating. Add `errorElement: <RouteError />` to your root route; an app without `AppShell` renders `<ErrorNotice />` once.
-- **`strata-visual` waits for a `ModelViewer` on screen to be drawn** (`data-visual-wait`), and after 15 s reports the shot as still drawing. Baselines that caught a model's still now show the model.
+- **`strata-visual` waits for a `ModelViewer` on screen to be drawn** (`data-visual-wait`), and after 60 s (15 s until the lamplit look came) reports the shot as still drawing. Baselines that caught a model's still now show the model.
 
 - `ModelViewer`: a model with animation clips now shows a list of movements and, while one plays, Pause. `ModelFacts` (from `onLoad`) has `clips`.
 

@@ -2,10 +2,23 @@ import * as React from "react";
 import type { OrbitCamera } from "../../src/scene/camera";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
+import {
+  Box3,
+  Mesh,
+  MeshPhysicalMaterial,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+  type BufferGeometry,
+  type Material,
+  type Matrix4,
+  type ShaderMaterial,
+} from "three";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MODEL_LOOKS, MODEL_CAMERA, ModelViewer, type ModelFacts, type ModelLook } from "../../src/model";
 import { readModel } from "../../src/model/model-stage";
+import { Lamplit } from "../../src/model/lamplit";
 import { due } from "../../src/model/sounds";
 import { renderWithStrata } from "../../src/testing";
 import { server } from "../utils/server";
@@ -246,9 +259,87 @@ describe("ModelViewer looks", () => {
       rerender(view(look));
       await waitFor(() => expect(gl.draws).toBeGreaterThan(before));
     }
-    expect(camera()).not.toBe(opening); // `flat` is last
+    rerender(view("flat"));
+    await waitFor(() => expect(camera()).not.toBe(opening));
     rerender(view("standard"));
     await waitFor(() => expect(camera()).toBe(opening));
+  });
+});
+
+describe("the lamplit look", () => {
+  let gl: FakeGl;
+  beforeEach(() => void (gl = installFakeGl()));
+  afterEach(() => gl.uninstall());
+
+  const dressed = async (change: (own: MeshPhysicalMaterial) => void = () => {}) => {
+    const model = await readModel(triangleGlb({ scale: 3 }), "https://example.test/a.glb");
+    const canvas = document.createElement("canvas");
+    const renderer = new WebGLRenderer({ canvas, context: canvas.getContext("webgl2") as WebGL2RenderingContext });
+    const scene = new Scene().add(model.root);
+    let mesh = undefined as unknown as Mesh<BufferGeometry, MeshPhysicalMaterial>;
+    model.root.traverse((o) => void (o instanceof Mesh && (mesh = o)));
+    mesh.material = new MeshPhysicalMaterial({ metalness: 0.4, roughness: 0.1 });
+    change(mesh.material);
+    const own = { material: mesh.material, geometry: mesh.geometry };
+    const look = new Lamplit(renderer);
+    look.dress(model.root, new Box3().setFromObject(model.root));
+    const camera = new PerspectiveCamera(30, 1, 0.1, 20);
+    camera.position.z = 4;
+    camera.updateMatrixWorld();
+    return { look, mesh, own, scene, camera, renderer, worn: (mesh.material as unknown as ShaderMaterial).uniforms };
+  };
+
+  it("paints with the model's own colours, without the shine of a pack's defaults, and gives everything back", async () => {
+    const { look, mesh, own, worn } = await dressed((m) => m.color.set("#336699"));
+    expect(mesh.material).not.toBe(own.material);
+    expect(worn.paint!.value).toBe(own.material.color);
+    expect([worn.metal!.value, worn.rough!.value, worn.clear!.value]).toEqual([0, 0.45, 1]);
+    look.undress();
+    expect(mesh.material).toBe(own.material);
+    expect(mesh.geometry).toBe(own.geometry);
+    look.dispose();
+  });
+
+  it("looks its brush marks up where the paint was at rest, at the size the model is shown", async () => {
+    const { look, mesh, worn } = await dressed();
+    const before = (worn.atRest!.value as Matrix4).clone();
+    mesh.position.x += 5; // a part that a movement has carried off
+    mesh.updateMatrixWorld(true);
+    look.undress();
+    look.dress(mesh.parent!.parent!, new Box3());
+    const again = (mesh.material as unknown as ShaderMaterial).uniforms.atRest!.value as Matrix4;
+    expect(again.elements).toEqual(before.elements);
+    look.dispose();
+  });
+
+  it("draws glass in a pass of its own, over what is behind it", async () => {
+    // A solid wall beside the model, and what each pass is given: which of the two show, and whether the pass that
+    // puts the glass over the rest is told there is any.
+    const passes = async (change?: (own: MeshPhysicalMaterial) => void) => {
+      const { look, mesh, scene, camera, renderer } = await dressed(change);
+      look.undress();
+      const root = mesh.parent!.parent!;
+      const wall = new Mesh(mesh.geometry, new MeshPhysicalMaterial());
+      root.add(wall);
+      look.dress(root, new Box3().setFromObject(root));
+      const seen: string[] = [];
+      const render = vi.spyOn(renderer, "render").mockImplementation((drawn) => {
+        if (drawn !== scene) {
+          const { panes } = ((drawn.children[0] as Mesh).material as ShaderMaterial).uniforms;
+          return void seen.push(panes ? `over: ${String(panes.value)}` : "paint");
+        }
+        if (scene.overrideMaterial) return void seen.push("shadow");
+        const shown = Object.entries({ model: mesh, wall }).filter(([, m]) => (m.material as Material).visible);
+        seen.push(shown.map(([name]) => name).join("+"));
+      });
+      look.render(scene, camera, 100, 100);
+      render.mockRestore();
+      look.dispose();
+      return seen;
+    };
+    expect(await passes()).toEqual(["shadow", "model+wall", "over: false", "paint"]);
+    expect(await passes((m) => void (m.transmission = 1))).toEqual(["shadow", "wall", "model", "over: true", "paint"]);
+    expect((await dressed((m) => void (m.transmission = 1))).worn.clear!.value).toBeCloseTo(0.2);
   });
 });
 

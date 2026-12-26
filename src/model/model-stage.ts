@@ -63,6 +63,7 @@ export async function readModel(bytes: ArrayBuffer, url: string): Promise<Loaded
     if (!(o instanceof Mesh)) return;
     // A limb can move outside the bounds three measured at rest, and would then be left out of the picture.
     if (animations.length) o.frustumCulled = false;
+    o.userData.atRest = o.matrixWorld.clone(); // for a look whose paint stays put on a part that moves
     const position = o.geometry.getAttribute("position");
     triangles += Math.floor((o.geometry.index?.count ?? position.count) / 3);
     for (let i = 0; i < position.count; i++) {
@@ -117,7 +118,7 @@ export class ModelStage {
   private readonly looks: Looks;
   private readonly flatCamera = new OrthographicCamera();
   private model: Group | null = null;
-  private floor = -1;
+  private box = new Box3();
   private width = 0;
   private height = 0;
 
@@ -149,7 +150,7 @@ export class ModelStage {
       if (this.model) this.scene.remove(this.model);
       if (model) {
         this.scene.add(model);
-        this.floor = new Box3().setFromObject(model, true).min.y;
+        this.box.setFromObject(model, true);
       }
       this.model = model;
     }
@@ -159,7 +160,7 @@ export class ModelStage {
       this.height = frame.height;
       this.renderer.setSize(frame.width, frame.height, false);
     }
-    this.looks.wear(look, model, this.floor);
+    this.looks.wear(look, model, this.box);
     // A flat drawing has no perspective: the same place and direction, with parallel rays that keep the size the
     // middle of the model had.
     const flat = look === "flat";
