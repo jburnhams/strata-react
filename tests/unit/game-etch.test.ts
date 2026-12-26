@@ -66,8 +66,10 @@ describe("etchAssets and createEtchFetch", () => {
     const catHandle = app.etch.loadSprite("cat", { size: 128, tag: "happy" });
     const atlas = await catHandle.promise;
     expect(atlas.frameCount).toBe(1);
-    expect(atlas.definition.image).toBe(`${origin}/api/etch/v1/pictures/cat.png?look=child-vivid&size=128&tag=happy`);
-    expect(app.etch.spriteUrl("cat")).toBe("/api/etch/v1/pictures/cat.png?look=child-vivid&size=256");
+    expect(atlas.definition.image).toBe(
+      `${origin}/api/etch/v1/pictures/cat?look=child-vivid&format=png&size=128&tag=happy`,
+    );
+    expect(app.etch.spriteUrl("cat")).toBe("/api/etch/v1/pictures/cat?look=child-vivid&format=png&size=256");
     expect(app.etch.soundUrl("cat", "meow", { assetId: 3, clip: "idle", tags: ["soft"] })).toBe(
       "/api/etch/v1/sounds/best.wav?name=cat&action=meow&asset_id=3&clip=idle&tag=soft",
     );

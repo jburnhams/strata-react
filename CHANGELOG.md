@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-26 (fix Etch sprite URL format)
+
+**`strata-react/game`: send `format=png` instead of a `.png` path suffix (branch `fix/game-etch-picture-url`).** Live `strata-etch` serves `GET /api/v1/pictures/{name}?look=...&format=png&size=...` without `.png` on `{name}`, so the old `/v1/pictures/{name}.png` path returned 404.
+
+- `src/game/etch.ts`: `buildSpriteUrl` requests `/v1/pictures/${encodeURIComponent(name)}?look=...&format=png&size=...`.
+- `tests/unit/game-etch.test.ts`: updated expected sprite URLs.
+
 ## 2026-12-26 (throw the ball yourself)
 
 **`LivePlay` in `strata-react/play` (branch `claude/live-play`).** Asked: live play for Etch's animations; Jonathan approved Rapier 2D as an optional peer.
