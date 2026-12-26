@@ -28,6 +28,14 @@ export const CustomFallback: Story = {
   },
 };
 
+export const Playground3DFallback: Story = {
+  args: {
+    label: "Physics Playground 3D",
+    webgpuAvailable: false,
+    className: "max-w-xl",
+  },
+};
+
 export const WithOverlay: Story = {
   args: {
     webgpuAvailable: true,

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-26 (3D GLB models and `KHR_physics_rigid_bodies` Havok bridge)
+
+**`strata-react/game`: 3D model loading and glTF physics bridge for `@ignifx/physics` (branch `feat/game-3d-physics`).**
+
+- `src/game/etch.ts`: added `EtchModelOptions`, `EtchModelStillOptions`, `modelAddress`, `modelUrl`, `modelStillUrl`, `loadModel`, and `etch-model/...glb` rewriting in `createEtchFetch`.
+- **new** `src/game/physics-3d.ts`, `src/game/index.ts`: `parseGlbJson`, `parseGltfPhysics`, `attachGltfPhysics` (spawns root `@ignifx/physics` bodies to satisfy `IGX-0907`), and `createKinematicSlideDriver` (`kinematicSync: "velocity"`, Havok `PrestepMode.velocity`, drags resting dynamic bodies inside a sliding drawer).
+- `package.json`: added optional peer/dev dependencies `@ignifx/physics` and `@ignifx/3d` (`^0.22.0`).
+- `tests/unit/game-etch.test.ts`, **new** `tests/unit/game-physics-3d.test.ts`, `tests/integration/package.test.ts`, `stories/game-stage.stories.tsx`: unit + real headless Havok 3D kinematic drawer carry test, export contract, and `Playground3DFallback` visual baselines.
+
 ## 2026-12-26 (fix Etch sprite URL format)
 
 **`strata-react/game`: send `format=png` instead of a `.png` path suffix (branch `fix/game-etch-picture-url`).** Live `strata-etch` serves `GET /api/v1/pictures/{name}?look=...&format=png&size=...` without `.png` on `{name}`, so the old `/v1/pictures/{name}.png` path returned 404.

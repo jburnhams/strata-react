@@ -8,6 +8,7 @@ import {
   type Extension,
   type ExtensionContext,
   type FetchLike,
+  ModelAsset,
 } from "@ignifx/core";
 
 // Connects ignifx games to a strata-etch library (directly or through a host app's `/api/etch`
@@ -20,6 +21,7 @@ import {
 
 const SPRITE_MARKER = "etch-sprite/";
 const SOUND_MARKER = "etch-sound/";
+const MODEL_MARKER = "etch-model/";
 const ETCH_SERVICE_KEY = createServiceKey<EtchService>("strata/etch-assets");
 
 /** Gentle procedural fallback sound shapes used when Etch has no approved take yet. */
@@ -33,6 +35,26 @@ export type EtchSpriteOptions = {
   readonly size?: number;
   /** Optional variant tag forwarded to Etch. */
   readonly tag?: string;
+};
+
+/** Options for loading a 3D GLB model from Etch. */
+export type EtchModelOptions = {
+  /** Optional model variant tag (for example `"pug"`). */
+  readonly variant?: string;
+  /** Optional detail level (for example `"full"`). */
+  readonly detail?: string;
+};
+
+/** Options for rendering a 3D model's still PNG preview from Etch. */
+export type EtchModelStillOptions = {
+  /** Optional model variant tag. */
+  readonly variant?: string;
+  /** Optional still look slug. Defaults to `"standard"`. */
+  readonly look?: string;
+  /** Optional square PNG size in pixels. */
+  readonly size?: number;
+  /** Optional detail level. Defaults to `"full"`. */
+  readonly detail?: string;
 };
 
 /** Options for resolving or playing a sound from Etch. */
@@ -112,6 +134,21 @@ function buildSoundUrl(baseUrl: string, name: string, action: string, opts?: Etc
   if (opts?.clip) params.set("clip", opts.clip);
   for (const tag of opts?.tags ?? []) params.append("tag", tag);
   return `${trimTrailingSlash(baseUrl)}/v1/sounds/best.wav?${params.toString()}`;
+}
+
+function buildModelUrl(baseUrl: string, name: string, opts?: EtchModelOptions): string {
+  const params = new URLSearchParams();
+  if (opts?.variant) params.set("variant", opts.variant);
+  if (opts?.detail) params.set("detail", opts.detail);
+  const qs = params.toString();
+  return `${trimTrailingSlash(baseUrl)}/v1/models/${encodeURIComponent(name)}/model.glb${qs ? `?${qs}` : ""}`;
+}
+
+function buildModelStillUrl(baseUrl: string, name: string, opts?: EtchModelStillOptions): string {
+  const params = new URLSearchParams({ look: opts?.look ?? "standard", detail: opts?.detail ?? "full" });
+  if (opts?.variant) params.set("variant", opts.variant);
+  if (opts?.size !== undefined) params.set("size", String(opts.size));
+  return `${trimTrailingSlash(baseUrl)}/v1/models/${encodeURIComponent(name)}/still.png?${params.toString()}`;
 }
 
 function encodeVariantValue(value: string): string {
@@ -211,6 +248,20 @@ export function createEtchFetch(options: EtchFetchOptions): FetchLike {
       return underlying(targetUrl, init);
     }
 
+    const modelTail = matchSyntheticTail(raw, MODEL_MARKER, ".glb");
+    if (modelTail !== null) {
+      const [rawName = "", rawVariant = "-", rawDetail = "-"] = modelTail.split("/");
+      const name = decodeURIComponent(rawName);
+      const variant = rawVariant.startsWith("v_") ? decodeURIComponent(rawVariant.slice(2)) : undefined;
+      const detail = rawDetail.startsWith("v_") ? decodeURIComponent(rawDetail.slice(2)) : undefined;
+      const targetUrl = buildModelUrl(absoluteBase, name, { variant, detail });
+      if (input instanceof Request) {
+        const rewritten = init ? new Request(new Request(targetUrl, input), init) : new Request(targetUrl, input);
+        return underlying(rewritten);
+      }
+      return underlying(targetUrl, init);
+    }
+
     return underlying(input, init);
   };
 }
@@ -275,12 +326,20 @@ function getAudioService(app: App): AudioService | null {
 export interface EtchService {
   /** Synthetic `.atlas.json` address for an Etch picture. */
   spriteAddress(name: string, options?: EtchSpriteOptions): string;
+  /** Synthetic `.glb` address for an Etch 3D model. */
+  modelAddress(name: string, options?: EtchModelOptions): string;
   /** Direct picture URL (for DOM previews alongside the canvas). */
   spriteUrl(name: string, options?: EtchSpriteOptions): string;
+  /** Direct 3D GLB model URL. */
+  modelUrl(name: string, options?: EtchModelOptions): string;
+  /** Direct 3D model still PNG preview URL. */
+  modelStillUrl(name: string, options?: EtchModelStillOptions): string;
   /** Direct best-match WAV URL. */
   soundUrl(name: string, action: string, options?: EtchSoundOptions): string;
   /** Loads an Etch picture as a single-frame {@link SpriteAtlasAsset}. */
   loadSprite(name: string, options?: EtchSpriteOptions): AssetHandle<SpriteAtlasAsset>;
+  /** Loads an approved Etch 3D model as a {@link ModelAsset}. */
+  loadModel(name: string, options?: EtchModelOptions): AssetHandle<ModelAsset>;
   /** Loads and plays an approved Etch sound, falling back to a synthesized tone when missing. */
   playSound(name: string, action: string, options?: EtchSoundOptions): Promise<"etch" | "fallback" | "muted">;
   /** Collected asset attributions for credits UIs. */
@@ -345,15 +404,32 @@ export const etchAssets: (options: EtchAssetsOptions) => Extension = defineExten
       const soundAddress = (name: string, action: string, opts?: EtchSoundOptions) =>
         `${SOUND_MARKER}${encodeURIComponent(name)}/${encodeURIComponent(action)}/${encodeVariantKey(opts)}.wav`;
 
+      const modelAddress = (name: string, opts?: EtchModelOptions) => {
+        const variantPart = opts?.variant !== undefined ? `v_${encodeURIComponent(opts.variant)}` : "-";
+        const detailPart = opts?.detail !== undefined ? `v_${encodeURIComponent(opts.detail)}` : "-";
+        return `${MODEL_MARKER}${encodeURIComponent(name)}/${variantPart}/${detailPart}.glb`;
+      };
+
       const service: EtchService = {
         spriteAddress,
+        modelAddress,
         spriteUrl: (name, opts) =>
           buildSpriteUrl(baseUrl, name, opts?.look ?? defaultLook, opts?.size ?? defaultSize, opts?.tag),
+        modelUrl: (name, opts) => buildModelUrl(baseUrl, name, opts),
+        modelStillUrl: (name, opts) => buildModelStillUrl(baseUrl, name, opts),
         soundUrl: (name, action, opts) => buildSoundUrl(baseUrl, name, action, opts),
         loadSprite(name, opts) {
           record({ name });
           const handle = app.assets.load<SpriteAtlasAsset>(spriteAddress(name, opts), {
             type: SpriteAtlasAsset.assetType,
+          });
+          handles.push(handle);
+          return handle;
+        },
+        loadModel(name, opts) {
+          record({ name });
+          const handle = app.assets.load<ModelAsset>(modelAddress(name, opts), {
+            type: ModelAsset.assetType,
           });
           handles.push(handle);
           return handle;

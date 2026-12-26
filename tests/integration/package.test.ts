@@ -73,6 +73,10 @@ describe("package exports", () => {
     ]) {
       expect(testing[name], name).toBeTypeOf("function");
     }
+    const game = await import(pathToFileURL(join(root, "dist/game.js")).href);
+    for (const name of ["parseGlbJson", "parseGltfPhysics", "attachGltfPhysics", "createKinematicSlideDriver"]) {
+      expect(game[name], name).toBeTypeOf("function");
+    }
   });
 
   it("keeps React, the router and TanStack Query out of the bundle", () => {
@@ -199,6 +203,7 @@ describe("peer contract", () => {
       "@ignifx/2d",
       "@ignifx/audio",
       "@ignifx/core",
+      "@ignifx/physics",
     ]);
     expect([...reached("./testing")].filter((p) => optional.has(p))).toEqual(["@testing-library/react"]);
     expect([...reached("./visual")].filter((p) => optional.has(p)).sort()).toEqual(["msw", "playwright"]);
