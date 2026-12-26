@@ -9,6 +9,13 @@
 - `package.json`, `vite.config.ts`: added `./game-physics` export and optional peer/dev dependency `@ignifx/physics` (`^0.22.0`).
 - `tests/unit/game-etch.test.ts`, **new** `tests/unit/game-physics-3d.test.ts`, `tests/integration/package.test.ts`, `stories/game-stage.stories.tsx`: unit + real headless Havok 3D kinematic drawer carry test, export/peer contract, and `Playground3DFallback` visual baselines.
 
+## 2026-12-26 (a chair's seat turns with it)
+
+**`ScenePlayer physics`: a pushed thing's swivelling parts turn with it (branch `claude/project-thread-db51p5`).** Still seen on the live office chair after PR 678: holding Right turned it a little and stopped. The base turned as asked, but the seat is a free swivel and stayed behind (134° of 453° over 10 s), and the seat is what is seen. Correction: PR 678's test measured only the base.
+
+- `src/interactive/sandbox.ts`: parts that turn freely about an upright axis and carry no wheel are held at the angle they had to the way ahead when the push began. Castors still trail.
+- Test in `tests/unit/scene-player.test.tsx`.
+
 ## 2026-12-26 (Etch SVG sprite rasterization and IgnifxStage layout)
 
 **`strata-react/game`: client-side transparent SVG sprite rasterization and non-expanding stage canvas (branch `feat/game-svg-sprites-and-stage-layout`).**

@@ -9,7 +9,15 @@ export type KhrJointLimit = {
   readonly max?: number;
 };
 
-/** Classifies a `KHR_physics_rigid_bodies` joint across the given axes (default `[0, 1, 2]`). */
+/**
+ * Classifies a `KHR_physics_rigid_bodies` joint across the given `axes` (default `[0, 1, 2]`).
+ *
+ * In `KHR_physics_rigid_bodies`, unlisted axes remain unconstrained: a joint is classified as
+ * `"fixed"` only when every axis in `axes` has a locked angular limit (`max <= min`), and
+ * otherwise reports `"spin"` about the first unlocked axis in `axes` (for example, locking only
+ * axis `0` leaves axes `1` and `2` free, returning `{ kind: "spin", axis: 1 }`). Single-axis
+ * callers such as `src/interactive/physics.ts` pass `[0]`.
+ */
 export function classifyKhrJoint(
   limits: readonly KhrJointLimit[],
   axes: readonly (0 | 1 | 2)[] = [0, 1, 2],
