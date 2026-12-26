@@ -42,6 +42,7 @@ export default defineConfig({
       panorama: "src/panorama/index.ts",
       scene: "src/scene/index.ts",
       model: "src/model/index.ts",
+      looks: "src/looks/index.ts",
       interactive: "src/interactive/index.ts",
       game: "src/game/index.ts",
       "game-physics": "src/game/physics-3d.ts",
