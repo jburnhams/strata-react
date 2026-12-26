@@ -29,6 +29,8 @@ export type SceneFacts = {
   vehicle: "bicycle" | null;
   /** Whether the scene can be played with: dragged, thrown and its joints worked. */
   physics: boolean;
+  /** It stands on wheels, so `ride` pushes it. */
+  rolls: boolean;
   /** The parts its joints let move; empty without physics, and for a vehicle. */
   movables: Movable[];
 };
@@ -118,7 +120,7 @@ export async function loadScene(
       if (vehicle) drive = rider(world, vehicle);
       // One step of the hand, then one of the world: the rider steps the world itself.
       step = (want) => {
-        hand!.step();
+        hand!.step(want);
         if (drive) drive.step(want);
         else world.step();
       };
@@ -161,6 +163,7 @@ export async function loadScene(
       tappable: graph,
       vehicle: drive ? vehicle!.kind : null,
       physics: !!hand,
+      rolls: !!hand?.rolls,
       movables: hand?.movables ?? [],
     },
     ride(next) {
@@ -214,7 +217,7 @@ export async function loadScene(
     moving: () => {
       if (scene.animationGroups.some((g) => g.isPlaying)) return true;
       if (!ridden) return false;
-      if (!drive) return !!hand?.moving();
+      if (!drive) return !!hand?.moving() || (!!hand?.rolls && (want.pedal || want.brake || want.turn !== 0));
       const s = drive.state();
       return !!hand?.holding() || want.pedal || want.brake || want.turn !== 0 || (!s.fallen && s.speed > 0.05);
     },

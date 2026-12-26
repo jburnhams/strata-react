@@ -36,10 +36,10 @@ const STEP = 0.05; // the most one drawn frame lets the physics run, so a tab le
 
 type Control = "pedal" | "brake" | "left" | "right";
 const KEYS: Record<string, Control> = { w: "pedal", s: "brake", a: "left", d: "right" };
-const CONTROLS: { control: Control; name: string; key: string }[] = [
+const CONTROLS: { control: Control; name: string; pushed?: string; key: string }[] = [
   { control: "left", name: "Left", key: "A" },
-  { control: "pedal", name: "Pedal", key: "W" },
-  { control: "brake", name: "Brake", key: "S" },
+  { control: "pedal", name: "Pedal", pushed: "Forward", key: "W" },
+  { control: "brake", name: "Brake", pushed: "Back", key: "S" },
   { control: "right", name: "Right", key: "D" },
 ];
 const want = (held: Set<Control>): Ride => ({
@@ -295,7 +295,7 @@ export function ScenePlayer({
   };
   const keys = (down: boolean) => (e: React.KeyboardEvent) => {
     const control = KEYS[e.key.toLowerCase()];
-    if (!loaded?.vehicle || !control || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!(loaded?.vehicle || loaded?.rolls) || !control || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     if (!e.repeat) hold(control, down);
   };
@@ -426,6 +426,25 @@ export function ScenePlayer({
                   <span className="type-caption text-muted-foreground">Drag it to move or throw it.</span>
                 </>
               )}
+            </>
+          )}
+          {loaded.rolls && (
+            <>
+              <div role="group" aria-label={`Push ${label}`} className="flex flex-wrap gap-2">
+                {CONTROLS.map(({ control, name, pushed, key }) => (
+                  <Button
+                    key={control}
+                    size="sm"
+                    className="touch-none select-none"
+                    aria-keyshortcuts={key}
+                    onPressStart={() => hold(control, true)}
+                    onPressEnd={() => hold(control, false)}
+                  >
+                    {pushed ?? name}
+                  </Button>
+                ))}
+              </div>
+              <span className="type-caption text-muted-foreground">Hold to push, or use W, A, S and D.</span>
             </>
           )}
           {loaded.vehicle && (

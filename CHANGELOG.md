@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-26 (anything on wheels can be pushed)
+
+**`ScenePlayer physics`: push and steer a thing on wheels (branch `claude/project-thread-db51p5`).** Asked: a general vehicle mode for the bicycle, wheelbarrow and other vehicles.
+
+- `src/interactive/sandbox.ts`: a spinning joint about a level axle, with its wheel on the floor, is a wheel. Forward, Back, Left and Right (or W, A, S, D) push the unjointed chassis with two hands from the end away from the wheels, lifting it when the wheels are at one end. No record in the file is needed; the bicycle keeps its rider.
+- `src/interactive/player-stage.ts` (`SceneFacts.rolls`), `scene-player.tsx`: the controls.
+- `stories/`: **new** `play-wheelbarrow.glb` (threedee's movers pack) and a story; test in `tests/unit/scene-player.test.tsx`. The movers pack's office chair was tried too (rolls and turns; castors make it veer a little).
+
 ## 2026-12-25 (the scene player draws with WebGPU)
 
 **`ScenePlayer`: WebGPU with a WebGL fallback, and grabbing fixed on dense screens (branch `claude/project-thread-db51p5`).** Asked: support both, preferring WebGPU.

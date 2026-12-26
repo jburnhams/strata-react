@@ -9,6 +9,11 @@ import type { Joint, World } from "./physics";
 // the work: held at no speed with a little force they are the friction that keeps a drawer from gliding and a laptop's
 // screen where it was put; asked for a speed they open and close. What joints cannot say (a pedal that lifts a lid, a
 // fan's motor) is not here.
+//
+// **Anything on wheels is pushed** (Jonathan, 2026-12-25: a general vehicle mode): a joint that spins about a level axle
+// with its wheel on the floor says so. The push is a second hand on the far end from the wheels, which lifts it when the
+// wheels are all at one end (a barrow comes up off its legs) and walks it on, so steering is where the handles go. It
+// holds with both hands, side by side: one would let a single wheel roll over.
 
 /** -1 back towards rest (close, push), 1 away from it (open, pull, spin), 0 let it be. */
 export type Drive = -1 | 0 | 1;
@@ -18,12 +23,29 @@ export type Movable = { part: string; label: string; kind: "slide" | "hinge" | "
 
 const SPIN = 12; // radians a second
 const G = 9.81;
+const PACE = 1.6; // lengths of the thing a second, at most a walk
+const WALK = 1.2; // metres a second
+const TURNING = 0.8; // radians a second
+const PULL = 7; // what the hand's spring makes of a lead: its stiffness over its damping, a second
 const REST = 10; // seconds after the last touch at which a still-wobbling thing is left be
 
 const words = (name: string) => {
   const said = name.replace(/[_-]+/g, " ").trim();
   return said.charAt(0).toUpperCase() + said.slice(1);
 };
+
+/** What a person pushing wants: on or back, and left (-1) or right (1). */
+export type Push = { pedal: boolean; brake: boolean; turn: number };
+
+/** The joints that are wheels: spinning about a level axle, with the wheel's underside at the floor. */
+function wheelsOf(world: World) {
+  return world.joints.filter((j) => {
+    const node = world.bodies.get(j.child)!.node;
+    if (j.kind !== "spin" || Math.abs(j.axis.y) > 0.3) return false;
+    const { min, max } = node.getHierarchyBoundingVectors(true);
+    return min.y - world.floor < 0.1 * (max.y - min.y) + 0.01;
+  });
+}
 
 /** `driven` is false for a vehicle's file: its joints are the rider's to work, and friction would fight them. */
 export function sandbox(world: World, driven: boolean) {
@@ -53,10 +75,94 @@ export function sandbox(world: World, driven: boolean) {
   const drives = new Map<string, Drive>();
   for (const j of joints.values()) motor(j, 0, friction(j));
 
-  let held: { body: PhysicsBody; mass: number; local: Vector3 } | null = null;
+  type Hold = { body: PhysicsBody; mass: number; local: Vector3 };
+  let held: Hold | null = null;
   let to = Vector3.Zero();
 
+  const wheels = driven ? wheelsOf(world) : [];
+  // What is pushed: the part nothing is jointed under (a chair's base, not its heavier seat), else the heaviest.
+  const hung = new Set(world.joints.filter((j) => j.kind !== "fixed").map((j) => j.child));
+  const chassis = [...world.bodies]
+    .filter(([name]) => !wheels.some((w) => w.child === name))
+    .sort(([a, x], [b, y]) => Number(hung.has(a)) - Number(hung.has(b)) || y.mass - x.mass)[0]?.[1];
+  const rolls = !!wheels.length && !!chassis?.mass;
+  const where = (grip: Hold) =>
+    Vector3.TransformCoordinates(grip.local, grip.body.transformNode.computeWorldMatrix(true));
+  /** A spring from the held point to `goal`, no stronger than a few times the thing's weight. */
+  const pull = ({ body, mass: own, local }: Hold, goal: Vector3, share = 1) => {
+    const node = body.transformNode;
+    const at = where({ body, mass: own, local });
+    const spin = body.getAngularVelocity();
+    const velocity = body.getLinearVelocity().add(Vector3.Cross(spin, at.subtract(node.absolutePosition)));
+    // Damping is capped by the held part's own mass, or a light key on a heavy base would shake itself apart.
+    const damping = Math.min(28 * mass, (0.3 * own) / world.dt) * share;
+    const force = goal
+      .subtract(at)
+      .scale(200 * mass * share)
+      .subtract(velocity.scale(damping));
+    const most = 4 * G * mass * share;
+    if (force.length() > most) force.normalize().scaleInPlace(most);
+    body.applyImpulse(force.scale(world.dt), at);
+  };
+
+  let pusher: { grips: Hold[]; ahead: Vector3; height: number; long: number; apart: number; oneEnd: boolean } | null =
+    null;
+  /** Takes hold of the end away from the wheels, or one end across the axles when the wheels are all round. */
+  const takeHandles = () => {
+    const { min, max } = chassis!.node.getHierarchyBoundingVectors(true);
+    const middle = min.add(max).scale(0.5);
+    const size = max.subtract(min);
+    const long = Math.max(size.x, size.z);
+    const axles = wheels
+      .reduce((sum, w) => sum.addInPlace(world.bodies.get(w.child)!.node.absolutePosition), Vector3.Zero())
+      .scaleInPlace(1 / wheels.length);
+    let ahead = new Vector3(axles.x - middle.x, 0, axles.z - middle.z);
+    const oneEnd = ahead.length() > 0.15 * long;
+    if (!oneEnd) ahead = Vector3.Cross(wheels[0]!.axis, Vector3.Up());
+    ahead.normalize();
+    const half = (Math.abs(ahead.x) * size.x + Math.abs(ahead.z) * size.z) / 2;
+    const at = middle.subtract(ahead.scale(half));
+    const across = (Math.abs(ahead.z) * size.x + Math.abs(ahead.x) * size.z) / 2;
+    const apart = 0.8 * across;
+    const side = Vector3.Cross(Vector3.Up(), ahead);
+    const into = chassis!.node.computeWorldMatrix(true).clone().invert();
+    const grips = [1, -1].map((way): Hold => ({
+      body: chassis!.body,
+      mass: chassis!.mass,
+      local: Vector3.TransformCoordinates(at.add(side.scale(way * apart)), into),
+    }));
+    // The way ahead is kept as the chassis's own direction, so the hands turn with it and never twist it.
+    const forward = Vector3.TransformNormal(ahead, into);
+    return { grips, ahead: forward, height: at.y + (oneEnd ? 0.15 * long : 0), long, apart, oneEnd };
+  };
+  const walk = (want: Push) => {
+    const speed = want.pedal ? 1 : want.brake ? -0.6 : 0;
+    if (!speed && !want.turn) {
+      pusher = null;
+      return;
+    }
+    const p = (pusher ??= takeHandles());
+    const at = where(p.grips[0]!).addInPlace(where(p.grips[1]!)).scaleInPlace(0.5);
+    const ahead = Vector3.TransformNormal(p.ahead, chassis!.node.computeWorldMatrix(true));
+    ahead.y = 0;
+    ahead.normalize();
+    const across = Vector3.Cross(Vector3.Up(), ahead);
+    // Held a little way on from where the handles are: the spring turns that lead into a walk. Wheels at one end are
+    // steered by where the handles go (to the left, to turn right); wheels all round are turned where they stand.
+    const pace = Math.min(WALK, PACE * p.long);
+    const goal = at.add(ahead.scale((speed * pace) / PULL));
+    if (p.oneEnd) goal.addInPlace(across.scale((want.turn * TURNING * p.long) / PULL));
+    else if (want.turn) {
+      const spin = chassis!.body.getAngularVelocity();
+      chassis!.body.setAngularVelocity(new Vector3(spin.x, -want.turn * TURNING, spin.z));
+    }
+    goal.y = p.height;
+    p.grips.forEach((grip, k) => pull(grip, goal.add(across.scale((k ? -1 : 1) * p.apart)), 0.5));
+  };
+
   return {
+    /** Whether it has wheels on the floor to be pushed on. */
+    rolls,
     movables: [...joints.values()].map((j): Movable => ({
       part: j.child,
       label: words(j.child),
@@ -101,24 +207,11 @@ export function sandbox(world: World, driven: boolean) {
         b.body.setAngularVelocity(new Vector3(1.5, 0.5, 1));
       }
     },
-    /** Before each step: the pull of the hand, a spring from the held point to where the pointer is. */
-    step() {
-      quiet = held ? 0 : quiet + world.dt;
-      if (!held) return;
-      const { body, local } = held;
-      const node = body.transformNode;
-      const at = Vector3.TransformCoordinates(local, node.computeWorldMatrix(true));
-      const spin = body.getAngularVelocity();
-      const velocity = body.getLinearVelocity().add(Vector3.Cross(spin, at.subtract(node.absolutePosition)));
-      // Damping is capped by the held part's own mass, or a light key on a heavy base would shake itself apart.
-      const damping = Math.min(28 * mass, (0.3 * held.mass) / world.dt);
-      const force = to
-        .subtract(at)
-        .scale(200 * mass)
-        .subtract(velocity.scale(damping));
-      const most = 4 * G * mass;
-      if (force.length() > most) force.normalize().scaleInPlace(most);
-      body.applyImpulse(force.scale(world.dt), at);
+    /** Before each step: the pull of the hand, a spring from the held point to where the pointer is, and of a push. */
+    step(want?: Push) {
+      quiet = held || pusher ? 0 : quiet + world.dt;
+      if (rolls && want) walk(want);
+      if (held) pull(held, to);
     },
     /** Whether something is still under way. */
     moving: () =>
