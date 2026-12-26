@@ -75,6 +75,13 @@ describe("etchAssets and createEtchFetch", () => {
     expect(app.etch.spriteUrl("cat", { background: "white" })).toBe(
       "/api/etch/v1/pictures/cat?look=child-vivid&format=png&background=white&size=256",
     );
+    expect(app.etch.spriteAddress("cat", { background: "white", tag: "happy" })).toBe(
+      "etch-sprite/cat/child-vivid/256/bg_white/happy.atlas.json",
+    );
+    const whiteAtlas = await app.etch.loadSprite("cat", { size: 64, background: "white" }).promise;
+    expect(whiteAtlas.definition.image).toBe(
+      `${origin}/api/etch/v1/pictures/cat?look=child-vivid&format=png&background=white&size=64`,
+    );
     expect(app.etch.svgUrl("cat")).toBe("/api/etch/v1/pictures/cat?look=child-vivid&format=svg&background=transparent");
     expect(app.etch.svgUrl("cat", { tag: "happy", background: "white" })).toBe(
       "/api/etch/v1/pictures/cat?look=child-vivid&format=svg&background=white&tag=happy",
@@ -176,13 +183,21 @@ describe("etchAssets and createEtchFetch", () => {
       '<svg xmlns="http://www.w3.org/2000/svg" width="100px" height="100px"><rect x="0" y="0" width="100%" height="100%" fill="#fff"/><path d="M0 0"/></svg>';
     expect(stripSvgBackground(pct)).not.toContain("<rect");
 
+    const shiftedViewBox =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 64 64"><rect x="-32" y="-32" width="64" height="64" fill="#fff"/><circle r="10"/></svg>';
+    expect(stripSvgBackground(shiftedViewBox)).not.toContain("<rect");
+
     for (const kept of [
       "not-svg",
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="10"/></svg>',
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect x="4" width="64" height="64" fill="#fff"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect x="25%" width="64" height="64" fill="#fff"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="10%" fill="#fff"/></svg>',
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#fff"/></svg>',
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" stroke="#000" fill="#fff"/></svg>',
-      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="32" height="64" fill="#fff"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" transform="scale(.5)" fill="#fff"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 64 64"><rect x="0" y="0" width="64" height="64" fill="#fff"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="64"><rect width="16" height="64" fill="#fff"/></svg>',
     ]) {
       expect(stripSvgBackground(kept)).toBe(kept);
     }
@@ -191,6 +206,7 @@ describe("etchAssets and createEtchFetch", () => {
   it("rasterizes SVG sprites to transparent PNG data URLs, caches them, and falls back gracefully", async () => {
     const clearRect = vi.fn();
     const drawImage = vi.fn();
+    let dataUrlValue = "data:image/png;base64,RASTERIZED";
     const origCreateElement = document.createElement.bind(document);
     vi.spyOn(document, "createElement").mockImplementation(((tag: string) => {
       const el = origCreateElement(tag);
@@ -200,7 +216,7 @@ describe("etchAssets and createEtchFetch", () => {
           configurable: true,
         });
         Object.defineProperty(el, "toDataURL", {
-          value: () => "data:image/png;base64,RASTERIZED",
+          value: () => dataUrlValue,
           configurable: true,
         });
       }
@@ -254,6 +270,34 @@ describe("etchAssets and createEtchFetch", () => {
     expect(second.image).toBe("data:image/png;base64,RASTERIZED");
     expect(svgCalls).toHaveLength(1);
 
+    // Distinct name/tag splits with "|" do not collide in the cache, and white retains background=white.
+    await fetcher(
+      `etch-sprite/${encodeURIComponent("cat")}/child-vivid/128/bg_transparent/${encodeURIComponent("x|child-vivid|128|happy")}.atlas.json`,
+    );
+    await fetcher(
+      `etch-sprite/${encodeURIComponent("cat|child-vivid|128|x")}/child-vivid/128/bg_transparent/happy.atlas.json`,
+    );
+    expect(svgCalls).toHaveLength(3);
+    await fetcher("etch-sprite/sheep/child-vivid/128/bg_white.atlas.json");
+    expect(svgCalls[3]).toContain("background=white");
+
+    // Aborted request passes the signal and does not populate the cache.
+    const ac = new AbortController();
+    ac.abort();
+    const aborted = (await (
+      await fetcher("etch-sprite/aborted/child-vivid/128.atlas.json", { signal: ac.signal })
+    ).json()) as { image: string };
+    expect(aborted.image).toContain("format=png&background=transparent&size=128");
+    expect(svgCalls).toHaveLength(4);
+
+    // Empty "data:," canvas output falls back to the server PNG URL instead of caching.
+    dataUrlValue = "data:,";
+    const badDataUrl = (await (await fetcher("etch-sprite/huge/child-vivid/Infinity.atlas.json")).json()) as {
+      image: string;
+    };
+    expect(badDataUrl.image).toContain("format=png&background=transparent&size=256");
+    dataUrlValue = "data:image/png;base64,RASTERIZED";
+
     // Image decode failure falls back cleanly to the server PNG URL.
     failImage = true;
     const badImg = (await (await fetcher("etch-sprite/bad/child-vivid/128.atlas.json")).json()) as { image: string };
@@ -271,15 +315,18 @@ describe("etchAssets and createEtchFetch", () => {
     };
     expect(missing.image).toContain("format=png&background=transparent&size=128");
 
-    // Disabling rasterization skips SVG fetches entirely.
-    const noSvgCalls = svgCalls.length;
+    // Disabling rasterization skips SVG fetches entirely (counted directly on the disabled fetcher).
+    let directFetchCount = 0;
     const direct = createEtchFetch({
       baseUrl: "/api/etch",
       rasterizeSvg: false,
-      fetch: () => Promise.reject(new Error("should not fetch")),
+      fetch: () => {
+        directFetchCount += 1;
+        return Promise.reject(new Error("should not fetch"));
+      },
     });
     const raw = (await (await direct("etch-sprite/frog/child-vivid/256.atlas.json")).json()) as { image: string };
     expect(raw.image).toContain("format=png&background=transparent&size=256");
-    expect(svgCalls).toHaveLength(noSvgCalls);
+    expect(directFetchCount).toBe(0);
   });
 });
