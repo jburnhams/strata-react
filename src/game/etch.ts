@@ -31,6 +31,8 @@ export type EtchSpriteOptions = {
   readonly look?: string;
   /** Requested square PNG size in pixels. Defaults to `256`. */
   readonly size?: number;
+  /** Requested picture background mode. Defaults to `"transparent"`. */
+  readonly background?: "transparent" | "white";
   /** Optional variant tag forwarded to Etch. */
   readonly tag?: string;
 };
@@ -67,6 +69,10 @@ export type EtchFetchOptions = {
   readonly baseUrl: string;
   /** Underlying fetch function. Defaults to `globalThis.fetch`. */
   readonly fetch?: FetchLike;
+  /** Fetch Etch SVGs and rasterize transparent PNG data URLs on a 2D canvas when available. Defaults to `true`. */
+  readonly rasterizeSvg?: boolean;
+  /** Maximum milliseconds to wait for an SVG fetch or image decode before falling back to PNG. Defaults to `8000`. */
+  readonly svgTimeoutMs?: number;
 };
 
 /** Options for {@link etchAssets}. */
@@ -100,10 +106,191 @@ function extractUrlString(input: RequestInfo | URL): string {
   return input.url;
 }
 
-function buildSpriteUrl(baseUrl: string, name: string, look: string, size: number, tag?: string): string {
-  const params = new URLSearchParams({ look, format: "png", size: String(size) });
+function parseAttrMap(attrs: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const re = /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+  for (const match of attrs.matchAll(re)) {
+    map.set(match[1]!.toLowerCase(), match[2] ?? match[3] ?? "");
+  }
+  return map;
+}
+
+function parseLength(value: string | undefined): number | null {
+  if (!value) return null;
+  const trimmed = value.trim().replace(/px$/i, "");
+  const num = Number(trimmed);
+  return Number.isFinite(num) ? num : null;
+}
+
+function isAxisAlignedAt(rectAttrs: Map<string, string>, name: string, expected: number): boolean {
+  if (!rectAttrs.has(name)) return Math.abs(expected) < 0.01;
+  const parsed = parseLength(rectAttrs.get(name));
+  return parsed !== null && Math.abs(parsed - expected) < 0.01;
+}
+
+function isZeroOrAbsent(rectAttrs: Map<string, string>, name: string): boolean {
+  if (!rectAttrs.has(name)) return true;
+  const parsed = parseLength(rectAttrs.get(name));
+  return parsed !== null && parsed === 0;
+}
+
+const SVG_CACHE_MAX_ENTRIES = 64;
+const DEFAULT_SVG_TIMEOUT_MS = 8_000;
+
+function hasInlineStrokeOrTransform(style: string): boolean {
+  for (const decl of style.split(";")) {
+    const colon = decl.indexOf(":");
+    if (colon < 0) continue;
+    const key = decl.slice(0, colon).trim().toLowerCase();
+    const val = decl
+      .slice(colon + 1)
+      .trim()
+      .toLowerCase();
+    if ((key === "transform" || key === "stroke") && val && val !== "none") return true;
+  }
+  return false;
+}
+
+function isFullCanvasBackgroundRect(
+  rectAttrs: Map<string, string>,
+  originX: number,
+  originY: number,
+  canvasW: number | null,
+  canvasH: number | null,
+): boolean {
+  if (rectAttrs.get("data-bg") === "1") return true;
+  const transform = (rectAttrs.get("transform") ?? "").trim();
+  if (transform) return false;
+  if (hasInlineStrokeOrTransform(rectAttrs.get("style") ?? "")) return false;
+  if (!isZeroOrAbsent(rectAttrs, "rx") || !isZeroOrAbsent(rectAttrs, "ry")) return false;
+  const stroke = (rectAttrs.get("stroke") ?? "").trim().toLowerCase();
+  if (stroke && stroke !== "none") return false;
+  if (!isAxisAlignedAt(rectAttrs, "x", originX) || !isAxisAlignedAt(rectAttrs, "y", originY)) return false;
+  const rawW = (rectAttrs.get("width") ?? "").trim();
+  const rawH = (rectAttrs.get("height") ?? "").trim();
+  const wNum = parseLength(rawW);
+  const hNum = parseLength(rawH);
+  const widthMatches =
+    rawW === "100%" || (canvasW !== null && canvasW > 0 && wNum !== null && Math.abs(wNum - canvasW) < 0.01);
+  const heightMatches =
+    rawH === "100%" || (canvasH !== null && canvasH > 0 && hNum !== null && Math.abs(hNum - canvasH) < 0.01);
+  return widthMatches && heightMatches;
+}
+
+/**
+ * Strips a leading full-canvas background `<rect>` (marked `data-bg="1"` or covering the full
+ * SVG viewport without rounding, stroke, or transform) so sprites and UI images render transparently.
+ */
+export function stripSvgBackground(svg: string): string {
+  const rootMatch = /^(?:\s*(?:<\?xml[^>]*\?>|<!--[\s\S]*?-->))*\s*<svg\b([^>]*)>/i.exec(svg);
+  if (!rootMatch) return svg;
+  const rootAttrs = parseAttrMap(rootMatch[1]!);
+  const vb = rootAttrs
+    .get("viewbox")
+    ?.trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  const hasViewBox = vb !== undefined && vb.length === 4 && vb.every(Number.isFinite);
+  const originX = hasViewBox ? vb[0]! : 0;
+  const originY = hasViewBox ? vb[1]! : 0;
+  const canvasW = hasViewBox ? vb[2]! : parseLength(rootAttrs.get("width"));
+  const canvasH = hasViewBox ? vb[3]! : parseLength(rootAttrs.get("height"));
+  const head = svg.slice(0, rootMatch[0].length);
+  const tail = svg.slice(rootMatch[0].length);
+  const leadRectMatch = /^((?:\s|<!--[\s\S]*?-->)*)<rect\b([^>]*?)(?:\/>|>\s*<\/rect>)/i.exec(tail);
+  if (!leadRectMatch) return svg;
+  if (!isFullCanvasBackgroundRect(parseAttrMap(leadRectMatch[2]!), originX, originY, canvasW, canvasH)) return svg;
+  return head + leadRectMatch[1]! + tail.slice(leadRectMatch[0].length);
+}
+
+function buildSpriteUrl(
+  baseUrl: string,
+  name: string,
+  look: string,
+  size: number,
+  tag?: string,
+  background: "transparent" | "white" = "transparent",
+): string {
+  const params = new URLSearchParams({ look, format: "png", background, size: String(size) });
   if (tag) params.set("tag", tag);
   return `${trimTrailingSlash(baseUrl)}/v1/pictures/${encodeURIComponent(name)}?${params.toString()}`;
+}
+
+function buildSvgUrl(
+  baseUrl: string,
+  name: string,
+  look: string,
+  tag?: string,
+  background: "transparent" | "white" = "transparent",
+): string {
+  const params = new URLSearchParams({ look, format: "svg", background });
+  if (tag) params.set("tag", tag);
+  return `${trimTrailingSlash(baseUrl)}/v1/pictures/${encodeURIComponent(name)}?${params.toString()}`;
+}
+
+function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T | null> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise<T | null>((resolve) => {
+    const onAbort = () => resolve(null);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      () => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(null);
+      },
+    );
+  });
+}
+
+async function rasterizeSvgToPngDataUrl(
+  svg: string,
+  size: number,
+  stripBackground: boolean,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  if (signal?.aborted || typeof globalThis.document !== "object" || typeof globalThis.Image !== "function") return null;
+  const canvas = globalThis.document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const sourceSvg = stripBackground ? stripSvgBackground(svg) : svg;
+  const img = new globalThis.Image();
+  const dataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sourceSvg)}`;
+  const loaded = await new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      signal?.removeEventListener("abort", onAbort);
+      resolve(ok);
+    };
+    const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    img.onload = () => finish(true);
+    img.onerror = () => finish(false);
+    img.src = dataUri;
+  });
+  if (!loaded || signal?.aborted) return null;
+  ctx.clearRect(0, 0, size, size);
+  const srcW = img.naturalWidth || img.width || size;
+  const srcH = img.naturalHeight || img.height || size;
+  const scale = Math.min(size / srcW, size / srcH);
+  const drawW = srcW * scale;
+  const drawH = srcH * scale;
+  ctx.drawImage(img, (size - drawW) / 2, (size - drawH) / 2, drawW, drawH);
+  const dataUrl = canvas.toDataURL("image/png");
+  return dataUrl.startsWith("data:image/png") ? dataUrl : null;
 }
 
 function buildSoundUrl(baseUrl: string, name: string, action: string, opts?: EtchSoundOptions): string {
@@ -176,25 +363,107 @@ function matchSyntheticTail(raw: string, marker: string, suffix: string): string
 export function createEtchFetch(options: EtchFetchOptions): FetchLike {
   const underlying = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
   const absoluteBase = resolveAbsoluteBase(options.baseUrl);
+  const rasterizeSvg = options.rasterizeSvg ?? true;
+  const svgTimeoutMs =
+    options.svgTimeoutMs !== undefined && Number.isFinite(options.svgTimeoutMs) && options.svgTimeoutMs > 0
+      ? options.svgTimeoutMs
+      : DEFAULT_SVG_TIMEOUT_MS;
+  const svgCache = new Map<string, Promise<string | null>>();
 
-  return (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const getOrLoadSvg = (
+    cacheKey: string,
+    svgUrl: string,
+    size: number,
+    stripBackground: boolean,
+  ): Promise<string | null> => {
+    const existing = svgCache.get(cacheKey);
+    if (existing) {
+      svgCache.delete(cacheKey);
+      svgCache.set(cacheKey, existing);
+      return existing;
+    }
+    const controller = new AbortController();
+    const pending = (async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const timedFetch = new Promise<Response | null>((resolve) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            resolve(null);
+          }, svgTimeoutMs);
+          underlying(svgUrl, { signal: controller.signal }).then(resolve, () => resolve(null));
+        });
+        const res = await timedFetch;
+        if (!res || controller.signal.aborted || !res.ok || !(res.headers.get("Content-Type") ?? "").includes("svg")) {
+          return null;
+        }
+        const svgText = await raceWithSignal(res.text(), controller.signal);
+        if (!svgText) return null;
+        return await rasterizeSvgToPngDataUrl(svgText, size, stripBackground, svgTimeoutMs, controller.signal);
+      } catch {
+        return null;
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+      }
+    })();
+    svgCache.set(cacheKey, pending);
+    while (svgCache.size > SVG_CACHE_MAX_ENTRIES) {
+      const oldest = svgCache.keys().next().value;
+      if (oldest !== undefined) svgCache.delete(oldest);
+    }
+    void pending.then((value) => {
+      if (value === null && svgCache.get(cacheKey) === pending) {
+        svgCache.delete(cacheKey);
+      }
+    });
+    return pending;
+  };
+
+  return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const raw = extractUrlString(input);
     const spriteTail = matchSyntheticTail(raw, SPRITE_MARKER, ".atlas.json");
     if (spriteTail !== null) {
-      const [rawName = "", rawLook = "child-vivid", rawSize = "256", rawTag = ""] = spriteTail.split("/");
+      const parts = spriteTail.split("/");
+      const rawName = parts[0] ?? "";
+      const rawLook = parts[1] ?? "child-vivid";
+      const rawSize = parts[2] ?? "256";
+      const part3 = parts[3] ?? "";
+      const hasBgSegment = part3 === "bg_transparent" || part3 === "bg_white";
+      const background: "transparent" | "white" = part3 === "bg_white" ? "white" : "transparent";
+      const rawTag = hasBgSegment ? (parts[4] ?? "") : part3;
       const name = decodeURIComponent(rawName);
       const look = decodeURIComponent(rawLook);
-      const size = Math.max(16, Number(rawSize) || 256);
+      const parsedSize = Number(rawSize);
+      const size = Number.isFinite(parsedSize) ? Math.max(16, parsedSize) : 256;
       const tag = rawTag ? decodeURIComponent(rawTag) : undefined;
+      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      let image = buildSpriteUrl(absoluteBase, name, look, size, tag, background);
+      if (
+        rasterizeSvg &&
+        !signal?.aborted &&
+        typeof globalThis.document === "object" &&
+        typeof globalThis.Image === "function" &&
+        globalThis.document.createElement("canvas").getContext("2d")
+      ) {
+        const cacheKey = JSON.stringify([absoluteBase, name, look, size, background, tag ?? null]);
+        const svgUrl = buildSvgUrl(absoluteBase, name, look, tag, background);
+        const dataUrl = await raceWithSignal(
+          getOrLoadSvg(cacheKey, svgUrl, size, background === "transparent"),
+          signal,
+        );
+        if (dataUrl && !signal?.aborted) {
+          image = dataUrl;
+        }
+      }
       const atlas = {
         format: "ignifx.spriteatlas",
         formatVersion: 1,
-        image: buildSpriteUrl(absoluteBase, name, look, size, tag),
+        image,
         sampling: "linear",
         premultipliedAlpha: false,
         frames: [{ name: "default", x: 0, y: 0, w: size, h: size, pivot: [0.5, 0.5] }],
       };
-      return Promise.resolve(new Response(JSON.stringify(atlas), { headers: { "Content-Type": "application/json" } }));
+      return new Response(JSON.stringify(atlas), { headers: { "Content-Type": "application/json" } });
     }
 
     const soundTail = matchSyntheticTail(raw, SOUND_MARKER, ".wav");
@@ -277,6 +546,8 @@ export interface EtchService {
   spriteAddress(name: string, options?: EtchSpriteOptions): string;
   /** Direct picture URL (for DOM previews alongside the canvas). */
   spriteUrl(name: string, options?: EtchSpriteOptions): string;
+  /** Direct SVG picture URL (for crisp DOM UI images and client-side rasterization). */
+  svgUrl(name: string, options?: Pick<EtchSpriteOptions, "look" | "tag" | "background">): string;
   /** Direct best-match WAV URL. */
   soundUrl(name: string, action: string, options?: EtchSoundOptions): string;
   /** Loads an Etch picture as a single-frame {@link SpriteAtlasAsset}. */
@@ -338,8 +609,9 @@ export const etchAssets: (options: EtchAssetsOptions) => Extension = defineExten
       const spriteAddress = (name: string, opts?: EtchSpriteOptions) => {
         const look = opts?.look ?? defaultLook;
         const size = opts?.size ?? defaultSize;
+        const bgSegment = opts?.background === "white" ? "bg_white" : "bg_transparent";
         const tagPart = opts?.tag ? `/${encodeURIComponent(opts.tag)}` : "";
-        return `${SPRITE_MARKER}${encodeURIComponent(name)}/${encodeURIComponent(look)}/${size}${tagPart}.atlas.json`;
+        return `${SPRITE_MARKER}${encodeURIComponent(name)}/${encodeURIComponent(look)}/${size}/${bgSegment}${tagPart}.atlas.json`;
       };
 
       const soundAddress = (name: string, action: string, opts?: EtchSoundOptions) =>
@@ -348,7 +620,16 @@ export const etchAssets: (options: EtchAssetsOptions) => Extension = defineExten
       const service: EtchService = {
         spriteAddress,
         spriteUrl: (name, opts) =>
-          buildSpriteUrl(baseUrl, name, opts?.look ?? defaultLook, opts?.size ?? defaultSize, opts?.tag),
+          buildSpriteUrl(
+            baseUrl,
+            name,
+            opts?.look ?? defaultLook,
+            opts?.size ?? defaultSize,
+            opts?.tag,
+            opts?.background ?? "transparent",
+          ),
+        svgUrl: (name, opts) =>
+          buildSvgUrl(baseUrl, name, opts?.look ?? defaultLook, opts?.tag, opts?.background ?? "transparent"),
         soundUrl: (name, action, opts) => buildSoundUrl(baseUrl, name, action, opts),
         loadSprite(name, opts) {
           record({ name });
