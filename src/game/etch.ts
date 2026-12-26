@@ -71,6 +71,8 @@ export type EtchFetchOptions = {
   readonly fetch?: FetchLike;
   /** Fetch Etch SVGs and rasterize transparent PNG data URLs on a 2D canvas when available. Defaults to `true`. */
   readonly rasterizeSvg?: boolean;
+  /** Maximum milliseconds to wait for an SVG fetch or image decode before falling back to PNG. Defaults to `8000`. */
+  readonly svgTimeoutMs?: number;
 };
 
 /** Options for {@link etchAssets}. */
@@ -132,6 +134,23 @@ function isZeroOrAbsent(rectAttrs: Map<string, string>, name: string): boolean {
   return parsed !== null && parsed === 0;
 }
 
+const SVG_CACHE_MAX_ENTRIES = 64;
+const DEFAULT_SVG_TIMEOUT_MS = 8_000;
+
+function hasInlineStrokeOrTransform(style: string): boolean {
+  for (const decl of style.split(";")) {
+    const colon = decl.indexOf(":");
+    if (colon < 0) continue;
+    const key = decl.slice(0, colon).trim().toLowerCase();
+    const val = decl
+      .slice(colon + 1)
+      .trim()
+      .toLowerCase();
+    if ((key === "transform" || key === "stroke") && val && val !== "none") return true;
+  }
+  return false;
+}
+
 function isFullCanvasBackgroundRect(
   rectAttrs: Map<string, string>,
   originX: number,
@@ -142,6 +161,7 @@ function isFullCanvasBackgroundRect(
   if (rectAttrs.get("data-bg") === "1") return true;
   const transform = (rectAttrs.get("transform") ?? "").trim();
   if (transform) return false;
+  if (hasInlineStrokeOrTransform(rectAttrs.get("style") ?? "")) return false;
   if (!isZeroOrAbsent(rectAttrs, "rx") || !isZeroOrAbsent(rectAttrs, "ry")) return false;
   const stroke = (rectAttrs.get("stroke") ?? "").trim().toLowerCase();
   if (stroke && stroke !== "none") return false;
@@ -208,10 +228,30 @@ function buildSvgUrl(
   return `${trimTrailingSlash(baseUrl)}/v1/pictures/${encodeURIComponent(name)}?${params.toString()}`;
 }
 
+function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T | null> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise<T | null>((resolve) => {
+    const onAbort = () => resolve(null);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      () => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(null);
+      },
+    );
+  });
+}
+
 async function rasterizeSvgToPngDataUrl(
   svg: string,
   size: number,
   stripBackground: boolean,
+  timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<string | null> {
   if (signal?.aborted || typeof globalThis.document !== "object" || typeof globalThis.Image !== "function") return null;
@@ -224,13 +264,18 @@ async function rasterizeSvgToPngDataUrl(
   const img = new globalThis.Image();
   const dataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sourceSvg)}`;
   const loaded = await new Promise<boolean>((resolve) => {
+    let settled = false;
     const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       img.onload = null;
       img.onerror = null;
       signal?.removeEventListener("abort", onAbort);
       resolve(ok);
     };
     const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(false), timeoutMs);
     signal?.addEventListener("abort", onAbort, { once: true });
     img.onload = () => finish(true);
     img.onerror = () => finish(false);
@@ -319,7 +364,60 @@ export function createEtchFetch(options: EtchFetchOptions): FetchLike {
   const underlying = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
   const absoluteBase = resolveAbsoluteBase(options.baseUrl);
   const rasterizeSvg = options.rasterizeSvg ?? true;
-  const svgCache = new Map<string, string>();
+  const svgTimeoutMs =
+    options.svgTimeoutMs !== undefined && Number.isFinite(options.svgTimeoutMs) && options.svgTimeoutMs > 0
+      ? options.svgTimeoutMs
+      : DEFAULT_SVG_TIMEOUT_MS;
+  const svgCache = new Map<string, Promise<string | null>>();
+
+  const getOrLoadSvg = (
+    cacheKey: string,
+    svgUrl: string,
+    size: number,
+    stripBackground: boolean,
+  ): Promise<string | null> => {
+    const existing = svgCache.get(cacheKey);
+    if (existing) {
+      svgCache.delete(cacheKey);
+      svgCache.set(cacheKey, existing);
+      return existing;
+    }
+    const controller = new AbortController();
+    const pending = (async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const timedFetch = new Promise<Response | null>((resolve) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            resolve(null);
+          }, svgTimeoutMs);
+          underlying(svgUrl, { signal: controller.signal }).then(resolve, () => resolve(null));
+        });
+        const res = await timedFetch;
+        if (!res || controller.signal.aborted || !res.ok || !(res.headers.get("Content-Type") ?? "").includes("svg")) {
+          return null;
+        }
+        const svgText = await raceWithSignal(res.text(), controller.signal);
+        if (!svgText) return null;
+        return await rasterizeSvgToPngDataUrl(svgText, size, stripBackground, svgTimeoutMs, controller.signal);
+      } catch {
+        return null;
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+      }
+    })();
+    svgCache.set(cacheKey, pending);
+    while (svgCache.size > SVG_CACHE_MAX_ENTRIES) {
+      const oldest = svgCache.keys().next().value;
+      if (oldest !== undefined) svgCache.delete(oldest);
+    }
+    void pending.then((value) => {
+      if (value === null && svgCache.get(cacheKey) === pending) {
+        svgCache.delete(cacheKey);
+      }
+    });
+    return pending;
+  };
 
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const raw = extractUrlString(input);
@@ -340,29 +438,21 @@ export function createEtchFetch(options: EtchFetchOptions): FetchLike {
       const tag = rawTag ? decodeURIComponent(rawTag) : undefined;
       const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
       let image = buildSpriteUrl(absoluteBase, name, look, size, tag, background);
-      if (rasterizeSvg && !signal?.aborted) {
+      if (
+        rasterizeSvg &&
+        !signal?.aborted &&
+        typeof globalThis.document === "object" &&
+        typeof globalThis.Image === "function" &&
+        globalThis.document.createElement("canvas").getContext("2d")
+      ) {
         const cacheKey = JSON.stringify([absoluteBase, name, look, size, background, tag ?? null]);
-        const cached = svgCache.get(cacheKey);
-        if (cached) {
-          image = cached;
-        } else if (typeof globalThis.document === "object" && typeof globalThis.Image === "function") {
-          const probe = globalThis.document.createElement("canvas");
-          if (probe.getContext("2d")) {
-            try {
-              const svgUrl = buildSvgUrl(absoluteBase, name, look, tag, background);
-              const res = await underlying(svgUrl, signal ? { signal } : undefined);
-              if (!signal?.aborted && res.ok && (res.headers.get("Content-Type") ?? "").includes("svg")) {
-                const svgText = await res.text();
-                const dataUrl = await rasterizeSvgToPngDataUrl(svgText, size, background === "transparent", signal);
-                if (dataUrl && !signal?.aborted) {
-                  svgCache.set(cacheKey, dataUrl);
-                  image = dataUrl;
-                }
-              }
-            } catch {
-              // Fall back cleanly to the server PNG URL if SVG fetch or rasterization fails.
-            }
-          }
+        const svgUrl = buildSvgUrl(absoluteBase, name, look, tag, background);
+        const dataUrl = await raceWithSignal(
+          getOrLoadSvg(cacheKey, svgUrl, size, background === "transparent"),
+          signal,
+        );
+        if (dataUrl && !signal?.aborted) {
+          image = dataUrl;
         }
       }
       const atlas = {

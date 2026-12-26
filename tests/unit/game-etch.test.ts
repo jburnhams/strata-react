@@ -196,6 +196,8 @@ describe("etchAssets and createEtchFetch", () => {
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#fff"/></svg>',
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" stroke="#000" fill="#fff"/></svg>',
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" transform="scale(.5)" fill="#fff"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" style="stroke:#000;fill:#fff"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" style="transform:scale(.5);fill:#fff"/></svg>',
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 64 64"><rect x="0" y="0" width="64" height="64" fill="#fff"/></svg>',
       '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="64"><rect width="16" height="64" fill="#fff"/></svg>',
     ]) {
@@ -328,5 +330,47 @@ describe("etchAssets and createEtchFetch", () => {
     const raw = (await (await direct("etch-sprite/frog/child-vivid/256.atlas.json")).json()) as { image: string };
     expect(raw.image).toContain("format=png&background=transparent&size=256");
     expect(directFetchCount).toBe(0);
+
+    // Concurrent requests share one in-flight fetch; stalled SVG fetches time out to PNG fallback.
+    let slowCount = 0;
+    const slowFetcher = createEtchFetch({
+      baseUrl: "/api/etch",
+      svgTimeoutMs: 25,
+      fetch: () => {
+        slowCount += 1;
+        return new Promise<Response>(() => undefined);
+      },
+    });
+    const [r1, r2] = await Promise.all([
+      slowFetcher("etch-sprite/snail/child-vivid/128.atlas.json").then((r) => r.json() as Promise<{ image: string }>),
+      slowFetcher("etch-sprite/snail/child-vivid/128.atlas.json").then((r) => r.json() as Promise<{ image: string }>),
+    ]);
+    expect(slowCount).toBe(1);
+    expect(r1.image).toContain("format=png&background=transparent&size=128");
+    expect(r2.image).toContain("format=png&background=transparent&size=128");
+
+    // Stalled SVG body read (`res.text()`) also times out to PNG fallback and is not cached.
+    let stalledBodyCount = 0;
+    const stalledBodyFetcher = createEtchFetch({
+      baseUrl: "/api/etch",
+      svgTimeoutMs: 25,
+      fetch: () => {
+        stalledBodyCount += 1;
+        return Promise.resolve({
+          ok: true,
+          headers: new Headers({ "Content-Type": "image/svg+xml" }),
+          text: () => new Promise<string>(() => undefined),
+        } as unknown as Response);
+      },
+    });
+    const b1 = (await (await stalledBodyFetcher("etch-sprite/turtle/child-vivid/128.atlas.json")).json()) as {
+      image: string;
+    };
+    const b2 = (await (await stalledBodyFetcher("etch-sprite/turtle/child-vivid/128.atlas.json")).json()) as {
+      image: string;
+    };
+    expect(b1.image).toContain("format=png&background=transparent&size=128");
+    expect(b2.image).toContain("format=png&background=transparent&size=128");
+    expect(stalledBodyCount).toBe(2);
   });
 });
