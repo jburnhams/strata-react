@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-26
+
+- `ModelLook` and `MODEL_LOOKS` also have `lamplit` (a `Record<ModelLook, …>` or an exhaustive `switch` needs it). A server that names looks for its stills has it as strata-python's `model3d.painted`.
+
 ## 2026-12-25
 
 - `ScenePlayer` draws with WebGPU where the browser has an adapter. A test that stubs `navigator.gpu` or reads the canvas's WebGL context needs updating.
