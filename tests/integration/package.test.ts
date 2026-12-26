@@ -171,15 +171,17 @@ describe("peer contract", () => {
     });
   });
 
-  it("lets Node load the scene player, as an app's tests do", () => {
-    execFileSync(
-      process.execPath,
-      ["-e", `await import(${JSON.stringify(join(root, "dist/interactive.js"))})`, "--input-type=module"],
-      {
-        cwd: root,
-        stdio: "pipe",
-      },
-    );
+  it("lets Node load the scene player and game entry, as an app's tests do", () => {
+    for (const entry of ["dist/interactive.js", "dist/game.js"]) {
+      execFileSync(
+        process.execPath,
+        ["-e", `await import(${JSON.stringify(join(root, entry))})`, "--input-type=module"],
+        {
+          cwd: root,
+          stdio: "pipe",
+        },
+      );
+    }
   });
 
   it("keeps each optional peer behind the entry that needs it", () => {
@@ -191,6 +193,11 @@ describe("peer contract", () => {
       "@babylonjs/core",
       "@babylonjs/havok",
       "@babylonjs/loaders",
+    ]);
+    expect([...reached("./game")].filter((p) => optional.has(p)).sort()).toEqual([
+      "@ignifx/2d",
+      "@ignifx/audio",
+      "@ignifx/core",
     ]);
     expect([...reached("./testing")].filter((p) => optional.has(p))).toEqual(["@testing-library/react"]);
     expect([...reached("./visual")].filter((p) => optional.has(p)).sort()).toEqual(["msw", "playwright"]);

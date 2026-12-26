@@ -47,6 +47,7 @@ it against the built files:
 | `strata-react/scene` | none | `SceneViewport`: the frame, input and camera for a 3D scene the app draws (WebGL2); its own entry so an app with no 3D ships none of it |
 | `strata-react/model` | `three` (optional peer, `>=0.186.0 <1`) | `ModelViewer`: a GLB model to turn, zoom and pan, drawn realistic, standard, toon or flat (`look`), playing its animation clips and their sounds (`sounds`), with a still while it loads and words when it cannot be drawn |
 | `strata-react/interactive` | `@babylonjs/core`, `@babylonjs/loaders` (optional peers, `>=9.40.0 <10`); `@babylonjs/havok` (optional, `>=1.3.14 <2`) for a vehicle | `ScenePlayer`: a GLB scene with behaviour (`KHR_interactivity`) to tap and play, or a bicycle to ride |
+| `strata-react/game` | `@ignifx/core`, `@ignifx/2d`, `@ignifx/audio` (optional peers, `^0.22.0`) | `IgnifxStage`, `etchAssets`, `createEtchFetch`, `playFallbackTone`, `createHttpStorageBackend` and `HoldToConfirmButton` for WebGPU games built on ignifx |
 | `strata-react/search` | none | Search algorithms in plain TypeScript: no React, DOM or Node, so they run in a web worker and in Node; see "Search" in [Components](#components) |
 | `strata-react/visual`, `strata-visual` | `playwright` (exact version), `msw`, `vite` | The screenshot runner; see [Visual regression for apps](#visual-regression-for-apps) |
 

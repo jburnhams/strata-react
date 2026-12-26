@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-26 (game host entry for ignifx)
+
+**Added `strata-react/game` for WebGPU games built on ignifx (branch `feat/game-ignifx`).** Asked: share reusable ignifx game plumbing across Strata apps as an optional-peer subpath alongside `strata-react/model` and `strata-react/interactive`.
+
+- **new** `src/game/ignifx-stage.tsx`: `IgnifxStage` canvas host with WebGPU detection and friendly Strata fallback, DPR resize handling, visibility auto-pause, audio unlock/mute sync, retryable errors, and StrictMode-safe disposal.
+- **new** `src/game/etch.ts`: `etchAssets`, `createEtchFetch`, and `playFallbackTone` mapping synthetic `etch-sprite/...atlas.json` and `etch-sound/...wav` addresses onto reverse-proxy-safe `/api/v1/` URLs with graceful synthesized WebAudio fallback when a sound is not yet approved.
+- **new** `src/game/storage.ts`: `createHttpStorageBackend` implementing `@ignifx/core`'s `StorageBackend` contract (JSON + base64 binary envelopes, sorted key listing, `IGX-1424`/`IGX-1425`/`IGX-1426` error mapping).
+- **new** `src/game/hold-button.tsx`: `HoldToConfirmButton` built on React Aria `usePress` with progress fill and accidental-tap protection.
+- **new** `src/game/index.ts`, `package.json`, `vite.config.ts`: exported `./game` with optional peers `@ignifx/core`, `@ignifx/2d`, and `@ignifx/audio`.
+- **new** `tests/unit/{game-storage,game-etch,hold-to-confirm-button,ignifx-stage}.test.ts(x)`, `tests/integration/package.test.ts`, **new** `stories/{game-stage,hold-to-confirm-button}.stories.tsx`, visual baselines, `README.md`, `CLAUDE.md`.
+
 ## 2026-12-26 (a player for animated drawings)
 
 **`AnimationPlayer`: play, seek and hear a baked animation (branch `claude/animation-player`).** Asked: a shared player for Etch's animations and their sounds.
