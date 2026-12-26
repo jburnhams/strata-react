@@ -129,6 +129,28 @@ describe("playing with a thing", () => {
     close();
   });
 
+  it("pushes a thing on wheels on and round, on its wheel, and sets it down level", async () => {
+    const engine = new NullEngine();
+    const stage = await loadScene(engine, file("play-wheelbarrow.glb"), havok, { play: true });
+    expect(stage.facts.rolls).toBe(true);
+    const frame = engine.scenes[0]!.getMeshByName("frame") ?? engine.scenes[0]!.getTransformNodeByName("frame")!;
+    const go = (pedal: boolean, turn: number, seconds: number) => {
+      stage.ride({ pedal, brake: false, turn });
+      for (let i = 0; i < seconds * 20; i++) stage.advance(0.05);
+      frame.computeWorldMatrix(true);
+      const matrix = frame.getWorldMatrix();
+      return { at: frame.absolutePosition.clone(), up: matrix.getRow(1)!.y, facing: matrix.getRow(2)!.x };
+    };
+    const on = go(true, 0, 3);
+    expect(on.at.z).toBeGreaterThan(2);
+    expect(Math.abs(on.at.x)).toBeLessThan(0.3);
+    const round = go(true, 1, 2);
+    expect(round.facing).toBeLessThan(-0.5); // right of +z is -x
+    expect(round.up).toBeGreaterThan(0.9);
+    expect(go(false, 0, 4).up).toBeGreaterThan(0.97);
+    engine.dispose();
+  });
+
   it("builds no physics unless asked, or for a file without bodies", async () => {
     const engine = new NullEngine();
     const looked = await loadScene(engine, file("play-chest.glb"), havok);
