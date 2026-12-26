@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-26 (a chair's seat turns with it)
+
+**`ScenePlayer physics`: a pushed thing's swivelling parts turn with it (branch `claude/project-thread-db51p5`).** Still seen on the live office chair after PR 678: holding Right turned it a little and stopped. The base turned as asked, but the seat is a free swivel and stayed behind (134° of 453° over 10 s), and the seat is what is seen. Correction: PR 678's test measured only the base.
+
+- `src/interactive/sandbox.ts`: parts that turn freely about an upright axis and carry no wheel are held at the angle they had to the way ahead when the push began. Castors still trail.
+- Test in `tests/unit/scene-player.test.tsx`.
+
 ## 2026-12-26 (fix Etch sprite URL format)
 
 **`strata-react/game`: send `format=png` instead of a `.png` path suffix (branch `fix/game-etch-picture-url`).** Live `strata-etch` serves `GET /api/v1/pictures/{name}?look=...&format=png&size=...` without `.png` on `{name}`, so the old `/v1/pictures/{name}.png` path returned 404.

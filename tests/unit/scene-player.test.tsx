@@ -174,6 +174,35 @@ describe("playing with a thing", () => {
     expect((await push(false, -1)).yaw).toBeGreaterThan(0.5);
   });
 
+  it("takes a chair's swivel seat round with the push, the same both ways over a long hold", async () => {
+    const turned = async (turn: number) => {
+      const engine = new NullEngine();
+      const stage = await loadScene(engine, file("play-office-chair.glb"), havok, { play: true });
+      const scene = engine.scenes[0]!;
+      const seat = scene.getTransformNodeByName("seat") ?? scene.getMeshByName("seat")!;
+      const heading = () => {
+        seat.computeWorldMatrix(true);
+        const to = seat.getWorldMatrix().getRow(2)!;
+        return Math.atan2(to.x, to.z);
+      };
+      // Right first from rest was the worst: the seat stopped after about a quarter turn.
+      stage.ride({ pedal: false, brake: false, turn });
+      let before = heading();
+      let total = 0;
+      for (let i = 0; i < 100; i++) {
+        stage.advance(0.05);
+        const now = heading();
+        total += Math.atan2(Math.sin(now - before), Math.cos(now - before));
+        before = now;
+      }
+      engine.dispose();
+      return total;
+    };
+    // 0.8 radians a second for 5 seconds.
+    expect(await turned(1)).toBeLessThan(-3.6);
+    expect(await turned(-1)).toBeGreaterThan(3.6);
+  });
+
   it("builds no physics unless asked, or for a file without bodies", async () => {
     const engine = new NullEngine();
     const looked = await loadScene(engine, file("play-chest.glb"), havok);
