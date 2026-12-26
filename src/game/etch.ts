@@ -101,9 +101,9 @@ function extractUrlString(input: RequestInfo | URL): string {
 }
 
 function buildSpriteUrl(baseUrl: string, name: string, look: string, size: number, tag?: string): string {
-  const params = new URLSearchParams({ look, size: String(size) });
+  const params = new URLSearchParams({ look, format: "png", size: String(size) });
   if (tag) params.set("tag", tag);
-  return `${trimTrailingSlash(baseUrl)}/v1/pictures/${encodeURIComponent(name)}.png?${params.toString()}`;
+  return `${trimTrailingSlash(baseUrl)}/v1/pictures/${encodeURIComponent(name)}?${params.toString()}`;
 }
 
 function buildSoundUrl(baseUrl: string, name: string, action: string, opts?: EtchSoundOptions): string {
