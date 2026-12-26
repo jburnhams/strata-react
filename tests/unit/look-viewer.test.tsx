@@ -55,7 +55,7 @@ describe("LookViewer", () => {
     expect(picture()).not.toBeNull();
     expect(screen.getByText("Loading Burger…")).toBeInTheDocument();
     await drawn();
-    expect([...new Set(gpu.drew)]).toEqual(["shadow_vs", "lit_fs", "shade_fs", "paint_fs", "show"]);
+    expect([...new Set(gpu.drew)]).toEqual(["shadow_fs", "lit_fs", "shade_fs", "paint_fs", "show"]);
     expect(onLook.mock.calls[0]![0]).toMatchObject({ title: "Lamplit", collection: "Ours" });
     expect(screen.getByRole("img", { name: /^Burger\. .*4.2 away/ })).toBeInTheDocument();
     const { low, high } = JSON.parse(fixture("burger.json").toString()) as { low: number[]; high: number[] };

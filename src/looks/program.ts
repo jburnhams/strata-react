@@ -234,7 +234,7 @@ export class LookProgram {
         }),
       });
     const plain = pipe("none");
-    const [open, culled] = await Promise.all([plain, model && pass.fragment ? pipe("back") : plain]);
+    const [open, culled] = await Promise.all([plain, model && pass.targets ? pipe("back") : plain]);
     return { look, pass, reads: reads.map(full), layout, pipe: open, culled };
   }
 

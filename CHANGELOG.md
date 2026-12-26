@@ -4,7 +4,7 @@
 
 **`LookViewer` draws looks that are data (branch `claude/project-thread-jrxoyv`).** Jonathan asked whether a look could be data, so that a server and the browser draw the same picture from it, then for many looks and a page in Etch to try them on.
 
-- **new** `src/looks/program.ts`: runs any look's JSON and WGSL over a scene's arrays with WebGPU. strata-python's `model3d.looks.draw` runs the same files; with one graphics driver under both, 34 looks came out the same to within 1 level of 255.
+- **new** `src/looks/program.ts`: runs any look's JSON and WGSL over a scene's arrays with WebGPU. strata-python's `model3d.looks.draw` runs the same files; with one graphics driver under both, 59 looks over three scenes came out the same to within 1 level of 255. What faces away is left out, except from a shadow.
 - **new** `src/looks/look-viewer.tsx`, `index.ts`: the viewer, in `SceneViewport`'s frame through its `surface`. A separate entry with no peer, and separate from `ModelViewer`, which reads GLB files itself and plays their movements.
 - **new** `stories/look-viewer.stories.tsx`, `stories/fixtures/looks/` (five of strata-python's looks and the burger made ready), 14 baselines, `tests/unit/look-viewer.test.tsx`, `tests/utils/gpu.ts` (WebGPU stood in for).
 - `package.json`, `vite.config.ts`, `README.md`, `tests/integration/package.test.ts`: the `strata-react/looks` entry.
