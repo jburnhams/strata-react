@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-26 (a player for animated drawings)
+
+**`AnimationPlayer`: play, seek and hear a baked animation (branch `claude/animation-player`).** Asked: a shared player for Etch's animations and their sounds.
+
+- **new** `src/components/animation-player.tsx`: an animated SVG under `TimelinePlayer`'s bar; the CSS animations are held paused at the clock's time, and the impact take is queued through Web Audio with the same level, tone and pitch rule as strata-etch's video.
+- `src/components/timeline-player.tsx`: **fixed**, the seek bar was squeezed to its thumb in a narrow player; the time and speed wrap below it now.
+- `src/visual/capture.ts`: **fixed**, a component shot now counts a frame as painted, so what it shows is no longer cut off.
+- `stories/animation-player.stories.tsx`, fixtures, `tests/unit/animation-player.test.tsx`, baselines, `README.md`.
+- Not done: live physics in the player, and 3D.
+
 ## 2026-12-26 (anything on wheels can be pushed)
 
 **`ScenePlayer physics`: push and steer a thing on wheels (branch `claude/project-thread-db51p5`).** Asked: a general vehicle mode for the bicycle, wheelbarrow and other vehicles.

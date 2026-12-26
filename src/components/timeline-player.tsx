@@ -72,6 +72,8 @@ export function TimelinePlayer({
           precision="frames"
           fps={fps}
           step={Math.max(clock.frame, clock.duration / 50)}
+          // Never squeezed to its thumb in a narrow player: the time and speed wrap below it instead.
+          className="min-w-32"
         />
         <TimeReadout time={clock.time} duration={clock.duration} precision="frames" fps={fps} />
         {rates && onRateChange && <RateChoice rate={clock.rate} onRateChange={onRateChange} rates={rates} />}
