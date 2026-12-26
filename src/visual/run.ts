@@ -157,10 +157,10 @@ export async function runVisual(config: VisualConfig, options: RunOptions = {}):
       );
     const meta: Meta = { chromium: browser.version(), platform: `${process.platform}-${process.arch}` };
     // Stories tagged `visual-webgpu` get a browser of their own: its flags change how everything else rasterises.
-    const gpu = batches.some((b) => b.shots.some((s) => s.webgpu))
-      ? await launchChromium(chromium, { ...launchOptions, args: [...launchOptions.args, ...WEBGPU_ARGS] })
-      : undefined;
+    let gpu: Awaited<ReturnType<typeof launchChromium>> | undefined;
     try {
+      if (batches.some((b) => b.shots.some((s) => s.webgpu)))
+        gpu = await launchChromium(chromium, { ...launchOptions, args: [...launchOptions.args, ...WEBGPU_ARGS] });
       for (const batch of batches)
         await runBatch(browser, gpu?.browser ?? browser, batch, {
           config,

@@ -272,6 +272,24 @@ describe("overlay", () => {
 });
 
 describe("the GPU", () => {
+  it("says it is still drawing until the picture is on screen", async () => {
+    renderWithStrata(<Host />);
+    const picture = screen.getByRole("img");
+    await frames();
+    expect(picture).not.toHaveAttribute("data-visual-wait");
+  });
+
+  it("shows the flat picture on a new canvas when the lost device cannot be replaced", async () => {
+    renderWithStrata(<Host />);
+    await frames();
+    const first = screen.getByRole("img");
+    Object.defineProperty(navigator, "gpu", { configurable: true, value: undefined });
+    gl.lose();
+    await frames();
+    expect(screen.getByRole("img")).not.toBe(first);
+    expect(gl.drawImages.length).toBeGreaterThan(0);
+  });
+
   it("sends the picture again and redraws when a lost device is replaced", async () => {
     renderWithStrata(<Host />);
     await frames();

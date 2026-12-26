@@ -9,6 +9,7 @@
 - `src/visual/`: the story tag `visual-webgpu` shoots in a second browser with software WebGPU (`WEBGPU_ARGS`). A separate browser, because the flags moved SVG antialiasing in 44 unrelated shots.
 - `tests/utils/gl.ts` fakes the WebGPU calls; `stories/panorama.stories.tsx` carries the tag. Panorama baselines unchanged.
 - `README.md`, `CLAUDE.md`, `UPGRADING.md` updated.
+- After review: a superseded renderer no longer touches the canvas (nor does a picture arriving remake it), a lost device gets a new canvas, `data-visual-wait` until the first paint, a `visual-webgpu` shot fails where there is no adapter, and the second browser closes the first if it cannot start.
 
 ## 2026-12-26 (fixes from round reviews)
 

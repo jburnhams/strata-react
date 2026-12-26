@@ -152,6 +152,9 @@ export function PanoramaViewer({
     return () => ro.disconnect();
   }, []);
 
+  // Something has been drawn; `strata-visual` waits for it (`data-visual-wait`).
+  const [painted, setPainted] = React.useState(false);
+
   // The picture: a still is loaded once; a video is the app's element.
   const [still, setStill] = React.useState<HTMLImageElement | null>(null);
   React.useEffect(() => {
@@ -163,10 +166,13 @@ export function PanoramaViewer({
     img.crossOrigin = "anonymous";
     let cancelled = false;
     img.onload = () => !cancelled && setStill(img);
+    // A picture that will not load is not worth waiting for.
+    img.onerror = () => !cancelled && setPainted(true);
     img.src = image;
     return () => {
       cancelled = true;
       img.onload = null;
+      img.onerror = null;
     };
   }, [image]);
 
@@ -184,6 +190,10 @@ export function PanoramaViewer({
   const [flat, setFlat] = React.useState(false);
   const frame = React.useRef(0);
   const dirtyPicture = React.useRef(true);
+  // Until the GPU has answered, nothing may draw: a 2D context taken meanwhile would keep the canvas from it.
+  const decided = React.useRef(false);
+  // A canvas that has given a WebGPU context never gives a 2D one, so a lost device gets a new canvas.
+  const [generation, setGeneration] = React.useState(0);
   const current = React.useRef({ size, inView, flat });
   current.current = { size, inView, flat };
 
@@ -197,7 +207,7 @@ export function PanoramaViewer({
     frame.current = 0;
     const c = canvas.current;
     const { size: s, inView: visible } = current.current;
-    if (!c || !visible || s.width === 0 || s.height === 0) return;
+    if (!c || !decided.current || !visible || s.width === 0 || s.height === 0) return;
     const picture = pictureNow();
     const dpr = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, 2);
     const w = Math.max(1, Math.round(s.width * dpr));
@@ -220,6 +230,7 @@ export function PanoramaViewer({
       const left = ((v.yaw - v.fov / 2 + 180) / 360) * sw;
       const top = ((90 - v.pitch) / 180) * sh - tall / 2;
       // Across the seam the window is two pieces of the picture side by side.
+      setPainted(true);
       for (const shift of [-sw, 0, sw]) {
         const a = Math.max(left + shift, 0);
         const b = Math.min(left + shift + wide, sw);
@@ -245,28 +256,33 @@ export function PanoramaViewer({
       dirtyPicture.current = false;
     }
     r.draw(live.current.view, w, h);
+    if (picture) setPainted(true);
   }, [pictureNow]);
+  // Stable, so that a picture arriving does not make the renderer again.
+  const painter = React.useRef(paint);
+  painter.current = paint;
   const schedule = React.useCallback(() => {
-    if (frame.current === 0) frame.current = requestAnimationFrame(paint);
-  }, [paint]);
+    if (frame.current === 0) frame.current = requestAnimationFrame(() => painter.current());
+  }, []);
 
-  // The renderer: made once, made again if the GPU is taken away, and the flat picture if there is none.
-  // Making one is asynchronous, so nothing is drawn until it answers.
+  // The renderer: made once, on a new canvas if the GPU is taken away, and the flat picture if there is
+  // none. Making one is asynchronous, so nothing is drawn until it answers.
   React.useEffect(() => {
     const c = canvas.current;
     if (!c) return;
     let gone = false;
+    decided.current = false;
+    setPainted(false);
     const make = async () => {
-      const made = mode === "flat" ? null : await createRenderer(c);
+      const made = mode === "flat" ? null : await createRenderer(c, () => gone);
       if (gone) return made?.dispose();
       renderer.current = made;
+      decided.current = true;
       setFlat(made === null);
       dirtyPicture.current = true;
       schedule();
       void made?.lost.then(() => {
-        if (gone || renderer.current !== made) return;
-        renderer.current = null;
-        void make();
+        if (!gone) setGeneration((n) => n + 1);
       });
     };
     void make();
@@ -277,7 +293,7 @@ export function PanoramaViewer({
       if (frame.current) cancelAnimationFrame(frame.current);
       frame.current = 0;
     };
-  }, [schedule, mode]);
+  }, [schedule, mode, generation]);
 
   // A new still, a new size, a new view, or coming into view: draw.
   React.useEffect(() => {
@@ -285,7 +301,7 @@ export function PanoramaViewer({
   }, [still]);
   React.useEffect(() => {
     schedule();
-  }, [schedule, view.yaw, view.pitch, view.fov, size.width, size.height, still, inView, flat]);
+  }, [schedule, view.yaw, view.pitch, view.fov, size.width, size.height, still, inView, flat, video]);
 
   // A video: each new frame is one upload and one draw.
   React.useEffect(() => {
@@ -408,9 +424,10 @@ export function PanoramaViewer({
         style={{ aspectRatio: aspect }}
       >
         <canvas
-          key={mode === "flat" ? "2d" : "gpu"}
+          key={mode === "flat" ? "2d" : `gpu${generation}`}
           ref={canvas}
           role="img"
+          data-visual-wait={image !== undefined && inView && size.width > 0 && !painted ? "" : undefined}
           aria-label={`${label}. ${direction}, field of view ${Math.round(view.fov)}°`}
           className="absolute inset-0 size-full"
         />

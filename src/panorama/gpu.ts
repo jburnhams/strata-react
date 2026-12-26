@@ -65,8 +65,15 @@ const sizeOf = (p: PanoramaPicture): [number, number] => {
   return [p.width, p.height];
 };
 
-/** Makes a renderer on `canvas`, or null where WebGPU is not available (the viewer then shows the flat picture). */
-export async function createRenderer(canvas: HTMLCanvasElement): Promise<PanoramaRenderer | null> {
+/**
+ * Makes a renderer on `canvas`, or null where WebGPU is not available (the viewer then shows the flat
+ * picture). `cancelled` is asked after the waiting and before the canvas is touched: an answer nobody
+ * wants any more must not take the canvas from a newer renderer.
+ */
+export async function createRenderer(
+  canvas: HTMLCanvasElement,
+  cancelled: () => boolean = () => false,
+): Promise<PanoramaRenderer | null> {
   let device: GPUDevice;
   try {
     const adapter = await navigator.gpu?.requestAdapter();
@@ -76,6 +83,10 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Panoram
       requiredLimits: { maxTextureDimension2D: adapter.limits.maxTextureDimension2D },
     });
   } catch {
+    return null;
+  }
+  if (cancelled()) {
+    device.destroy();
     return null;
   }
   // Only now: a canvas that has given a WebGPU context never gives a 2D one, which the flat picture needs.
