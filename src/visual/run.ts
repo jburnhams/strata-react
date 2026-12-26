@@ -254,12 +254,14 @@ async function runBatch(
     }
   };
   // A few pages at once: each shot has its own context, so they cannot affect each other.
-  const queue = [...batch.shots];
+  const alone = (shot: Shot) => (ctx.config.alone ?? []).some((part) => shot.name.includes(part));
+  const queue = batch.shots.filter((shot) => !alone(shot));
   await Promise.all(
     Array.from({ length: ctx.config.concurrency ?? 4 }, async () => {
       for (let shot = queue.shift(); shot; shot = queue.shift()) await shoot(shot);
     }),
   );
+  for (const shot of batch.shots.filter(alone)) await shoot(shot);
 }
 
 function readMeta(dir: string): Meta | undefined {

@@ -169,6 +169,12 @@ export interface VisualConfig {
   compare?: CompareOptions;
   /** Pages captured at once. Default 4. */
   concurrency?: number;
+  /**
+   * Shots whose name contains any of these are taken after the rest, one at a time. For screens that are heavy to draw
+   * (several 3D views drawn in software): two at once on a busy runner can miss the wait for them, and starve the
+   * shots taken beside them, since every page shares the browser's one GPU process.
+   */
+  alone?: string[];
   storybook?: StorybookTarget | string;
   app?: AppTarget;
 }
