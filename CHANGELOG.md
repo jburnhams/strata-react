@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-26 (a chair on castors goes straight)
+
+**`ScenePlayer physics`: a thing with wheels all round holds its heading (branch `claude/project-thread-db51p5`).** Seen on the live office chair: Forward and Back walked it round in an arc (38 degrees in 5 s when measured here), because nothing held its heading against the castors.
+
+- `src/interactive/sandbox.ts`: with wheels all round, the pushed heading is held and Left and Right turn it. Wheels at one end (a barrow) steer by the handles as before.
+- **new** `stories/fixtures/models/play-office-chair.glb` (threedee's movers pack); test in `tests/unit/scene-player.test.tsx`.
+
 ## 2026-12-26 (game host entry for ignifx)
 
 **Added `strata-react/game` for WebGPU games built on ignifx (branch `feat/game-ignifx`).** Asked: share reusable ignifx game plumbing across Strata apps as an optional-peer subpath alongside `strata-react/model` and `strata-react/interactive`.

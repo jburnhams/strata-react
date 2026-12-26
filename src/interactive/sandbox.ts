@@ -26,6 +26,7 @@ const G = 9.81;
 const PACE = 1.6; // lengths of the thing a second, at most a walk
 const WALK = 1.2; // metres a second
 const TURNING = 0.8; // radians a second
+const GRIP = 8; // how hard a heading is held, a second
 const PULL = 7; // what the hand's spring makes of a lead: its stiffness over its damping, a second
 const REST = 10; // seconds after the last touch at which a still-wobbling thing is left be
 
@@ -105,8 +106,8 @@ export function sandbox(world: World, driven: boolean) {
     body.applyImpulse(force.scale(world.dt), at);
   };
 
-  let pusher: { grips: Hold[]; ahead: Vector3; height: number; long: number; apart: number; oneEnd: boolean } | null =
-    null;
+  type Pusher = { grips: Hold[]; ahead: Vector3; height: number; long: number; apart: number; oneEnd: boolean };
+  let pusher: (Pusher & { yaw: number }) | null = null;
   /** Takes hold of the end away from the wheels, or one end across the axles when the wheels are all round. */
   const takeHandles = () => {
     const { min, max } = chassis!.node.getHierarchyBoundingVectors(true);
@@ -133,7 +134,8 @@ export function sandbox(world: World, driven: boolean) {
     }));
     // The way ahead is kept as the chassis's own direction, so the hands turn with it and never twist it.
     const forward = Vector3.TransformNormal(ahead, into);
-    return { grips, ahead: forward, height: at.y + (oneEnd ? 0.15 * long : 0), long, apart, oneEnd };
+    const height = at.y + (oneEnd ? 0.15 * long : 0);
+    return { grips, ahead: forward, height, long, apart, oneEnd, yaw: Math.atan2(ahead.x, ahead.z) };
   };
   const walk = (want: Push) => {
     const speed = want.pedal ? 1 : want.brake ? -0.6 : 0;
@@ -148,13 +150,19 @@ export function sandbox(world: World, driven: boolean) {
     ahead.normalize();
     const across = Vector3.Cross(Vector3.Up(), ahead);
     // Held a little way on from where the handles are: the spring turns that lead into a walk. Wheels at one end are
-    // steered by where the handles go (to the left, to turn right); wheels all round are turned where they stand.
+    // steered by where the handles go (to the left, to turn right); wheels all round are turned where they stand
+    // and held to that heading, or a chair's castors walk it round in an arc.
     const pace = Math.min(WALK, PACE * p.long);
     const goal = at.add(ahead.scale((speed * pace) / PULL));
     if (p.oneEnd) goal.addInPlace(across.scale((want.turn * TURNING * p.long) / PULL));
-    else if (want.turn) {
+    else {
+      const heading = Math.atan2(ahead.x, ahead.z);
+      const wanted = p.yaw - want.turn * TURNING * world.dt - heading;
+      // Never more than a little ahead of a thing that is stuck.
+      const off = Math.max(-0.4, Math.min(0.4, Math.atan2(Math.sin(wanted), Math.cos(wanted))));
+      p.yaw = heading + off;
       const spin = chassis!.body.getAngularVelocity();
-      chassis!.body.setAngularVelocity(new Vector3(spin.x, -want.turn * TURNING, spin.z));
+      chassis!.body.setAngularVelocity(new Vector3(spin.x, off * GRIP, spin.z));
     }
     goal.y = p.height;
     p.grips.forEach((grip, k) => pull(grip, goal.add(across.scale((k ? -1 : 1) * p.apart)), 0.5));
