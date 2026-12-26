@@ -51,6 +51,8 @@ export interface Shot {
   /** Selector of the element the app renders into; the shot waits until it has children. */
   root: string;
   clip: Clip;
+  /** Shot in a browser with software WebGPU (the story tag `visual-webgpu`). */
+  webgpu?: boolean;
   /** A Playwright selector that must be visible before the shot is taken (see {@link RouteState.waitFor}). */
   waitFor?: string;
   /** MSW handlers answering the page's requests, first match wins. Route shots only. */
