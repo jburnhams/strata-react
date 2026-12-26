@@ -271,13 +271,14 @@ describe("etchAssets and createEtchFetch", () => {
   it("rasterizes SVG sprites to transparent PNG data URLs, caches them, and falls back gracefully", async () => {
     const clearRect = vi.fn();
     const drawImage = vi.fn();
+    const getContext = vi.fn(() => ({ clearRect, drawImage }));
     let dataUrlValue = "data:image/png;base64,RASTERIZED";
     const origCreateElement = document.createElement.bind(document);
     vi.spyOn(document, "createElement").mockImplementation(((tag: string) => {
       const el = origCreateElement(tag);
       if (tag === "canvas") {
         Object.defineProperty(el, "getContext", {
-          value: () => ({ clearRect, drawImage }),
+          value: getContext,
           configurable: true,
         });
         Object.defineProperty(el, "toDataURL", {
@@ -326,6 +327,8 @@ describe("etchAssets and createEtchFetch", () => {
 
     const first = (await (await fetcher("etch-sprite/sheep/child-vivid/128.atlas.json")).json()) as { image: string };
     expect(first.image).toBe("data:image/png;base64,RASTERIZED");
+    expect(getContext).toHaveBeenNthCalledWith(1, "2d", { willReadFrequently: true });
+    expect(getContext).toHaveBeenNthCalledWith(2, "2d", { willReadFrequently: true });
     expect(svgCalls).toHaveLength(1);
     expect(svgCalls[0]).toContain("format=svg&background=transparent");
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 32, 128, 64);
