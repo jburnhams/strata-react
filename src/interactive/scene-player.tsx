@@ -492,7 +492,11 @@ export function ScenePlayer({
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {/* Babylon and Havok load after the file has: a screenshot waits for them, or shows no controls. */}
+      <div
+        data-visual-wait={now.bytes && !loaded && !now.failed ? "" : undefined}
+        className="flex flex-wrap items-center gap-x-3 gap-y-1"
+      >
         <span role="status" className="type-body-sm text-muted-foreground empty:hidden">
           {now.failed ?? (loaded ? (fallen ? `${label} fell over. Start again to ride.` : null) : `Loading ${label}…`)}
         </span>
