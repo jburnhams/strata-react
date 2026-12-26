@@ -7,6 +7,7 @@
 - **new** `src/model/lamplit.ts`: strata-python's `model3d.painted` as shaders, with the same lamp, moon, brush marks, colours and line widths. A shadow map and an estimate of dark corners stand in for Blender's traced light. Facets are smoothed under 50 degrees and glass is a thin coat over what is behind it, bent inwards. Normal maps are not read.
 - `src/model/looks.ts`, `src/model/model-stage.ts`: the look is worn and taken off like the others; each part keeps where it stood at rest, so brush marks stay on a limb that moves.
 - `stories/model-viewer.stories.tsx`: `LamplitLook`, `LamplitWheelbarrow`, with four new baselines. `tests/unit/model-viewer.test.tsx`: what it paints with, that it gives the model back, that marks stay put, its passes.
+- `src/visual/capture.ts`: a 3D view gets 60 seconds to draw, not 15. The first lamplit picture compiles its shaders on the processor, which took CI longer than 15 seconds with four pages at once; the second, already compiled, passed.
 - `README.md`, `UPGRADING.md`: `MODEL_LOOKS` has one more.
 
 ## 2026-12-26 (fixes from round reviews)
