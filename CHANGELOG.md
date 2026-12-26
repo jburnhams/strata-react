@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-26 (fixes from round reviews)
+
+**Comparison, position, measuring and leaf boards read more clearly (branch `claude/mep-board-fixes`).**
+
+- `ComparisonCount`: asks "How many more" or "How many fewer" from the stimulus's `direction`.
+- `PositionOrdinal`: no "Nobody" button on a place-in-line question.
+- `MeasureCompare`: once an arrow is started, the buttons say "From here" and "To here".
+- `PictureScene`: the leaf has a curved midrib, so it no longer looks crossed out.
+- Visual baselines moved (from CI's own shots): position boards without "Nobody", the picture-scene leaf.
+
 ## 2026-12-26 (3D GLB models and `KHR_physics_rigid_bodies` Havok bridge)
 
 **`strata-react/game`: 3D model loading and glTF physics bridge for `@ignifx/physics` (branch `feat/game-3d-physics`).**

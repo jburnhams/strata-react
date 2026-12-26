@@ -24,21 +24,15 @@ describe("PositionOrdinalBoard", () => {
     }
   });
 
-  it("chooses one thing for nth, or nobody, with events", () => {
+  it("chooses one thing for nth, with events and no Nobody", () => {
     const { onChange, onSubmit } = show("nth");
     const [a, b] = position.nth!.items;
     click(a!.name);
     click(b!.name);
     expect(last(onChange).answer).toEqual({ ids: [b!.id] });
-    click("Nobody");
-    expect(last(onChange).answer).toEqual({ ids: [] });
+    expect(screen.queryByRole("button", { name: "Nobody" })).toBeNull();
     click("Check");
-    expect(last(onSubmit).events.map((e: { type: string }) => e.type)).toEqual([
-      "select",
-      "select",
-      "select",
-      "submit",
-    ]);
+    expect(last(onSubmit).events.map((e: { type: string }) => e.type)).toEqual(["select", "select", "submit"]);
   });
 
   it("chooses several for between", () => {

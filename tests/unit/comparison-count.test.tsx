@@ -37,6 +37,15 @@ describe("ComparisonCountBoard", () => {
     expect(screen.queryByRole("group", { name: "How many more or fewer" })).toBeNull();
   });
 
+  it.each([
+    ["more", "How many more"],
+    ["fewer", "How many fewer"],
+    [null, "How many more or fewer"],
+  ])("asks the difference the way the question does (%s)", (direction, label) => {
+    renderWithStrata(<ComparisonCountBoard stimulus={{ ...comparison.compare!, direction }} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("group", { name: label })).toBeInTheDocument();
+  });
+
   it("answers nobody or a set of items", () => {
     const { onChange } = show("relative");
     click("Nobody");

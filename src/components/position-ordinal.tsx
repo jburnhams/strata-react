@@ -369,11 +369,13 @@ function Question({
   let ready = false;
   if (stimulus.answer === "ids") {
     ready = answer.ids !== undefined;
-    input = (
-      <Chip on={answer.ids?.length === 0} disabled={off} onPress={() => report({ ids: [] }, event("select"))}>
-        Nobody
-      </Chip>
-    );
+    // A place in a line always has someone in it, so "Nobody" is offered only where it can be right.
+    input =
+      op === "nth" || op === "pick_by_position" ? null : (
+        <Chip on={answer.ids?.length === 0} disabled={off} onPress={() => report({ ids: [] }, event("select"))}>
+          Nobody
+        </Chip>
+      );
   } else if (stimulus.answer === "n") {
     ready = answer.n !== undefined;
     input = (

@@ -140,7 +140,8 @@ const KINDS: Record<string, { body: string; extra?: string; tone: string }> = {
   },
   leaf: {
     body: "M-36 36C-44-12-10-44 42-42C44 8 8 44-36 36Z",
-    extra: "M-44 46L24-24M-16 18V0M4-2V-18",
+    // A curved midrib: a straight diagonal across the leaf reads as crossed out.
+    extra: "M-44 46L-30 32C-16 10 6-6 28-28M-14 14Q-18 2-12-10M2 0Q14 4 24 0",
     tone: "fill-tag-3-subtle",
   },
   pencil: { body: "M-48-10H28L48 0L28 10H-48Z", extra: "M28-10V10M-36-10V10", tone: "fill-tag-2-subtle" },
