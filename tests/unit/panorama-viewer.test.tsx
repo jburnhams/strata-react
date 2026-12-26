@@ -275,6 +275,7 @@ describe("the GPU", () => {
   it("says it is still drawing until the picture is on screen", async () => {
     renderWithStrata(<Host />);
     const picture = screen.getByRole("img");
+    expect(picture).toHaveAttribute("data-visual-wait");
     await frames();
     expect(picture).not.toHaveAttribute("data-visual-wait");
   });
