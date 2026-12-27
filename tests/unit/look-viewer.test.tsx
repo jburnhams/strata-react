@@ -68,6 +68,44 @@ describe("LookViewer", () => {
     expect(told.slice(44)).toEqual([...channels("#4a321e"), 1].map((n) => expect.closeTo(n, 5) as number));
   });
 
+  describe("with a lighter copy to show first", () => {
+    const quick = { scene: "/box.json", data: "/box.bin" }; // another model, so the two can be told apart
+    const low = (file: string) => (JSON.parse(fixture(file).toString()) as SceneFacts).low[1]!;
+    const shown = () => gpu.frame()[33];
+
+    it("shows it until the whole scene is here, and keeps the way it was turned", async () => {
+      let go = () => {};
+      const held = new Promise<void>((resolve) => (go = resolve));
+      server.use(
+        http.get("/scene.bin", async () => {
+          await held;
+          return HttpResponse.arrayBuffer(new Uint8Array(fixture("burger.bin")).buffer);
+        }),
+      );
+      renderWithStrata(viewer({ quick }));
+      await drawn();
+      expect(shown()).toBeCloseTo(low("bending-box.json"), 5);
+      expect(screen.queryByRole("combobox", { name: "Movement of Burger" })).toBeNull(); // it was made with moves; the whole one has none
+      const before = gpu.alive();
+      const turned = () => screen.getByRole("img", { name: /^Burger\./ }).getAttribute("aria-label");
+      const opened = turned();
+      fireEvent.keyDown(screen.getByRole("group", { name: "Burger" }), { key: "ArrowRight" });
+      await waitFor(() => expect(turned()).not.toBe(opened));
+      const where = turned();
+      go();
+      await waitFor(() => expect(shown()).toBeCloseTo(low("burger.json"), 5));
+      expect(turned()).toBe(where);
+      expect(gpu.alive()).toBeLessThan(before * 2); // the lighter one was let go
+    });
+
+    it("does without it when it cannot be had, or comes second", async () => {
+      renderWithStrata(viewer({ quick: { scene: "/none.json", data: "/box.bin" } }));
+      await drawn();
+      expect(shown()).toBeCloseTo(low("burger.json"), 5);
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    });
+  });
+
   it("draws the look underneath first, for one laid over another", async () => {
     renderWithStrata(viewer({ look: "colour-halftone" }));
     await drawn();

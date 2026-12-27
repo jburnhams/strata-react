@@ -162,6 +162,27 @@ export async function read(url: string): Promise<Response> {
   return answer;
 }
 
+const bundles = new Map<string, Promise<Record<string, string>>>();
+
+/**
+ * Reads the looks' files as text from `looks`: a folder's URL, with its last slash, or the URL of one JSON file that
+ * holds them all (strata-python's `looks.bundle()`), which every viewer on the page then shares.
+ */
+export function filesOf(looks: string): (file: string) => Promise<string> {
+  if (looks.endsWith("/")) return async (file) => (await read(`${looks}${file}`)).text();
+  return async (file) => {
+    let all = bundles.get(looks);
+    if (!all) {
+      all = read(looks).then((r) => r.json() as Promise<Record<string, string>>);
+      all.catch(() => bundles.delete(looks)); // so the next time is another try
+      bundles.set(looks, all);
+    }
+    const text = (await all)[file];
+    if (text === undefined) throw new Error(`${looks} has no ${file}`);
+    return text;
+  };
+}
+
 /** The moves a scene has, by name. */
 export const movesOf = (facts: SceneFacts) => [...new Set((facts.moves?.clips ?? []).map((c) => c.name))];
 
