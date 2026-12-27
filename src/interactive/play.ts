@@ -28,12 +28,14 @@ export async function playScene(
   const vehicle: Vehicle | null = readVehicle(json.scenes?.[0]?.extras?.strata?.vehicle);
   if (!(vehicle || playable) || !havok || !hasBodies(json)) return null;
   let built;
+  let made: ReturnType<typeof buildBodies> | null = null;
   try {
     const hk = (await havok()) as HavokPhysicsWithBindings;
-    const world = buildBodies(bytes, json, hk);
+    const world = (made = buildBodies(bytes, json, hk));
     const hand = sandbox(world, !vehicle, hk);
     built = { world, hand, drive: vehicle ? rider(world, vehicle) : null };
   } catch (failed) {
+    made?.dispose();
     throw new PhysicsError("The scene's physics could not be started.", { cause: failed });
   }
   const { world, hand, drive } = built;

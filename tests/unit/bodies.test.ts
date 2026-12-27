@@ -31,3 +31,26 @@ test.each(["play-chest", "play-wheelbarrow", "play-office-chair", "play-crate", 
     world.dispose();
   },
 );
+
+test("a ball's box is the same however its body is turned", () => {
+  const json = {
+    nodes: [
+      {
+        name: "ball",
+        translation: [0, 1, 0],
+        rotation: [0, 0, -Math.sin(Math.PI / 8), Math.cos(Math.PI / 8)],
+        extensions: { KHR_physics_rigid_bodies: { motion: { mass: 1 }, collider: { geometry: { shape: 0 } } } },
+      },
+    ],
+    extensions: { KHR_implicit_shapes: { shapes: [{ sphere: { radius: 1 } }] } },
+  };
+  const text = new TextEncoder().encode(JSON.stringify(json));
+  const bytes = new Uint8Array(20 + text.length);
+  new DataView(bytes.buffer).setUint32(12, text.length, true);
+  bytes.set(text, 20);
+  const world = buildBodies(bytes, json as GltfJson, hk);
+  const { min, max } = world.bodies.get("ball")!.bounds();
+  expect(min[1]).toBeCloseTo(0);
+  expect(max[1]).toBeCloseTo(2);
+  world.dispose();
+});

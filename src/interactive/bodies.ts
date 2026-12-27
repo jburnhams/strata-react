@@ -45,6 +45,7 @@ function handle(
   mass: number,
   centre: Vec,
   corners: readonly Vec[],
+  balls: readonly { centre: Vec; radius: number }[],
 ) {
   const at = () => hk.HP_Body_GetQTransform(id)[1][0] as Vec;
   const turn = () => hk.HP_Body_GetQTransform(id)[1][1] as Quat;
@@ -72,9 +73,19 @@ function handle(
     },
     /** The box round its collider, in the world. */
     bounds() {
-      const all = corners.map(out);
-      const reach = (pick: (...of: number[]) => number) => [0, 1, 2].map((i) => pick(...all.map((p) => p[i]!))) as Vec;
-      return { min: reach(Math.min), max: reach(Math.max) };
+      const min: Vec = [Infinity, Infinity, Infinity];
+      const max: Vec = [-Infinity, -Infinity, -Infinity];
+      // A loop, not a spread: a fine mesh has more corners than a call takes arguments.
+      const take = (p: Vec, reach: number) => {
+        for (let i = 0; i < 3; i++) {
+          min[i] = Math.min(min[i]!, p[i]! - reach);
+          max[i] = Math.max(max[i]!, p[i]! + reach);
+        }
+      };
+      for (const c of corners) take(out(c), 0);
+      // A ball reaches as far along every axis however the body is turned.
+      for (const b of balls) take(out(b.centre), b.radius);
+      return { min, max };
     },
   };
 }
@@ -84,11 +95,20 @@ const PART = 1;
 const GROUND = 2;
 
 export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsWithBindings) {
+  const world = havokWorld(hk);
+  try {
+    return fill(world, bytes, json, hk);
+  } catch (failed) {
+    world.dispose();
+    throw failed;
+  }
+}
+
+function fill(world: ReturnType<typeof havokWorld>, bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsWithBindings) {
   const nodes = json.nodes ?? [];
-  const { places, corners } = readGlb(bytes);
+  const { places, corners, point } = readGlb(bytes);
   const physics = (i: number) => nodes[i]?.extensions?.KHR_physics_rigid_bodies;
   const shared = json.extensions?.KHR_physics_rigid_bodies;
-  const world = havokWorld(hk);
 
   // Which body each node belongs to: the nearest node with `motion` at or above it.
   const owner = new Map<number, number>();
@@ -118,6 +138,7 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
   const solids = new Map<number, HP_ShapeId[]>();
   const extents = new Map<number, Vec[]>();
   const covers = (body: number, points: readonly Vec[]) => extents.set(body, [...(extents.get(body) ?? []), ...points]);
+  const balls = new Map<number, { centre: Vec; radius: number }[]>();
   nodes.forEach((_, i) => {
     const collider = physics(i)?.collider;
     const body = owner.get(i);
@@ -129,24 +150,14 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
       const radius = (implicit.sphere.radius ?? 0.5) * Math.abs(place.scale[0]);
       shape = world.sphere(local(body, place.at), radius);
       floor = Math.min(floor, place.at[1] - radius);
-      const [x, y, z] = local(body, place.at);
-      covers(body, [
-        [x - radius, y - radius, z - radius],
-        [x + radius, y + radius, z + radius],
-      ]);
+      balls.set(body, [...(balls.get(body) ?? []), { centre: local(body, place.at), radius }]);
     } else {
       let points: Vec[] = [];
       if (implicit?.box) {
         const [w, h, d] = implicit.box.size ?? [1, 1, 1];
-        points = Array.from({ length: 8 }, (_, k): Vec => {
-          const corner: Vec = [
-            ((k & 1 ? w : -w) / 2) * place.scale[0],
-            ((k & 2 ? h : -h) / 2) * place.scale[1],
-            ((k & 4 ? d : -d) / 2) * place.scale[2],
-          ];
-          const spun = turned(corner, place.turn);
-          return [place.at[0] + spun[0], place.at[1] + spun[1], place.at[2] + spun[2]];
-        });
+        points = Array.from({ length: 8 }, (_, k) =>
+          point(i, [(k & 1 ? w : -w) / 2, (k & 2 ? h : -h) / 2, (k & 4 ? d : -d) / 2]),
+        );
       } else if (collider.geometry?.node !== undefined) points = below(collider.geometry.node).flatMap(corners);
       for (const p of points) floor = Math.min(floor, p[1]);
       if (points.length) {
@@ -180,7 +191,7 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
       hk.HP_Body_SetLinearDamping(id, 0);
       hk.HP_Body_SetAngularDamping(id, 0);
     }
-    bodies.set(name, handle(hk, id, index, mass, centre, extents.get(index) ?? []));
+    bodies.set(name, handle(hk, id, index, mass, centre, extents.get(index) ?? [], balls.get(index) ?? []));
     ids.set(index, { name, id });
   }
 

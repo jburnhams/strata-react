@@ -109,7 +109,12 @@ export function ScenePlayer({
   const [attempt, setAttempt] = React.useState(0);
   const [reading, setReading] = React.useState<Reading>({ src, attempt });
   const now: Reading = reading.src === src && reading.attempt === attempt ? reading : { src, attempt };
-  const player = React.useRef<{ bytes: Uint8Array; physics: boolean; stage?: PlayerStage } | null>(null);
+  const player = React.useRef<{
+    bytes: Uint8Array;
+    physics: boolean;
+    abort: AbortController;
+    stage?: PlayerStage;
+  } | null>(null);
   const [chosen, setChosen] = React.useState("");
   const holding = React.useRef(false);
   const [facts, setFacts] = React.useState<{ bytes: Uint8Array; facts: SceneFacts } | null>(null);
@@ -151,6 +156,7 @@ export function ScenePlayer({
   }, [src, attempt]);
 
   const drop = React.useCallback(() => {
+    player.current?.abort.abort();
     player.current?.stage?.dispose();
     player.current = null;
   }, []);
@@ -169,14 +175,14 @@ export function ScenePlayer({
     let shown = player.current;
     if (shown?.bytes !== bytes || shown.physics !== physics) {
       drop();
-      const next: NonNullable<typeof shown> = { bytes, physics };
+      const next: NonNullable<typeof shown> = { bytes, physics, abort: new AbortController() };
       player.current = shown = next;
       holding.current = false;
       const read = async () => {
         if (!(await (navigator as { gpu?: Gpu }).gpu?.requestAdapter())) throw new NoGpu();
         const { loadScene } = await import("./player-stage");
         if (player.current !== next) return;
-        const stage = await loadScene(canvas, bytes, havok, { play: physics });
+        const stage = await loadScene(canvas, bytes, havok, { play: physics, signal: next.abort.signal });
         if (player.current !== next) return stage.dispose();
         next.stage = stage;
         stage.ride(want(held.current)); // a control held while the scene was read

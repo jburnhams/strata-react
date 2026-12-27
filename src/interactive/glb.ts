@@ -45,19 +45,51 @@ export const turned = (v: Vec, q: Quat): Vec => {
   return add(add(v, scale(t, q[3])), cross(axis, t));
 };
 
-/** A column-major matrix without shear, taken apart. */
-function apart(m: number[]): Place {
+type Matrix = number[];
+const IDENTITY: Matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+/** Column-major `a` after `b`. */
+const after = (a: Matrix, b: Matrix): Matrix =>
+  b.map((_, k) => [0, 1, 2, 3].reduce((sum, i) => sum + a[i * 4 + (k % 4)]! * b[k - (k % 4) + i]!, 0));
+const through = (m: Matrix, p: Vec): Vec =>
+  [0, 1, 2].map((i) => m[i]! * p[0] + m[4 + i]! * p[1] + m[8 + i]! * p[2] + m[12 + i]!) as Vec;
+
+/** A node's own matrix, from its matrix or its translation, rotation and scale. */
+function own({ matrix, translation: t = [0, 0, 0], rotation = [0, 0, 0, 1], scale: s = [1, 1, 1] }: Node): Matrix {
+  if (matrix) return matrix;
+  const axes = [
+    turned([s[0], 0, 0], rotation),
+    turned([0, s[1], 0], rotation),
+    turned([0, 0, s[2]], rotation),
+  ] as const;
+  return [...axes[0], 0, ...axes[1], 0, ...axes[2], 0, ...t, 1];
+}
+
+/** A turn matrix as a quaternion, worked from its largest part so that half turns keep their signs. */
+function quat([a, d, g, b, e, h, c, f, i]: number[]): Quat {
+  const trace = a! + e! + i!;
+  if (trace > 0) {
+    const s = 2 * Math.sqrt(1 + trace);
+    return [(h! - f!) / s, (c! - g!) / s, (d! - b!) / s, s / 4];
+  }
+  if (a! >= e! && a! >= i!) {
+    const s = 2 * Math.sqrt(1 + a! - e! - i!);
+    return [s / 4, (b! + d!) / s, (c! + g!) / s, (h! - f!) / s];
+  }
+  if (e! >= i!) {
+    const s = 2 * Math.sqrt(1 - a! + e! - i!);
+    return [(b! + d!) / s, s / 4, (f! + h!) / s, (c! - g!) / s];
+  }
+  const s = 2 * Math.sqrt(1 - a! - e! + i!);
+  return [(c! + g!) / s, (f! + h!) / s, s / 4, (d! - b!) / s];
+}
+
+/** A column-major matrix taken apart. A shear (a turned child of an unevenly scaled parent) is dropped. */
+function apart(m: Matrix): Place {
   const size = [0, 4, 8].map((i) => Math.hypot(m[i]!, m[i + 1]!, m[i + 2]!)) as Vec;
   // A mirrored matrix has its flip put on x, so that what is left is a turn.
   if (dot(cross([m[0]!, m[1]!, m[2]!], [m[4]!, m[5]!, m[6]!]), [m[8]!, m[9]!, m[10]!]) < 0) size[0] = -size[0];
-  const [a, b, c, d, e, f, g, h, i] = [0, 4, 8, 1, 5, 9, 2, 6, 10].map((k, n) => m[k]! / size[n % 3]!) as number[] & {
-    length: 9;
-  };
-  const w = Math.sqrt(Math.max(0, 1 + a! + e! + i!)) / 2;
-  const x = Math.sqrt(Math.max(0, 1 + a! - e! - i!)) / 2;
-  const y = Math.sqrt(Math.max(0, 1 - a! + e! - i!)) / 2;
-  const z = Math.sqrt(Math.max(0, 1 - a! - e! + i!)) / 2;
-  const turn: Quat = [Math.sign(h! - f!) * x || x, Math.sign(c! - g!) * y || y, Math.sign(d! - b!) * z || z, w];
+  // By columns, as `quat` reads it: a d g is the first.
+  const turn = quat([0, 1, 2, 4, 5, 6, 8, 9, 10].map((k, n) => m[k]! / size[Math.floor(n / 3)]!));
   return { at: [m[12]!, m[13]!, m[14]!], turn, scale: size };
 }
 
@@ -68,27 +100,20 @@ export function readGlb(bytes: Uint8Array) {
   const data = 20 + length + 8; // the binary chunk, past its own header
   const nodes = json.nodes ?? [];
   const places: Place[] = [];
+  const matrices: Matrix[] = [];
   const children = new Set(nodes.flatMap((n) => n.children ?? []));
-  const walk = (i: number, above: Place) => {
-    const node = nodes[i]!;
-    const own = node.matrix
-      ? apart(node.matrix)
-      : {
-          at: node.translation ?? ([0, 0, 0] as Vec),
-          turn: node.rotation ?? ([0, 0, 0, 1] as Quat),
-          scale: node.scale ?? ([1, 1, 1] as Vec),
-        };
-    const place: Place = {
-      at: point(above, own.at),
-      turn: times(above.turn, own.turn),
-      scale: [above.scale[0] * own.scale[0], above.scale[1] * own.scale[1], above.scale[2] * own.scale[2]],
-    };
-    places[i] = place;
-    for (const child of node.children ?? []) walk(child, place);
+  const walk = (i: number, above: Matrix) => {
+    const matrix = after(above, own(nodes[i]!));
+    matrices[i] = matrix;
+    places[i] = apart(matrix);
+    for (const child of nodes[i]!.children ?? []) walk(child, matrix);
   };
   nodes.forEach((_, i) => {
-    if (!children.has(i)) walk(i, { at: [0, 0, 0], turn: [0, 0, 0, 1], scale: [1, 1, 1] });
+    if (!children.has(i)) walk(i, IDENTITY);
   });
+
+  /** A point of a node's own, in the world. */
+  const point = (i: number, p: Vec): Vec => through(matrices[i]!, p);
 
   /** The corners of a node's own mesh, in the world. */
   const corners = (i: number): Vec[] => {
@@ -104,13 +129,9 @@ export function readGlb(bytes: Uint8Array) {
       return Array.from({ length: accessor.count }, (_, k): Vec => {
         const at = start + k * stride;
         const local: Vec = [view.getFloat32(at, true), view.getFloat32(at + 4, true), view.getFloat32(at + 8, true)];
-        return point(places[i]!, local);
+        return point(i, local);
       });
     });
   };
-  return { places, corners };
+  return { places, corners, point };
 }
-
-/** A point of a node's own, in the world. */
-export const point = ({ at, turn, scale: s }: Place, p: Vec): Vec =>
-  add(at, turned([p[0] * s[0], p[1] * s[1], p[2] * s[2]], turn));

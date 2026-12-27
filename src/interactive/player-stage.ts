@@ -26,7 +26,7 @@ import type { SceneFrame } from "../scene/camera";
 import type { Ride, RideState } from "./bicycle";
 import type { GltfJson } from "./bodies";
 import { add, cross, readGlb, scale, sub, type Vec } from "./glb";
-import { playScene, type Havok } from "./play";
+import { PhysicsError, playScene, type Havok, type Play } from "./play";
 import type { Drive, Movable } from "./sandbox";
 
 export { PhysicsError, type Havok } from "./play";
@@ -122,7 +122,7 @@ export async function loadScene(
   canvas: HTMLCanvasElement,
   bytes: Uint8Array,
   havok?: () => Promise<Havok>,
-  { play: playable = false }: { play?: boolean } = {},
+  { play: playable = false, signal }: { play?: boolean; signal?: AbortSignal } = {},
 ): Promise<PlayerStage> {
   const text = new TextDecoder().decode(
     bytes.subarray(20, 20 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true)),
@@ -131,11 +131,19 @@ export async function loadScene(
   const json = JSON.parse(text) as GltfJson;
   const engine = await createEngine(canvas, { alphaMode: "premultiplied" });
   let scene: SceneContext | null = null;
+  let physics: Play | null = null;
+  let ended = false;
   const end = () => {
+    if (ended) return;
+    ended = true;
+    physics?.dispose();
     if (scene) disposeScene(scene);
     disposeEngine(engine);
   };
+  // Given up on while loading (the view is gone): what has been made is released now, not when a slow load returns.
+  signal?.addEventListener("abort", end);
   try {
+    signal?.throwIfAborted();
     scene = createSceneContext(engine);
     scene.clearColor = { r: 0, g: 0, b: 0, a: 0 }; // the box behind shows through, light or dark
     addToScene(scene, createHemisphericLight([-0.3, 1, 0.2], 0.9));
@@ -148,7 +156,10 @@ export async function loadScene(
     // Nothing moves until a person asks, as in `ModelViewer`. Lite starts a file's movements as it adds it; stopped
     // here, before the graph's runtime is ready, so what its `onStart` starts still runs.
     clips.forEach(stopAnimation);
-    const physics = await playScene(bytes, json, havok, playable);
+    const built = await playScene(bytes, json, havok, playable);
+    if (ended) built?.dispose();
+    signal?.throwIfAborted();
+    physics = built;
 
     // The file's nodes by name, and each body's node hung straight under the loader's root, so that the body's place in
     // glTF's axes is the node's own place.
@@ -158,7 +169,9 @@ export async function loadScene(
     const places = readGlb(bytes).places;
     const posed = [...(physics?.bodies ?? [])].flatMap(([name, body]) => {
       const node = named.get(name);
-      if (!node || !body.mass) return [];
+      if (!body.mass) return [];
+      // A part that moved in the physics and not in the picture would answer its buttons unseen.
+      if (!node) throw new PhysicsError(`The scene's physics names a part that is not drawn (${name}).`);
       return [{ node, body, size: places[body.node]!.scale }];
     });
     const place = () => {
@@ -207,7 +220,9 @@ export async function loadScene(
       if (!node || !body) continue;
       const { min, max } = body.bounds();
       // Its corners in the body's own axes are the node's, but for the node's scale.
-      const own = [min, max, [min[0], min[1], max[2]], [max[0], max[1], min[2]]].map((p) => body.into(p as Vec));
+      const own = [0, 1, 2, 3, 4, 5, 6, 7].map((k) =>
+        body.into([k & 1 ? max[0] : min[0], k & 2 ? max[1] : min[1], k & 4 ? max[2] : min[2]]),
+      );
       const s = places[body.node]!.scale;
       const reach = (pick: (...of: number[]) => number) => [0, 1, 2].map((i) => pick(...own.map((p) => p[i]! / s[i]!)));
       const box = createLineSystem(engine, {
@@ -227,6 +242,7 @@ export async function loadScene(
     const camera = createFreeCamera({ x: 0, y: 0, z: 4 }, { x: 0, y: 0, z: 0 });
     scene.camera = camera;
     await registerScene(scene);
+    signal?.throwIfAborted();
     const ready = scene;
 
     let last: SceneFrame | null = null;
@@ -346,10 +362,7 @@ export async function loadScene(
         camera.farPlane = size * 100;
         renderFrame(engine, seconds * 1000);
       },
-      dispose() {
-        physics?.dispose();
-        end();
-      },
+      dispose: end,
     };
   } catch (failed) {
     end();
