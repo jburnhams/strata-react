@@ -132,7 +132,13 @@ export function MixedQuestion({
           </div>
           {stimulus.difference && response.side !== "same" && (
             <NumberKeys
-              label="How many more or fewer"
+              label={
+                stimulus.direction === "more"
+                  ? "How many more"
+                  : stimulus.direction === "fewer"
+                    ? "How many fewer"
+                    : "How many more or fewer"
+              }
               value={response.difference}
               max={keys}
               disabled={off}

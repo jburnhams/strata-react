@@ -94,9 +94,16 @@ const COLOURS: readonly string[] = [
 /** A group's picture, coloured when the item says so. */
 function groupScene(item: ComparisonCountItem): SceneData {
   const scene = sceneFromGroups([{ kind: item.label, items: item.items ?? 0 }]);
+  // Five to a row in a box half as wide as the general scene, so a thing in a narrow panel is big enough to count.
+  const nodes = scene.nodes.map((n, i) => ({
+    ...n,
+    at: [52 + 99 * (i % 5), 52 + 99 * Math.floor(i / 5)] as [number, number],
+    size: 88,
+  }));
+  const viewBox: [number, number] = [500, Math.max(300, 4 + 99 * Math.ceil(nodes.length / 5))];
   const colour = item.attributes.colour;
-  if (!colour || !COLOURS.includes(colour)) return scene;
-  return { ...scene, nodes: scene.nodes.map((n) => ({ ...n, props: { ...n.props, colour: colour as SceneColour } })) };
+  if (!colour || !COLOURS.includes(colour)) return { viewBox, nodes };
+  return { viewBox, nodes: nodes.map((n) => ({ ...n, props: { ...n.props, colour: colour as SceneColour } })) };
 }
 
 function ItemPicture({

@@ -86,3 +86,10 @@ describe("PartWholeBoard", () => {
     expect(screen.getByRole("textbox", { name: "Split 1, part 1" })).toBeDisabled();
   });
 });
+
+it("shows the whole of a complement row as dots with the known part filled", () => {
+  renderWithStrata(
+    <PartWholeBoard stimulus={{ ...base, mode: "complement", rows: [{ whole: 7, parts: [3, null] }] }} />,
+  );
+  expect(screen.getByRole("img", { name: "7 dots, 3 filled" })).toBeTruthy();
+});
