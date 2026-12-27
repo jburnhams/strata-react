@@ -40,5 +40,12 @@ describe("MonthCalendar", () => {
     expect(days[0]).toHaveTextContent("+1 more");
     await userEvent.click(days[2]);
     expect(chosen).toEqual(["2025-03-03"]);
+    // the chosen day can be pressed again, by pointer or keyboard
+    await userEvent.click(days[0]);
+    await userEvent.keyboard("{Enter}");
+    expect(chosen.slice(1)).toEqual(["2025-03-01", "2025-03-01"]);
+    // 1 March 2025 is a Saturday: only it is pinned, and the rest follow it
+    expect(days[0].style.gridColumnStart).toBe("6");
+    expect(days[1].style.gridColumnStart).toBe("");
   });
 });
