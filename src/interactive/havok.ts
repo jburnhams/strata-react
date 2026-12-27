@@ -100,7 +100,10 @@ export function havokWorld(hk: HavokPhysicsWithBindings, gravity: Vec = [0, -9.8
         },
       };
     },
-    step: (seconds: number) => void hk.HP_World_Step(world, seconds),
+    step(seconds: number) {
+      hk.HP_World_SetIdealStepTime(world, seconds); // or joints are solved as for 60 steps a second, and sag
+      hk.HP_World_Step(world, seconds);
+    },
     at: (body: HP_BodyId) => hk.HP_Body_GetQTransform(body)[1],
     dispose() {
       for (const joint of made.joints) hk.HP_Constraint_Release(joint);

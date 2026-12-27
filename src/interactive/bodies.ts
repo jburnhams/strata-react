@@ -1,5 +1,5 @@
 import type { ConstraintAxis, HavokPhysicsWithBindings, HP_BodyId, HP_ShapeId } from "@babylonjs/havok";
-import { cross, inverse, readGlb, sub, turned, type Place, type Quat, type Vec } from "./glb";
+import { cross, inverse, readGlb, scale, sub, turned, type Place, type Quat, type Vec } from "./glb";
 import { havokWorld } from "./havok";
 import type { GltfJson } from "./physics";
 
@@ -90,8 +90,8 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
     const id = world.body(shape, mass, pose.at, pose.turn);
     const centre = (motion?.centerOfMass ?? computedCentre) as Vec;
     if (motion) {
-      // Without its own inertia a body keeps the shape's, as the Babylon.js player had it.
-      const inertia = motion.inertiaDiagonal ?? computedInertia;
+      // Without its own inertia a body takes the shape's, scaled to the mass the file gives it.
+      const inertia = motion.inertiaDiagonal ?? scale(computedInertia as Vec, computedMass ? mass / computedMass : 1);
       hk.HP_Body_SetMassProperties(id, [centre, mass, inertia as Vec, orientation]);
       hk.HP_Body_SetLinearDamping(id, 0);
       hk.HP_Body_SetAngularDamping(id, 0);
