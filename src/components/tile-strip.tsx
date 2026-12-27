@@ -300,6 +300,12 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
             slots.findIndex((s) => s === null),
           )
         : null;
+  React.useEffect(() => {
+    if (controlledPicked === undefined && internalPicked !== picked) {
+      setInternalPicked(picked);
+      onPick?.(picked);
+    }
+  }, [controlledPicked, internalPicked, picked, onPick]);
   const full = !isBlanks && max !== undefined && items.length >= max;
 
   const choicesRef = React.useRef(new Map<string, { value: T; count: number }>());

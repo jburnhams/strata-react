@@ -411,6 +411,7 @@ describe("TileStrip edge-case invariants", () => {
             nextLabel="Next tile"
           />
           <Button onClick={() => setItems(["a"])}>Shrink</Button>
+          <Button onClick={() => setItems(["a", "b", "c"])}>Grow</Button>
           <TileStripChoice value="x">{({ onClick }) => <Button onClick={onClick}>x</Button>}</TileStripChoice>
         </TileStrip>
       );
@@ -418,6 +419,11 @@ describe("TileStrip edge-case invariants", () => {
     render(<ShrinkHarness />);
     await user.click(screen.getByRole("button", { name: "Tile 3, c" }));
     expect(onPick).toHaveBeenLastCalledWith(2);
+    await user.click(screen.getByRole("button", { name: "Shrink" }));
+    expect(onPick).toHaveBeenLastCalledWith(null);
+    // Growing back before another edit must not resurrect the stale highlight at index 2.
+    await user.click(screen.getByRole("button", { name: "Grow" }));
+    expect(screen.getByRole("button", { name: "Tile 3, c" })).toHaveAttribute("aria-pressed", "false");
     await user.click(screen.getByRole("button", { name: "Shrink" }));
     await user.click(screen.getByRole("button", { name: "x" }));
     expect(screen.getByRole("button", { name: "Tile 2, x" })).toBeInTheDocument();
