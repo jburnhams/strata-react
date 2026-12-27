@@ -100,6 +100,11 @@
       "types": "./dist/play.d.ts",
       "import": "./dist/play.js",
       "default": "./dist/play.js"
+    },
+    "./taxonomy": {
+      "types": "./dist/taxonomy.d.ts",
+      "import": "./dist/taxonomy.js",
+      "default": "./dist/taxonomy.js"
     }
   },
   "files": [
@@ -128,7 +133,9 @@
     "site": "npm run build-storybook && typedoc && node scripts/build-site.mjs",
     "build-example": "vp build --config examples/kiln-app/vite.config.ts --logLevel warn",
     "check": "vp check --deny-warnings",
-    "fmt": "vp fmt"
+    "fmt": "vp fmt",
+    "taxonomy-types:generate": "node bin/strata-api-types.js schemas/strata-taxonomy.openapi.json -o src/taxonomy/api.generated.ts",
+    "taxonomy-types:check": "node bin/strata-api-types.js schemas/strata-taxonomy.openapi.json -o src/taxonomy/api.generated.ts --check"
   },
   "keywords": [
     "react",

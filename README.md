@@ -49,6 +49,7 @@ it against the built files:
 | `strata-react/interactive` | `@babylonjs/core`, `@babylonjs/loaders` (optional peers, `>=9.40.0 <10`); `@babylonjs/havok` (optional, `>=1.3.14 <2`) for a vehicle | `ScenePlayer`: a GLB scene with behaviour (`KHR_interactivity`) to tap and play, or a bicycle to ride |
 | `strata-react/game` | `@ignifx/core`, `@ignifx/2d`, `@ignifx/audio` (optional peers, `^0.22.0`) | `IgnifxStage`, `etchAssets`, `createEtchFetch`, `playFallbackTone`, `createHttpStorageBackend` and `HoldToConfirmButton` for WebGPU games built on ignifx |
 | `strata-react/search` | none | Search algorithms in plain TypeScript: no React, DOM or Node, so they run in a web worker and in Node; see "Search" in [Components](#components) |
+| `strata-react/taxonomy` | none (uses main peers) | Generated `strata-taxonomy` OpenAPI v1 types (`ConceptBook`, `ConceptOut`, `WorldFactsOut`, `WorldFactsIn`, `PartOut`, `PartIn`, `Material`, `ColourEntry`, `WorldGapsReport`, `Word`, `WordPage`, `ListSummary`, `WordList`, etc.) and `createTaxonomyApi(base = "/api/taxonomy")` built on `createTypedApi` |
 | `strata-react/visual`, `strata-visual` | `playwright` (exact version), `msw`, `vite` | The screenshot runner; see [Visual regression for apps](#visual-regression-for-apps) |
 
 The map, HLS, testing and visual entries need optional peers: an app that never imports those entries never needs them.
