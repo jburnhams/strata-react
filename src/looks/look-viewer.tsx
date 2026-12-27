@@ -8,6 +8,7 @@ import {
   LENS,
   LookProgram,
   channels,
+  read,
   type LookFile,
   type LookNumbers,
   type ReadyLook,
@@ -59,12 +60,6 @@ export type LookViewerProps = {
   aspect?: number | `${number}/${number}`;
   className?: string;
 };
-
-async function read(url: string): Promise<Response> {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
-  return answer;
-}
 
 /** A model or scene drawn in a look with WebGPU, to turn, zoom and pan by pointer, touch or keyboard, over the server's still of it. The looks and scenes come from strata-python's `model3d.looks`. */
 export function LookViewer({ scene, data, ...rest }: LookViewerProps) {
