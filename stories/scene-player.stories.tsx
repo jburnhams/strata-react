@@ -7,7 +7,11 @@ import crate from "./fixtures/models/play-crate.glb?url";
 import barrow from "./fixtures/models/play-wheelbarrow.glb?url";
 import box from "./fixtures/models/tap-box.glb?url";
 
-const meta = { title: "Data/ScenePlayer", component: ScenePlayer } satisfies Meta<typeof ScenePlayer>;
+const meta = {
+  title: "Data/ScenePlayer",
+  component: ScenePlayer,
+  tags: ["visual-webgpu"],
+} satisfies Meta<typeof ScenePlayer>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

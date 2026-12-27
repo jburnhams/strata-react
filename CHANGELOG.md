@@ -1,15 +1,17 @@
 # Changelog
 
-## 2026-12-27 (scene player on Havok's own API, started)
+## 2026-12-27 (scene player on Babylon Lite and Havok)
 
-**A small Havok world for `ScenePlayer` (branch `claude/project-thread-n1091b`).** Part of standardising on Babylon Lite and Havok. Babylon Lite's physics has no constraint motors, so physics will talk to Havok directly and Lite will only draw. Nothing an app sees changes yet.
+**`ScenePlayer` draws with Babylon Lite and runs its physics in Havok directly (branch `claude/project-thread-n1091b`, PR 705).** Jonathan, 2026-12-26: standardise on WebGPU, Babylon Lite and Havok, with no WebGL fallback. Babylon Lite's physics has no constraint motors, so physics talks to Havok itself and Lite only draws. The stored pictures match as they were.
 
-- **new** `src/interactive/rider.ts` and `hands.ts`: the bicycle's rider and the drag, push and toss hands on
-  `bodies.ts`, with `tests/unit/hands.test.ts`. They replace `bicycle.ts` and `sandbox.ts` when the player draws with
-  Babylon Lite; until then both exist. A body without its own inertia keeps the shape's, unscaled, as before.
-- **new** `src/interactive/havok.ts`: bodies, shapes and one-axis joints with motors. Not used by the player yet.
-- **new** `tests/unit/havok.test.ts`: a hinged lid holds against gravity and its motor opens it.
-- **new** `src/interactive/glb.ts`, `bodies.ts`, `tests/unit/bodies.test.ts`: the bodies and joints of a GLB built in Havok from the file alone, for every physics fixture.
+- **new** `src/interactive/havok.ts`, `glb.ts`, `bodies.ts`: a GLB's bodies and joints built in Havok from the file alone. A body without its own inertia keeps the shape's, unscaled, as before (scaled, the bicycle tips over).
+- **new** `src/interactive/play.ts`: riding, pushing and working parts with nothing drawn, so tests need no renderer.
+- `bicycle.ts`, `sandbox.ts`: the same rider and hands on `bodies.ts`. `physics.ts` is gone.
+- `player-stage.ts`: rewritten on `@babylonjs/lite`. A ray picks the thing under the pointer, and a chosen part has a box round it (Lite has no mesh outline).
+- `scene-player.tsx`: no WebGL engine; without WebGPU it says it needs it.
+- `package.json`: peer `@babylonjs/lite` in place of `@babylonjs/core` and `@babylonjs/loaders`.
+- `tests/unit/{havok,bodies,hands,scene-player}.test.ts*`, `tests/integration/package.test.ts`, `stories/scene-player.stories.tsx` (`visual-webgpu`), README, CLAUDE.md, UPGRADING.md.
+- Not tested in CI: the file's behaviour graph and clips, which need a GPU. Tapping was tried by hand in Chromium with software WebGPU.
 
 ## 2026-12-26 (generated strata-taxonomy types and client)
 

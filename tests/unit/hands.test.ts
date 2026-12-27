@@ -3,11 +3,9 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import HavokPhysics from "@babylonjs/havok";
 import { expect, test } from "vite-plus/test";
-import { readVehicle } from "../../src/interactive/bicycle";
-import { buildBodies } from "../../src/interactive/bodies";
-import { sandbox } from "../../src/interactive/hands";
-import type { GltfJson } from "../../src/interactive/physics";
-import { rider } from "../../src/interactive/rider";
+import { readVehicle, rider } from "../../src/interactive/bicycle";
+import { buildBodies, type GltfJson } from "../../src/interactive/bodies";
+import { sandbox } from "../../src/interactive/sandbox";
 
 const wasm = readFileSync(createRequire(import.meta.url).resolve("@babylonjs/havok/lib/esm/HavokPhysics.wasm"));
 const hk = await HavokPhysics({

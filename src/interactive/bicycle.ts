@@ -1,5 +1,5 @@
-import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import type { World } from "./physics";
+import type { Bodies } from "./bodies";
+import { cross, dot, inverse, scale, sub, times, turned as spun, type Vec } from "./glb";
 
 // The rider of a bicycle: the muscles and balance a file cannot hold. The file says which body is which
 // (`scenes[].extras.strata.vehicle`) and this turns a person's wishes (pedal, brake, lean left or right) into torques:
@@ -33,10 +33,11 @@ export function readVehicle(value: unknown): Vehicle | null {
 const CADENCE = 4.6; // radians a second of crank
 const LEAN = 0.11;
 const FOOT = 150;
-const UP = Vector3.Up();
+const UP: Vec = [0, 1, 0];
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+const unit = (v: Vec) => scale(v, 1 / (Math.hypot(...v) || 1));
 
-export function rider(world: World, vehicle: Vehicle) {
+export function rider(world: Bodies, vehicle: Vehicle) {
   const { dt } = world;
   const part = (name: string) => {
     const found = world.bodies.get(name);
@@ -49,44 +50,37 @@ export function rider(world: World, vehicle: Vehicle) {
     return found;
   };
   // Directions are held in each part's own frame, so the file may point the bicycle anywhere.
-  const local = (name: string, v: Vector3) =>
-    v.applyRotationQuaternion(Quaternion.Inverse(part(name).node.rotationQuaternion!));
-  const turned = (name: string, v: Vector3) => v.applyRotationQuaternion(part(name).node.rotationQuaternion!);
-  const forward = Vector3.FromArray(vehicle.forward ?? [0, 0, 1]).normalize();
-  const left = Vector3.Cross(UP, forward);
-  const frame = part(vehicle.frame).body;
+  const local = (name: string, v: Vec) => spun(v, inverse(part(name).turn()));
+  const turned = (name: string, v: Vec) => spun(v, part(name).turn());
+  const forward = unit(vehicle.forward ?? [0, 0, 1]);
+  const left = cross(UP, forward);
+  const frame = part(vehicle.frame);
   const names = [vehicle.frame, vehicle.steer, vehicle.crank, vehicle.rearWheel, ...(vehicle.pedals ?? [])];
   const forwards = new Map(names.map((n) => [n, local(n, forward)]));
   const lefts = new Map(names.map((n) => [n, local(n, left)]));
   const frameUp = local(vehicle.frame, UP);
   const head = joint(vehicle.steer).axis;
-  const headAxis = local(vehicle.frame, head.y < 0 ? head.scale(-1) : head);
+  const headAxis = local(vehicle.frame, head[1] < 0 ? scale(head, -1) : head);
   const lever = vehicle.brakeLever ? local(vehicle.steer, joint(vehicle.brakeLever).axis) : null;
-  const rest = lever
-    ? Quaternion.Inverse(part(vehicle.steer).node.rotationQuaternion!).multiply(
-        part(vehicle.brakeLever!).node.rotationQuaternion!,
-      )
-    : null;
+  const rest = lever ? times(inverse(part(vehicle.steer).turn()), part(vehicle.brakeLever!).turn()) : null;
 
-  const speedOf = (name: string) => part(name).body.getAngularVelocity();
-  const within = (child: string, axis: Vector3) =>
-    Vector3.Dot(speedOf(child).subtract(speedOf(joint(child).parent)), axis);
-  const push = (name: string, axis: Vector3, torque: number) =>
-    part(name).body.applyAngularImpulse(axis.scale(torque * dt));
-  const between = (child: string, axis: Vector3, torque: number) => {
+  const speedOf = (name: string) => part(name).spin();
+  const within = (child: string, axis: Vec) => dot(sub(speedOf(child), speedOf(joint(child).parent)), axis);
+  const push = (name: string, axis: Vec, torque: number) => part(name).twist(scale(axis, torque * dt));
+  const between = (child: string, axis: Vec, torque: number) => {
     push(child, axis, torque);
     push(joint(child).parent, axis, -torque);
   };
 
   function state() {
     const ahead = turned(vehicle.frame, forwards.get(vehicle.frame)!);
-    const flat = new Vector3(ahead.x, 0, ahead.z).normalize();
-    const lean = Math.asin(clamp(Vector3.Dot(turned(vehicle.frame, frameUp), Vector3.Cross(UP, flat)), 1));
-    const velocity = frame.getLinearVelocity();
+    const flat = unit([ahead[0], 0, ahead[2]]);
+    const lean = Math.asin(clamp(dot(turned(vehicle.frame, frameUp), cross(UP, flat)), 1));
+    const velocity = frame.velocity();
     return {
-      speed: Math.hypot(velocity.x, velocity.z),
+      speed: Math.hypot(velocity[0], velocity[2]),
       lean, // positive to the left
-      heading: Math.atan2(flat.x, flat.z),
+      heading: Math.atan2(flat[0], flat[2]),
       fallen: Math.abs(lean) > 1,
     };
   }
@@ -97,7 +91,7 @@ export function rider(world: World, vehicle: Vehicle) {
     const across = turned(vehicle.frame, lefts.get(vehicle.frame)!);
     const axis = turned(vehicle.frame, headAxis);
     const barred = turned(vehicle.steer, lefts.get(vehicle.steer)!);
-    const steer = Math.atan2(Vector3.Dot(Vector3.Cross(across, barred), axis), Vector3.Dot(across, barred));
+    const steer = Math.atan2(dot(cross(across, barred), axis), dot(across, barred));
     const rate = before === null ? 0 : (s.lean - before) / dt;
     before = s.lean;
     const target = -LEAN * clamp(want.turn, 1);
@@ -111,11 +105,9 @@ export function rider(world: World, vehicle: Vehicle) {
     let squeeze = want.brake ? 0.33 : 0;
     if (lever && rest) {
       const hinge = turned(vehicle.steer, lever);
-      const now = Quaternion.Inverse(part(vehicle.steer).node.rotationQuaternion!).multiply(
-        part(vehicle.brakeLever!).node.rotationQuaternion!,
-      );
-      const moved = now.multiply(Quaternion.Inverse(rest));
-      const angle = 2 * Math.asin(clamp(moved.x * lever.x + moved.y * lever.y + moved.z * lever.z, 1));
+      const now = times(inverse(part(vehicle.steer).turn()), part(vehicle.brakeLever!).turn());
+      const moved = times(now, inverse(rest));
+      const angle = 2 * Math.asin(clamp(dot([moved[0], moved[1], moved[2]], lever), 1));
       between(vehicle.brakeLever!, hinge, 0.5 * (squeeze - angle) - 0.01 * within(vehicle.brakeLever!, hinge));
       squeeze = Math.max(0, angle);
     }
@@ -126,17 +118,17 @@ export function rider(world: World, vehicle: Vehicle) {
     for (const pedal of vehicle.pedals ?? []) {
       const toe = turned(pedal, forwards.get(pedal)!);
       const tilt = Math.atan2(
-        -Vector3.Dot(toe, turned(vehicle.frame, frameUp)),
-        Vector3.Dot(toe, turned(vehicle.frame, forwards.get(vehicle.frame)!)),
+        -dot(toe, turned(vehicle.frame, frameUp)),
+        dot(toe, turned(vehicle.frame, forwards.get(vehicle.frame)!)),
       );
-      const torque = -0.08 * tilt - 0.006 * Vector3.Dot(speedOf(pedal).subtract(speedOf(vehicle.frame)), across);
+      const torque = -0.08 * tilt - 0.006 * dot(sub(speedOf(pedal), speedOf(vehicle.frame)), across);
       push(pedal, across, torque);
       push(vehicle.frame, across, -torque);
     }
     // A rider who is braking puts it down sooner: the steering catches little at that pace.
     if (s.speed < (want.brake ? 2 : 0.8) && Math.abs(s.lean) < 0.6) {
       const ahead = turned(vehicle.frame, forwards.get(vehicle.frame)!);
-      const roll = Vector3.Dot(speedOf(vehicle.frame), ahead);
+      const roll = dot(speedOf(vehicle.frame), ahead);
       // Leaning left is a turn about the forward axis, negative: the foot pushes it back up.
       push(vehicle.frame, ahead, FOOT * s.lean - 12 * roll);
     }

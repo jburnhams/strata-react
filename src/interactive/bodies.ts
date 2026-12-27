@@ -1,11 +1,38 @@
 import type { ConstraintAxis, HavokPhysicsWithBindings, HP_BodyId, HP_ShapeId } from "@babylonjs/havok";
 import { add, cross, inverse, readGlb, sub, turned, type Place, type Quat, type Vec } from "./glb";
 import { havokWorld } from "./havok";
-import type { GltfJson } from "./physics";
+import type { KhrJointLimit } from "./khr-physics";
 
-// `physics.ts`'s `buildWorld` on Havok's own API, from the file and not from a loaded scene: the bodies and joints a
-// glTF file declares (KHR_physics_rigid_bodies). Bodies touch the ground and not each other: a jointed machine's parts
-// overlap by design. Whoever draws the file moves its nodes to where the bodies are.
+// The rigid bodies and joints a glTF file declares (the KHR_physics_rigid_bodies draft, glTF PR 2424), built with
+// Havok's own API from the file alone. No renderer reads it for us, and Babylon Lite's physics has no constraint motors.
+// What is read: `motion` (mass, centre of mass, inertia), `collider` (the convex hull of a node's mesh, or a
+// `KHR_implicit_shapes` box or sphere), physics materials, and joints between two bodies; a jointed part with no
+// `motion` is fixed to the world. Bodies touch the ground and not each other: a jointed machine's parts overlap by
+// design. Whoever draws the file moves its nodes to where the bodies are.
+
+type Collider = { geometry?: { node?: number; mesh?: number; shape?: number }; physicsMaterial?: number };
+type Shape = { box?: { size?: [number, number, number] }; sphere?: { radius?: number } };
+type Physics = {
+  motion?: { mass?: number; centerOfMass?: [number, number, number]; inertiaDiagonal?: [number, number, number] };
+  collider?: Collider;
+  joint?: { connectedNode: number; joint: number };
+};
+type Limit = KhrJointLimit;
+export type GltfJson = {
+  nodes?: { name?: string; children?: number[]; extensions?: { KHR_physics_rigid_bodies?: Physics } }[];
+  scenes?: { extras?: { strata?: { vehicle?: unknown } } }[];
+  extensions?: {
+    KHR_implicit_shapes?: { shapes?: Shape[] };
+    KHR_physics_rigid_bodies?: {
+      physicsMaterials?: { dynamicFriction?: number; restitution?: number }[];
+      physicsJoints?: { limits?: Limit[] }[];
+    };
+  };
+};
+
+export function hasBodies(json: GltfJson): boolean {
+  return !!json.nodes?.some((n) => n.extensions?.KHR_physics_rigid_bodies?.motion);
+}
 
 export type Body = ReturnType<typeof handle>;
 export type Bodies = ReturnType<typeof buildBodies>;

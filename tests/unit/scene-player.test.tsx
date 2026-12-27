@@ -1,70 +1,58 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
 import { screen, waitFor } from "@testing-library/react";
 import HavokPhysics from "@babylonjs/havok";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { ScenePlayer } from "../../src/interactive";
-import { loadScene } from "../../src/interactive/player-stage";
+import type { GltfJson } from "../../src/interactive/bodies";
+import { playScene } from "../../src/interactive/play";
 import { renderWithStrata } from "../../src/testing";
 import { server } from "../utils/server";
 
-// Babylon reads the real file and runs its behaviour graph on its own engine that draws nothing; the picture is the
-// visual suite's, in Chromium.
+// Havok plays the real files with nothing drawn (`play.ts`). Babylon Lite needs a GPU, so its half (`player-stage.ts`:
+// the picture, clips and the file's behaviour graph) is the visual suite's, in Chromium.
 
 const file = (name: string) => new Uint8Array(readFileSync(join(process.cwd(), "stories/fixtures/models", name)));
-const settle = () => new Promise((done) => setTimeout(done, 50));
-
-describe("loadScene", () => {
-  it("opens still, starts on a tap and stops on the next, as the file's graph says", async () => {
-    const engine = new NullEngine();
-    const stage = await loadScene(engine, file("tap-box.glb"));
-    expect(stage.facts.tappable).toBe(true);
-    expect(stage.facts.clips.length).toBeGreaterThan(0);
-    await settle();
-    expect(stage.moving()).toBe(false);
-    stage.tap();
-    expect(stage.moving()).toBe(true);
-    stage.tap();
-    expect(stage.moving()).toBe(false);
-    stage.dispose();
-    engine.dispose();
-  });
-
-  it("plays a chosen clip in a file with no behaviour, which takes no taps", async () => {
-    const engine = new NullEngine();
-    const stage = await loadScene(engine, file("hopping-box.glb"));
-    expect(stage.facts.tappable).toBe(false);
-    expect(stage.moving()).toBe(false);
-    stage.play(stage.facts.clips[0]!);
-    expect(stage.moving()).toBe(true);
-    stage.play(null);
-    expect(stage.moving()).toBe(false);
-    stage.dispose();
-    engine.dispose();
-  });
-});
+const json = (bytes: Uint8Array) =>
+  JSON.parse(
+    new TextDecoder().decode(bytes.subarray(20, 20 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true))),
+  ) as GltfJson;
+const wasm = () =>
+  new Uint8Array(readFileSync(join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm")));
+const havok = () => HavokPhysics({ wasmBinary: wasm().buffer as ArrayBuffer }) as Promise<unknown>;
+const open = async (name: string, playable = true) => {
+  const bytes = file(name);
+  const play = (await playScene(bytes, json(bytes), havok, playable))!;
+  const run = (seconds: number) => {
+    for (let i = 0; i < seconds * 10; i++) play.advance(0.1);
+  };
+  const body = (part: string) => play.bodies.get(part)!;
+  /** Which way a body's own +z, its front as the file stands, points now. */
+  const facing = (part: string) => {
+    const b = body(part);
+    const start = b.out([0, 0, 1]);
+    return start.map((v, i) => v - b.at()[i]!);
+  };
+  const heading = (part: string) => Math.atan2(facing(part)[0]!, facing(part)[2]!);
+  const up = (part: string) => body(part).out([0, 1, 0])[1] - body(part).at()[1];
+  return { play, run, body, heading, up };
+};
 
 describe("a bicycle", () => {
-  const wasm = () =>
-    new Uint8Array(readFileSync(join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm")));
-  const havok = () => HavokPhysics({ wasmBinary: wasm().buffer as ArrayBuffer }) as Promise<unknown>;
-
   it("stands still, is ridden upright, turns the way it is leant and stops", async () => {
-    const engine = new NullEngine();
-    const stage = await loadScene(engine, file("ride-bicycle.glb"), havok);
-    expect(stage.facts.vehicle).toBe("bicycle");
+    const { play, run } = await open("ride-bicycle.glb", false);
+    expect(play.vehicle).toBe("bicycle");
     const go = (want: { pedal?: boolean; brake?: boolean; turn?: number }, seconds: number) => {
-      stage.ride({ pedal: false, brake: false, turn: 0, ...want });
-      for (let i = 0; i < seconds * 10; i++) stage.advance(0.1);
-      return stage.state()!;
+      play.ride({ pedal: false, brake: false, turn: 0, ...want });
+      run(seconds);
+      return play.state()!;
     };
-    stage.advance(1); // nothing happens until it is asked
-    expect(stage.moving()).toBe(false);
+    run(1); // nothing happens until it is asked
+    expect(play.moving()).toBe(false);
     const off = go({ pedal: true }, 6);
     expect(off.speed).toBeGreaterThan(2);
-    expect(stage.moving()).toBe(true);
+    expect(play.moving()).toBe(true);
     const right = go({ pedal: true, turn: 1 }, 2);
     expect(right.lean).toBeLessThan(-0.1); // leant to the right
     expect(right.heading).toBeLessThan(off.heading - 0.5); // and so turned that way
@@ -75,93 +63,67 @@ describe("a bicycle", () => {
     const stopped = go({ brake: true }, 6);
     expect(stopped.speed).toBeLessThan(0.05);
     expect(stopped.fallen).toBe(false);
-    stage.dispose();
-    engine.dispose();
+    play.dispose();
   });
 });
 
 describe("playing with a thing", () => {
-  const wasm = () =>
-    new Uint8Array(readFileSync(join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm")));
-  const havok = () => HavokPhysics({ wasmBinary: wasm().buffer as ArrayBuffer }) as Promise<unknown>;
-  const open = async (name: string) => {
-    const engine = new NullEngine();
-    const stage = await loadScene(engine, file(name), havok, { play: true });
-    const run = (seconds: number) => {
-      for (let i = 0; i < seconds * 10; i++) stage.advance(0.1);
-    };
-    const close = () => {
-      stage.dispose();
-      engine.dispose();
-    };
-    return { stage, run, close };
-  };
-
   it("offers a control for each joint, from what the joint lets move, and works it", async () => {
-    const { stage, run, close } = await open("play-chest.glb");
-    expect(stage.facts.physics).toBe(true);
-    expect(stage.facts.movables).toEqual([
+    const { play, run } = await open("play-chest.glb");
+    expect(play.movables).toEqual([
       { part: "bottom_drawer", label: "Bottom drawer", kind: "slide" },
       { part: "middle_drawer", label: "Middle drawer", kind: "slide" },
       { part: "top_drawer", label: "Top drawer", kind: "slide" },
     ]);
     run(1);
-    expect(stage.moving()).toBe(false);
-    stage.drive("top_drawer", 1);
+    expect(play.moving()).toBe(false);
+    play.drive("top_drawer", 1);
     run(0.3);
-    expect(stage.moving()).toBe(true);
+    expect(play.moving()).toBe(true);
     run(2);
-    expect(stage.moving()).toBe(false); // it has reached the end of its travel
-    stage.drive("top_drawer", -1);
+    expect(play.moving()).toBe(false); // it has reached the end of its travel
+    play.drive("top_drawer", -1);
     run(0.3);
-    expect(stage.moving()).toBe(true);
-    close();
+    expect(play.moving()).toBe(true);
+    play.dispose();
   });
 
   it("tosses a pack model with a box for a collider, which comes to rest", async () => {
-    const { stage, run, close } = await open("play-crate.glb");
-    expect(stage.facts).toMatchObject({ physics: true, movables: [] });
-    stage.toss();
+    const { play, run } = await open("play-crate.glb");
+    expect(play.movables).toEqual([]);
+    play.toss(1);
     run(0.2);
-    expect(stage.moving()).toBe(true);
+    expect(play.moving()).toBe(true);
     run(10);
-    expect(stage.moving()).toBe(false);
-    close();
+    expect(play.moving()).toBe(false);
+    play.dispose();
   });
 
   it("pushes a thing on wheels on and round, on its wheel, and sets it down level", async () => {
-    const engine = new NullEngine();
-    const stage = await loadScene(engine, file("play-wheelbarrow.glb"), havok, { play: true });
-    expect(stage.facts.rolls).toBe(true);
-    const frame = engine.scenes[0]!.getMeshByName("frame") ?? engine.scenes[0]!.getTransformNodeByName("frame")!;
+    const { play, run, body, heading, up } = await open("play-wheelbarrow.glb");
+    expect(play.rolls).toBe(true);
     const go = (pedal: boolean, turn: number, seconds: number) => {
-      stage.ride({ pedal, brake: false, turn });
-      for (let i = 0; i < seconds * 20; i++) stage.advance(0.05);
-      frame.computeWorldMatrix(true);
-      const matrix = frame.getWorldMatrix();
-      return { at: frame.absolutePosition.clone(), up: matrix.getRow(1)!.y, facing: matrix.getRow(2)!.x };
+      play.ride({ pedal, brake: false, turn });
+      run(seconds);
+      return { at: body("frame").at(), up: up("frame"), heading: heading("frame") };
     };
     const on = go(true, 0, 3);
-    expect(on.at.z).toBeGreaterThan(2);
-    expect(Math.abs(on.at.x)).toBeLessThan(0.3);
+    expect(on.at[2]).toBeGreaterThan(2);
+    expect(Math.abs(on.at[0])).toBeLessThan(0.3);
     const round = go(true, 1, 2);
-    expect(round.facing).toBeLessThan(-0.5); // right of +z is -x
+    expect(Math.sin(round.heading - on.heading)).toBeLessThan(-0.5); // right of +z is -x
     expect(round.up).toBeGreaterThan(0.9);
     expect(go(false, 0, 4).up).toBeGreaterThan(0.97);
-    engine.dispose();
+    play.dispose();
   });
 
   it("pushes a thing on castors straight, and turns it either way", async () => {
     const push = async (pedal: boolean, turn: number, brake = false) => {
-      const engine = new NullEngine();
-      const stage = await loadScene(engine, file("play-office-chair.glb"), havok, { play: true });
-      stage.ride({ pedal, brake, turn });
-      for (let i = 0; i < 25; i++) stage.advance(0.05);
-      const base = engine.scenes[0]!.getTransformNodeByName("base") ?? engine.scenes[0]!.getMeshByName("base")!;
-      base.computeWorldMatrix(true);
-      const to = base.getWorldMatrix().getRow(2)!;
-      const got = { z: base.absolutePosition.z, yaw: Math.atan2(to.x, to.z) };
-      engine.dispose();
+      const { play, body, heading } = await open("play-office-chair.glb");
+      play.ride({ pedal, brake, turn });
+      for (let i = 0; i < 25; i++) play.advance(0.05);
+      const got = { z: body("base").at()[2], yaw: heading("base") };
+      play.dispose();
       return got;
     };
     const on = await push(true, 0);
@@ -176,26 +138,18 @@ describe("playing with a thing", () => {
 
   it("takes a chair's swivel seat round with the push, the same both ways over a long hold", async () => {
     const turned = async (turn: number) => {
-      const engine = new NullEngine();
-      const stage = await loadScene(engine, file("play-office-chair.glb"), havok, { play: true });
-      const scene = engine.scenes[0]!;
-      const seat = scene.getTransformNodeByName("seat") ?? scene.getMeshByName("seat")!;
-      const heading = () => {
-        seat.computeWorldMatrix(true);
-        const to = seat.getWorldMatrix().getRow(2)!;
-        return Math.atan2(to.x, to.z);
-      };
+      const { play, heading } = await open("play-office-chair.glb");
       // Right first from rest was the worst: the seat stopped after about a quarter turn.
-      stage.ride({ pedal: false, brake: false, turn });
-      let before = heading();
+      play.ride({ pedal: false, brake: false, turn });
+      let before = heading("seat");
       let total = 0;
       for (let i = 0; i < 100; i++) {
-        stage.advance(0.05);
-        const now = heading();
+        play.advance(0.05);
+        const now = heading("seat");
         total += Math.atan2(Math.sin(now - before), Math.cos(now - before));
         before = now;
       }
-      engine.dispose();
+      play.dispose();
       return total;
     };
     // 0.8 radians a second for 5 seconds.
@@ -204,42 +158,28 @@ describe("playing with a thing", () => {
   });
 
   it("builds no physics unless asked, or for a file without bodies", async () => {
-    const engine = new NullEngine();
-    const looked = await loadScene(engine, file("play-chest.glb"), havok);
-    expect(looked.facts).toMatchObject({ physics: false, movables: [] });
-    looked.dispose();
-    const none = await loadScene(engine, file("tap-box.glb"), havok, { play: true });
-    expect(none.facts.physics).toBe(false);
-    none.dispose();
-    engine.dispose();
+    const chest = file("play-chest.glb");
+    expect(await playScene(chest, json(chest), havok, false)).toBeNull();
+    const tap = file("tap-box.glb");
+    expect(await playScene(tap, json(tap), havok, true)).toBeNull();
   });
 });
 
 describe("a physics engine that does not start", () => {
   it("is said to be that, not a bad file", async () => {
-    const engine = new NullEngine();
-    await expect(
-      loadScene(engine, file("ride-bicycle.glb"), () => Promise.reject(new Error("no wasm"))),
-    ).rejects.toThrow("The scene's physics could not be started.");
-    engine.dispose();
+    const bytes = file("ride-bicycle.glb");
+    await expect(playScene(bytes, json(bytes), () => Promise.reject(new Error("no wasm")), false)).rejects.toThrow(
+      "The scene's physics could not be started.",
+    );
   });
 });
 
 describe("ScenePlayer", () => {
-  it("asks for a WebGPU adapter and falls back to WebGL when there is none", async () => {
-    const requestAdapter = vi.fn().mockResolvedValue(null);
-    Object.defineProperty(navigator, "gpu", { configurable: true, value: { requestAdapter } });
-    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    try {
-      server.use(http.get("/gone.glb", () => new HttpResponse(null, { status: 404 })));
-      renderWithStrata(<ScenePlayer src="/gone.glb" label="Box" />);
-      expect(await screen.findByText("This browser cannot draw the 3D view.")).toBeDefined();
-      expect(requestAdapter).toHaveBeenCalledOnce();
-      expect(context).toHaveBeenCalledWith("webgl2");
-    } finally {
-      context.mockRestore();
-      delete (navigator as { gpu?: unknown }).gpu;
-    }
+  it("says it needs WebGPU where there is none", async () => {
+    server.use(http.get("/box.glb", () => HttpResponse.arrayBuffer(new ArrayBuffer(8))));
+    renderWithStrata(<ScenePlayer src="/box.glb" label="Box" />);
+    // jsdom has no `navigator.gpu`, which is what a browser without WebGPU looks like.
+    expect(await screen.findByText("This browser cannot show the scene: it needs WebGPU.")).toBeDefined();
   });
 
   it("says why a file did not come, and offers to try again", async () => {

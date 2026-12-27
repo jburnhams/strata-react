@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import HavokPhysics from "@babylonjs/havok";
 import { expect, test } from "vite-plus/test";
-import { buildBodies } from "../../src/interactive/bodies";
-import type { GltfJson } from "../../src/interactive/physics";
+import { buildBodies, type GltfJson } from "../../src/interactive/bodies";
 
 const wasm = readFileSync(createRequire(import.meta.url).resolve("@babylonjs/havok/lib/esm/HavokPhysics.wasm"));
 const hk = await HavokPhysics({

@@ -16,7 +16,7 @@ export type KhrJointLimit = {
  * `"fixed"` only when every axis in `axes` has a locked angular limit (`max <= min`), and
  * otherwise reports `"spin"` about the first unlocked axis in `axes` (for example, locking only
  * axis `0` leaves axes `1` and `2` free, returning `{ kind: "spin", axis: 1 }`). Single-axis
- * callers such as `src/interactive/physics.ts` pass `[0]`.
+ * callers such as `src/interactive/sandbox.ts` pass `[0]`.
  */
 export function classifyKhrJoint(
   limits: readonly KhrJointLimit[],

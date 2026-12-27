@@ -197,9 +197,8 @@ describe("peer contract", () => {
     expect([...reached("./looks")].filter((p) => optional.has(p))).toEqual([]);
     expect([...reached("./model")].filter((p) => optional.has(p))).toEqual(["three"]);
     expect([...reached("./interactive")].filter((p) => optional.has(p)).sort()).toEqual([
-      "@babylonjs/core",
       "@babylonjs/havok",
-      "@babylonjs/loaders",
+      "@babylonjs/lite",
     ]);
     expect([...reached("./play")].filter((p) => optional.has(p))).toEqual(["@dimforge/rapier2d-deterministic-compat"]);
     expect([...reached("./game")].filter((p) => optional.has(p)).sort()).toEqual([

@@ -1,7 +1,7 @@
-import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import type { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody.js";
-import { PhysicsConstraintAxis, PhysicsConstraintMotorType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin.js";
-import type { Joint, World } from "./physics";
+import type { HavokPhysicsWithBindings } from "@babylonjs/havok";
+import type { Bodies, Body } from "./bodies";
+import { classifyKhrJoint } from "./khr-physics";
+import { add, cross, inverse, scale, sub, turned, type Vec } from "./glb";
 
 // What a person can do to any file with bodies, with nothing written for that file (Jonathan, 2026-12-25): take hold of
 // it and drag or throw it, toss it, and work each joint. The controls come from the joints' own limits, so a drawer
@@ -14,6 +14,13 @@ import type { Joint, World } from "./physics";
 // with its wheel on the floor says so. The push is a second hand on the far end from the wheels, which lifts it when the
 // wheels are all at one end (a barrow comes up off its legs) and walks it on, so steering is where the handles go. It
 // holds with both hands, side by side: one would let a single wheel roll over.
+
+const length = (v: Vec) => Math.hypot(...v);
+const level = (v: Vec): Vec => {
+  const flat: Vec = [v[0], 0, v[2]];
+  return scale(flat, 1 / (length(flat) || 1));
+};
+const mean = (all: Vec[]) => scale(all.reduce(add, [0, 0, 0]), 1 / (all.length || 1));
 
 /** -1 back towards rest (close, push), 1 away from it (open, pull, spin), 0 let it be. */
 export type Drive = -1 | 0 | 1;
@@ -39,50 +46,50 @@ const words = (name: string) => {
 export type Push = { pedal: boolean; brake: boolean; turn: number };
 
 /** The joints that are wheels: spinning about a level axle, with the wheel's underside at the floor. */
-function wheelsOf(world: World) {
+function wheelsOf(world: Bodies) {
   return world.joints.filter((j) => {
-    const node = world.bodies.get(j.child)!.node;
-    if (j.kind !== "spin" || Math.abs(j.axis.y) > 0.3) return false;
-    const { min, max } = node.getHierarchyBoundingVectors(true);
-    return min.y - world.floor < 0.1 * (max.y - min.y) + 0.01;
+    if (classify(j).kind !== "spin" || Math.abs(j.axis[1]) > 0.3) return false;
+    const { min, max } = world.bodies.get(j.child)!.bounds();
+    return min[1] - world.floor < 0.1 * (max[1] - min[1]) + 0.01;
   });
 }
 
+type Joint = Bodies["joints"][number];
+/** What a joint lets move, about or along its own first axis. */
+const classify = (j: Joint) => {
+  const { kind, min, max } = classifyKhrJoint(j.limits, [0]); // not its `axis`: ours is the direction
+  return { kind, min, max };
+};
+
 /** `driven` is false for a vehicle's file: its joints are the rider's to work, and friction would fight them. */
-export function sandbox(world: World, driven: boolean) {
-  const joints = new Map<string, Joint>();
-  if (driven) for (const j of world.joints) if (j.kind !== "fixed") joints.set(j.child, j);
+export function sandbox(world: Bodies, driven: boolean, hk: HavokPhysicsWithBindings) {
+  const all = world.joints.map((j) => ({ ...j, ...classify(j) }));
+  const joints = new Map<string, (typeof all)[number]>();
+  if (driven) for (const j of all) if (j.kind !== "fixed") joints.set(j.child, j);
   const bodies = [...world.bodies.values()];
   const mass = bodies.reduce((sum, b) => sum + b.mass, 0);
-  const axisOf = (j: Joint) => (j.kind === "slide" ? PhysicsConstraintAxis.LINEAR_X : PhysicsConstraintAxis.ANGULAR_X);
+  const axisOf = (j: (typeof all)[number]) =>
+    j.kind === "slide" ? hk.ConstraintAxis.LINEAR_X : hk.ConstraintAxis.ANGULAR_X;
   // What holds a joint still: a little more than gravity can pull it with, so it stays where it is put.
-  const friction = (j: Joint) => {
+  const friction = (j: (typeof all)[number]) => {
     const m = world.bodies.get(j.child)!.mass;
     if (j.kind === "spin") return 0.002 * m;
     return j.kind === "slide" ? m * G * 1.1 : m * G * Math.max(j.arm, 0.02) * 1.2;
   };
-  const motor = (j: Joint, speed: number, force: number) => {
-    j.constraint.setAxisMotorType(axisOf(j), PhysicsConstraintMotorType.VELOCITY);
-    j.constraint.setAxisMotorTarget(axisOf(j), speed);
-    j.constraint.setAxisMotorMaxForce(axisOf(j), force);
-  };
+  const motor = (j: (typeof all)[number], speed: number, force: number) => j.motor(axisOf(j), speed, force);
   // A little drag, as air and bearings give, so that a tossed or nudged thing comes to rest.
-  if (driven)
-    for (const b of bodies) {
-      b.body.setLinearDamping(0.05);
-      b.body.setAngularDamping(0.3);
-    }
+  if (driven) for (const b of bodies) b.damping(0.05, 0.3);
   let quiet = 0;
   const drives = new Map<string, Drive>();
   for (const j of joints.values()) motor(j, 0, friction(j));
 
-  type Hold = { body: PhysicsBody; mass: number; local: Vector3 };
+  type Hold = { body: Body; local: Vec };
   let held: Hold | null = null;
-  let to = Vector3.Zero();
+  let to: Vec = [0, 0, 0];
 
   const wheels = driven ? wheelsOf(world) : [];
   // What is pushed: the part nothing is jointed under (a chair's base, not its heavier seat), else the heaviest.
-  const hung = new Set(world.joints.filter((j) => j.kind !== "fixed").map((j) => j.child));
+  const hung = new Set(all.filter((j) => j.kind !== "fixed").map((j) => j.child));
   const chassis = [...world.bodies]
     .filter(([name]) => !wheels.some((w) => w.child === name))
     .sort(([a, x], [b, y]) => Number(hung.has(a)) - Number(hung.has(b)) || y.mass - x.mass)[0]?.[1];
@@ -90,71 +97,59 @@ export function sandbox(world: World, driven: boolean) {
   // What turns freely about an upright axis and carries no wheel (a chair's seat): taken round with the push, or the
   // base turns under it and the thing seen stays where it was. A castor, which carries wheels, is left to trail.
   const carries = (part: string): boolean =>
-    wheels.some((w) => w.child === part) || world.joints.some((j) => j.parent === part && carries(j.child));
-  const swivels = world.joints
-    .filter((j) => j.kind !== "slide" && j.kind !== "fixed" && Math.abs(j.axis.y) > 0.9 && !carries(j.child))
+    wheels.some((w) => w.child === part) || all.some((j) => j.parent === part && carries(j.child));
+  const swivels = all
+    .filter((j) => j.kind !== "slide" && j.kind !== "fixed" && Math.abs(j.axis[1]) > 0.9 && !carries(j.child))
     .map((j) => world.bodies.get(j.child)!);
   /** Where `way`, a direction kept in a body's own terms, points along the ground, as an angle. */
-  const headingOf = ({ node }: { node: PhysicsBody["transformNode"] }, way: Vector3) => {
-    const now = Vector3.TransformNormal(way, node.computeWorldMatrix(true));
-    return Math.atan2(now.x, now.z);
+  const headingOf = (body: Body, way: Vec) => {
+    const now = turned(way, body.turn());
+    return Math.atan2(now[0], now[2]);
   };
   const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
-  const where = (grip: Hold) =>
-    Vector3.TransformCoordinates(grip.local, grip.body.transformNode.computeWorldMatrix(true));
+  const where = (grip: Hold) => grip.body.out(grip.local);
   /** A spring from the held point to `goal`, no stronger than a few times the thing's weight. */
-  const pull = ({ body, mass: own, local }: Hold, goal: Vector3, share = 1) => {
-    const node = body.transformNode;
-    const at = where({ body, mass: own, local });
-    const spin = body.getAngularVelocity();
-    const velocity = body.getLinearVelocity().add(Vector3.Cross(spin, at.subtract(node.absolutePosition)));
+  const pull = (grip: Hold, goal: Vec, share = 1) => {
+    const { body } = grip;
+    const at = where(grip);
+    const velocity = add(body.velocity(), cross(body.spin(), sub(at, body.at())));
     // Damping is capped by the held part's own mass, or a light key on a heavy base would shake itself apart.
-    const damping = Math.min(28 * mass, (0.3 * own) / world.dt) * share;
-    const force = goal
-      .subtract(at)
-      .scale(200 * mass * share)
-      .subtract(velocity.scale(damping));
+    const damping = Math.min(28 * mass, (0.3 * body.mass) / world.dt) * share;
+    let force = sub(scale(sub(goal, at), 200 * mass * share), scale(velocity, damping));
     const most = 4 * G * mass * share;
-    if (force.length() > most) force.normalize().scaleInPlace(most);
-    body.applyImpulse(force.scale(world.dt), at);
+    if (length(force) > most) force = scale(force, most / length(force));
+    body.impulse(scale(force, world.dt), at);
   };
 
-  type Pusher = { grips: Hold[]; ahead: Vector3; height: number; long: number; apart: number; oneEnd: boolean };
+  type Pusher = { grips: Hold[]; ahead: Vec; height: number; long: number; apart: number; oneEnd: boolean };
   /** Each swivel, and the way ahead in its own terms when hands were laid on. */
-  type Swivel = { part: (typeof swivels)[number]; ahead: Vector3 };
+  type Swivel = { part: Body; ahead: Vec };
   let pusher: (Pusher & { yaw: number; swivels: Swivel[] }) | null = null;
   /** Takes hold of the end away from the wheels, or one end across the axles when the wheels are all round. */
   const takeHandles = () => {
-    const { min, max } = chassis!.node.getHierarchyBoundingVectors(true);
-    const middle = min.add(max).scale(0.5);
-    const size = max.subtract(min);
-    const long = Math.max(size.x, size.z);
-    const axles = wheels
-      .reduce((sum, w) => sum.addInPlace(world.bodies.get(w.child)!.node.absolutePosition), Vector3.Zero())
-      .scaleInPlace(1 / wheels.length);
-    let ahead = new Vector3(axles.x - middle.x, 0, axles.z - middle.z);
-    const oneEnd = ahead.length() > 0.15 * long;
-    if (!oneEnd) ahead = Vector3.Cross(wheels[0]!.axis, Vector3.Up());
-    ahead.normalize();
-    const half = (Math.abs(ahead.x) * size.x + Math.abs(ahead.z) * size.z) / 2;
-    const at = middle.subtract(ahead.scale(half));
-    const across = (Math.abs(ahead.z) * size.x + Math.abs(ahead.x) * size.z) / 2;
+    const { min, max } = chassis!.bounds();
+    const middle = scale(add(min, max), 0.5);
+    const size = sub(max, min);
+    const long = Math.max(size[0], size[2]);
+    const axles = mean(wheels.map((w) => world.bodies.get(w.child)!.at()));
+    let ahead: Vec = [axles[0] - middle[0], 0, axles[2] - middle[2]];
+    const oneEnd = length(ahead) > 0.15 * long;
+    if (!oneEnd) ahead = cross(wheels[0]!.axis, [0, 1, 0]);
+    ahead = level(ahead);
+    const half = (Math.abs(ahead[0]) * size[0] + Math.abs(ahead[2]) * size[2]) / 2;
+    const at = sub(middle, scale(ahead, half));
+    const across = (Math.abs(ahead[2]) * size[0] + Math.abs(ahead[0]) * size[2]) / 2;
     const apart = 0.8 * across;
-    const side = Vector3.Cross(Vector3.Up(), ahead);
-    const into = chassis!.node.computeWorldMatrix(true).clone().invert();
+    const side = cross([0, 1, 0], ahead);
     const grips = [1, -1].map((way): Hold => ({
-      body: chassis!.body,
-      mass: chassis!.mass,
-      local: Vector3.TransformCoordinates(at.add(side.scale(way * apart)), into),
+      body: chassis!,
+      local: chassis!.into(add(at, scale(side, way * apart))),
     }));
     // The way ahead is kept as the chassis's own direction, so the hands turn with it and never twist it.
-    const forward = Vector3.TransformNormal(ahead, into);
-    const height = at.y + (oneEnd ? 0.15 * long : 0);
-    const turned = swivels.map((part) => ({
-      part,
-      ahead: Vector3.TransformNormal(ahead, part.node.computeWorldMatrix(true).clone().invert()),
-    }));
-    return { grips, ahead: forward, height, long, apart, oneEnd, yaw: Math.atan2(ahead.x, ahead.z), swivels: turned };
+    const forward = turned(ahead, inverse(chassis!.turn()));
+    const height = at[1] + (oneEnd ? 0.15 * long : 0);
+    const round = swivels.map((part) => ({ part, ahead: turned(ahead, inverse(part.turn())) }));
+    return { grips, ahead: forward, height, long, apart, oneEnd, yaw: Math.atan2(ahead[0], ahead[2]), swivels: round };
   };
   const walk = (want: Push) => {
     const speed = want.pedal ? 1 : want.brake ? -0.6 : 0;
@@ -163,34 +158,32 @@ export function sandbox(world: World, driven: boolean) {
       return;
     }
     const p = (pusher ??= takeHandles());
-    const at = where(p.grips[0]!).addInPlace(where(p.grips[1]!)).scaleInPlace(0.5);
-    const ahead = Vector3.TransformNormal(p.ahead, chassis!.node.computeWorldMatrix(true));
-    ahead.y = 0;
-    ahead.normalize();
-    const across = Vector3.Cross(Vector3.Up(), ahead);
+    const at = mean(p.grips.map(where));
+    const ahead = level(turned(p.ahead, chassis!.turn()));
+    const across = cross([0, 1, 0], ahead);
     // Held a little way on from where the handles are: the spring turns that lead into a walk. Wheels at one end are
     // steered by where the handles go (to the left, to turn right); wheels all round are turned where they stand
     // and held to that heading, or a chair's castors walk it round in an arc.
     const pace = Math.min(WALK, PACE * p.long);
-    const goal = at.add(ahead.scale((speed * pace) / PULL));
-    if (p.oneEnd) goal.addInPlace(across.scale((want.turn * TURNING * p.long) / PULL));
+    let goal = add(at, scale(ahead, (speed * pace) / PULL));
+    if (p.oneEnd) goal = add(goal, scale(across, (want.turn * TURNING * p.long) / PULL));
     else {
-      const heading = Math.atan2(ahead.x, ahead.z);
+      const heading = Math.atan2(ahead[0], ahead[2]);
       const wanted = p.yaw - want.turn * TURNING * world.dt - heading;
       // Never more than a little ahead of a thing that is stuck.
       const off = Math.max(-0.4, Math.min(0.4, wrap(wanted)));
       p.yaw = heading + off;
-      const spin = chassis!.body.getAngularVelocity();
-      chassis!.body.setAngularVelocity(new Vector3(spin.x, off * GRIP, spin.z));
+      const spin = chassis!.spin();
+      chassis!.setSpin([spin[0], off * GRIP, spin[2]]);
     }
-    const rate = chassis!.body.getAngularVelocity().y;
+    const rate = chassis!.spin()[1];
     for (const { part, ahead: way } of p.swivels) {
-      const off = wrap(Math.atan2(ahead.x, ahead.z) - headingOf(part, way));
-      const spin = part.body.getAngularVelocity();
-      part.body.setAngularVelocity(new Vector3(spin.x, rate + off * GRIP, spin.z));
+      const off = wrap(Math.atan2(ahead[0], ahead[2]) - headingOf(part, way));
+      const spin = part.spin();
+      part.setSpin([spin[0], rate + off * GRIP, spin[2]]);
     }
-    goal.y = p.height;
-    p.grips.forEach((grip, k) => pull(grip, goal.add(across.scale((k ? -1 : 1) * p.apart)), 0.5));
+    goal = [goal[0], p.height, goal[2]];
+    p.grips.forEach((grip, k) => pull(grip, add(goal, scale(across, (k ? -1 : 1) * p.apart)), 0.5));
   };
 
   return {
@@ -214,17 +207,16 @@ export function sandbox(world: World, driven: boolean) {
       motor(j, speed, force);
     },
     /** Takes hold of a part at a point in the world; false for a part that cannot move. */
-    grab(part: string, at: Vector3): boolean {
+    grab(part: string, at: Vec): boolean {
       const found = world.bodies.get(part);
       // A part fixed to the world holds its place.
       if (!found?.mass) return false;
-      const local = Vector3.TransformCoordinates(at, found.node.computeWorldMatrix(true).clone().invert());
-      held = { body: found.body, mass: found.mass, local };
-      to = at.clone();
+      held = { body: found, local: found.into(at) };
+      to = at;
       return true;
     },
-    move(at: Vector3) {
-      if (held) to = at.clone();
+    move(at: Vec) {
+      if (held) to = at;
     },
     release() {
       held = null;
@@ -236,8 +228,8 @@ export function sandbox(world: World, driven: boolean) {
       const up = Math.sqrt(2 * G * height);
       for (const b of bodies) {
         if (!b.mass) continue;
-        b.body.setLinearVelocity(new Vector3(0.15 * up, up, 0.1 * up));
-        b.body.setAngularVelocity(new Vector3(1.5, 0.5, 1));
+        b.setVelocity([0.15 * up, up, 0.1 * up]);
+        b.setSpin([1.5, 0.5, 1]);
       }
     },
     /** Before each step: the pull of the hand, a spring from the held point to where the pointer is, and of a push. */
@@ -250,10 +242,6 @@ export function sandbox(world: World, driven: boolean) {
     moving: () =>
       !!held ||
       [...drives].some(([part, way]) => way !== 0 && joints.get(part)!.kind === "spin") ||
-      (quiet < REST &&
-        bodies.some(
-          (b) =>
-            b.mass > 0 && (b.body.getLinearVelocity().length() > 0.03 || b.body.getAngularVelocity().length() > 0.1),
-        )),
+      (quiet < REST && bodies.some((b) => b.mass > 0 && (length(b.velocity()) > 0.03 || length(b.spin()) > 0.1))),
   };
 }
