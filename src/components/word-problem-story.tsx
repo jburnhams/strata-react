@@ -30,6 +30,8 @@ export type WordProblemStoryStimulus = {
   unit: string;
   instruction: string;
   follow_up: boolean;
+  /** False when the step takes the counters away. */
+  counters?: boolean;
   asked?: readonly { id: string; form: "answer" | "sentence"; operands?: number }[];
   split?: { total: number; fields: readonly string[]; columns: number };
   choices?: readonly string[];
@@ -347,7 +349,7 @@ function Question({
         />
       ) : null}
       {body}
-      {s.choices ? null : (
+      {s.choices || s.counters === false ? null : (
         <div role="group" aria-label="Counters" className="flex flex-col items-center gap-2" {...guard}>
           <div
             ref={pp.target("box").ref}

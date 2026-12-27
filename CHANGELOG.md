@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Part and whole: a complement row with a whole of 10 or less shows it as dots with the known part filled.
+- Counting groups are drawn five to a row and larger; mixed-scene questions say "How many more" or "fewer".
+- Drawing arrows says how to draw one; a story step can take the counters away (`counters: false`).
+
 ## 2026-12-27 (small pictures of looks appear sooner)
 
 **`LookPictures` fetches and compiles nothing twice (branch `claude/project-thread-jrxoyv`).** On a real graphics card 61 looks took 11 seconds: 398 fetches for 124 files, half the looks compiled their base look again, and each waited for the one before it to be drawn before it began.

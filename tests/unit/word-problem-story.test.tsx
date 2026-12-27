@@ -100,3 +100,8 @@ describe("WordProblemStoryBoard", () => {
     expect(screen.getByRole("img", { name: "Picture for the story: duck" })).toBeInTheDocument();
   });
 });
+
+it("offers no counters when the step takes them away", () => {
+  renderWithStrata(<WordProblemStoryBoard stimulus={{ ...base, counters: false }} />);
+  expect(screen.queryByRole("group", { name: "Counters" })).toBeNull();
+});
