@@ -3,11 +3,14 @@ import { Button } from "../components/button";
 import { Skeleton } from "../components/data-view";
 import { cn } from "../lib/utils";
 import type { OrbitCamera, SceneFrame } from "../scene/camera";
+import { useMovements } from "../scene/movements";
+import type { ModelSound } from "../scene/sounds";
 import { SceneViewport, useOrbitCamera, type SceneViewportHandle } from "../scene/scene-viewport";
 import {
   LENS,
   LookProgram,
   channels,
+  movesOf,
   read,
   type LookFile,
   type LookNumbers,
@@ -20,18 +23,21 @@ import {
 // (2026-12-26) asked for looks as data, so that a server's still and the live view are the same picture, and for a page
 // to try them on. The frame, the camera, the keys, the words and Reset are `SceneViewport`'s; `program.ts` draws.
 //
-// - **Not `ModelViewer`.** That one reads any GLB itself and plays its movements. This draws arrays a server has made
+// - **Not `ModelViewer`.** That one reads any GLB itself. This draws arrays a server has made
 //   ready (strata-python's `looks.scene.prepare`), because two readers of one GLB would pose and smooth it in two
 //   ways, and the live view would stop matching the still.
 // - **WebGPU, with a still behind it.** The looks are WGSL. `still` is the server's picture of the same look from the
 //   same place, shown until the first frame and kept where there is no WebGPU or a file fails, so the box is never
 //   empty and the change to live is hardly seen.
 // - **Drawn on change.** Nothing runs while it stands still.
+// - **Movements as `ModelViewer` has them** (`useMovements`), for a scene prepared with its moves (`moves=True`). The server
+//   has worked out where the bones are, so a moment here is the moment a server draws. Another look goes on from there.
 // - **The numbers are the app's to change** (`numbers`, a slider's say): the look is made again, and the last picture
 //   stays until the new one is ready.
 
 /** The camera a `LookViewer` opens on when its scene does not say: the one strata-python's looks draw from. */
 export const LOOK_CAMERA: OrbitCamera = { target: [0, 0, 0], distance: 4.1727, yaw: -155, pitch: -8 };
+const NONE: readonly never[] = [];
 const LIMITS = { minDistance: 1.4, maxDistance: 12, maxPitch: 89 };
 
 export type LookViewerProps = {
@@ -54,6 +60,12 @@ export type LookViewerProps = {
   /** The camera now, held by the app, to turn several together. */
   view?: OrbitCamera;
   onViewChange?: (view: OrbitCamera) => void;
+  /** The movement playing, by its name in the scene; `null` for still. Leave out to let the viewer's list choose. A scene prepared without its moves offers none. */
+  clip?: string | null;
+  /** The person chose a movement, or "Still" (`null`). */
+  onClipChange?: (clip: string | null) => void;
+  /** Sounds tied to the movements, played as each passes. A Sound button is shown for a movement that has some. */
+  sounds?: readonly ModelSound[];
   /** Called with the look's file (its title, numbers and credit) once it can be drawn. */
   onLook?: (look: LookFile) => void;
   /** The shape of the box. Default 1. */
@@ -78,6 +90,9 @@ function Viewer({
   still,
   view,
   onViewChange,
+  clip,
+  onClipChange,
+  sounds = NONE,
   onLook,
   aspect = 1,
   className,
@@ -101,6 +116,15 @@ function Viewer({
   const current = React.useRef(ready);
   current.current = ready;
   const viewport = React.useRef<SceneViewportHandle>(null);
+  const clips = React.useMemo(() => (placed ? movesOf(placed.facts) : NONE), [placed]);
+  const { playing, running, tick, controls } = useMovements({ label, of: scene, clips, clip, onClipChange, sounds });
+  const at = React.useRef(0); // seconds into the movement
+  React.useEffect(() => {
+    at.current = 0;
+    viewport.current?.invalidate();
+  }, [playing]);
+  const files = React.useRef(looks); // the shader that moves a scene is the same in every folder
+  files.current = looks;
   const told = React.useRef(onLook);
   told.current = onLook;
 
@@ -134,7 +158,8 @@ function Viewer({
     let gone = false;
     let mine: ReadyScene | null = null;
     Promise.all([read(scene).then((r) => r.json()), read(data).then((r) => r.arrayBuffer())])
-      .then(([facts, arrays]: [SceneFacts, ArrayBuffer]) => {
+      .then(async ([facts, arrays]: [SceneFacts, ArrayBuffer]) => {
+        if (facts.moves && !gone) await program.mover(async (file) => (await read(`${files.current}${file}`)).text());
         if (gone) return;
         mine = program.scene(facts, arrays);
         const { yaw, pitch, away } = facts.camera;
@@ -173,8 +198,15 @@ function Viewer({
   }, [ground, ready]);
   const surface = (canvas: HTMLCanvasElement, frame: SceneFrame) => {
     if (!program || !ready || !placed) return;
+    if (running && playing !== null)
+      tick((seconds) => {
+        at.current += seconds;
+        const { clips: all = [] } = placed.facts.moves ?? {};
+        return at.current % (all.find((c) => c.name === playing)?.seconds || 1);
+      });
+    const move = playing === null ? null : { name: playing, time: at.current };
     const mine = () => current.current === ready; // not a look, or a GPU, that has gone since
-    program.draw(canvas, ready.look, placed, frame, behind)?.then(
+    program.draw(canvas, ready.look, placed, frame, behind, move)?.then(
       (good) => good && mine() && setDrawn(ready.of),
       () => mine() && setFailures((f) => (f.look ? f : { ...f, look: true })), // the same again would draw for ever
     );
@@ -203,6 +235,7 @@ function Viewer({
           handle={viewport}
           render={() => {}}
           surface={surface}
+          continuous={running}
         />
         {!live && (
           <div
@@ -218,6 +251,7 @@ function Viewer({
           </div>
         )}
       </div>
+      {!failed && controls}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span role="status" className="type-body-sm text-muted-foreground empty:hidden">
           {failed ?? (live ? null : `Loading ${label}…`)}

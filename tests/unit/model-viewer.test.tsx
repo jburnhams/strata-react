@@ -19,7 +19,7 @@ import userEvent from "@testing-library/user-event";
 import { MODEL_LOOKS, MODEL_CAMERA, ModelViewer, type ModelFacts, type ModelLook } from "../../src/model";
 import { readModel } from "../../src/model/model-stage";
 import { Lamplit } from "../../src/model/lamplit";
-import { due } from "../../src/model/sounds";
+import { due } from "../../src/scene/sounds";
 import { renderWithStrata } from "../../src/testing";
 import { server } from "../utils/server";
 import { installFakeGl, type FakeGl } from "../utils/gl";

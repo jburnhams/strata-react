@@ -2,4 +2,5 @@
 // and the looks and scenes are files the app's server hands out (strata-python's `model3d.looks`).
 export { LookViewer, LOOK_CAMERA, type LookViewerProps } from "./look-viewer";
 export { LookPictures, LookPicture, type LookPicturesProps, type LookPictureProps } from "./look-pictures";
-export type { LookFile, LookNumber, LookNumbers, LookPass, SceneFacts, ScenePart } from "./program";
+export type { LookFile, LookNumber, LookNumbers, LookPass, SceneFacts, SceneMoves, ScenePart } from "./program";
+export type { ModelSound } from "../scene/sounds";

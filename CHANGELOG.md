@@ -15,6 +15,15 @@
 - `tests/unit/byte-view.test.tsx`: the 50 MB test has 20 s; it twice took 5.17 s on CI against the 5 s default.
 - Not tested in CI: the file's behaviour graph and clips, which need a GPU. Tapping was tried by hand in Chromium with software WebGPU.
 
+## 2026-12-27 (movements in every look)
+
+**`LookViewer` plays a scene's movements (branch `claude/project-thread-jrxoyv`).** A look could only show a model caught in one moment. It goes with strata-python's `prepare(..., moves=True)`, which works out where the bones are, so a moment here is the moment a server draws.
+
+- `src/looks/program.ts`: a compute step (`move.wgsl`, strata-python's file) poses the points before the look draws, so no look knows. `bonesAt` mixes the two nearest moments, as `Scene.bones` does on a server.
+- `src/looks/look-viewer.tsx`: `clip`, `onClipChange` and `sounds`, as `ModelViewer` has them.
+- **new** `src/scene/movements.tsx`: the choice, Pause, sounds and clock, taken out of `src/model/model-viewer.tsx` so both viewers share them. `src/model/sounds.ts` moved to `src/scene/sounds.ts`. `ModelViewer` behaves as before.
+- **new** `stories/fixtures/looks/bending-box.*` and `move.wgsl`, two stories, their baselines and tests.
+
 ## 2026-12-27 (a page of looks drawn in the browser)
 
 **`LookPictures` and `LookPicture`: many looks over one scene, on WebGPU (branch `claude/project-thread-jrxoyv`).** Jonathan asked for a looks page to run on WebGPU itself, from the looks' data, and not only its big picture.

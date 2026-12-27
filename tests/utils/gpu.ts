@@ -15,6 +15,10 @@ export type FakeGpu = {
   widest: number;
   /** The kinds of the pictures made, in order. */
   formats: string[];
+  /** The bones last sent, for a scene that moves. */
+  bones: () => Float32Array | null;
+  /** How many groups of points each move posed. */
+  moved: number[];
   uninstall: () => void;
 };
 
@@ -26,9 +30,11 @@ export function installFakeGpu({ adapter = true } = {}): FakeGpu {
   const drew: string[] = [];
   const alive = new Set<object>();
   const formats: string[] = [];
+  const moved: number[] = [];
   const limits = { widest: 8192 };
   const scopes: { kind: string; error: { message: string } | null }[] = [];
   let frame: Float32Array = new Float32Array(48);
+  let bones: Float32Array | null = null;
   let lose = () => {};
   const made = (more: object = {}) => {
     const it = { ...more, destroy: () => void alive.delete(it), createView: () => ({}) };
@@ -71,10 +77,20 @@ export function installFakeGpu({ adapter = true } = {}): FakeGpu {
     },
     pushErrorScope: (kind: string) => void scopes.push({ kind, error: null }),
     popErrorScope: () => Promise.resolve(scopes.pop()!.error),
-    createCommandEncoder: () => ({ beginRenderPass: pass, finish: () => ({}) }),
+    createComputePipelineAsync: (d: { compute: { entryPoint: string } }) =>
+      Promise.resolve({ draws: d.compute.entryPoint }),
+    createCommandEncoder: () => ({
+      beginRenderPass: pass,
+      beginComputePass: () => ({
+        ...pass(),
+        dispatchWorkgroups: (n: number) => void (moved.push(n), drew.push("move")),
+      }),
+      finish: () => ({}),
+    }),
     queue: {
       writeBuffer: (_: unknown, __: number, data: ArrayBufferView) => {
         if (data instanceof Float32Array && data.length === 48) frame = data;
+        else if (data instanceof Float32Array && data.length % 12 === 0) bones = data;
       },
       writeTexture: () => {},
       submit: () => {},
@@ -98,6 +114,8 @@ export function installFakeGpu({ adapter = true } = {}): FakeGpu {
     alive: () => alive.size,
     lose: () => lose(),
     formats,
+    moved,
+    bones: () => bones,
     get widest() {
       return limits.widest;
     },

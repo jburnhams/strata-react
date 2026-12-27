@@ -1,15 +1,13 @@
 import * as React from "react";
 import { Button } from "../components/button";
 import { Skeleton } from "../components/data-view";
-import { NativeSelect } from "../components/field";
-import { Toggle } from "../components/toggle";
-import { useReducedMotion } from "../lib/beckon";
 import { cn } from "../lib/utils";
 import { SceneViewport, useOrbitCamera, type SceneViewportHandle } from "../scene/scene-viewport";
 import type { OrbitCamera, SceneFrame } from "../scene/camera";
 import type { ModelLook } from "./looks";
 import { ModelStage, readModel, type LoadedModel, type ModelFacts } from "./model-stage";
-import { due, SoundPlayer, type ModelSound } from "./sounds";
+import { useMovements } from "../scene/movements";
+import type { ModelSound } from "../scene/sounds";
 
 // One 3D model (a GLB file) a person turns round and looks at, for the strata apps' model library and for a round
 // that shows an object. The frame, the camera, the keys, the words and Reset are `SceneViewport`'s; three.js reads
@@ -23,11 +21,7 @@ import { due, SoundPlayer, type ModelSound } from "./sounds";
 // - **Loading and failure are here**, not the app's to remember: the file is fetched by the viewer (a new `src`
 //   abandons the last one), a failure says so in words with Try again, and both are announced.
 // - **Drawn on change.** Nothing runs while the model stands still, so a page of settled models costs no battery.
-// - **Movements are offered, never started for them.** A file with animation clips gets a list of them and a Pause;
-//   it opens still. An app that sets `clip` itself starts paused for a person who asked for less motion. The list is
-//   a `NativeSelect`: a short list, best picked by the platform on a touch screen.
-// - **Sound follows the movement.** `sounds` are played as the clip passes their moments, never while still or
-//   paused, and a Sound button silences them.
+// - **Movements, their sounds and Pause** are `useMovements`' (src/scene/movements.tsx), shared with `LookViewer`.
 // - **The view can be shared.** `view` and `onViewChange` hand the camera to the app, so several models being
 //   compared turn and zoom as one; every model is fitted to the same size, so one camera suits them all.
 // Compressed files (Draco, Meshopt, KTX2) are not read: each needs a decoder shipped beside the app.
@@ -35,6 +29,7 @@ import { due, SoundPlayer, type ModelSound } from "./sounds";
 /** The camera a `ModelViewer` opens on and resets to: from the front (glTF models face +z), a little to one side and above. */
 export const MODEL_CAMERA: OrbitCamera = { target: [0, 0, 0], distance: 4.17, yaw: 150, pitch: -20 };
 const FOV = 30; // long enough a lens that a cube looks like a cube; the model fills the view at MODEL_CAMERA's distance
+const NONE: readonly string[] = [];
 const LIMITS = { minDistance: 1.4, maxDistance: 12, maxPitch: 89 };
 
 export type ModelViewerProps = {
@@ -71,17 +66,6 @@ type Reading = { src: string; attempt: number; model?: LoadedModel; failed?: str
 
 const reason = (status: number) =>
   status === 404 ? "The model's file is not there." : `The server did not send the model (${status}).`;
-
-/** A clip's name in words: "Armature|Velociraptor_Run" is "Run" when every clip is a Velociraptor's. */
-function clipWords(clips: readonly string[]): string[] {
-  const bare = clips.map((c) => c.slice(c.lastIndexOf("|") + 1));
-  const first = bare[0]?.slice(0, bare[0].indexOf("_") + 1) ?? "";
-  const shared = bare.length > 1 && bare.every((c) => c.startsWith(first)) ? first.length : 0;
-  return bare.map((c, i) => {
-    const words = c.slice(shared).replace(/_/g, " ").trim().toLowerCase();
-    return words ? words.charAt(0).toUpperCase() + words.slice(1) : `Movement ${i + 1}`;
-  });
-}
 
 /** A 3D model from a GLB file, to turn, zoom and pan by pointer, touch or keyboard, with a still while it loads and words when it cannot. Needs `three`. */
 export function ModelViewer({
@@ -157,32 +141,12 @@ export function ModelViewer({
   // What was read belongs to the `src` it was read from: a render with a new one shows its still, not the last model.
   const now: Reading = reading.src === src && reading.attempt === attempt ? reading : { src, attempt };
   const model = now.model ?? null;
-  // The choice belongs to the model it was made on: another file opens still, even with a clip of the same name.
-  const [choice, setChoice] = React.useState<{ src: string; clip: string | null }>({ src, clip: null });
-  if (choice.src !== src) setChoice({ src, clip: null });
-  const wanted = clip === undefined ? (choice.src === src ? choice.clip : null) : clip;
-  const playing = wanted !== null && model?.facts.clips.includes(wanted) ? wanted : null;
-  const less = useReducedMotion();
-  // `null` until the person says: then it is theirs, and until then it follows their motion setting.
-  const [held, setHeld] = React.useState<boolean | null>(null);
-  const paused = held ?? less;
-  const running = playing !== null && !paused;
-  const last = React.useRef<number | null>(null);
-  if (!running) last.current = null; // time spent paused is not played through on resuming
-  const [muted, setMuted] = React.useState(false);
-  const speaker = React.useRef<SoundPlayer>(null);
-  speaker.current ??= new SoundPlayer();
-  const heard = React.useRef(-1); // the clip's time at the last frame; below zero, it has not started
+  const clips = model?.facts.clips ?? NONE;
+  const { playing, running, tick, controls } = useMovements({ label, of: src, clips, clip, onClipChange, sounds });
   React.useEffect(() => {
     model?.play(playing);
-    heard.current = -1;
     viewport.current?.invalidate();
-    return () => speaker.current?.stop();
   }, [model, playing]);
-  React.useEffect(() => {
-    if (paused || muted) speaker.current?.stop();
-  }, [paused, muted]);
-  const audible = playing !== null && sounds.some((s) => s.clip === playing);
   React.useEffect(() => viewport.current?.invalidate(), [model, look]);
   // A drawing is seen square on, from whichever side shows more of the thing: a fish from its side, a chair from its
   // front. Turned only when the look or the model changes, so a person can still turn it.
@@ -210,19 +174,12 @@ export function ModelViewer({
       stage.current?.stage.dispose();
       stage.current = { context: frame.context, stage: new ModelStage(gl) };
     }
-    if (running) {
-      const now = performance.now();
-      // A tab left in the background does not jump ahead when it comes back.
-      model?.advance(Math.min((now - (last.current ?? now)) / 1000, 0.1));
-      last.current = now;
-      // Nothing is heard until the file is read: its movement has not started.
-      if (model) {
-        const to = model.time();
-        if (!muted && to !== heard.current)
-          for (const sound of due(sounds, playing, heard.current, to)) speaker.current?.play(sound.src);
-        heard.current = to;
-      }
-    }
+    // Nothing moves on, or is heard, until the file is read.
+    if (running && model)
+      tick((seconds) => {
+        model.advance(seconds);
+        return model.time();
+      });
     stage.current.stage.draw(frame, model?.root ?? null, look);
     if (drawn !== model) setDrawn(model);
   };
@@ -262,31 +219,7 @@ export function ModelViewer({
           </div>
         )}
       </div>
-      {model && model.facts.clips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <NativeSelect
-            aria-label={`Movement of ${label}`}
-            size="sm"
-            className="w-auto"
-            value={playing ?? ""}
-            onChange={(e) => {
-              const next = e.target.value || null;
-              setChoice({ src, clip: next });
-              setHeld(false); // choosing one is asking to see it move
-              onClipChange?.(next);
-            }}
-          >
-            <option value="">Still</option>
-            {clipWords(model.facts.clips).map((words, i) => (
-              <option key={model.facts.clips[i]} value={model.facts.clips[i]}>
-                {words}
-              </option>
-            ))}
-          </NativeSelect>
-          {playing !== null && <Toggle size="sm" label="Pause" pressed={paused} onChange={setHeld} />}
-          {audible && <Toggle size="sm" label="Sound" pressed={!muted} onChange={(on) => setMuted(!on)} />}
-        </div>
-      )}
+      {controls}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span role="status" className="type-body-sm text-muted-foreground empty:hidden">
           {now.failed ?? (model ? null : `Loading ${label}…`)}
