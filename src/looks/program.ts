@@ -67,7 +67,31 @@ export type SceneFacts = {
   low: number[];
   high: number[];
   camera: { yaw: number; pitch: number; away: number };
+  /** What can move in it, when it was prepared with its moves. */
+  moves?: SceneMoves;
 };
+
+/** A scene's moves: where in the data file its bones are. A bone is three rows of four numbers. */
+export type SceneMoves = {
+  /** Where each point is held and by which bones: 12 words a point. */
+  held: number;
+  /** The bones as the scene stands. */
+  still: number;
+  bones: number;
+  /** `frames` moments of the bones from `first` on, evenly spread over `seconds`. Several things can have one name. */
+  clips: {
+    name: string;
+    thing: number;
+    seconds: number;
+    frames: number;
+    at: number;
+    first: number;
+    bones: number;
+  }[];
+};
+
+/** A moment of a scene's move. */
+export type LookMove = { name: string; time: number };
 
 /** Where from and how large: `view` is world to eye, column by column. */
 export type LookFrame = { view: Float32Array; width: number; height: number; time: number };
@@ -85,6 +109,8 @@ export type ReadyScene = {
   points: GPUBuffer;
   order: GPUBuffer;
   parts: { part: ScenePart; group: GPUBindGroup }[];
+  /** For a scene that can move: where its bones go, and the points they have been put to. */
+  mover: { data: ArrayBuffer; bones: GPUBuffer; points: GPUBuffer; group: GPUBindGroup } | null;
   dispose: () => void;
 };
 type Step = {
@@ -97,16 +123,19 @@ type Step = {
 };
 
 // The spec's usage flags, written out: TypeScript's DOM types name the WebGPU objects but not these.
-const BUFFER = { COPY_DST: 0x8, INDEX: 0x10, VERTEX: 0x20, UNIFORM: 0x40 };
+const BUFFER = { COPY_DST: 0x8, INDEX: 0x10, VERTEX: 0x20, UNIFORM: 0x40, STORAGE: 0x80 };
 const TEXTURE = { COPY_DST: 0x2, BINDING: 0x4, ATTACHMENT: 0x10 };
 const VERTEX = 0x1;
 const FRAGMENT = 0x2;
+const COMPUTE = 0x4;
 
 export const LENS = 30; // degrees up and down, as the server's
 const NEAR = 0.1;
 const FAR = 20;
 const HOLDS = [3, 3, 2, 3, 3]; // floats: where, facing, skin at, where at rest, colour
 const STRIDE = 56;
+const HELD = 48;
+const BONE = 12; // floats
 const WRAPS: Record<number, GPUAddressMode> = { 33071: "clamp-to-edge", 33648: "mirror-repeat", 10497: "repeat" };
 
 const SHOW = `@group(0) @binding(0) var made: texture_2d<f32>;
@@ -133,6 +162,31 @@ export async function read(url: string): Promise<Response> {
   return answer;
 }
 
+/** The moves a scene has, by name. */
+export const movesOf = (facts: SceneFacts) => [...new Set((facts.moves?.clips ?? []).map((c) => c.name))];
+
+/**
+ * Where every bone is at a moment of a move, going round, as strata-python's `Scene.bones` works it out: everything
+ * with a move of that name makes it, and the rest stand as they are.
+ */
+export function bonesAt(moves: SceneMoves, data: ArrayBuffer, { name, time }: LookMove): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(data.slice(moves.still, moves.still + moves.bones * BONE * 4));
+  for (const c of moves.clips) {
+    if (c.name !== name) continue;
+    const length = c.bones * BONE;
+    const every = new Float32Array(data, c.at, c.frames * length);
+    const on = c.seconds > 0 ? ((time % c.seconds) / c.seconds) * (c.frames - 1) : 0;
+    const before = Math.min(Math.floor(on), c.frames - 1) * length;
+    const after = Math.min(before + length, (c.frames - 1) * length);
+    const share = on - Math.floor(on);
+    for (let i = 0; i < length; i++) {
+      const a = every[before + i]!;
+      out[c.first * BONE + i] = a + (every[after + i]! - a) * share;
+    }
+  }
+  return out;
+}
+
 /** What the shaders are told of the picture: 48 floats, in the order of `Frame` in `common.wgsl`. */
 export function frameNumbers(facts: SceneFacts, frame: LookFrame, ground: number[] | null): Float32Array {
   const t = 1 / Math.tan((LENS * Math.PI) / 360);
@@ -157,6 +211,7 @@ export class LookProgram {
   private targets = new Map<string, GPUTexture>();
   private targetsFor = "";
   private checked: ReadyLook | null = null;
+  private moving: { layout: GPUBindGroupLayout; pipe: GPUComputePipeline } | null = null;
 
   private constructor(private readonly device: GPUDevice) {
     this.lost = device.lost;
@@ -255,7 +310,22 @@ export class LookProgram {
     return { look, pass, reads: reads.map(full), layout, pipe: open, culled };
   }
 
-  /** Puts a scene's arrays on the GPU. */
+  /** Makes ready to move scenes. `read` gives one of the looks' files as text. Wanted before `scene` for one that moves. */
+  async mover(read: (file: string) => Promise<string>) {
+    const { device } = this;
+    const module = device.createShaderModule({ code: await read("move.wgsl") });
+    const kinds: GPUBufferBindingType[] = ["read-only-storage", "read-only-storage", "storage"];
+    const layout = device.createBindGroupLayout({
+      entries: kinds.map((type, binding) => ({ binding, visibility: COMPUTE, buffer: { type } })),
+    });
+    const pipe = await device.createComputePipelineAsync({
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+      compute: { module, entryPoint: "move_points" },
+    });
+    this.moving = { layout, pipe };
+  }
+
+  /** Puts a scene's arrays on the GPU. It can be drawn in its moves only after `mover`. */
   scene(facts: SceneFacts, data: ArrayBuffer): ReadyScene {
     const mine: { destroy: () => void }[] = [];
     const dispose = () => mine.forEach((m) => m.destroy());
@@ -305,9 +375,20 @@ export class LookProgram {
       };
     });
     const split = facts.points * STRIDE;
+    let mover: ReadyScene["mover"] = null;
+    if (facts.moves && this.moving) {
+      const { STORAGE, VERTEX: DRAWN } = BUFFER;
+      const held = buffer(new Uint8Array(data, facts.moves.held, facts.points * HELD), STORAGE);
+      const bones = buffer(new Uint8Array(data, facts.moves.still, facts.moves.bones * BONE * 4), STORAGE);
+      // What a move does not change of a point is there from the start.
+      const points = buffer(new Uint8Array(data, 0, split), STORAGE | DRAWN);
+      const buffers = [held, bones, points].map((b) => ({ buffer: b }));
+      mover = { data, bones, points, group: this.group(this.moving.layout, buffers) };
+    }
     return {
       facts,
       parts,
+      mover,
       points: buffer(new Uint8Array(data, 0, split), BUFFER.VERTEX),
       order: buffer(new Uint8Array(data, split, facts.corners * 4), BUFFER.INDEX),
     };
@@ -317,6 +398,7 @@ export class LookProgram {
    * Draws a look over a scene, filling the canvas. `ground` null leaves it cut out. The first frame of a look, or of a
    * size, is checked: WebGPU says only afterwards that a picture was too big or there was no memory for it. The promise
    * is true once that frame is known to be good, false if the GPU went meanwhile, and fails if it could not be drawn.
+   * `move` draws the scene in one of its moves; without it, it stands as it was prepared.
    */
   draw(
     canvas: HTMLCanvasElement,
@@ -324,17 +406,18 @@ export class LookProgram {
     scene: ReadyScene,
     frame: LookFrame,
     ground: number[] | null,
+    move: LookMove | null = null,
   ): Promise<boolean> | null {
     const { device } = this;
     if (!this.keep(look, frame.width, frame.height)) {
-      this.paint(canvas, look, scene, frame, ground);
+      this.paint(canvas, look, scene, frame, ground, move);
       return null;
     }
     device.pushErrorScope("validation");
     device.pushErrorScope("out-of-memory");
     let threw: unknown;
     try {
-      this.paint(canvas, look, scene, frame, ground);
+      this.paint(canvas, look, scene, frame, ground, move);
     } catch (why) {
       threw = why ?? new Error("The look could not be drawn.");
     }
@@ -355,6 +438,7 @@ export class LookProgram {
     scene: ReadyScene,
     frame: LookFrame,
     ground: number[] | null,
+    move: LookMove | null,
   ) {
     const { device } = this;
     const { width, height } = frame;
@@ -366,7 +450,9 @@ export class LookProgram {
     }
     device.queue.writeBuffer(this.frame, 0, frameNumbers(scene.facts, frame, ground) as Float32Array<ArrayBuffer>);
     const orders = device.createCommandEncoder();
-    for (const step of look.steps) this.run(orders, step, scene, width, height);
+    if (move && !scene.mover) throw new Error("The scene was put on the GPU before `mover`, or has no moves.");
+    const points = move && scene.mover ? this.move(orders, scene, scene.mover, move) : scene.points;
+    for (const step of look.steps) this.run(orders, step, scene, points, width, height);
     const made = this.targets.get(look.last)!;
     const view = context.getCurrentTexture().createView();
     const out = orders.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }] });
@@ -377,7 +463,30 @@ export class LookProgram {
     device.queue.submit([orders.finish()]);
   }
 
-  private run(orders: GPUCommandEncoder, step: Step, scene: ReadyScene, width: number, height: number) {
+  /** Puts the points where the bones have them, before any look draws, and gives them back. */
+  private move(
+    orders: GPUCommandEncoder,
+    { facts }: ReadyScene,
+    { data, bones, points, group }: NonNullable<ReadyScene["mover"]>,
+    move: LookMove,
+  ) {
+    this.device.queue.writeBuffer(bones, 0, bonesAt(facts.moves!, data, move));
+    const e = orders.beginComputePass();
+    e.setPipeline(this.moving!.pipe);
+    e.setBindGroup(0, group);
+    e.dispatchWorkgroups(Math.ceil(facts.points / 64));
+    e.end();
+    return points;
+  }
+
+  private run(
+    orders: GPUCommandEncoder,
+    step: Step,
+    scene: ReadyScene,
+    points: GPUBuffer,
+    width: number,
+    height: number,
+  ) {
     const { pass } = step;
     const size: [number, number] = pass.size ? [pass.size, pass.size] : [width, height];
     const samples = pass.samples ?? 1;
@@ -411,7 +520,7 @@ export class LookProgram {
       e.setPipeline(step.pipe);
       e.draw(3);
     } else {
-      e.setVertexBuffer(0, scene.points);
+      e.setVertexBuffer(0, points);
       e.setIndexBuffer(scene.order, "uint32");
       for (const { part, group } of scene.parts) {
         if (part.glass !== (pass.draws === "glass")) continue;
