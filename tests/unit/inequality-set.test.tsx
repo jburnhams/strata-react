@@ -169,5 +169,8 @@ it("offers only the signs a stack names", () => {
       }}
     />,
   );
+  for (const name of [/is less than/, /is greater than/, /equals/]) {
+    expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
+  }
   expect(screen.queryByRole("button", { name: /≤|is at most/ })).toBeNull();
 });
