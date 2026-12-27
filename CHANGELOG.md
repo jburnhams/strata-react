@@ -13,6 +13,7 @@
 - `tests/unit/{havok,bodies,hands,scene-player}.test.ts*`, `tests/integration/package.test.ts`, `stories/scene-player.stories.tsx` (`visual-webgpu`), README, CLAUDE.md, UPGRADING.md.
 - From review: a failed or abandoned load releases its physics world and engine; a half turn written as a matrix, unevenly scaled parents, turned balls and the chosen part's box are placed rightly; a part the picture lacks is refused (`tests/unit/glb.test.ts`, new).
 - `tests/unit/byte-view.test.tsx`: the 50 MB test has 20 s; it twice took 5.17 s on CI against the 5 s default.
+- `scene-player.tsx` logs why a scene failed to load. `strata-visual.config.ts` takes the scene player shots one at a time: on CI a different one failed to load in each of two runs.
 - Not tested in CI: the file's behaviour graph and clips, which need a GPU. Tapping was tried by hand in Chromium with software WebGPU.
 
 ## 2026-12-27 (movements in every look)

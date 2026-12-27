@@ -193,6 +193,8 @@ export function ScenePlayer({
       };
       read().catch((why: unknown) => {
         if (player.current !== next) return;
+        // The person is told in plain words; the console keeps what actually went wrong.
+        if (!(why instanceof NoGpu)) console.error(why);
         const failed =
           why instanceof NoGpu
             ? NO_GPU
