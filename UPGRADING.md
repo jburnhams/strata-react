@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-27
+
+- `ScenePlayer` needs `@babylonjs/lite` (install it; `@babylonjs/core` and `@babylonjs/loaders` are no longer used) and draws with WebGPU only. A browser without it is told so in words. A test that used Babylon's `NullEngine` or stubbed WebGL for it cannot any more: jsdom shows "This browser cannot show the scene: it needs WebGPU."
+
 ## 2026-12-26
 
 - `PanoramaViewer` draws with WebGPU only. A browser without it (Firefox on Linux or Android today) shows the flat picture, even with WebGL2. A test that stubs `getContext("webgl2")` for it needs to stub `navigator.gpu` instead.

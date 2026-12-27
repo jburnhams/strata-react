@@ -1,6 +1,4 @@
 import * as React from "react";
-import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine.js";
-import { Engine } from "@babylonjs/core/Engines/engine.js";
 import { Button } from "../components/button";
 import { Skeleton } from "../components/data-view";
 import { NativeSelect } from "../components/field";
@@ -8,12 +6,13 @@ import { cn } from "../lib/utils";
 import { SceneViewport, useOrbitCamera, type SceneViewportHandle } from "../scene/scene-viewport";
 import type { OrbitCamera, SceneFrame } from "../scene/camera";
 import type { Ride } from "./bicycle";
+import { PhysicsError } from "./play";
 import type { Drive, Movable } from "./sandbox";
-import { loadScene, PhysicsError, type PlayerStage, type SceneFacts } from "./player-stage";
+import type { PlayerStage, SceneFacts } from "./player-stage";
 
-// An authored 3D scene (a GLB with its behaviour) a person plays: tap a thing and it does what the file says. Babylon.js
-// reads KHR_interactivity, which three.js does not (Jonathan, 2026-12-25); `ModelViewer` stays on three.js. The frame,
-// camera, keys, words and Reset are `SceneViewport`'s, and Babylon draws into its context.
+// An authored 3D scene (a GLB with its behaviour) a person plays: tap a thing and it does what the file says. Babylon Lite
+// reads KHR_interactivity, which three.js does not (Jonathan, 2026-12-25). The frame, camera, keys, words and Reset are
+// `SceneViewport`'s, and `player-stage.ts` draws onto its canvas.
 //
 // - **A tap is a press that did not drag** (a drag turns the view). The keyboard and screen readers get a button that
 //   taps the scene, shown when the file listens for taps.
@@ -21,9 +20,7 @@ import { loadScene, PhysicsError, type PlayerStage, type SceneFacts } from "./pl
 //   (a press beside it still turns the view), and the joints get buttons from what they are, so nothing is written per
 //   model. A button is one tap, never a hold, for small hands; the part worked is chosen by touching it or by name.
 // - **The view follows** the middle of what is drawn, so a ride does not leave the picture.
-// - **WebGPU where the browser has an adapter, WebGL otherwise** (Jonathan, 2026-12-25). Asked first, because a canvas
-//   keeps its first kind of context; if WebGPU then fails to start or to read the scene, the view is made again on
-//   WebGL. Its engine is its own chunk, so a WebGL browser does not load it.
+// - **WebGPU only** (Jonathan, 2026-12-26: one stack, no WebGL fallback). Its engine is its own chunk.
 // - **Still first, drawn on change**, and continuously only while something moves.
 // - **A vehicle is ridden live** (Jonathan, 2026-12-25): a file with bodies, joints and a `vehicle` record gets Havok,
 //   loaded only then, and controls to hold, by touch or with W, A, S and D (the arrows stay the camera's).
@@ -48,16 +45,10 @@ const want = (held: Set<Control>): Ride => ({
   turn: Number(held.has("right")) - Number(held.has("left")),
 });
 
-type Backend = "asking" | "webgpu" | "webgl";
 type Gpu = { requestAdapter: () => Promise<unknown> };
-const gpu = () => (typeof navigator === "undefined" ? undefined : (navigator as { gpu?: Gpu }).gpu);
-
-async function startWebGpu(canvas: HTMLCanvasElement): Promise<AbstractEngine> {
-  const { WebGPUEngine } = await import("@babylonjs/core/Engines/webgpuEngine.js");
-  const engine = new WebGPUEngine(canvas, { antialias: true, premultipliedAlpha: true });
-  await engine.initAsync();
-  return engine;
-}
+class NoGpu extends Error {}
+const NO_GPU = "This browser cannot show the scene: it needs WebGPU.";
+const noWebGl = () => {}; // `surface` draws; the viewport asks for a `render` all the same
 
 /** The buttons for each kind of joint: what it says and which way it drives. */
 const WORKS: Record<Movable["kind"], [string, Drive][]> = {
@@ -102,7 +93,7 @@ export type ScenePlayerProps = {
 
 type Reading = { src: string; attempt: number; bytes?: Uint8Array; failed?: string };
 
-/** A GLB scene to play: tap what it lets you tap, pick a movement, ride its bicycle, play with its physics, turn and zoom. Needs `@babylonjs/core` and `@babylonjs/loaders`, and `@babylonjs/havok` for physics. */
+/** A GLB scene to play: tap what it lets you tap, pick a movement, ride its bicycle, play with its physics, turn and zoom. Needs WebGPU and `@babylonjs/lite`, and `@babylonjs/havok` for physics. */
 export function ScenePlayer({
   src,
   label,
@@ -119,13 +110,11 @@ export function ScenePlayer({
   const [reading, setReading] = React.useState<Reading>({ src, attempt });
   const now: Reading = reading.src === src && reading.attempt === attempt ? reading : { src, attempt };
   const player = React.useRef<{
-    context: number;
     bytes: Uint8Array;
     physics: boolean;
-    engine?: AbstractEngine;
+    abort: AbortController;
     stage?: PlayerStage;
   } | null>(null);
-  const [backend, setBackend] = React.useState<Backend>(() => (gpu() ? "asking" : "webgl"));
   const [chosen, setChosen] = React.useState("");
   const holding = React.useRef(false);
   const [facts, setFacts] = React.useState<{ bytes: Uint8Array; facts: SceneFacts } | null>(null);
@@ -167,85 +156,65 @@ export function ScenePlayer({
   }, [src, attempt]);
 
   const drop = React.useCallback(() => {
+    player.current?.abort.abort();
     player.current?.stage?.dispose();
-    player.current?.engine?.dispose();
     player.current = null;
   }, []);
   React.useEffect(() => drop, [drop]);
   React.useEffect(() => viewport.current?.invalidate(), [now.bytes, physics]);
-
-  React.useEffect(() => {
-    if (backend !== "asking") return;
-    let gone = false;
-    const answer = (got: unknown) => !gone && setBackend(got ? "webgpu" : "webgl");
-    gpu()!
-      .requestAdapter()
-      .then(answer, () => answer(null));
-    return () => void (gone = true);
-  }, [backend]);
-  React.useEffect(() => viewport.current?.invalidate(), [backend]);
 
   const havok = async () => {
     const { default: HavokPhysics } = await import("@babylonjs/havok");
     return HavokPhysics(havokUrl ? { locateFile: () => havokUrl } : {}) as Promise<unknown>;
   };
 
-  // The scene is built on the viewport's canvas, so it is made at the first draw, and again after a lost context.
-  const draw = (start: () => AbstractEngine | Promise<AbstractEngine>, frame: SceneFrame) => {
+  // The scene is built on the viewport's canvas, so it is made at the first draw.
+  const draw = (canvas: HTMLCanvasElement, frame: SceneFrame) => {
     const bytes = now.bytes;
     if (!bytes) return;
     let shown = player.current;
-    if (shown?.context !== frame.context || shown.bytes !== bytes || shown.physics !== physics) {
+    if (shown?.bytes !== bytes || shown.physics !== physics) {
       drop();
-      const next: NonNullable<typeof shown> = { context: frame.context, bytes, physics };
+      const next: NonNullable<typeof shown> = { bytes, physics, abort: new AbortController() };
       player.current = shown = next;
       holding.current = false;
-      const read = async (engine: AbstractEngine) => {
-        if (player.current !== next) return engine.dispose();
-        next.engine = engine;
-        // A device lost before the first picture would leave "Loading" for good; after it, Babylon restores.
-        if (backend === "webgpu")
-          engine.onContextLostObservable.addOnce(() => !next.stage && failed(new Error("The device was lost.")));
-        return loadScene(engine, bytes, havok, { play: physics }).then((stage) => {
-          if (player.current !== next) return stage.dispose();
-          next.stage = stage;
-          stage.ride(want(held.current)); // a control held while the scene was read
-          setFacts({ bytes, facts: stage.facts });
-          setChosen("");
-          viewport.current?.invalidate();
-          told.current?.(stage.facts);
-        });
-      };
-      const failed = (why: unknown) => {
+      const read = async () => {
+        if (!(await (navigator as { gpu?: Gpu }).gpu?.requestAdapter())) throw new NoGpu();
+        const { loadScene } = await import("./player-stage");
         if (player.current !== next) return;
-        if (!(why instanceof PhysicsError) && backend === "webgpu") {
-          drop();
-          return setBackend("webgl");
-        }
-        setReading({
-          src,
-          attempt,
-          failed: why instanceof PhysicsError ? why.message : "The scene's file cannot be read.",
-        });
+        const stage = await loadScene(canvas, bytes, havok, { play: physics, signal: next.abort.signal });
+        if (player.current !== next) return stage.dispose();
+        next.stage = stage;
+        stage.ride(want(held.current)); // a control held while the scene was read
+        setFacts({ bytes, facts: stage.facts });
+        setChosen("");
+        viewport.current?.invalidate();
+        told.current?.(stage.facts);
       };
-      const engine = start();
-      (engine instanceof Promise ? engine.then(read) : read(engine)).catch(failed);
+      read().catch((why: unknown) => {
+        if (player.current !== next) return;
+        // The person is told in plain words; the console keeps what actually went wrong.
+        if (!(why instanceof NoGpu)) console.error(why);
+        const failed =
+          why instanceof NoGpu
+            ? NO_GPU
+            : why instanceof PhysicsError
+              ? why.message
+              : "The scene's file cannot be read.";
+        setReading({ src, attempt, failed });
+      });
     }
-    const { stage, engine } = shown;
-    if (!stage || !engine) return;
-    engine.setSize(frame.width, frame.height);
+    const { stage } = shown;
+    if (!stage) return;
     const now_ = performance.now();
-    stage.advance(Math.min((now_ - (clock.current ?? now_ - 1000 / 60)) / 1000, STEP));
-    stage.draw(frame);
+    const seconds = Math.min((now_ - (clock.current ?? now_ - 1000 / 60)) / 1000, STEP);
+    stage.advance(seconds);
+    stage.draw(frame, seconds);
     if (owed.current > 0) owed.current -= 1;
     const going = owed.current > 0 || stage.moving();
     clock.current = going ? now_ : null;
     setMoving(going);
     setFallen(!!stage.state()?.fallen);
-  };
-  const render = (gl: WebGL2RenderingContext, frame: SceneFrame) => draw(() => new Engine(gl, true), frame);
-  const surface = (canvas: HTMLCanvasElement, frame: SceneFrame) => {
-    if (backend === "webgpu") draw(() => startWebGpu(canvas), frame);
   };
 
   const loaded = facts && facts.bytes === now.bytes && !now.failed ? facts.facts : null;
@@ -270,7 +239,7 @@ export function ScenePlayer({
   const at = (e: React.PointerEvent) => {
     const canvas = viewport.current!.canvas!;
     const box = canvas.getBoundingClientRect();
-    // Babylon picks in the canvas's own pixels, which are not the page's on a dense screen.
+    // The stage picks in the canvas's own pixels, which are not the page's on a dense screen.
     const dense = box.width ? canvas.width / box.width : 1;
     return { x: (e.clientX - box.left) * dense, y: (e.clientY - box.top) * dense };
   };
@@ -352,8 +321,7 @@ export function ScenePlayer({
         }}
       >
         <SceneViewport
-          key={backend === "webgl" ? "webgl" : "webgpu"}
-          surface={backend === "webgl" ? undefined : surface}
+          surface={draw}
           label={label}
           camera={camera}
           onCameraChange={setCamera}
@@ -362,7 +330,7 @@ export function ScenePlayer({
           fov={35}
           aspect={aspect}
           handle={viewport}
-          render={render}
+          render={noWebGl}
           continuous={moving}
         />
       </div>
@@ -492,7 +460,7 @@ export function ScenePlayer({
           )}
         </div>
       )}
-      {/* Babylon and Havok load after the file has: a screenshot waits for them, or shows no controls. */}
+      {/* Babylon Lite and Havok load after the file has: a screenshot waits for them, or shows no controls. */}
       <div
         data-visual-wait={now.bytes && !loaded && !now.failed ? "" : undefined}
         className="flex flex-wrap items-center gap-x-3 gap-y-1"

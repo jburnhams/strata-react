@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-27 (scene player on Babylon Lite and Havok)
+
+**`ScenePlayer` draws with Babylon Lite and runs its physics in Havok directly (branch `claude/project-thread-n1091b`, PR 705).** Jonathan, 2026-12-26: standardise on WebGPU, Babylon Lite and Havok, with no WebGL fallback. Babylon Lite's physics has no constraint motors, so physics talks to Havok itself and Lite only draws. The stored pictures match as they were.
+
+- **new** `src/interactive/havok.ts`, `glb.ts`, `bodies.ts`: a GLB's bodies and joints built in Havok from the file alone. A body without its own inertia keeps the shape's, unscaled, as before (scaled, the bicycle tips over).
+- **new** `src/interactive/play.ts`: riding, pushing and working parts with nothing drawn, so tests need no renderer.
+- `bicycle.ts`, `sandbox.ts`: the same rider and hands on `bodies.ts`. `physics.ts` is gone.
+- `player-stage.ts`: rewritten on `@babylonjs/lite`. A ray picks the thing under the pointer, and a chosen part has a box round it (Lite has no mesh outline).
+- `scene-player.tsx`: no WebGL engine; without WebGPU it says it needs it.
+- `package.json`: peer `@babylonjs/lite` in place of `@babylonjs/core` and `@babylonjs/loaders`.
+- `tests/unit/{havok,bodies,hands,scene-player}.test.ts*`, `tests/integration/package.test.ts`, `stories/scene-player.stories.tsx` (`visual-webgpu`), README, CLAUDE.md, UPGRADING.md.
+- From review: a failed or abandoned load releases its physics world and engine; a half turn written as a matrix, unevenly scaled parents, turned balls and the chosen part's box are placed rightly; a part the picture lacks is refused (`tests/unit/glb.test.ts`, new).
+- `tests/unit/byte-view.test.tsx`: the 50 MB test has 20 s; it twice took 5.17 s on CI against the 5 s default.
+- `scene-player.tsx` logs why a scene failed to load. `strata-visual.config.ts` takes the scene player shots one at a time: on CI a different one failed to load in each of two runs.
+- Not tested in CI: the file's behaviour graph and clips, which need a GPU. Tapping was tried by hand in Chromium with software WebGPU.
+
 ## Unreleased
 
 - Part and whole: a complement row with a whole of 10 or less shows it as dots with the known part filled.

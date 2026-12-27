@@ -8,6 +8,8 @@ import { bookingsEmpty, bookingsLoading, bookingsServerError, handlers } from ".
 
 export default defineVisualConfig({
   storybook: "storybook-static",
+  // One at a time: each starts its own software WebGPU device, and on CI one of several at once failed to load.
+  alone: ["sceneplayer"],
   app: {
     dir: "examples/kiln-app/dist",
     base: "/kiln/",
