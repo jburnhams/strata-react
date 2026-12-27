@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An inequality stack can offer only some of the signs (`signs`), for a first lesson's <, > and =.
+
 ## 2026-12-27 (hear a tile without choosing it)
 
 **`ChoiceGrid` takes `onHear` (branch `claude/tile-hear`).** Flashtap: a child who cannot read a word tile needs to hear it, and a touch screen has no hover.
