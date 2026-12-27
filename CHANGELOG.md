@@ -1,10 +1,5 @@
 # Changelog
 
-## 2026-12-27 (model viewer on Babylon Lite, started)
-
-**The first half of a Babylon Lite stage for `ModelViewer` (branch `claude/project-thread-n1091b`).** Jonathan asked to standardise on WebGPU, Babylon Lite and Havok. Nothing an app sees changes yet.
-
-- **new** `src/model/lite-stage.ts`: reads a GLB, fits it, draws it from `SceneViewport`'s camera in the standard and realistic looks. The room's light is a picture made in code, so no asset ships. Not wired in: toon, flat, lamplit and movements are still to come.
 ## 2026-12-26 (generated strata-taxonomy types and client)
 
 **`strata-react/taxonomy`: generated OpenAPI types and typed client for `strata-taxonomy` (branch `feat/taxonomy-types-and-client`).**
