@@ -380,3 +380,77 @@ describe("TileStrip blanks mode", () => {
     expect(screen.getByRole("img", { name: "Blank 2" })).toBeInTheDocument();
   });
 });
+
+describe("TileStrip edge-case invariants", () => {
+  it("throws when two distinct object values collide on the default valueKey", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const a = { id: "a" };
+    const b = { id: "b" };
+    expect(() =>
+      render(
+        <TileStrip items={[]} onChange={() => undefined}>
+          <TileStripChoice value={a}>{({ onClick }) => <Button onClick={onClick}>A</Button>}</TileStripChoice>
+          <TileStripChoice value={b}>{({ onClick }) => <Button onClick={onClick}>B</Button>}</TileStripChoice>
+        </TileStrip>,
+      ),
+    ).toThrow(/unique valueKey/);
+    spy.mockRestore();
+  });
+
+  it("reconciles selection when items shrink, notifies onPick on uncontrolled edits, and restores focus on removal", async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    const ShrinkHarness = () => {
+      const [items, setItems] = React.useState(["a", "b", "c"]);
+      return (
+        <TileStrip items={items} onPick={onPick} onChange={(next) => setItems(next)}>
+          <TileStripTrack<string>
+            label="Tiles"
+            renderItem={(x) => x}
+            itemLabel={(x, i) => `Tile ${i + 1}, ${x}`}
+            nextLabel="Next tile"
+          />
+          <Button onClick={() => setItems(["a"])}>Shrink</Button>
+          <TileStripChoice value="x">{({ onClick }) => <Button onClick={onClick}>x</Button>}</TileStripChoice>
+        </TileStrip>
+      );
+    };
+    render(<ShrinkHarness />);
+    await user.click(screen.getByRole("button", { name: "Tile 3, c" }));
+    expect(onPick).toHaveBeenLastCalledWith(2);
+    await user.click(screen.getByRole("button", { name: "Shrink" }));
+    await user.click(screen.getByRole("button", { name: "x" }));
+    expect(screen.getByRole("button", { name: "Tile 2, x" })).toBeInTheDocument();
+
+    // Remove the lone remaining tile via keyboard-style activation and verify focus moves to Next tile.
+    await user.click(screen.getByRole("button", { name: "Shrink" }));
+    const first = screen.getByRole("button", { name: "Tile 1, a" });
+    await user.click(first);
+    await user.click(first);
+    expect(screen.getByRole("button", { name: "Next tile" })).toHaveFocus();
+    expect(onPick).toHaveBeenLastCalledWith(null);
+  });
+
+  it("hides trailing append targets when full even if fixedSlots > max", () => {
+    render(<SequenceHarness initial={["bear", "frog"]} max={2} fixedSlots={4} />);
+    expect(screen.queryByRole("button", { name: "Next tile" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Empty square" })).not.toBeInTheDocument();
+  });
+
+  it("notifies onPick when uncontrolled blanks advance", async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    const UncontrolledBlanks = () => {
+      const [slots, setSlots] = React.useState<(string | null)[]>([null, null]);
+      return (
+        <TileStrip slots={slots} onPick={onPick} onChange={(next) => setSlots(next)}>
+          <TileStripTrack<string> label="Blanks" renderItem={(x) => x} itemLabel={(x, i) => `Blank ${i + 1}, ${x}`} />
+          <TileStripChoice value="cat">{({ onClick }) => <Button onClick={onClick}>cat</Button>}</TileStripChoice>
+        </TileStrip>
+      );
+    };
+    render(<UncontrolledBlanks />);
+    await user.click(screen.getByRole("button", { name: "cat" }));
+    expect(onPick).toHaveBeenCalledWith(1);
+  });
+});

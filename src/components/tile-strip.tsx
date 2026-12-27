@@ -175,6 +175,8 @@ type InternalContext<T, F> = TileStripState<T> & {
   readonly fixedSlots: number | undefined;
   readonly valueKey: (value: T) => string;
   readonly registerChoice: (key: string, value: T) => () => void;
+  readonly registerSlotRef: (key: string, el: HTMLButtonElement | null) => void;
+  readonly captureDragSource: (index: number, value: T) => void;
   readonly pp: ReturnType<typeof usePickPlace>;
 };
 
@@ -212,6 +214,8 @@ function SlotToggle({
   ariaDescription,
   dataSay,
   dataDragging,
+  slotRefKey,
+  registerSlotRef,
   className,
   onClick,
   children,
@@ -222,11 +226,20 @@ function SlotToggle({
   ariaDescription?: string;
   dataSay?: string;
   dataDragging?: true;
+  slotRefKey?: string;
+  registerSlotRef?: (key: string, el: HTMLButtonElement | null) => void;
   className: string;
   onClick: () => void;
   children: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLButtonElement>(null);
+  const setRefs = React.useCallback(
+    (el: HTMLButtonElement | null) => {
+      ref.current = el;
+      if (slotRefKey !== undefined) registerSlotRef?.(slotRefKey, el);
+    },
+    [slotRefKey, registerSlotRef],
+  );
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -238,7 +251,7 @@ function SlotToggle({
 
   return (
     <ToggleButton
-      ref={ref}
+      ref={setRefs}
       isSelected={isSelected}
       aria-label={ariaLabel}
       data-say={dataSay}
@@ -276,12 +289,25 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
     const firstEmpty = slots.findIndex((s) => s === null);
     return firstEmpty >= 0 ? firstEmpty : slots.length > 0 ? 0 : null;
   });
-  const picked = controlledPicked !== undefined ? controlledPicked : internalPicked;
+  const rawPicked = controlledPicked !== undefined ? controlledPicked : internalPicked;
+  const length = isBlanks ? slots.length : items.length;
+  const picked =
+    rawPicked !== null && rawPicked >= 0 && rawPicked < length
+      ? rawPicked
+      : isBlanks && length > 0
+        ? Math.max(
+            0,
+            slots.findIndex((s) => s === null),
+          )
+        : null;
   const full = !isBlanks && max !== undefined && items.length >= max;
 
   const choicesRef = React.useRef(new Map<string, { value: T; count: number }>());
   const registerChoice = React.useCallback((key: string, value: T) => {
     const existing = choicesRef.current.get(key);
+    if (existing && !Object.is(existing.value, value)) {
+      throw new Error(`TileStripChoice key "${key}" is shared by distinct values; pass a unique valueKey.`);
+    }
     choicesRef.current.set(key, { value, count: (existing?.count ?? 0) + 1 });
     return () => {
       const current = choicesRef.current.get(key);
@@ -290,6 +316,26 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
       else choicesRef.current.set(key, { value: current.value, count: current.count - 1 });
     };
   }, []);
+
+  const slotRefs = React.useRef(new Map<string, HTMLButtonElement | null>());
+  const pendingFocusRef = React.useRef<number | "next" | null>(null);
+  const registerSlotRef = React.useCallback((key: string, el: HTMLButtonElement | null) => {
+    if (el) slotRefs.current.set(key, el);
+    else slotRefs.current.delete(key);
+  }, []);
+
+  const dragSourceRef = React.useRef<{ index: number; value: T } | null>(null);
+  const captureDragSource = React.useCallback((index: number, value: T) => {
+    dragSourceRef.current = { index, value };
+  }, []);
+
+  React.useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (target === null) return;
+    pendingFocusRef.current = null;
+    const key = target === "next" ? "next" : `slot:${target}`;
+    slotRefs.current.get(key)?.focus();
+  }, [items.length]);
 
   const pick = React.useCallback(
     (next: number | null) => {
@@ -300,12 +346,18 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
   );
 
   const commitSequence = (nextItems: T[], nextPicked: number | null) => {
-    if (controlledPicked === undefined) setInternalPicked(nextPicked);
+    if (controlledPicked === undefined) {
+      setInternalPicked(nextPicked);
+      if (nextPicked !== picked) onPick?.(nextPicked);
+    }
     (props as TileStripSequenceProps<T>).onChange(nextItems, nextPicked);
   };
 
   const commitBlanks = (nextSlots: (T | null)[], nextPicked: number | null) => {
-    if (controlledPicked === undefined) setInternalPicked(nextPicked);
+    if (controlledPicked === undefined) {
+      setInternalPicked(nextPicked);
+      if (nextPicked !== picked) onPick?.(nextPicked);
+    }
     (props as TileStripBlanksProps<T, F>).onChange(nextSlots, nextPicked);
   };
 
@@ -341,6 +393,8 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
     if (items.length === 0) return;
     const at = index ?? picked ?? items.length - 1;
     if (at < 0 || at >= items.length) return;
+    const nextLength = items.length - 1;
+    pendingFocusRef.current = nextLength > 0 ? Math.min(at, nextLength - 1) : "next";
     commitSequence(items.toSpliced(at, 1), null);
   };
 
@@ -358,7 +412,7 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
     locked,
     snap: () => snap,
     onDrop: (sourceId, targetId) => {
-      if (!targetId.startsWith("slot:")) return;
+      if (locked || !targetId.startsWith("slot:")) return;
       const to = Number(targetId.slice(5));
       if (!Number.isInteger(to)) return;
 
@@ -371,6 +425,7 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
           const nextEmpty = next.findIndex((s) => s === null);
           commitBlanks(next, nextEmpty >= 0 ? nextEmpty : to);
         } else {
+          if (to >= items.length && full) return;
           commitSequence(items.toSpliced(to, 1, entry.value), null);
         }
         return;
@@ -379,9 +434,12 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
       if (!sourceId.startsWith("slot:")) return;
       const from = Number(sourceId.slice(5));
       if (!Number.isInteger(from)) return;
+      const captured = dragSourceRef.current;
+      dragSourceRef.current = null;
 
       if (isBlanks) {
         if (from === to || from < 0 || from >= slots.length || to < 0 || to >= slots.length) return;
+        if (captured && (captured.index !== from || !Object.is(slots[from], captured.value))) return;
         const next = [...slots];
         const tmp = next[from]!;
         next[from] = next[to]!;
@@ -391,6 +449,7 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
       } else {
         const dest = Math.min(to, items.length - 1);
         if (from !== dest && from >= 0 && from < items.length) {
+          if (captured && (captured.index !== from || !Object.is(items[from], captured.value))) return;
           commitSequence(moveTile(items, from, dest), null);
         }
       }
@@ -417,6 +476,8 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
     fixedSlots,
     valueKey,
     registerChoice,
+    registerSlotRef,
+    captureDragSource,
     pp,
     picked,
     pick,
@@ -471,10 +532,21 @@ export function TileStripTrack<T, F = T>({
   fixedClassName,
   onFixedPress,
 }: TileStripTrackProps<T, F>) {
-  const { mode, items, slots, template, fixedSlots, full, locked, picked, pick, remove, pp } = useInternalTileStrip<
-    T,
-    F
-  >();
+  const {
+    mode,
+    items,
+    slots,
+    template,
+    fixedSlots,
+    full,
+    locked,
+    picked,
+    pick,
+    remove,
+    registerSlotRef,
+    captureDragSource,
+    pp,
+  } = useInternalTileStrip<T, F>();
   const defaultRemoveDesc = mode === "blanks" ? "Press again to clear" : "Press again to take it off";
 
   const badge = (
@@ -511,11 +583,16 @@ export function TileStripTrack<T, F = T>({
         key={reactKey}
         ref={target.ref}
         data-over={target["data-over"]}
-        onPointerDownCapture={source.onPointerDown}
+        onPointerDownCapture={(e) => {
+          captureDragSource(index, item);
+          source.onPointerDown(e);
+        }}
         onDragStart={(e) => e.preventDefault()}
         className={SLOT_LI}
       >
         <SlotToggle
+          slotRefKey={slotId}
+          registerSlotRef={registerSlotRef}
           isSelected={isPicked}
           ariaLabel={name}
           ariaCurrent={now}
@@ -601,7 +678,7 @@ export function TileStripTrack<T, F = T>({
     );
   }
 
-  const spaces = locked ? 0 : fixedSlots !== undefined ? Math.max(0, fixedSlots - items.length) : full ? 0 : 1;
+  const spaces = locked || full ? 0 : fixedSlots !== undefined ? Math.max(0, fixedSlots - items.length) : 1;
 
   return (
     <ol aria-label={label} className={cn("flex min-h-14 flex-wrap items-center gap-2", className)}>
@@ -618,6 +695,8 @@ export function TileStripTrack<T, F = T>({
           <li key={`space-${slotIndex}`} ref={target.ref} data-over={target["data-over"]} className={SLOT_LI}>
             {space === 0 ? (
               <SlotToggle
+                slotRefKey="next"
+                registerSlotRef={registerSlotRef}
                 isSelected={picked === null}
                 ariaLabel={nextLabel}
                 dataSay={emptySay}
