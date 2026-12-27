@@ -6,6 +6,14 @@
 - Counting groups are drawn five to a row and larger; mixed-scene questions say "How many more" or "fewer".
 - Drawing arrows says how to draw one; a story step can take the counters away (`counters: false`).
 
+## 2026-12-27 (all the looks in one download, and a light scene first)
+
+**`LookViewer` and `LookPictures` take one file of every look (branch `claude/project-thread-jrxoyv`).** Jonathan asked for the server to make from the data what each consumer can use at once. A page of 61 looks was still 123 downloads after the change below.
+
+- `src/looks/program.ts`: `filesOf` reads the looks' files from a folder, as before, or from one JSON file (strata-python's `looks.bundle()`), which everything on the page shares. Which it is shows in the URL: a folder's ends in a slash.
+- `src/looks/look-viewer.tsx`: `quick`, a lighter copy of the scene shown until the whole one is here. Jonathan asked for a basic version that shows at once while the detail loads. The camera is set by whichever comes first and then left alone.
+- `src/looks/look-viewer.tsx`, `src/looks/look-pictures.tsx`: `looks` takes either. `README.md`, tests to match.
+
 ## 2026-12-27 (small pictures of looks appear sooner)
 
 **`LookPictures` fetches and compiles nothing twice (branch `claude/project-thread-jrxoyv`).** On a real graphics card 61 looks took 11 seconds: 398 fetches for 124 files, half the looks compiled their base look again, and each waited for the one before it to be drawn before it began.

@@ -10,6 +10,7 @@ import {
   LENS,
   LookProgram,
   channels,
+  filesOf,
   movesOf,
   read,
   type LookFile,
@@ -29,6 +30,8 @@ import {
 // - **WebGPU, with a still behind it.** The looks are WGSL. `still` is the server's picture of the same look from the
 //   same place, shown until the first frame and kept where there is no WebGPU or a file fails, so the box is never
 //   empty and the change to live is hardly seen.
+// - **`quick`, a lighter copy to show meanwhile.** The whole scene can be many megabytes. The two are framed alike, so the
+//   whole one takes its place without a jump, and a view turned in the meantime is kept.
 // - **Drawn on change.** Nothing runs while it stands still.
 // - **Movements as `ModelViewer` has them** (`useMovements`), for a scene prepared with its moves (`moves=True`). The server
 //   has worked out where the bones are, so a moment here is the moment a server draws. Another look goes on from there.
@@ -45,12 +48,14 @@ export type LookViewerProps = {
   label: string;
   /** The look's name: "lamplit". */
   look: string;
-  /** The folder URL the looks' files are under, with its last slash: `api.url("/api/v1/looks/files/")`. */
+  /** The folder URL the looks' files are under, with its last slash: `api.url("/api/v1/looks/files/")`. Or the URL of one JSON file of them all (strata-python's `looks.bundle()`), one download however many looks are shown. */
   looks: string;
   /** The URL of the scene's JSON file. */
   scene: string;
   /** The URL of the scene's data file. */
   data: string;
+  /** A lighter copy of the same scene (strata-python's `looks.light.lighter`), shown until the whole one is here. It has no movements to play: those come with the whole one. */
+  quick?: { scene: string; data: string };
   /** Some of the look's numbers, over its own. Names it has not got are left out. Keep the object the same between renders when nothing changed. */
   numbers?: LookNumbers;
   /** What it stands on: the look's own colour (the default), `"none"` to show the page through, or `#rrggbb`. */
@@ -85,6 +90,7 @@ function Viewer({
   looks,
   scene,
   data,
+  quick,
   numbers,
   ground = "look",
   still,
@@ -103,7 +109,7 @@ function Viewer({
   const [attempt, setAttempt] = React.useState(0);
   const [program, setProgram] = React.useState<LookProgram | null>(null);
   const [ready, setReady] = React.useState<{ look: ReadyLook; of: string } | null>(null);
-  const [placed, setPlaced] = React.useState<ReadyScene | null>(null);
+  const [placed, setPlaced] = React.useState<(ReadyScene & { whole: boolean }) | null>(null);
   // Apart, so a look that loads does not clear what is said about a scene that did not.
   const [failures, setFailures] = React.useState<{ gpu?: boolean; scene?: boolean; look?: boolean }>({});
   // Each names what is shown: the view that has its name is out of reach meanwhile.
@@ -116,13 +122,15 @@ function Viewer({
   const current = React.useRef(ready);
   current.current = ready;
   const viewport = React.useRef<SceneViewportHandle>(null);
-  const clips = React.useMemo(() => (placed ? movesOf(placed.facts) : NONE), [placed]);
+  // Only the whole scene's: a lighter one may have been made with its moves, and is about to go.
+  const clips = React.useMemo(() => (placed?.whole ? movesOf(placed.facts) : NONE), [placed]);
   const { playing, running, tick, controls } = useMovements({ label, of: scene, clips, clip, onClipChange, sounds });
   const at = React.useRef(0); // seconds into the movement
   React.useEffect(() => {
     at.current = 0;
     viewport.current?.invalidate();
   }, [playing]);
+  const { scene: quickScene, data: quickData } = quick ?? {};
   const files = React.useRef(looks); // the shader that moves a scene is the same in every folder
   files.current = looks;
   const told = React.useRef(onLook);
@@ -157,29 +165,46 @@ function Viewer({
     if (!program) return;
     let gone = false;
     let mine: ReadyScene | null = null;
-    Promise.all([read(scene).then((r) => r.json()), read(data).then((r) => r.arrayBuffer())])
-      .then(async ([facts, arrays]: [SceneFacts, ArrayBuffer]) => {
-        if (facts.moves && !gone) await program.mover(async (file) => (await read(`${files.current}${file}`)).text());
-        if (gone) return;
-        mine = program.scene(facts, arrays);
+    const show = (facts: SceneFacts, arrays: ArrayBuffer, whole: boolean) => {
+      const before = mine;
+      const next = { ...program.scene(facts, arrays), whole };
+      mine = next;
+      if (!before) {
         const { yaw, pitch, away } = facts.camera;
         const from = { target: [0, 0, 0], distance: away, yaw, pitch } as const;
         setHome(from);
         setCamera(from);
-        setPlaced(mine);
+      }
+      setPlaced(next);
+      before?.dispose();
+    };
+    const both = (of: { scene: string; data: string }) =>
+      Promise.all([
+        read(of.scene).then((r) => r.json() as Promise<SceneFacts>),
+        read(of.data).then((r) => r.arrayBuffer()),
+      ]);
+    // Without the lighter one the whole one is only longer in coming, so nothing is said if it fails.
+    if (quickScene && quickData)
+      both({ scene: quickScene, data: quickData })
+        .then(([facts, arrays]) => gone || mine || show(facts, arrays, false))
+        .catch(() => {});
+    both({ scene, data })
+      .then(async ([facts, arrays]) => {
+        if (facts.moves && !gone) await program.mover(filesOf(files.current));
+        if (!gone) show(facts, arrays, true);
       })
       .catch(() => !gone && setFailures((f) => ({ ...f, scene: true })));
     return () => {
       gone = true;
       mine?.dispose();
     };
-  }, [program, scene, data, setCamera]);
+  }, [program, scene, data, quickScene, quickData, setCamera]);
 
   React.useEffect(() => {
     if (!program) return;
     let gone = false;
     program
-      .look(look, async (file) => (await read(`${looks}${file}`)).text(), numbers)
+      .look(look, filesOf(looks), numbers)
       .then((made) => {
         if (gone) return;
         setFailures((f) => ({ ...f, look: undefined }));

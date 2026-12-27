@@ -10,6 +10,12 @@ import { installFakeGpu, type FakeGpu } from "../utils/gpu";
 // As look-viewer.test.tsx: strata-python's real look files and a real scene, over a GPU that is stood in for.
 
 const fixture = (file: string) => readFileSync(`stories/fixtures/looks/${file}`);
+/** Some looks' files in one, as strata-python's `looks.bundle()` has them all. */
+const bundle = (...looks: string[]) => {
+  const file = (name: string) => JSON.parse(fixture(`${name}.json`).toString()) as { shader: string[] };
+  const names = looks.flatMap((name) => [`${name}.json`, ...file(name).shader]);
+  return Object.fromEntries(names.map((name) => [name, fixture(name).toString()]));
+};
 let gpu: FakeGpu;
 let screenful: ReturnType<typeof installFakeIntersectionObserver>;
 let asked: string[];
@@ -75,6 +81,37 @@ describe("LookPictures", () => {
     await waitFor(() => expect(names.map(still)).toEqual([null, null, null]));
     expect(new Set(asked).size).toBe(asked.length);
     expect(gpu.code).toHaveLength(4); // the three looks and the program that shows them; the first is laid over the second
+  });
+
+  it("reads every look from one file when it is given one, and says when a look is not in it", async () => {
+    server.use(
+      http.get("/looks.json", () => (asked.push("looks.json"), HttpResponse.json(bundle("lamplit", "woodcut")))),
+    );
+    renderWithStrata(pictures(["watercolour", "lamplit", "woodcut"], { looks: "/looks.json?v=1" }));
+    ["watercolour", "lamplit", "woodcut"].forEach((n) => near(n));
+    await waitFor(() => expect([still("lamplit"), still("woodcut")]).toEqual([null, null]));
+    expect(still("watercolour")).not.toBeNull();
+    expect(asked.filter((f) => f !== "scene.json")).toEqual(["looks.json"]);
+  });
+
+  it("asks for the one file of looks again after it could not be had", async () => {
+    let down = true;
+    server.use(
+      http.get("/later.json", () => {
+        asked.push("later.json");
+        if (down) return new HttpResponse(null, { status: 503 });
+        return HttpResponse.json(bundle("woodcut"));
+      }),
+    );
+    const { rerender } = renderWithStrata(pictures(["woodcut"], { looks: "/later.json" }));
+    near("woodcut");
+    await waitFor(() => expect(asked).toContain("later.json"));
+    down = false;
+    const view = { target: [0, 0, 0], distance: 5, yaw: 9, pitch: 0 } as const;
+    await waitFor(() => {
+      rerender(pictures(["woodcut"], { looks: "/later.json", view: { ...view } }));
+      expect(still("woodcut")).toBeNull();
+    });
   });
 
   it("makes the next looks ready before the one in front is drawn", async () => {

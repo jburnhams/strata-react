@@ -3,7 +3,16 @@ import { Skeleton } from "../components/data-view";
 import { useInView } from "../lib/in-view";
 import { cn } from "../lib/utils";
 import { frameFor, type OrbitCamera } from "../scene/camera";
-import { LENS, LookProgram, channels, read, type ReadyLook, type ReadyScene, type SceneFacts } from "./program";
+import {
+  LENS,
+  LookProgram,
+  channels,
+  filesOf,
+  read,
+  type ReadyLook,
+  type ReadyScene,
+  type SceneFacts,
+} from "./program";
 
 // Many looks at once over one scene: a page of them to choose from. Jonathan (2026-12-27) asked for the looks page to
 // run on WebGPU itself, not only its big picture.
@@ -32,6 +41,7 @@ class Queue {
   private readonly waiting = new Set<Picture>();
   private readonly known = new Map<string, Promise<ReadyLook>>();
   private readonly files = new Map<string, Promise<string>>();
+  private readonly read: (file: string) => Promise<string>;
   private busy = false;
   private stopped = false;
   camera: OrbitCamera | undefined;
@@ -39,8 +49,10 @@ class Queue {
   constructor(
     private readonly program: LookProgram,
     private readonly scene: ReadyScene,
-    private readonly looks: string,
-  ) {}
+    looks: string,
+  ) {
+    this.read = filesOf(looks);
+  }
 
   /** One that is waiting already keeps its place, so a view that never stops turning still reaches the last of them. */
   add(picture: Picture) {
@@ -73,7 +85,7 @@ class Queue {
   private readonly file = (name: string) => {
     let text = this.files.get(name);
     if (!text) {
-      text = read(`${this.looks}${name}`).then((r) => r.text());
+      text = this.read(name);
       text.catch(() => this.files.delete(name));
       this.files.set(name, text);
     }
@@ -128,7 +140,7 @@ type Shared = { queue: Queue | null; camera: OrbitCamera | undefined; failed: bo
 const Shared = React.createContext<Shared | null>(null);
 
 export type LookPicturesProps = {
-  /** The folder URL the looks' files are under, with its last slash, as `LookViewer`'s. */
+  /** Where the looks' files are, as `LookViewer`'s: a folder's URL with its last slash, or the URL of one file of them all. */
   looks: string;
   /** The URL of the scene's JSON file. */
   scene: string;
