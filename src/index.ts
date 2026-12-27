@@ -1004,6 +1004,8 @@ export {
 } from "./components/group-table";
 export { HeatTable, type HeatTableProps } from "./components/heat-table";
 export { YearCalendar, yearDays, type YearCalendarProps } from "./components/year-calendar";
+/** A month of days with what is on each, drawn by how sure it is; choosing a day opens it. */
+export { MonthCalendar, monthDays, type MonthCalendarItem, type MonthCalendarProps } from "./components/month-calendar";
 export { Radar, RADAR_DASHES, type RadarProps, type RadarSeries } from "./components/radar";
 export {
   SequenceDiagram,

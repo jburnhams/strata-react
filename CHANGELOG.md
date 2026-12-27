@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-27 (a month of days)
+
+**`MonthCalendar` (branch `claude/project-thread-99d5ve`).** Jonathan asked for strata-diem, a calendar of where he was and what he did; its month view belongs here.
+
+- `src/components/month-calendar.tsx`: **new**, `MonthCalendar` and `monthDays`, on React Aria's `ListBox` (its `Calendar` needs `@internationalized/date`, not a dependency here).
+- `src/index.ts`, `README.md`: exported and listed.
+- `stories/month-calendar.stories.tsx`, `tests/unit/month-calendar.test.tsx`: **new**, with their visual baselines.
+
 ## 2026-12-27 (hear a tile without choosing it)
 
 **`ChoiceGrid` takes `onHear` (branch `claude/tile-hear`).** Flashtap: a child who cannot read a word tile needs to hear it, and a touch screen has no hover.
