@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An inequality stack can offer only some of the signs (`signs`), for a first lesson's <, > and =.
+
 ## 2026-12-27 (a month of days)
 
 **`MonthCalendar` (branch `claude/project-thread-99d5ve`).** Jonathan asked for strata-diem, a calendar of where he was and what he did; its month view belongs here.

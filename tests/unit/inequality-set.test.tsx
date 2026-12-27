@@ -158,3 +158,19 @@ describe("InequalitySetBoard", () => {
     expect(emptyInequalityResponse(any({ mode: "all" }))).toEqual({ set: {} });
   });
 });
+
+it("offers only the signs a stack names", () => {
+  renderWithStrata(
+    <InequalitySetBoard
+      stimulus={{
+        kind: "inequality_set",
+        mode: "signs",
+        stacks: [{ left: 8, right: 9, boxes: 1, signs: ["<", ">", "="] }],
+      }}
+    />,
+  );
+  for (const name of [/is less than/, /is greater than/, /equals/]) {
+    expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
+  }
+  expect(screen.queryByRole("button", { name: /≤|is at most/ })).toBeNull();
+});
