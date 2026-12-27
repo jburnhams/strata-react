@@ -1,5 +1,5 @@
 // The scene entry: `import { SceneViewport } from "strata-react/scene"`. Its own entry, so an app that draws
-// no 3D ships no camera code. It has no dependency of its own: the context is the browser's WebGL2.
+// no 3D ships no camera code. It has no dependency of its own: the app draws on the canvas with whatever it uses (WebGPU here).
 export {
   SceneViewport,
   useOrbitCamera,

@@ -41,11 +41,9 @@ export type SceneFrame = {
   projection: Float32Array;
   /** `projection × view`: one uniform for the usual vertex shader. */
   viewProjection: Float32Array;
-  /** The drawing buffer's size in device pixels; `gl.viewport` is already set to it. */
+  /** The drawing buffer's size in device pixels; the app sizes its canvas to it. */
   width: number;
   height: number;
-  /** Counts up each time a GL context is made (the first, and each one restored after a loss): when it changes, recreate buffers, textures and programs. */
-  context: number;
   /** The scene's time in seconds when the viewport was given a `time` (a `useTimeline` clock's; issue #386), else 0: draw the scene as it is at this moment. */
   time: number;
 };
@@ -148,10 +146,9 @@ export function frameFor(
     fov = 60,
     near = 0.1,
     far = 10_000,
-    context = 0,
     time = 0,
     up: worldUp = "y",
-  }: { fov?: number; near?: number; far?: number; context?: number; time?: number; up?: UpAxis } = {},
+  }: { fov?: number; near?: number; far?: number; time?: number; up?: UpAxis } = {},
 ): SceneFrame {
   const { forward, right, up } = basis(camera, worldUp);
   const eye: Vec3 = [
@@ -172,7 +169,6 @@ export function frameFor(
     viewProjection: multiply(projection, view),
     width,
     height,
-    context,
     time,
   };
 }
