@@ -66,7 +66,12 @@ export type WorldGapsReport = Schema<"WorldGapsReport">;
  */
 export function createTaxonomyApi(base = "/api/taxonomy", options: Omit<ApiOptions, "base"> = {}): TaxonomyApi {
   const clean = base.replace(/\/+$/, "");
-  const mount = () => (clean.startsWith("/") && !clean.startsWith("//") ? withBase(clean, appBase()) : clean);
+  const mount = () => {
+    if (!clean.startsWith("/") || clean.startsWith("//")) return clean;
+    const prefix = appBase();
+    if (prefix && (clean === prefix || clean.startsWith(`${prefix}/`))) return clean;
+    return withBase(clean, prefix);
+  };
   const client = <M extends "get" | "post" | "put" | "patch" | "delete">(method: M) =>
     ((path: string, request?: unknown) =>
       (createTypedApi<TaxonomyPaths>({ ...options, base: mount() })[method] as (p: string, r?: unknown) => unknown)(
