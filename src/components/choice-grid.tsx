@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Check } from "lucide-react";
-import { GridList, GridListItem } from "react-aria-components";
+import { Check, Volume2 } from "lucide-react";
+import { Button, GridList, GridListItem } from "react-aria-components";
 import { captionInTile, pictureInTile, pictureOnOneLine, textInTile, useBeckon } from "../lib/beckon";
 import { cn } from "../lib/utils";
 import { Status } from "./status";
@@ -115,6 +115,8 @@ export type ChoiceGridProps<T> = {
   renderCaption?: (item: T) => React.ReactNode;
   /** The pointer came over a tile (a mouse or pen, never a touch, which presses instead): say its word, so a tile can be heard before it is chosen. */
   onHover?: (item: T) => void;
+  /** A speaker button on each tile that says it without choosing it, for a touch screen, which has no hover. Only on a tile still open to choose. Default: none. */
+  onHear?: (item: T) => void;
   /** Keep each tile's picture on one line and scale it to the tile, for text that is more than a word or a numeral ("3 + 4 = 7"); `{ min }` sets the smallest size in px (default 16). Default off: a word or a picture, as before. */
   fitLine?: boolean | { min?: number };
   /** Draw each tile's picture, when it is text, as words that wrap and scale to the tile (a story's answer: "the glue held it"): sized by the longest answer and the tile's width, so one question's tiles share a size, never below `{ min }` px (default 16), and past that a tile grows taller (tiles in a row may then differ in height) rather than cut the answer off. Tiles are wider at least, so a phone shows one column when two answers would not fit. A picture that is not text is drawn as before. Default off. */
@@ -162,6 +164,7 @@ export function ChoiceGrid<T>({
   beckonMs = 1600,
   renderCaption,
   onHover,
+  onHear,
   reading = null,
   fitLine = false,
   fitText = false,
@@ -232,6 +235,15 @@ export function ChoiceGrid<T>({
               s === "picked" && "border-4 border-primary bg-surface-sunken disabled:hover:border-primary",
             )}
           >
+            {onHear && !over && s === "open" && (
+              <Button
+                aria-label={`Hear ${itemLabel(item)}`}
+                onPress={() => onHear(item)}
+                className="absolute top-1 right-1 z-10 flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground outline-offset-2 press"
+              >
+                <Volume2 aria-hidden className="size-5" />
+              </Button>
+            )}
             {(() => {
               const drawn = renderPicture(item);
               return (

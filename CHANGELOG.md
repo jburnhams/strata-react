@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-27 (hear a tile without choosing it)
+
+**`ChoiceGrid` takes `onHear` (branch `claude/tile-hear`).** Flashtap: a child who cannot read a word tile needs to hear it, and a touch screen has no hover.
+
+- `PageHeader`: `title` takes a node, so a screen can `<mark>` part of its heading (the letters a question is about).
+- `src/components/choice-grid.tsx`: a speaker button on each open tile, named "Hear <tile>", that does not choose it.
+- `tests/unit/choice-grid.test.tsx`: hearing does not choose.
+
 ## 2026-12-27 (remove the three.js viewer)
 
 **Remove the three.js viewer and `SceneViewport`'s WebGL path (branch `claude/project-thread-n1091b`).** Jonathan asked to deploy the WebGPU work and then clean up the old code. Etch's model page, the last user of `ModelViewer`, moves to `LookViewer` first.
