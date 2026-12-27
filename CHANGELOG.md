@@ -4,6 +4,9 @@
 
 **A small Havok world for `ScenePlayer` (branch `claude/project-thread-n1091b`).** Part of standardising on Babylon Lite and Havok. Babylon Lite's physics has no constraint motors, so physics will talk to Havok directly and Lite will only draw. Nothing an app sees changes yet.
 
+- **new** `src/interactive/rider.ts` and `hands.ts`: the bicycle's rider and the drag, push and toss hands on
+  `bodies.ts`, with `tests/unit/hands.test.ts`. They replace `bicycle.ts` and `sandbox.ts` when the player draws with
+  Babylon Lite; until then both exist. A body without its own inertia keeps the shape's, unscaled, as before.
 - **new** `src/interactive/havok.ts`: bodies, shapes and one-axis joints with motors. Not used by the player yet.
 - **new** `tests/unit/havok.test.ts`: a hinged lid holds against gravity and its motor opens it.
 - **new** `src/interactive/glb.ts`, `bodies.ts`, `tests/unit/bodies.test.ts`: the bodies and joints of a GLB built in Havok from the file alone, for every physics fixture.

@@ -1,11 +1,56 @@
 import type { ConstraintAxis, HavokPhysicsWithBindings, HP_BodyId, HP_ShapeId } from "@babylonjs/havok";
-import { cross, inverse, readGlb, scale, sub, turned, type Place, type Quat, type Vec } from "./glb";
+import { add, cross, inverse, readGlb, sub, turned, type Place, type Quat, type Vec } from "./glb";
 import { havokWorld } from "./havok";
 import type { GltfJson } from "./physics";
 
 // `physics.ts`'s `buildWorld` on Havok's own API, from the file and not from a loaded scene: the bodies and joints a
 // glTF file declares (KHR_physics_rigid_bodies). Bodies touch the ground and not each other: a jointed machine's parts
 // overlap by design. Whoever draws the file moves its nodes to where the bodies are.
+
+export type Body = ReturnType<typeof handle>;
+export type Bodies = ReturnType<typeof buildBodies>;
+
+/** One body, to read and push. Directions and points are in the world unless said to be the body's own. */
+function handle(
+  hk: HavokPhysicsWithBindings,
+  id: HP_BodyId,
+  node: number,
+  mass: number,
+  centre: Vec,
+  corners: readonly Vec[],
+) {
+  const at = () => hk.HP_Body_GetQTransform(id)[1][0] as Vec;
+  const turn = () => hk.HP_Body_GetQTransform(id)[1][1] as Quat;
+  const out = (p: Vec) => add(at(), turned(p, turn()));
+  return {
+    id,
+    node,
+    mass,
+    centre,
+    at,
+    turn,
+    /** A point of the body's own, in the world. */
+    out,
+    /** A point of the world, in the body's own. */
+    into: (p: Vec) => turned(sub(p, at()), inverse(turn())),
+    velocity: () => hk.HP_Body_GetLinearVelocity(id)[1] as Vec,
+    spin: () => hk.HP_Body_GetAngularVelocity(id)[1] as Vec,
+    setVelocity: (v: Vec) => void hk.HP_Body_SetLinearVelocity(id, v),
+    setSpin: (v: Vec) => void hk.HP_Body_SetAngularVelocity(id, v),
+    impulse: (impulse: Vec, where: Vec) => void hk.HP_Body_ApplyImpulse(id, where, impulse),
+    twist: (impulse: Vec) => void hk.HP_Body_ApplyAngularImpulse(id, impulse),
+    damping(linear: number, angular: number) {
+      hk.HP_Body_SetLinearDamping(id, linear);
+      hk.HP_Body_SetAngularDamping(id, angular);
+    },
+    /** The box round its collider, in the world. */
+    bounds() {
+      const all = corners.map(out);
+      const reach = (pick: (...of: number[]) => number) => [0, 1, 2].map((i) => pick(...all.map((p) => p[i]!))) as Vec;
+      return { min: reach(Math.min), max: reach(Math.max) };
+    },
+  };
+}
 
 const DT = 1 / 600; // a thin wheel on a plane needs small steps
 const PART = 1;
@@ -44,6 +89,8 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
   const local = (body: number, p: Vec): Vec => turned(sub(p, poses.get(body)!.at), inverse(poses.get(body)!.turn));
   let floor = Infinity;
   const solids = new Map<number, HP_ShapeId[]>();
+  const extents = new Map<number, Vec[]>();
+  const covers = (body: number, points: readonly Vec[]) => extents.set(body, [...(extents.get(body) ?? []), ...points]);
   nodes.forEach((_, i) => {
     const collider = physics(i)?.collider;
     const body = owner.get(i);
@@ -55,6 +102,11 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
       const radius = (implicit.sphere.radius ?? 0.5) * Math.abs(place.scale[0]);
       shape = world.sphere(local(body, place.at), radius);
       floor = Math.min(floor, place.at[1] - radius);
+      const [x, y, z] = local(body, place.at);
+      covers(body, [
+        [x - radius, y - radius, z - radius],
+        [x + radius, y + radius, z + radius],
+      ]);
     } else {
       let points: Vec[] = [];
       if (implicit?.box) {
@@ -70,7 +122,11 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
         });
       } else if (collider.geometry?.node !== undefined) points = below(collider.geometry.node).flatMap(corners);
       for (const p of points) floor = Math.min(floor, p[1]);
-      if (points.length) shape = world.hull(points.map((p) => local(body, p)));
+      if (points.length) {
+        const own = points.map((p) => local(body, p));
+        shape = world.hull(own);
+        covers(body, own);
+      }
     }
     if (shape === undefined) return;
     const material = shared?.physicsMaterials?.[collider.physicsMaterial ?? -1];
@@ -78,7 +134,7 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
     solids.set(body, [...(solids.get(body) ?? []), shape]);
   });
 
-  const bodies = new Map<string, { node: number; id: HP_BodyId; mass: number; centre: Vec }>();
+  const bodies = new Map<string, Body>();
   const ids = new Map<number, { name: string; id: HP_BodyId }>();
   for (const [index, pose] of poses) {
     const name = nodes[index]?.name ?? String(index);
@@ -90,13 +146,14 @@ export function buildBodies(bytes: Uint8Array, json: GltfJson, hk: HavokPhysicsW
     const id = world.body(shape, mass, pose.at, pose.turn);
     const centre = (motion?.centerOfMass ?? computedCentre) as Vec;
     if (motion) {
-      // Without its own inertia a body takes the shape's, scaled to the mass the file gives it.
-      const inertia = motion.inertiaDiagonal ?? scale(computedInertia as Vec, computedMass ? mass / computedMass : 1);
+      // Without its own inertia a body keeps the shape's, at the shape's own density and not scaled to the file's mass:
+      // the rider's gains were found riding it that way, and scaled the bicycle's light wheels tip it over.
+      const inertia = motion.inertiaDiagonal ?? computedInertia;
       hk.HP_Body_SetMassProperties(id, [centre, mass, inertia as Vec, orientation]);
       hk.HP_Body_SetLinearDamping(id, 0);
       hk.HP_Body_SetAngularDamping(id, 0);
     }
-    bodies.set(name, { node: index, id, mass, centre });
+    bodies.set(name, handle(hk, id, index, mass, centre, extents.get(index) ?? []));
     ids.set(index, { name, id });
   }
 
