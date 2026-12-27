@@ -464,3 +464,25 @@ describe("ChoiceGrid fitText", () => {
     expect(words()[0]!.style.textWrap).toBe("");
   });
 });
+
+it("hears a tile without choosing it", async () => {
+  const user = userEvent.setup();
+  const heard = vi.fn();
+  const chosen = vi.fn();
+  renderWithStrata(
+    <ChoiceGrid
+      label="Pick"
+      items={["cat", "dog"]}
+      itemKey={(s) => s}
+      itemLabel={(s) => s}
+      renderPicture={(s) => s}
+      state={() => "open"}
+      marks={marks}
+      onChoose={chosen}
+      onHear={heard}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Hear dog" }));
+  expect(heard).toHaveBeenCalledWith("dog");
+  expect(chosen).not.toHaveBeenCalled();
+});

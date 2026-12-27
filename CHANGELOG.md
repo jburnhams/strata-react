@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-27 (hear a tile without choosing it)
+
+**`ChoiceGrid` takes `onHear` (branch `claude/tile-hear`).** Flashtap: a child who cannot read a word tile needs to hear it, and a touch screen has no hover.
+
+- `src/components/choice-grid.tsx`: a speaker button on each tile, named "Hear <tile>", that does not choose it.
+- `tests/unit/choice-grid.test.tsx`: hearing does not choose.
+
 ## 2026-12-27 (avoid double appBase prefix in createTaxonomyApi)
 
 **`createTaxonomyApi` no longer double-prefixes paths that already start with `appBase()` (branch `fix/taxonomy-api-double-base-prefix`).**
