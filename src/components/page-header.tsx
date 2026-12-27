@@ -16,7 +16,8 @@ export function PageHeader({
   finding,
   as: Heading = "h1",
 }: {
-  title: string;
+  /** A string, or text with a part marked (`<mark>`), as where a question is about some letters of a word. */
+  title: React.ReactNode;
   /** The title's element: h1 on a screen, h2 where the header is shown inside another page. */
   as?: "h1" | "h2";
   /** What the screen covers: a date, a range, a filter. */
