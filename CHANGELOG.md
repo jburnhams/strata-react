@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-27 (TileStrip: shared highlight, replace, clear and drag strip)
+
+**Added `TileStrip`, `TileStripTrack`, `TileStripChoice`, `useTileStrip` and `moveTile` for shared sequence and blank-template editing (branch `feat/tile-strip`).** Extracted from Post Island and The Silly Theatre in `strata-game` so both share identical click-to-highlight replace, press-again-to-clear/remove, danger removal badge, and pointer-drag mechanics built on `usePickPlace` and React Aria controls.
+
+- **new** `src/components/tile-strip.tsx`: sequence mode (`items`, optional `max` and `fixedSlots`), blanks mode (`slots`, optional fixed-tile `template`), controlled/uncontrolled `picked`, prefixed `slot:`/`choice:` drag ids so numeric values never collide with indices, and `useLayoutEffect` forwarding for `aria-current` and `aria-description`.
+- `src/index.ts`, `tests/integration/package.test.ts`, `README.md`: exported and documented `TileStrip` and its helpers/types.
+- **new** `tests/unit/tile-strip.test.tsx`: covers sequence and blank editing, replacement, removal, clearing, locked state, numeric values, fixed template buttons, drag drop/reorder/swap, and `moveTile`.
+- **new** `stories/tile-strip.stories.tsx` and 18 light/dark baseline PNGs under `tests/visual/baselines/data-tilestrip*`.
+
 ## Unreleased
 
 - An inequality stack can offer only some of the signs (`signs`), for a first lesson's <, > and =.
