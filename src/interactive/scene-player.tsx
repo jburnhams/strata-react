@@ -48,7 +48,6 @@ const want = (held: Set<Control>): Ride => ({
 type Gpu = { requestAdapter: () => Promise<unknown> };
 class NoGpu extends Error {}
 const NO_GPU = "This browser cannot show the scene: it needs WebGPU.";
-const noWebGl = () => {}; // `surface` draws; the viewport asks for a `render` all the same
 
 /** The buttons for each kind of joint: what it says and which way it drives. */
 const WORKS: Record<Movable["kind"], [string, Drive][]> = {
@@ -330,7 +329,6 @@ export function ScenePlayer({
           fov={35}
           aspect={aspect}
           handle={viewport}
-          render={noWebGl}
           continuous={moving}
         />
       </div>

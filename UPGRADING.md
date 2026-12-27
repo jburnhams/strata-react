@@ -13,6 +13,8 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2026-12-27
 
+- `strata-react/model` (`ModelViewer`) is gone, with the `three` peer. Show a model with `LookViewer` from `strata-react/looks`, from scene files your server prepares (strata-python `model3d.looks`), and uninstall `three`.
+- `SceneViewport` no longer makes a WebGL2 context: the `render` prop is gone, `surface(canvas, frame)` is required, and `SceneFrame.context` is gone. An app already passing `surface` deletes its `render`.
 - `ScenePlayer` needs `@babylonjs/lite` (install it; `@babylonjs/core` and `@babylonjs/loaders` are no longer used) and draws with WebGPU only. A browser without it is told so in words. A test that used Babylon's `NullEngine` or stubbed WebGL for it cannot any more: jsdom shows "This browser cannot show the scene: it needs WebGPU."
 
 ## 2026-12-26

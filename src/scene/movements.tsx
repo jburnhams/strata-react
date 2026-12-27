@@ -5,7 +5,7 @@ import { useReducedMotion } from "../lib/beckon";
 import { due, SoundPlayer, type ModelSound } from "./sounds";
 
 // The movements of what a viewer shows: which one plays, whether it is paused, its sounds, and the row of controls. For
-// `ModelViewer` and `LookViewer`, so a model is played the same way whichever draws it.
+// `LookViewer`.
 //
 // - **Offered, never started for them.** It opens still. An app that sets `clip` itself starts paused for a person who
 //   asked for less motion. The list is a `NativeSelect`: a short list, best picked by the platform on a touch screen.
