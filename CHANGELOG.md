@@ -14,6 +14,14 @@
 - From review: a failed or abandoned load releases its physics world and engine; a half turn written as a matrix, unevenly scaled parents, turned balls and the chosen part's box are placed rightly; a part the picture lacks is refused (`tests/unit/glb.test.ts`, new).
 - Not tested in CI: the file's behaviour graph and clips, which need a GPU. Tapping was tried by hand in Chromium with software WebGPU.
 
+## 2026-12-27 (a page of looks drawn in the browser)
+
+**`LookPictures` and `LookPicture`: many looks over one scene, on WebGPU (branch `claude/project-thread-jrxoyv`).** Jonathan asked for a looks page to run on WebGPU itself, from the looks' data, and not only its big picture.
+
+- **new** `src/looks/look-pictures.tsx`: one GPU device and one copy of the scene for all of them, drawn one a frame so a `LookViewer` beside them stays smooth. A `LookViewer` each would start a device a picture.
+- `src/looks/program.ts`: `read` moved here from `look-viewer.tsx`, which both use. `src/looks/index.ts`: the exports.
+- **new** `stories/look-pictures.stories.tsx`, `tests/unit/look-pictures.test.tsx` and four baselines. `README.md`: the looks rows.
+
 ## 2026-12-26 (generated strata-taxonomy types and client)
 
 **`strata-react/taxonomy`: generated OpenAPI types and typed client for `strata-taxonomy` (branch `feat/taxonomy-types-and-client`).**

@@ -126,6 +126,13 @@ export function wgsl(value: LookNumber): string {
 /** The colour `#rrggbb`, each part from 0 to 1. */
 export const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
+/** Fetches one of a look's or a scene's files. Fails when the server has not got it. */
+export async function read(url: string): Promise<Response> {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
+  return answer;
+}
+
 /** What the shaders are told of the picture: 48 floats, in the order of `Frame` in `common.wgsl`. */
 export function frameNumbers(facts: SceneFacts, frame: LookFrame, ground: number[] | null): Float32Array {
   const t = 1 / Math.tan((LENS * Math.PI) / 360);
