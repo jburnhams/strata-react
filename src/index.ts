@@ -672,6 +672,23 @@ export {
 } from "./components/route-board";
 /** The tap-tap and drag gesture for moving one thing to a place, shared by the boards. */
 export { usePickPlace, type PickPlace, type PickPlaceOptions } from "./components/use-pick-place";
+/** Editable strip of tiles or blanks with click-to-highlight replace, press-again-to-clear/remove, and pointer drag. */
+export {
+  TileStrip,
+  TileStripTrack,
+  TileStripChoice,
+  useTileStrip,
+  moveTile,
+  type TileTemplatePart,
+  type TileStripCommonProps,
+  type TileStripProps,
+  type TileStripSequenceProps,
+  type TileStripBlanksProps,
+  type TileStripState,
+  type TileStripTrackProps,
+  type TileStripChoiceProps,
+  type TileStripChoiceRenderProps,
+} from "./components/tile-strip";
 /** A picture that acts out a story's events as it is read (a hat jumps, a frog hops out), or shows its state after any sentence. */
 export {
   SceneStage,
