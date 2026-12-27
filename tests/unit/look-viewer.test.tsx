@@ -4,7 +4,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { LookViewer, type LookFile, type LookViewerProps } from "../../src/looks";
-import { channels, wgsl } from "../../src/looks/program";
+import { bonesAt, channels, movesOf, wgsl, type SceneFacts } from "../../src/looks/program";
 import { renderWithStrata } from "../../src/testing";
 import { server } from "../utils/server";
 import { installFakeGpu, type FakeGpu } from "../utils/gpu";
@@ -25,6 +25,8 @@ beforeEach(() => {
       }
     }),
     http.get("/scene.json", () => HttpResponse.text(fixture("burger.json").toString())),
+    http.get("/box.json", () => HttpResponse.text(fixture("bending-box.json").toString())),
+    http.get("/box.bin", () => HttpResponse.arrayBuffer(new Uint8Array(fixture("bending-box.bin")).buffer)),
     http.get("/scene.bin", () => HttpResponse.arrayBuffer(new Uint8Array(fixture("burger.bin")).buffer)),
   );
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 200));
@@ -170,6 +172,58 @@ describe("LookViewer", () => {
     await drawn();
     unmount();
     expect(gpu.alive()).toBe(0);
+  });
+});
+
+describe("LookViewer movements", () => {
+  const box = { label: "Box", scene: "/box.json", data: "/box.bin" };
+
+  it("opens still, and plays the movement a person picks until they pause it", async () => {
+    const onClipChange = vi.fn<(clip: string | null) => void>();
+    renderWithStrata(viewer({ ...box, onClipChange }));
+    await drawn();
+    const list = await screen.findByRole("combobox", { name: "Movement of Box" });
+    expect([...list.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Still", "Tip over", "Stretch"]);
+    expect(gpu.moved).toEqual([]);
+    await userEvent.selectOptions(list, "Tip over");
+    expect(onClipChange).toHaveBeenCalledWith("Tip over");
+    await waitFor(() => expect(gpu.moved.length).toBeGreaterThan(3)); // it runs on by itself
+    expect(gpu.drew.lastIndexOf("move")).toBeLessThan(gpu.drew.lastIndexOf("shadow_fs")); // before the look draws
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    const then = gpu.moved.length;
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(gpu.moved.length - then).toBeLessThan(2);
+  });
+
+  it("offers none for a scene that has none", async () => {
+    renderWithStrata(viewer());
+    await drawn();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(gpu.code.some((c) => c.includes("move_points"))).toBe(false);
+  });
+
+  it("keeps where a movement had got to when the look changes, and frees what moved it", async () => {
+    const { rerender, unmount } = renderWithStrata(viewer({ ...box, clip: "Stretch" }));
+    await drawn();
+    await waitFor(() => expect(gpu.moved.length).toBeGreaterThan(2));
+    const scenes = gpu.alive();
+    rerender(viewer({ ...box, clip: "Stretch", look: "woodcut" }));
+    await waitFor(() => expect(gpu.drew.at(-1)).toBe("show"));
+    expect(scenes).toBeGreaterThan(0);
+    unmount();
+    expect(gpu.alive()).toBe(0);
+  });
+
+  it("puts the bones where strata-python does: mixed between two moments, going round, the rest as they stand", () => {
+    const facts = JSON.parse(fixture("bending-box.json").toString()) as SceneFacts;
+    const data = new Uint8Array(fixture("bending-box.bin")).buffer;
+    expect(movesOf(facts)).toEqual(["Tip over", "Stretch"]);
+    const at = (time: number) => bonesAt(facts.moves!, data, { name: "Stretch", time });
+    // The file has the top bone 1 up at the start and 0 at the end, before the scene is made to fit the ball.
+    const up = (time: number) => at(time)[2 * 12 + 7]!;
+    expect((up(0) - up(0.255)) / (up(0) - up(0.999))).toBeCloseTo(0.255 / 0.999, 3);
+    expect(up(3.4)).toBeCloseTo(up(0.4), 5);
+    expect([...at(0.5).slice(0, 12)]).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
   });
 });
 
