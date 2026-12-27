@@ -79,7 +79,11 @@ export function MonthCalendar({
         orientation="horizontal"
         selectionMode="single"
         selectedKeys={selected ? [selected] : []}
-        onAction={onSelect && ((key) => onSelect(String(key)))}
+        // Not `onAction`: React Aria only fires that while nothing is selected, and a day always is.
+        disallowEmptySelection
+        onSelectionChange={(keys) => {
+          if (keys !== "all") for (const key of keys) onSelect?.(String(key));
+        }}
         className="grid grid-cols-7 gap-1"
       >
         {days.map((day, i) => {

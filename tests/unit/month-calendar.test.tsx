@@ -29,6 +29,7 @@ describe("MonthCalendar", () => {
             ],
           ])
         }
+        selected="2025-03-01"
         onSelect={(d) => chosen.push(d)}
       />,
     );
