@@ -115,7 +115,7 @@ export type ChoiceGridProps<T> = {
   renderCaption?: (item: T) => React.ReactNode;
   /** The pointer came over a tile (a mouse or pen, never a touch, which presses instead): say its word, so a tile can be heard before it is chosen. */
   onHover?: (item: T) => void;
-  /** A speaker button on each tile that says it without choosing it, for a touch screen, which has no hover. Default: none. */
+  /** A speaker button on each tile that says it without choosing it, for a touch screen, which has no hover. Only on a tile still open to choose. Default: none. */
   onHear?: (item: T) => void;
   /** Keep each tile's picture on one line and scale it to the tile, for text that is more than a word or a numeral ("3 + 4 = 7"); `{ min }` sets the smallest size in px (default 16). Default off: a word or a picture, as before. */
   fitLine?: boolean | { min?: number };
@@ -235,11 +235,11 @@ export function ChoiceGrid<T>({
               s === "picked" && "border-4 border-primary bg-surface-sunken disabled:hover:border-primary",
             )}
           >
-            {onHear && (
+            {onHear && !over && s === "open" && (
               <Button
                 aria-label={`Hear ${itemLabel(item)}`}
                 onPress={() => onHear(item)}
-                className="absolute top-1 right-1 z-10 flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground outline-offset-2 press disabled:opacity-40"
+                className="absolute top-1 right-1 z-10 flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground outline-offset-2 press"
               >
                 <Volume2 aria-hidden className="size-5" />
               </Button>

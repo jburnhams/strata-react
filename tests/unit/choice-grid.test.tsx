@@ -486,3 +486,24 @@ it("hears a tile without choosing it", async () => {
   expect(heard).toHaveBeenCalledWith("dog");
   expect(chosen).not.toHaveBeenCalled();
 });
+
+it("has no speaker without onHear, and no speaker on a closed tile", async () => {
+  const user = userEvent.setup();
+  const heard = vi.fn();
+  const props = {
+    label: "Pick",
+    items: ["cat", "dog"],
+    itemKey: (s: string) => s,
+    itemLabel: (s: string) => s,
+    renderPicture: (s: string) => s,
+    marks,
+    onChoose: () => {},
+  };
+  const { rerender } = renderWithStrata(<ChoiceGrid {...props} state={() => "open"} />);
+  expect(screen.queryByRole("button", { name: /Hear/ })).toBeNull();
+  rerender(<ChoiceGrid {...props} state={(s) => (s === "cat" ? "wrong" : "open")} onHear={heard} />);
+  // A closed tile takes no presses, so it offers none.
+  expect(screen.queryByRole("button", { name: "Hear cat" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Hear dog" }));
+  expect(heard.mock.calls).toEqual([["dog"]]);
+});

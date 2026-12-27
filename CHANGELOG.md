@@ -5,7 +5,7 @@
 **`ChoiceGrid` takes `onHear` (branch `claude/tile-hear`).** Flashtap: a child who cannot read a word tile needs to hear it, and a touch screen has no hover.
 
 - `PageHeader`: `title` takes a node, so a screen can `<mark>` part of its heading (the letters a question is about).
-- `src/components/choice-grid.tsx`: a speaker button on each tile, named "Hear <tile>", that does not choose it.
+- `src/components/choice-grid.tsx`: a speaker button on each open tile, named "Hear <tile>", that does not choose it.
 - `tests/unit/choice-grid.test.tsx`: hearing does not choose.
 
 ## 2026-12-27 (avoid double appBase prefix in createTaxonomyApi)
