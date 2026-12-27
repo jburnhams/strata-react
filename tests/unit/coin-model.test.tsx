@@ -52,7 +52,7 @@ describe("CoinModelBoard", () => {
     const onChange = show({ ...base, task: "left", paid: 12, coins });
     type("Money left, in pence", "0");
     expect(onChange).toHaveBeenLastCalledWith({ amount: 0 });
-    expect(screen.getByText("Paid 12p")).toBeInTheDocument();
+    expect(screen.getByText("You pay 12p")).toBeInTheDocument();
   });
 
   it("adds and takes back pennies per row", () => {

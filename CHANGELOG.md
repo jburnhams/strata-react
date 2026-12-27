@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An inequality stack can offer only some of the signs (`signs`), for a first lesson's <, > and =.
+
 ## 2026-12-27 (avoid double appBase prefix in createTaxonomyApi)
 
 **`createTaxonomyApi` no longer double-prefixes paths that already start with `appBase()` (branch `fix/taxonomy-api-double-base-prefix`).**

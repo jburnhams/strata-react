@@ -594,7 +594,7 @@ function Question({
   } else {
     body = (
       <>
-        <p className="text-center type-title tabular-nums">Paid {s.paid}p</p>
+        <p className="text-center type-title tabular-nums">You pay {s.paid}p</p>
         {plain(coins)}
         <div className="flex justify-center">
           <DigitBox

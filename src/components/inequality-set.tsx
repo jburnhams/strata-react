@@ -52,7 +52,7 @@ export type InequalitySetStimulus = {
   constraints?: readonly { left: InequalityExpr; op: InequalitySign; right: InequalityExpr; by?: number }[];
   domain?: { min: number; max: number };
   accept?: number;
-  stacks?: readonly { left: number; right: number; boxes: number }[];
+  stacks?: readonly { left: number; right: number; boxes: number; signs?: readonly InequalitySign[] }[];
   sum_to?: number;
   rows?: number;
 };
@@ -549,7 +549,7 @@ function Question({
                     </p>
                   ))}
               <div className="flex flex-wrap justify-center gap-1">
-                {SIGNS.map((sign) => (
+                {(stack.signs ?? SIGNS).map((sign) => (
                   <Button
                     key={sign}
                     variant={chosen.includes(sign) ? "secondary" : "outline"}
