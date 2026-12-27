@@ -77,6 +77,8 @@ describe("package exports", () => {
     for (const name of ["parseGlbJson", "parseGltfPhysics", "attachGltfPhysics", "createKinematicSlideDriver"]) {
       expect(gamePhysics[name], name).toBeTypeOf("function");
     }
+    const taxonomy = await import(pathToFileURL(join(root, "dist/taxonomy.js")).href);
+    expect(taxonomy.createTaxonomyApi).toBeTypeOf("function");
   });
 
   it("keeps React, the router and TanStack Query out of the bundle", () => {
@@ -192,6 +194,7 @@ describe("peer contract", () => {
     const reached = (key: string) => packagesReached(entries.find(([k]) => k === key)![1]);
     expect([...reached("./map")].filter((p) => optional.has(p))).toEqual(["leaflet"]);
     expect([...reached("./hls")].filter((p) => optional.has(p))).toEqual(["hls.js"]);
+    expect([...reached("./looks")].filter((p) => optional.has(p))).toEqual([]);
     expect([...reached("./model")].filter((p) => optional.has(p))).toEqual(["three"]);
     expect([...reached("./interactive")].filter((p) => optional.has(p)).sort()).toEqual([
       "@babylonjs/core",

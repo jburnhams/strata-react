@@ -16,7 +16,14 @@ export default defineConfig({
   lint: {
     // Copying a Set or Map before looping is deliberate where the loop body changes it; test doubles alias `this`.
     rules: { "unicorn/no-useless-spread": "off", "typescript/no-this-alias": "off" },
-    ignorePatterns: [".storybook/public/**", "dist/**", "storybook-static/**", "site/**", "tests/visual/**"],
+    ignorePatterns: [
+      ".storybook/public/**",
+      "dist/**",
+      "storybook-static/**",
+      "site/**",
+      "tests/visual/**",
+      "src/taxonomy/api.generated.ts",
+    ],
   },
   fmt: {
     printWidth: 120,
@@ -30,6 +37,7 @@ export default defineConfig({
       ".storybook/public/**",
       "site/**",
       "dist/**",
+      "src/taxonomy/api.generated.ts",
     ],
   },
   pack: {
@@ -42,10 +50,12 @@ export default defineConfig({
       panorama: "src/panorama/index.ts",
       scene: "src/scene/index.ts",
       model: "src/model/index.ts",
+      looks: "src/looks/index.ts",
       interactive: "src/interactive/index.ts",
       game: "src/game/index.ts",
       "game-physics": "src/game/physics-3d.ts",
       play: "src/play/index.ts",
+      taxonomy: "src/taxonomy/index.ts",
       visual: "src/visual/index.ts",
       "visual-cli": "src/visual/cli.ts",
       "api-types": "src/api-types/index.ts",

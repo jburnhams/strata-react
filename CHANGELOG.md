@@ -5,6 +5,14 @@
 **The first half of a Babylon Lite stage for `ModelViewer` (branch `claude/project-thread-n1091b`).** Jonathan asked to standardise on WebGPU, Babylon Lite and Havok. Nothing an app sees changes yet.
 
 - **new** `src/model/lite-stage.ts`: reads a GLB, fits it, draws it from `SceneViewport`'s camera in the standard and realistic looks. The room's light is a picture made in code, so no asset ships. Not wired in: toon, flat, lamplit and movements are still to come.
+## 2026-12-26 (generated strata-taxonomy types and client)
+
+**`strata-react/taxonomy`: generated OpenAPI types and typed client for `strata-taxonomy` (branch `feat/taxonomy-types-and-client`).**
+
+- **new** `schemas/strata-taxonomy.openapi.json` and `src/taxonomy/api.generated.ts`: generated via `strata-api-types`, checked in CI with `npm run taxonomy-types:check`.
+- **new** `src/taxonomy/index.ts` (exported as **`strata-react/taxonomy`**): re-exports `paths`, `operations`, `components`, `Schema`, named schema aliases (`ConceptBook`, `ConceptOut`, `WorldFactsOut`, `WorldFactsIn`, `PartOut`, `PartIn`, `Material`, `ColourEntry`, `Colouring`, `Plausible`, `WorldGap`, `WorldGapsReport`, `Word`, `WordPage`, `ListSummary`, `WordList`, and more), `TaxonomyPaths`, `TaxonomyApi`, and `createTaxonomyApi(base = "/api/taxonomy")` wrapping `createTypedApi` with dynamic `appBase()` resolution for root-relative mounts.
+- `package.json`, `vite.config.ts`, `.github/workflows/ci.yml`: added `./taxonomy` export, `taxonomy-types:generate` / `taxonomy-types:check` scripts, and CI drift check.
+- `tests/unit/taxonomy.test.ts`, `tests/integration/package.test.ts`, `README.md`: MSW client tests, base-prefix handling tests, and export contract coverage.
 
 ## 2026-12-26 (360 viewer on WebGPU)
 
@@ -18,6 +26,15 @@
 - After review: a superseded renderer no longer touches the canvas (nor does a picture arriving remake it), a lost device gets a new canvas, `data-visual-wait` until the first paint, a `visual-webgpu` shot fails where there is no adapter, and the second browser closes the first if it cannot start.
 
 ## 2026-12-26 (the lamplit look, live)
+
+**`LookViewer` draws looks that are data (branch `claude/project-thread-jrxoyv`).** Jonathan asked whether a look could be data, so that a server and the browser draw the same picture from it, then for many looks and a page in Etch to try them on.
+
+- **new** `src/looks/program.ts`: runs any look's JSON and WGSL over a scene's arrays with WebGPU. strata-python's `model3d.looks.draw` runs the same files; with one graphics driver under both, 59 looks over three scenes came out the same to within 1 level of 255. What faces away is left out, except from a shadow.
+- **new** `src/looks/look-viewer.tsx`, `index.ts`: the viewer, in `SceneViewport`'s frame through its `surface`. A separate entry with no peer, and separate from `ModelViewer`, which reads GLB files itself and plays their movements.
+- **new** `stories/look-viewer.stories.tsx`, `stories/fixtures/looks/` (five of strata-python's looks and the burger made ready), 14 baselines, `tests/unit/look-viewer.test.tsx`, `tests/utils/gpu.ts` (WebGPU stood in for).
+- `package.json`, `vite.config.ts`, `README.md`, `tests/integration/package.test.ts`: the `strata-react/looks` entry.
+- After review: the still stays until the GPU has said the first frame was good, and a frame it could not draw is told and can be tried again; a new `label` no longer loads the scene again; a scene file cut short leaves nothing on the GPU; looks of one name from two folders do not share pictures; the messages name what is shown. `lit.wgsl` takes a lamp straight overhead, as strata-python's does.
+- `src/interactive/scene-player.tsx`: marks itself `data-visual-wait` until its scene is ready. On a slow CI run the wheelbarrow was shot before its controls had appeared.
 
 **`ModelViewer look="lamplit"` paints any model by hand in a dark room (branch `claude/project-thread-jrxoyv`).** Jonathan liked the painted look made for a game's stills and expected to turn it in the viewer, as he can the other looks.
 
