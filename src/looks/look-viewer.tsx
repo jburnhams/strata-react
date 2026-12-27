@@ -24,7 +24,7 @@ import {
 // (2026-12-26) asked for looks as data, so that a server's still and the live view are the same picture, and for a page
 // to try them on. The frame, the camera, the keys, the words and Reset are `SceneViewport`'s; `program.ts` draws.
 //
-// - **Not `ModelViewer`.** That one reads any GLB itself. This draws arrays a server has made
+// - **No GLB is read here.** This draws arrays a server has made
 //   ready (strata-python's `looks.scene.prepare`), because two readers of one GLB would pose and smooth it in two
 //   ways, and the live view would stop matching the still.
 // - **WebGPU, with a still behind it.** The looks are WGSL. `still` is the server's picture of the same look from the
@@ -33,7 +33,7 @@ import {
 // - **`quick`, a lighter copy to show meanwhile.** The whole scene can be many megabytes. The two are framed alike, so the
 //   whole one takes its place without a jump, and a view turned in the meantime is kept.
 // - **Drawn on change.** Nothing runs while it stands still.
-// - **Movements as `ModelViewer` has them** (`useMovements`), for a scene prepared with its moves (`moves=True`). The server
+// - **Movements** (`useMovements`), for a scene prepared with its moves (`moves=True`). The server
 //   has worked out where the bones are, so a moment here is the moment a server draws. Another look goes on from there.
 // - **The numbers are the app's to change** (`numbers`, a slider's say): the look is made again, and the last picture
 //   stays until the new one is ready.
@@ -258,7 +258,6 @@ function Viewer({
           far={20}
           aspect={aspect}
           handle={viewport}
-          render={() => {}}
           surface={surface}
           continuous={running}
         />

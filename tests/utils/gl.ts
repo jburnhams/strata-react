@@ -1,5 +1,5 @@
 // jsdom has no canvas and no GPU. This gives the canvas the parts of a WebGL2 context and a 2D context
-// that `PanoramaViewer` (and three.js, for `ModelViewer`) calls, and keeps what it was told: the uniforms of the last draw, how many
+// that `PanoramaViewer`'s tests call, and keeps what it was told: the uniforms of the last draw, how many
 // draws and texture uploads there were, and the 2D drawing. The viewer, its maths and its events are
 // the real ones; this plays the GPU. The real shader runs in Chromium in Storybook and the visual suite.
 export type FakeGl = {
@@ -45,7 +45,6 @@ export function installFakeGl({ webgl2 = true, webgpu = true }: { webgl2?: boole
       uniform1i: () => {},
       texImage2D: () => void state.uploads++,
       drawArrays: () => void state.draws++,
-      // What three.js asks of a context before and while it draws (`ModelViewer`).
       drawElements: () => void state.draws++,
       getContextAttributes: () => ({ alpha: true, antialias: true, depth: true, premultipliedAlpha: true }),
       getExtension: () => null,

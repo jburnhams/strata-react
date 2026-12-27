@@ -3,20 +3,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SceneViewport, useOrbitCamera, type SceneFrame } from "../src/scene";
 
 // Issue #370: a frame for a 3D scene the app draws. The scene here is a coloured cube and a floor grid
-// in plain WebGL2 (no library): the point is that the app's `render` is this small, and everything
-// around it (pointer, wheel, keys, reset, resize, a lost context, the words) is the viewport's. Resting
+// on a 2D canvas (no library): the point is that the app's `surface` is this small, and everything
+// around it (pointer, wheel, keys, reset, resize, the words) is the viewport's. Resting
 // stories are baselines, drawn in Chromium; the ones that move are skipped by the visual suite.
 
 const meta = { title: "Data/SceneViewport", parameters: { layout: "padded" } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const VERT = `#version 300 es
-in vec3 aPos; in vec3 aColour; uniform mat4 uVP; out vec3 vColour;
-void main() { vColour = aColour; gl_Position = uVP * vec4(aPos, 1.0); }`;
-const FRAG = `#version 300 es
-precision mediump float; in vec3 vColour; out vec4 outColour;
-void main() { outColour = vec4(vColour, 1.0); }`;
 
 // A unit cube from 12 triangles (a colour per face), then the grid lines of a floor at y = -1.
 function geometry() {
@@ -86,60 +79,64 @@ function geometry() {
   return { tri: new Float32Array(tri), lines: new Float32Array(lines) };
 }
 
+type Point = [number, number, number];
+
+const NEAR = 0.1;
+
+/** A world point before the divide: its place across and up, and its depth ahead of the eye. */
+function clip({ viewProjection: m }: SceneFrame, [x, y, z]: Point): Point {
+  const at = (row: number) => m[row]! * x + m[4 + row]! * y + m[8 + row]! * z + m[12 + row]!;
+  return [at(0), at(1), at(3)];
+}
+
+/** A clipped point on the canvas. */
+function onCanvas({ width, height }: SceneFrame, [x, y, w]: Point) {
+  return { x: (x / w + 1) * (width / 2), y: (1 - y / w) * (height / 2), depth: w };
+}
+
 function useScene() {
-  const resources = React.useRef<{
-    context: number;
-    program: WebGLProgram;
-    vaos: [WebGLVertexArrayObject, number][];
-    uVP: WebGLUniformLocation | null;
-  } | null>(null);
   const data = React.useMemo(geometry, []);
   return React.useCallback(
-    (gl: WebGL2RenderingContext, frame: SceneFrame) => {
-      if (!resources.current || resources.current.context !== frame.context) {
-        const program = gl.createProgram()!;
-        for (const [type, source] of [
-          [gl.VERTEX_SHADER, VERT],
-          [gl.FRAGMENT_SHADER, FRAG],
-        ] as const) {
-          const shader = gl.createShader(type)!;
-          gl.shaderSource(shader, source);
-          gl.compileShader(shader);
-          gl.attachShader(program, shader);
+    (canvas: HTMLCanvasElement, frame: SceneFrame) => {
+      canvas.width = frame.width;
+      canvas.height = frame.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "rgb(31 33 41)";
+      ctx.fillRect(0, 0, frame.width, frame.height);
+      const corners = (values: Float32Array, i: number, n: number) =>
+        Array.from({ length: n }, (_, k) => {
+          const o = (i + k) * 6;
+          return clip(frame, [values[o]!, values[o + 1]!, values[o + 2]!]);
+        });
+      const colour = (values: Float32Array, i: number) =>
+        `rgb(${[3, 4, 5].map((k) => Math.round(values[i * 6 + k]! * 255)).join(" ")})`;
+      const draw = (points: { x: number; y: number }[], paint: string, fill: boolean) => {
+        ctx.beginPath();
+        points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.strokeStyle = ctx.fillStyle = paint;
+        if (fill) ctx.fill();
+        ctx.stroke();
+      };
+      const floor = () => {
+        for (let i = 0; i < data.lines.length / 6; i += 2) {
+          const [a, b] = corners(data.lines, i, 2) as [Point, Point];
+          if (a[2] < NEAR && b[2] < NEAR) continue;
+          // A line that passes behind the eye is cut where it reaches it, not dropped.
+          const cut = (p: Point, q: Point): Point =>
+            p[2] >= NEAR ? p : (p.map((v, k) => v + (q[k]! - v) * ((NEAR - p[2]) / (q[2] - p[2]))) as Point);
+          draw([onCanvas(frame, cut(a, b)), onCanvas(frame, cut(b, a))], colour(data.lines, i), false);
         }
-        gl.linkProgram(program);
-        const make = (array: Float32Array): [WebGLVertexArrayObject, number] => {
-          const vao = gl.createVertexArray()!;
-          gl.bindVertexArray(vao);
-          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-          gl.bufferData(gl.ARRAY_BUFFER, array, gl.STATIC_DRAW);
-          for (const [name, offset] of [
-            ["aPos", 0],
-            ["aColour", 12],
-          ] as const) {
-            const at = gl.getAttribLocation(program, name);
-            gl.enableVertexAttribArray(at);
-            gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 24, offset);
-          }
-          return [vao, array.length / 6];
-        };
-        resources.current = {
-          context: frame.context,
-          program,
-          vaos: [make(data.tri), make(data.lines)],
-          uVP: gl.getUniformLocation(program, "uVP"),
-        };
-      }
-      const r = resources.current;
-      gl.clearColor(0.12, 0.13, 0.16, 1);
-      gl.enable(gl.DEPTH_TEST);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.useProgram(r.program);
-      gl.uniformMatrix4fv(r.uVP, false, frame.viewProjection);
-      gl.bindVertexArray(r.vaos[0]![0]);
-      gl.drawArrays(gl.TRIANGLES, 0, r.vaos[0]![1]);
-      gl.bindVertexArray(r.vaos[1]![0]);
-      gl.drawArrays(gl.LINES, 0, r.vaos[1]![1]);
+      };
+      // The cube's triangles from the furthest, and the floor under them or, seen from beneath, over them.
+      const beneath = frame.eye[1] < -1;
+      if (!beneath) floor();
+      Array.from({ length: data.tri.length / 18 }, (_, t) => ({ i: t * 3, points: corners(data.tri, t * 3, 3) }))
+        .filter(({ points }) => points.every((p) => p[2] >= NEAR))
+        .map(({ i, points }) => ({ i, points: points.map((p) => onCanvas(frame, p)) }))
+        .map((t) => ({ ...t, depth: t.points.reduce((d, p) => d + p.depth, 0) }))
+        .sort((a, b) => b.depth - a.depth)
+        .forEach(({ i, points }) => draw(points, colour(data.tri, i), true));
+      if (beneath) floor();
     },
     [data],
   );
@@ -162,7 +159,7 @@ function Scene({
     fly ? { target: [0, 0.5, -6], distance: 0, yaw: 180, pitch: 0 } : { distance, yaw, pitch },
     { minDistance: 1.5, maxDistance: 30 },
   );
-  const render = useScene();
+  const surface = useScene();
   return (
     <SceneViewport
       label="Cube and floor"
@@ -172,7 +169,7 @@ function Scene({
       home={home}
       mode={mode}
       limits={fly ? { minDistance: 0 } : { minDistance: 1.5, maxDistance: 30 }}
-      render={render}
+      surface={surface}
     />
   );
 }
