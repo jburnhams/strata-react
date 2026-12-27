@@ -450,6 +450,7 @@ export class LookProgram {
     }
     device.queue.writeBuffer(this.frame, 0, frameNumbers(scene.facts, frame, ground) as Float32Array<ArrayBuffer>);
     const orders = device.createCommandEncoder();
+    if (move && !scene.mover) throw new Error("The scene was put on the GPU before `mover`, or has no moves.");
     const points = move && scene.mover ? this.move(orders, scene, scene.mover, move) : scene.points;
     for (const step of look.steps) this.run(orders, step, scene, points, width, height);
     const made = this.targets.get(look.last)!;

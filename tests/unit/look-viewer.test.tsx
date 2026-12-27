@@ -176,6 +176,8 @@ describe("LookViewer", () => {
 });
 
 describe("LookViewer movements", () => {
+  const facts = JSON.parse(fixture("bending-box.json").toString()) as SceneFacts;
+  const boxMoves = () => [facts.moves!, new Uint8Array(fixture("bending-box.bin")).buffer] as const;
   const box = { label: "Box", scene: "/box.json", data: "/box.bin" };
 
   it("opens still, and plays the movement a person picks until they pause it", async () => {
@@ -206,22 +208,24 @@ describe("LookViewer movements", () => {
     const { rerender, unmount } = renderWithStrata(viewer({ ...box, clip: "Stretch" }));
     await drawn();
     await waitFor(() => expect(gpu.moved.length).toBeGreaterThan(2));
-    const scenes = gpu.alive();
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    const at = [...gpu.bones()!];
+    expect(at).not.toEqual([...bonesAt(...boxMoves(), { name: "Stretch", time: 0 })]);
+    const [before, drew] = [gpu.code.length, gpu.moved.length];
     rerender(viewer({ ...box, clip: "Stretch", look: "woodcut" }));
-    await waitFor(() => expect(gpu.drew.at(-1)).toBe("show"));
-    expect(scenes).toBeGreaterThan(0);
+    await waitFor(() => expect(gpu.code.length).toBeGreaterThan(before));
+    await waitFor(() => expect(gpu.moved.length).toBeGreaterThan(drew));
+    expect([...gpu.bones()!]).toEqual(at);
     unmount();
     expect(gpu.alive()).toBe(0);
   });
 
   it("puts the bones where strata-python does: mixed between two moments, going round, the rest as they stand", () => {
-    const facts = JSON.parse(fixture("bending-box.json").toString()) as SceneFacts;
-    const data = new Uint8Array(fixture("bending-box.bin")).buffer;
-    expect(movesOf(facts)).toEqual(["Tip over", "Stretch"]);
-    const at = (time: number) => bonesAt(facts.moves!, data, { name: "Stretch", time });
+    const at = (time: number) => bonesAt(...boxMoves(), { name: "Stretch", time });
     // The file has the top bone 1 up at the start and 0 at the end, before the scene is made to fit the ball.
     const up = (time: number) => at(time)[2 * 12 + 7]!;
     expect((up(0) - up(0.255)) / (up(0) - up(0.999))).toBeCloseTo(0.255 / 0.999, 3);
+    expect(movesOf(facts)).toEqual(["Tip over", "Stretch"]);
     expect(up(3.4)).toBeCloseTo(up(0.4), 5);
     expect([...at(0.5).slice(0, 12)]).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
   });
