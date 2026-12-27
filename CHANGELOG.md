@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-26 (generated strata-taxonomy types and client)
+
+**`strata-react/taxonomy`: generated OpenAPI types and typed client for `strata-taxonomy` (branch `feat/taxonomy-types-and-client`).**
+
+- **new** `schemas/strata-taxonomy.openapi.json` and `src/taxonomy/api.generated.ts`: generated via `strata-api-types`, checked in CI with `npm run taxonomy-types:check`.
+- **new** `src/taxonomy/index.ts` (exported as **`strata-react/taxonomy`**): re-exports `paths`, `operations`, `components`, `Schema`, named schema aliases (`ConceptBook`, `ConceptOut`, `WorldFactsOut`, `WorldFactsIn`, `PartOut`, `PartIn`, `Material`, `ColourEntry`, `Colouring`, `Plausible`, `WorldGap`, `WorldGapsReport`, `Word`, `WordPage`, `ListSummary`, `WordList`, and more), `TaxonomyPaths`, `TaxonomyApi`, and `createTaxonomyApi(base = "/api/taxonomy")` wrapping `createTypedApi` with dynamic `appBase()` resolution for root-relative mounts.
+- `package.json`, `vite.config.ts`, `.github/workflows/ci.yml`: added `./taxonomy` export, `taxonomy-types:generate` / `taxonomy-types:check` scripts, and CI drift check.
+- `tests/unit/taxonomy.test.ts`, `tests/integration/package.test.ts`, `README.md`: MSW client tests, base-prefix handling tests, and export contract coverage.
+
 ## 2026-12-26 (360 viewer on WebGPU)
 
 **`PanoramaViewer` draws with WebGPU, with no WebGL fallback (branch `claude/project-thread-n1091b`).** Jonathan asked to standardise on WebGPU, Babylon Lite and Havok, and chose WebGPU only. This is the first surface; the model viewer, scene player and scene frame follow.

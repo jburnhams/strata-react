@@ -77,6 +77,8 @@ describe("package exports", () => {
     for (const name of ["parseGlbJson", "parseGltfPhysics", "attachGltfPhysics", "createKinematicSlideDriver"]) {
       expect(gamePhysics[name], name).toBeTypeOf("function");
     }
+    const taxonomy = await import(pathToFileURL(join(root, "dist/taxonomy.js")).href);
+    expect(taxonomy.createTaxonomyApi).toBeTypeOf("function");
   });
 
   it("keeps React, the router and TanStack Query out of the bundle", () => {
