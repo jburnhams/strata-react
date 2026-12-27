@@ -12,6 +12,8 @@ import { LENS, LookProgram, channels, read, type ReadyLook, type ReadyScene, typ
 //   devices, which browsers refuse. Here one program draws them in turn, each into a canvas of its own.
 // - **One after another, a picture a frame.** So a big `LookViewer` beside them stays smooth, and sixty looks are drawn
 //   in about a second. A picture is drawn when it comes near the screen, and again when `view` turns or its size changes.
+// - **Nothing is fetched or compiled twice, and the next few are made ready while one is drawn.** Half the looks are laid
+//   over another and most share a shader file: each on its own took 398 fetches for 124 files and 11 seconds for 61 looks.
 // - **`still` behind each**, as in `LookViewer`: shown until the first drawing, and kept where there is no WebGPU.
 
 type Picture = {
@@ -21,10 +23,15 @@ type Picture = {
   onDrawn: (look: string, good: boolean) => void;
 };
 
+// How many of the waiting looks are made ready at a time: enough that the GPU's compiler is never idle between two
+// pictures, few enough that a page scrolled past does not leave dozens to finish.
+const AHEAD = 6;
+
 /** Draws the pictures that are waiting, one a frame, on one device. */
 class Queue {
   private readonly waiting = new Set<Picture>();
   private readonly known = new Map<string, Promise<ReadyLook>>();
+  private readonly files = new Map<string, Promise<string>>();
   private busy = false;
   private stopped = false;
   camera: OrbitCamera | undefined;
@@ -38,7 +45,8 @@ class Queue {
   /** One that is waiting already keeps its place, so a view that never stops turning still reaches the last of them. */
   add(picture: Picture) {
     this.waiting.add(picture);
-    if (!this.busy) void this.run();
+    if (this.busy) this.ahead();
+    else void this.run();
   }
 
   remove(picture: Picture) {
@@ -55,11 +63,26 @@ class Queue {
   private look(name: string) {
     let made = this.known.get(name);
     if (!made) {
-      made = this.program.look(name, async (file) => (await read(`${this.looks}${file}`)).text());
+      made = this.program.look(name, this.file, {}, (under) => this.look(under));
       made.catch(() => this.known.delete(name)); // so the next time it is asked for is another try
       this.known.set(name, made);
     }
     return made;
+  }
+
+  private readonly file = (name: string) => {
+    let text = this.files.get(name);
+    if (!text) {
+      text = read(`${this.looks}${name}`).then((r) => r.text());
+      text.catch(() => this.files.delete(name));
+      this.files.set(name, text);
+    }
+    return text;
+  };
+
+  /** Sets the next few looks going. One that fails is told of when its turn comes. */
+  private ahead() {
+    [...this.waiting].slice(0, AHEAD).forEach((p) => void this.look(p.look));
   }
 
   private async run() {
@@ -67,6 +90,7 @@ class Queue {
     for (let next = this.next(); next; next = this.next()) {
       let good = false;
       const name = next.look;
+      this.ahead();
       try {
         const look = await this.look(name);
         if (this.stopped) break;

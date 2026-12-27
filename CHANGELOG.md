@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-27 (small pictures of looks appear sooner)
+
+**`LookPictures` fetches and compiles nothing twice (branch `claude/project-thread-jrxoyv`).** On a real graphics card 61 looks took 11 seconds: 398 fetches for 124 files, half the looks compiled their base look again, and each waited for the one before it to be drawn before it began.
+
+- `src/looks/look-pictures.tsx`: keeps each file and each base look, and makes the next six ready while one is drawn. Still one picture a frame, so a `LookViewer` beside them stays smooth.
+- `src/looks/program.ts`: `LookProgram.look` takes `base`, for a caller that keeps the looks it has made.
+- All 61 looks in a browser with software drawing: 393 fetches to 123, 478 pipelines to 128, 11.0 s to 9.2 s, most of what is left being the drawing itself.
+- `tests/unit/look-pictures.test.tsx`: each file fetched once and each look compiled once; the next look is asked for before the first is drawn.
+
 ## 2026-12-27 (movements in every look)
 
 **`LookViewer` plays a scene's movements (branch `claude/project-thread-jrxoyv`).** A look could only show a model caught in one moment. It goes with strata-python's `prepare(..., moves=True)`, which works out where the bones are, so a moment here is the moment a server draws.

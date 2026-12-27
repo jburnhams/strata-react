@@ -245,11 +245,19 @@ export class LookProgram {
     }
   }
 
-  /** Makes a look ready. `read` gives one of the looks' files as text; `numbers` go over the look's own. */
-  async look(name: string, read: (file: string) => Promise<string>, numbers: LookNumbers = {}): Promise<ReadyLook> {
+  /**
+   * Makes a look ready. `read` gives one of the looks' files as text; `numbers` go over the look's own. `base` gives the
+   * look it is laid over, for a caller that keeps the ones it has made: many looks are laid over the same few.
+   */
+  async look(
+    name: string,
+    read: (file: string) => Promise<string>,
+    numbers: LookNumbers = {},
+    base: (name: string) => Promise<ReadyLook> = (under) => this.look(under, read),
+  ): Promise<ReadyLook> {
     const file = JSON.parse(await read(`${name}.json`)) as LookFile;
     const [under, ...shader] = await Promise.all([
-      file.over ? this.look(file.over, read) : null,
+      file.over ? base(file.over) : null,
       ...file.shader.map((f) => read(f)),
     ]);
     // Only the look's own names go into the shader: what an app passes in is never code.
