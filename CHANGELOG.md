@@ -12,6 +12,7 @@
 - `package.json`: peer `@babylonjs/lite` in place of `@babylonjs/core` and `@babylonjs/loaders`.
 - `tests/unit/{havok,bodies,hands,scene-player}.test.ts*`, `tests/integration/package.test.ts`, `stories/scene-player.stories.tsx` (`visual-webgpu`), README, CLAUDE.md, UPGRADING.md.
 - From review: a failed or abandoned load releases its physics world and engine; a half turn written as a matrix, unevenly scaled parents, turned balls and the chosen part's box are placed rightly; a part the picture lacks is refused (`tests/unit/glb.test.ts`, new).
+- `tests/unit/byte-view.test.tsx`: the 50 MB test has 20 s; it twice took 5.17 s on CI against the 5 s default.
 - Not tested in CI: the file's behaviour graph and clips, which need a GPU. Tapping was tried by hand in Chromium with software WebGPU.
 
 ## 2026-12-27 (a page of looks drawn in the browser)

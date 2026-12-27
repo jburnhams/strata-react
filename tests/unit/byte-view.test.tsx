@@ -130,7 +130,8 @@ describe("ByteView edge cases", () => {
     expect(screen.getByRole("status")).toHaveTextContent("No bytes.");
   });
 
-  it("reaches the last byte of a file too big for one element (Ctrl+End)", async () => {
+  // 20 s: making and drawing 50 MB takes 2 to 5 s on a CI runner with coverage on, too near the default 5 s.
+  it("reaches the last byte of a file too big for one element (Ctrl+End)", { timeout: 20_000 }, async () => {
     const onSelectionChange = vi.fn();
     renderWithStrata(
       <ByteView bytes={bytes(50 * 1024 * 1024)} label="big" height={200} onSelectionChange={onSelectionChange} />,
