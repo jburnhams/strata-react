@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-27 (avoid double appBase prefix in createTaxonomyApi)
+
+**`createTaxonomyApi` no longer double-prefixes paths that already start with `appBase()` (branch `fix/taxonomy-api-double-base-prefix`).**
+
+- `src/taxonomy/index.ts`: checked `appBase()` inside `mount()` so passing an already-prefixed path such as `"/game/api/taxonomy"` under `<base href="/game/">` keeps `"/game/api/taxonomy"` instead of becoming `"/game/game/api/taxonomy"`.
+- `tests/unit/taxonomy.test.ts`: added a regression test for already-prefixed bases under `<base href="/game/">`.
+
 ## 2026-12-27 (scene player on Babylon Lite and Havok)
 
 **`ScenePlayer` draws with Babylon Lite and runs its physics in Havok directly (branch `claude/project-thread-n1091b`, PR 705).** Jonathan, 2026-12-26: standardise on WebGPU, Babylon Lite and Havok, with no WebGL fallback. Babylon Lite's physics has no constraint motors, so physics talks to Havok itself and Lite only draws. The stored pictures match as they were.

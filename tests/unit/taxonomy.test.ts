@@ -129,6 +129,10 @@ describe("createTaxonomyApi", () => {
     expect(proxied.url("/v1/concepts/version")).toBe("/game/api/taxonomy/v1/concepts/version");
     expect((await proxied.get("/v1/concepts/version")).version).toBe(7);
 
+    const alreadyPrefixed = createTaxonomyApi("/game/api/taxonomy");
+    expect(alreadyPrefixed.url("/v1/concepts/version")).toBe("/game/api/taxonomy/v1/concepts/version");
+    expect((await alreadyPrefixed.get("/v1/concepts/version")).version).toBe(7);
+
     const direct = createTaxonomyApi("http://taxonomy.test/api/");
     expect(direct.url("/v1/concepts/version")).toBe("http://taxonomy.test/api/v1/concepts/version");
     expect((await direct.get("/v1/concepts/version")).version).toBe(9);
