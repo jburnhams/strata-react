@@ -81,11 +81,17 @@ function geometry() {
 
 type Point = [number, number, number];
 
-/** A world point on the canvas and its depth, or null when it is behind the eye. */
-function project({ viewProjection: m, width, height }: SceneFrame, [x, y, z]: Point) {
+const NEAR = 0.1;
+
+/** A world point before the divide: its place across and up, and its depth ahead of the eye. */
+function clip({ viewProjection: m }: SceneFrame, [x, y, z]: Point): Point {
   const at = (row: number) => m[row]! * x + m[4 + row]! * y + m[8 + row]! * z + m[12 + row]!;
-  const w = at(3);
-  return w <= 0.1 ? null : { x: (at(0) / w + 1) * (width / 2), y: (1 - at(1) / w) * (height / 2), depth: w };
+  return [at(0), at(1), at(3)];
+}
+
+/** A clipped point on the canvas. */
+function onCanvas({ width, height }: SceneFrame, [x, y, w]: Point) {
+  return { x: (x / w + 1) * (width / 2), y: (1 - y / w) * (height / 2), depth: w };
 }
 
 function useScene() {
@@ -100,7 +106,7 @@ function useScene() {
       const corners = (values: Float32Array, i: number, n: number) =>
         Array.from({ length: n }, (_, k) => {
           const o = (i + k) * 6;
-          return project(frame, [values[o]!, values[o + 1]!, values[o + 2]!]);
+          return clip(frame, [values[o]!, values[o + 1]!, values[o + 2]!]);
         });
       const colour = (values: Float32Array, i: number) =>
         `rgb(${[3, 4, 5].map((k) => Math.round(values[i * 6 + k]! * 255)).join(" ")})`;
@@ -111,17 +117,26 @@ function useScene() {
         if (fill) ctx.fill();
         ctx.stroke();
       };
-      // The floor, then the cube's triangles from the furthest: enough for one cube that stands on nothing.
-      for (let i = 0; i < data.lines.length / 6; i += 2) {
-        const [a, b] = corners(data.lines, i, 2);
-        if (a && b) draw([a, b], colour(data.lines, i), false);
-      }
+      const floor = () => {
+        for (let i = 0; i < data.lines.length / 6; i += 2) {
+          const [a, b] = corners(data.lines, i, 2) as [Point, Point];
+          if (a[2] < NEAR && b[2] < NEAR) continue;
+          // A line that passes behind the eye is cut where it reaches it, not dropped.
+          const cut = (p: Point, q: Point): Point =>
+            p[2] >= NEAR ? p : (p.map((v, k) => v + (q[k]! - v) * ((NEAR - p[2]) / (q[2] - p[2]))) as Point);
+          draw([onCanvas(frame, cut(a, b)), onCanvas(frame, cut(b, a))], colour(data.lines, i), false);
+        }
+      };
+      // The cube's triangles from the furthest, and the floor under them or, seen from beneath, over them.
+      const beneath = frame.eye[1] < -1;
+      if (!beneath) floor();
       Array.from({ length: data.tri.length / 18 }, (_, t) => ({ i: t * 3, points: corners(data.tri, t * 3, 3) }))
-        .flatMap(({ i, points }) =>
-          points.every((p) => p !== null) ? [{ i, points, depth: points.reduce((d, p) => d + p.depth, 0) }] : [],
-        )
+        .filter(({ points }) => points.every((p) => p[2] >= NEAR))
+        .map(({ i, points }) => ({ i, points: points.map((p) => onCanvas(frame, p)) }))
+        .map((t) => ({ ...t, depth: t.points.reduce((d, p) => d + p.depth, 0) }))
         .sort((a, b) => b.depth - a.depth)
         .forEach(({ i, points }) => draw(points, colour(data.tri, i), true));
+      if (beneath) floor();
     },
     [data],
   );

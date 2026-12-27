@@ -6,6 +6,7 @@
 
 - `src/model/`, `stories/model-viewer.stories.tsx`, `tests/unit/model-viewer.test.tsx`: removed.
 - `tests/unit/scene-sounds.test.ts`: **new**, the `due` tests moved from the removed viewer's file (review finding). `tests/unit/scene-viewport.test.tsx`: the `getContext` spy is restored even when an assertion fails.
+- `tests/visual/baselines/data-sceneviewport--*`: four updated, because the story is now drawn on a 2D canvas (same picture, different line smoothing).
 - `package.json`, `vite.config.ts`: the `./model` entry and the `three` peer are gone.
 - `src/scene/scene-viewport.tsx`, `camera.ts`: `surface` is the only way to draw; no WebGL context, loss handling or `SceneFrame.context`.
 - `src/interactive/scene-player.tsx`, `src/looks/look-viewer.tsx`: no longer pass an empty `render`.
