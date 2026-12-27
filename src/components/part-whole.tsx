@@ -83,6 +83,17 @@ function Bar({ whole, parts }: { whole: number; parts: readonly (number | null)[
   );
 }
 
+/** The whole as dots with the known part filled, so how many more can be counted rather than only recalled. */
+function Dots({ whole, filled }: { whole: number; filled: number }) {
+  return (
+    <div role="img" aria-label={`${whole} dots, ${filled} filled`} className="flex justify-center gap-1 py-1">
+      {Array.from({ length: whole }, (_, i) => (
+        <span key={i} className={cn("size-3 rounded-pill border-2 border-foreground", i < filled && "bg-foreground")} />
+      ))}
+    </div>
+  );
+}
+
 function Question({
   stimulus: s,
   value,
@@ -203,6 +214,9 @@ function Question({
                   <span className="rounded-control border-2 border-foreground bg-muted text-center type-title tabular-nums">
                     {row.whole}
                   </span>
+                  {s.mode === "complement" && row.whole !== null && row.whole <= 10 ? (
+                    <Dots whole={row.whole} filled={row.parts.reduce<number>((sum, p) => sum + (p ?? 0), 0)} />
+                  ) : null}
                   <div
                     className={cn(
                       "flex flex-wrap justify-center rounded-control border-2 border-foreground p-1",

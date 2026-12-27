@@ -130,3 +130,12 @@ test("a person is named and drawn by what they are doing, and a named picture is
   expect(container.querySelector('[data-doing="drinking"]')).not.toBeNull();
   expect(art).toHaveBeenCalledWith("golden-retriever");
 });
+
+test.each(["more", "fewer"] as const)("the difference is asked as how many %s", async (direction) => {
+  const user = userEvent.setup();
+  render(<ComparisonCountBoard stimulus={{ ...stimulus, op: "compare", ids: [["duck"], ["tree"]], direction }} />);
+  await user.click(screen.getAllByRole("button", { name: "Same" })[0]!);
+  expect(screen.queryByRole("button", { name: `How many ${direction} 1` })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "duck" }));
+  expect(screen.getByRole("button", { name: `How many ${direction} 1` })).toBeTruthy();
+});

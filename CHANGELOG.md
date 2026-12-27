@@ -16,6 +16,12 @@
 - `scene-player.tsx` logs why a scene failed to load. `strata-visual.config.ts` takes the scene player shots one at a time: on CI a different one failed to load in each of two runs.
 - Not tested in CI: the file's behaviour graph and clips, which need a GPU. Tapping was tried by hand in Chromium with software WebGPU.
 
+## Unreleased
+
+- Part and whole: a complement row with a whole of 10 or less shows it as dots with the known part filled.
+- Counting groups are drawn five to a row and larger; mixed-scene questions say "How many more" or "fewer".
+- Drawing arrows says how to draw one; a story step can take the counters away (`counters: false`).
+
 ## 2026-12-27 (movements in every look)
 
 **`LookViewer` plays a scene's movements (branch `claude/project-thread-jrxoyv`).** A look could only show a model caught in one moment. It goes with strata-python's `prepare(..., moves=True)`, which works out where the bones are, so a moment here is the moment a server draws.

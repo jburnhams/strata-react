@@ -233,6 +233,7 @@ function Question({
     if (stimulus.pick) ready = ready && response.picked !== undefined;
     body = (
       <>
+        {!ranking && <p className="type-body-sm">Tap where an arrow starts, then where it ends.</p>}
         <div {...stroke.handlers} className="relative w-full touch-none">
           <ul aria-label="Pictures" className={cn("grid w-full gap-2", upright ? "grid-cols-4" : "grid-cols-1")}>
             {items.map((item) => (
