@@ -1,7 +1,7 @@
 import * as React from "react";
 import { isUnjudged } from "../lib/verdict";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
-import type { ComparisonCountBoardProps, ComparisonCountResponse } from "./comparison-count";
+import { type ComparisonCountBoardProps, type ComparisonCountResponse, differenceLabel } from "./comparison-count";
 import { PictureScene } from "./picture-scene";
 import { QuestionFrame } from "./question-frame";
 import { useDraft } from "./use-draft";
@@ -132,7 +132,7 @@ export function MixedQuestion({
           </div>
           {stimulus.difference && response.side !== "same" && (
             <NumberKeys
-              label="How many more or fewer"
+              label={differenceLabel(stimulus.direction)}
               value={response.difference}
               max={keys}
               disabled={off}
