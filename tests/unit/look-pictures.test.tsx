@@ -68,6 +68,33 @@ describe("LookPictures", () => {
     expect(still("lamplit")).not.toBeNull();
   });
 
+  it("fetches each file and makes each base look once, however many looks share it", async () => {
+    const names = ["colour-halftone", "standard", "lamplit"];
+    renderWithStrata(pictures(names));
+    names.forEach((n) => near(n));
+    await waitFor(() => expect(names.map(still)).toEqual([null, null, null]));
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(gpu.code).toHaveLength(4); // the three looks and the program that shows them; the first is laid over the second
+  });
+
+  it("makes the next looks ready before the one in front is drawn", async () => {
+    let go = () => {};
+    const held = new Promise<void>((resolve) => (go = resolve));
+    server.use(
+      http.get("/looks/lamplit.json", async () => {
+        await held;
+        return HttpResponse.text(fixture("lamplit.json").toString());
+      }),
+    );
+    renderWithStrata(pictures(["lamplit", "woodcut"]));
+    near("lamplit");
+    near("woodcut");
+    await waitFor(() => expect(asked).toContain("woodcut.json"));
+    expect(times("show")).toBe(0);
+    go();
+    await waitFor(() => expect([still("lamplit"), still("woodcut")]).toEqual([null, null]));
+  });
+
   it("draws the ones on screen again when the view turns", async () => {
     const { rerender } = renderWithStrata(pictures(["lamplit", "woodcut"]));
     near("lamplit");
