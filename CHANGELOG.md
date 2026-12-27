@@ -5,6 +5,7 @@
 **Remove the three.js viewer and `SceneViewport`'s WebGL path (branch `claude/project-thread-n1091b`).** Jonathan asked to deploy the WebGPU work and then clean up the old code. Etch's model page, the last user of `ModelViewer`, moves to `LookViewer` first.
 
 - `src/model/`, `stories/model-viewer.stories.tsx`, `tests/unit/model-viewer.test.tsx`: removed.
+- `tests/unit/scene-sounds.test.ts`: **new**, the `due` tests moved from the removed viewer's file (review finding). `tests/unit/scene-viewport.test.tsx`: the `getContext` spy is restored even when an assertion fails.
 - `package.json`, `vite.config.ts`: the `./model` entry and the `three` peer are gone.
 - `src/scene/scene-viewport.tsx`, `camera.ts`: `surface` is the only way to draw; no WebGL context, loss handling or `SceneFrame.context`.
 - `src/interactive/scene-player.tsx`, `src/looks/look-viewer.tsx`: no longer pass an empty `render`.

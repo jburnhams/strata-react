@@ -327,11 +327,14 @@ describe("time (#386)", () => {
       );
     }
     const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
-    renderWithStrata(<Own />);
-    await frames();
-    expect(context).not.toHaveBeenCalled();
-    expect(drawn.at(-1)!.canvas).toBe(screen.getByRole("img"));
-    expect(drawn.at(-1)!.canvas.width).toBe(300); // a new canvas's own size
-    context.mockRestore();
+    try {
+      renderWithStrata(<Own />);
+      await frames();
+      expect(context).not.toHaveBeenCalled();
+      expect(drawn.at(-1)!.canvas).toBe(screen.getByRole("img"));
+      expect(drawn.at(-1)!.canvas.width).toBe(300); // a new canvas's own size
+    } finally {
+      context.mockRestore();
+    }
   });
 });
