@@ -13,6 +13,20 @@ const show = (key: string) => {
   return { onChange, onSubmit };
 };
 
+it("draws a counting group five to a row, so a narrow panel still shows each thing", () => {
+  const { container } = renderWithStrata(
+    <ComparisonCountBoard
+      stimulus={{
+        ...comparison.count!,
+        scene: [{ id: "a", label: "car", items: 12, magnitude: null, attributes: {} }],
+        ids: ["a"],
+        picture: undefined,
+      }}
+    />,
+  );
+  expect(container.querySelector("svg[viewBox='0 0 500 301']")).toBeTruthy();
+});
+
 describe("ComparisonCountBoard", () => {
   it("renders every variant with nothing chosen and Check disabled", () => {
     for (const key of Object.keys(comparison)) {

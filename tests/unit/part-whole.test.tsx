@@ -93,3 +93,11 @@ it("shows the whole of a complement row as dots with the known part filled", () 
   );
   expect(screen.getByRole("img", { name: "7 dots, 3 filled" })).toBeTruthy();
 });
+
+it("draws no dots for a whole above ten or outside a complement", () => {
+  renderWithStrata(
+    <PartWholeBoard stimulus={{ ...base, mode: "complement", rows: [{ whole: 14, parts: [3, null] }] }} />,
+  );
+  renderWithStrata(<PartWholeBoard stimulus={{ ...base, mode: "share", rows: [{ whole: 7, parts: [null, null] }] }} />);
+  expect(screen.queryByRole("img", { name: /dots/ })).toBeNull();
+});

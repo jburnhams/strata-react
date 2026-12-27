@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Part and whole: a complement row shows the whole as dots with the known part filled.
+- Part and whole: a complement row with a whole of 10 or less shows it as dots with the known part filled.
 - Counting groups are drawn five to a row and larger; mixed-scene questions say "How many more" or "fewer".
 - Drawing arrows says how to draw one; a story step can take the counters away (`counters: false`).
 

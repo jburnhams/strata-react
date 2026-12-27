@@ -92,6 +92,10 @@ const COLOURS: readonly string[] = [
 ];
 
 /** A group's picture, coloured when the item says so. */
+/** What the number keys ask for: the difference, in the word the question uses. */
+export const differenceLabel = (direction: string | null | undefined) =>
+  direction === "more" ? "How many more" : direction === "fewer" ? "How many fewer" : "How many more or fewer";
+
 function groupScene(item: ComparisonCountItem): SceneData {
   const scene = sceneFromGroups([{ kind: item.label, items: item.items ?? 0 }]);
   // Five to a row in a box half as wide as the general scene, so a thing in a narrow panel is big enough to count.
@@ -343,13 +347,7 @@ function Question({
         </div>
         {stimulus.difference && response.side !== "same" && (
           <NumberKeys
-            label={
-              stimulus.direction === "more"
-                ? "How many more"
-                : stimulus.direction === "fewer"
-                  ? "How many fewer"
-                  : "How many more or fewer"
-            }
+            label={differenceLabel(stimulus.direction)}
             value={response.difference}
             max={keys}
             disabled={off}
