@@ -95,7 +95,7 @@ describe("LookViewer", () => {
     gpu.uninstall();
     gpu = installFakeGpu({ adapter: false });
     renderWithStrata(viewer());
-    expect(await screen.findByText("This browser cannot draw the live view.")).toBeInTheDocument();
+    expect(await screen.findByText("This browser cannot draw Burger live.")).toBeInTheDocument();
     expect(picture()).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
@@ -111,10 +111,54 @@ describe("LookViewer", () => {
 
   it("goes back to a look that works after one that does not", async () => {
     const { rerender } = renderWithStrata(viewer({ look: "sparkles" }));
-    expect(await screen.findByText("This look could not be drawn.")).toBeInTheDocument();
+    expect(await screen.findByText("Burger could not be drawn in this look.")).toBeInTheDocument();
     rerender(viewer({ look: "woodcut" }));
     await drawn();
-    expect(screen.queryByText("This look could not be drawn.")).toBeNull();
+    expect(screen.queryByText("Burger could not be drawn in this look.")).toBeNull();
+  });
+
+  it("keeps the still and says so when the GPU could not draw what it was sent, and tries again", async () => {
+    gpu.widest = 100;
+    renderWithStrata(viewer());
+    expect(await screen.findByText("Burger could not be drawn in this look.")).toBeInTheDocument();
+    expect(picture()).not.toBeNull();
+    gpu.widest = 8192;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await drawn();
+    expect(screen.queryByText("Burger could not be drawn in this look.")).toBeNull();
+  });
+
+  it("keeps the scene and the way it was turned when only its name changes", async () => {
+    const { rerender } = renderWithStrata(viewer());
+    await drawn();
+    fireEvent.keyDown(screen.getByRole("group", { name: "Burger" }), { key: "ArrowRight" });
+    const turned = screen.getByRole("img", { name: /^Burger\./ }).getAttribute("aria-label")!;
+    const held = gpu.alive();
+    rerender(viewer({ label: "Hamburger" }));
+    expect(gpu.alive()).toBe(held); // nothing was let go to be fetched again
+    expect(screen.getByRole("img", { name: turned.replace("Burger", "Hamburger") })).toBeInTheDocument();
+  });
+
+  it("frees what it had made of a scene whose file is cut short", async () => {
+    server.use(http.get("/scene.bin", () => HttpResponse.arrayBuffer(new ArrayBuffer(4096)), { once: true }));
+    renderWithStrata(viewer());
+    await screen.findByText("Burger could not be loaded.");
+    expect(gpu.alive()).toBe(1); // the frame's numbers, which are the program's own
+  });
+
+  it("makes new pictures for another folder's look of the same name that draws into others", async () => {
+    server.use(
+      http.get("/finer/:file", ({ params }) => {
+        const text = fixture(String(params.file)).toString();
+        return HttpResponse.text(text.replaceAll("rgba8unorm", "rgba16float"));
+      }),
+    );
+    const { rerender } = renderWithStrata(viewer());
+    await drawn();
+    const before = gpu.formats.length;
+    rerender(viewer({ looks: "/finer/" }));
+    await waitFor(() => expect(gpu.formats.slice(before)).toContain("rgba16float"));
+    expect(gpu.formats.slice(before)).not.toContain("rgba8unorm");
   });
 
   it("starts again when the GPU is taken away, and frees everything when it goes", async () => {

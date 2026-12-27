@@ -60,8 +60,6 @@ export type LookViewerProps = {
   className?: string;
 };
 
-const NO_WEBGPU = "This browser cannot draw the live view.";
-
 async function read(url: string): Promise<Response> {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
@@ -97,9 +95,16 @@ function Viewer({
   const [ready, setReady] = React.useState<{ look: ReadyLook; of: string } | null>(null);
   const [placed, setPlaced] = React.useState<ReadyScene | null>(null);
   // Apart, so a look that loads does not clear what is said about a scene that did not.
-  const [failures, setFailures] = React.useState<{ gpu?: string; scene?: string; look?: string }>({});
-  const failed = failures.gpu ?? failures.scene ?? failures.look ?? null;
+  const [failures, setFailures] = React.useState<{ gpu?: boolean; scene?: boolean; look?: boolean }>({});
+  // Each names what is shown: the view that has its name is out of reach meanwhile.
+  const failed =
+    (failures.gpu && `This browser cannot draw ${label} live.`) ||
+    (failures.scene && `${label} could not be loaded.`) ||
+    (failures.look && `${label} could not be drawn in this look.`) ||
+    null;
   const [drawn, setDrawn] = React.useState<string | null>(null);
+  const current = React.useRef(ready);
+  current.current = ready;
   const viewport = React.useRef<SceneViewportHandle>(null);
   const told = React.useRef(onLook);
   told.current = onLook;
@@ -110,7 +115,7 @@ function Viewer({
     let mine: LookProgram | null = null;
     void LookProgram.start().then((made) => {
       if (gone) return made?.dispose();
-      if (!made) return setFailures({ gpu: NO_WEBGPU });
+      if (!made) return setFailures({ gpu: true });
       mine = made;
       setProgram(made);
       void made.lost.then(() => {
@@ -143,12 +148,12 @@ function Viewer({
         setCamera(from);
         setPlaced(mine);
       })
-      .catch(() => !gone && setFailures((f) => ({ ...f, scene: `${label} could not be loaded.` })));
+      .catch(() => !gone && setFailures((f) => ({ ...f, scene: true })));
     return () => {
       gone = true;
       mine?.dispose();
     };
-  }, [program, scene, data, label, setCamera]);
+  }, [program, scene, data, setCamera]);
 
   React.useEffect(() => {
     if (!program) return;
@@ -161,7 +166,7 @@ function Viewer({
         setReady({ look: made, of: look });
         told.current?.(made.file);
       })
-      .catch(() => !gone && setFailures((f) => ({ ...f, look: "This look could not be drawn." })));
+      .catch(() => !gone && setFailures((f) => ({ ...f, look: true })));
     return () => {
       gone = true;
     };
@@ -173,8 +178,11 @@ function Viewer({
   }, [ground, ready]);
   const surface = (canvas: HTMLCanvasElement, frame: SceneFrame) => {
     if (!program || !ready || !placed) return;
-    program.draw(canvas, ready.look, placed, frame, behind);
-    if (drawn !== ready.of) setDrawn(ready.of);
+    const mine = () => current.current === ready; // not a look, or a GPU, that has gone since
+    program.draw(canvas, ready.look, placed, frame, behind)?.then(
+      (good) => good && mine() && setDrawn(ready.of),
+      () => mine() && setFailures((f) => (f.look ? f : { ...f, look: true })), // the same again would draw for ever
+    );
   };
   React.useEffect(() => viewport.current?.invalidate(), [ready, placed, behind]);
 

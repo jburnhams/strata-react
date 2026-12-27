@@ -11,6 +11,10 @@ export type FakeGpu = {
   alive: () => number;
   /** Takes the GPU away, as a driver reset does. */
   lose: () => void;
+  /** The widest picture the device takes; a wider one is an error it tells of afterwards, as WebGPU does. */
+  widest: number;
+  /** The kinds of the pictures made, in order. */
+  formats: string[];
   uninstall: () => void;
 };
 
@@ -21,6 +25,9 @@ export function installFakeGpu({ adapter = true } = {}): FakeGpu {
   const code: string[] = [];
   const drew: string[] = [];
   const alive = new Set<object>();
+  const formats: string[] = [];
+  const limits = { widest: 8192 };
+  const scopes: { kind: string; error: { message: string } | null }[] = [];
   let frame: Float32Array = new Float32Array(48);
   let lose = () => {};
   const made = (more: object = {}) => {
@@ -56,7 +63,14 @@ export function installFakeGpu({ adapter = true } = {}): FakeGpu {
     createRenderPipeline: pipeline,
     createRenderPipelineAsync: (d: Pipeline) => Promise.resolve(pipeline(d)),
     createBuffer: (d: { size: number }) => made(d),
-    createTexture: () => made(),
+    createTexture: (d: { size: number[]; format: string }) => {
+      const scope = scopes.findLast((at) => at.kind === "validation");
+      if (d.size[0]! > limits.widest && scope) scope.error ??= { message: "too wide" };
+      formats.push(d.format);
+      return made();
+    },
+    pushErrorScope: (kind: string) => void scopes.push({ kind, error: null }),
+    popErrorScope: () => Promise.resolve(scopes.pop()!.error),
     createCommandEncoder: () => ({ beginRenderPass: pass, finish: () => ({}) }),
     queue: {
       writeBuffer: (_: unknown, __: number, data: ArrayBufferView) => {
@@ -83,6 +97,13 @@ export function installFakeGpu({ adapter = true } = {}): FakeGpu {
     frame: () => frame,
     alive: () => alive.size,
     lose: () => lose(),
+    formats,
+    get widest() {
+      return limits.widest;
+    },
+    set widest(to) {
+      limits.widest = to;
+    },
     uninstall() {
       if (saved) Object.defineProperty(navigator, "gpu", saved);
       else delete (navigator as unknown as Record<string, unknown>).gpu;

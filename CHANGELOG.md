@@ -19,6 +19,7 @@
 - **new** `src/looks/look-viewer.tsx`, `index.ts`: the viewer, in `SceneViewport`'s frame through its `surface`. A separate entry with no peer, and separate from `ModelViewer`, which reads GLB files itself and plays their movements.
 - **new** `stories/look-viewer.stories.tsx`, `stories/fixtures/looks/` (five of strata-python's looks and the burger made ready), 14 baselines, `tests/unit/look-viewer.test.tsx`, `tests/utils/gpu.ts` (WebGPU stood in for).
 - `package.json`, `vite.config.ts`, `README.md`, `tests/integration/package.test.ts`: the `strata-react/looks` entry.
+- After review: the still stays until the GPU has said the first frame was good, and a frame it could not draw is told and can be tried again; a new `label` no longer loads the scene again; a scene file cut short leaves nothing on the GPU; looks of one name from two folders do not share pictures; the messages name what is shown. `lit.wgsl` takes a lamp straight overhead, as strata-python's does.
 - `src/interactive/scene-player.tsx`: marks itself `data-visual-wait` until its scene is ready. On a slow CI run the wheelbarrow was shot before its controls had appeared.
 
 **`ModelViewer look="lamplit"` paints any model by hand in a dark room (branch `claude/project-thread-jrxoyv`).** Jonathan liked the painted look made for a game's stills and expected to turn it in the viewer, as he can the other looks.

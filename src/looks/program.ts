@@ -72,7 +72,14 @@ export type SceneFacts = {
 /** Where from and how large: `view` is world to eye, column by column. */
 export type LookFrame = { view: Float32Array; width: number; height: number; time: number };
 
-export type ReadyLook = { file: LookFile; steps: Step[]; last: string; shape: string | undefined };
+export type ReadyLook = {
+  file: LookFile;
+  steps: Step[];
+  /** What its passes draw into, as text: two looks that say the same can share the pictures. */
+  pictures: string;
+  last: string;
+  shape: string | undefined;
+};
 export type ReadyScene = {
   facts: SceneFacts;
   points: GPUBuffer;
@@ -142,6 +149,7 @@ export class LookProgram {
   private readonly canvasFor = new WeakSet<HTMLCanvasElement>();
   private targets = new Map<string, GPUTexture>();
   private targetsFor = "";
+  private checked: ReadyLook | null = null;
 
   private constructor(private readonly device: GPUDevice) {
     this.lost = device.lost;
@@ -193,9 +201,11 @@ export class LookProgram {
       return `${name}/${r}`;
     };
     const steps = await Promise.all(file.passes.map((pass) => this.step(name, pass, module, full)));
+    const all = [...(under?.steps ?? []), ...steps];
     return {
       file,
-      steps: [...(under?.steps ?? []), ...steps],
+      steps: all,
+      pictures: JSON.stringify(all.map(({ look: of, pass: p }) => [of, p.name, p.targets, p.depth, p.size, p.samples])),
       last: `${name}/${file.passes.at(-1)!.name}.0`,
       shape: file.gives ? `${name}/${file.gives.shape}` : under?.shape,
     };
@@ -240,8 +250,18 @@ export class LookProgram {
 
   /** Puts a scene's arrays on the GPU. */
   scene(facts: SceneFacts, data: ArrayBuffer): ReadyScene {
-    const { device } = this;
     const mine: { destroy: () => void }[] = [];
+    const dispose = () => mine.forEach((m) => m.destroy());
+    try {
+      return { ...this.upload(facts, data, mine), dispose };
+    } catch (why) {
+      dispose(); // a file cut short is found out part of the way through
+      throw why;
+    }
+  }
+
+  private upload(facts: SceneFacts, data: ArrayBuffer, mine: { destroy: () => void }[]) {
+    const { device } = this;
     const buffer = (from: Uint8Array<ArrayBuffer> | Float32Array<ArrayBuffer>, usage: number) => {
       const b = device.createBuffer({ size: from.byteLength, usage: usage | BUFFER.COPY_DST });
       device.queue.writeBuffer(b, 0, from);
@@ -283,12 +303,52 @@ export class LookProgram {
       parts,
       points: buffer(new Uint8Array(data, 0, split), BUFFER.VERTEX),
       order: buffer(new Uint8Array(data, split, facts.corners * 4), BUFFER.INDEX),
-      dispose: () => mine.forEach((m) => m.destroy()),
     };
   }
 
-  /** Draws a look over a scene, filling the canvas. `ground` null leaves it cut out. */
-  draw(canvas: HTMLCanvasElement, look: ReadyLook, scene: ReadyScene, frame: LookFrame, ground: number[] | null) {
+  /**
+   * Draws a look over a scene, filling the canvas. `ground` null leaves it cut out. The first frame of a look, or of a
+   * size, is checked: WebGPU says only afterwards that a picture was too big or there was no memory for it. The promise
+   * is true once that frame is known to be good, false if the GPU went meanwhile, and fails if it could not be drawn.
+   */
+  draw(
+    canvas: HTMLCanvasElement,
+    look: ReadyLook,
+    scene: ReadyScene,
+    frame: LookFrame,
+    ground: number[] | null,
+  ): Promise<boolean> | null {
+    const { device } = this;
+    if (!this.keep(look, frame.width, frame.height)) {
+      this.paint(canvas, look, scene, frame, ground);
+      return null;
+    }
+    device.pushErrorScope("validation");
+    device.pushErrorScope("out-of-memory");
+    let threw: unknown;
+    try {
+      this.paint(canvas, look, scene, frame, ground);
+    } catch (why) {
+      threw = why ?? new Error("The look could not be drawn.");
+    }
+    return Promise.all([device.popErrorScope(), device.popErrorScope()]).then(
+      (errors) => {
+        const wrong = threw ?? errors.find(Boolean);
+        if (!wrong) return true;
+        this.checked = null; // so the next frame is checked too
+        throw wrong instanceof Error ? wrong : new Error((wrong as GPUError).message);
+      },
+      () => false,
+    );
+  }
+
+  private paint(
+    canvas: HTMLCanvasElement,
+    look: ReadyLook,
+    scene: ReadyScene,
+    frame: LookFrame,
+    ground: number[] | null,
+  ) {
     const { device } = this;
     const { width, height } = frame;
     const context = canvas.getContext("webgpu") as GPUCanvasContext;
@@ -299,7 +359,6 @@ export class LookProgram {
     }
     device.queue.writeBuffer(this.frame, 0, frameNumbers(scene.facts, frame, ground) as Float32Array<ArrayBuffer>);
     const orders = device.createCommandEncoder();
-    this.keep(`${look.file.name} ${width} ${height}`);
     for (const step of look.steps) this.run(orders, step, scene, width, height);
     const made = this.targets.get(look.last)!;
     const view = context.getCurrentTexture().createView();
@@ -364,12 +423,21 @@ export class LookProgram {
     });
   }
 
-  /** The pictures the passes draw into last from frame to frame, until the look or the size changes. */
-  private keep(what: string) {
-    if (this.targetsFor === what) return;
-    this.targets.forEach((t) => t.destroy());
-    this.targets = new Map();
-    this.targetsFor = what;
+  /**
+   * The pictures the passes draw into last from frame to frame, until the size changes or a look wants others: another
+   * folder's look can have the same name. True if this look or size has not been drawn before.
+   */
+  private keep(look: ReadyLook, width: number, height: number) {
+    const what = `${look.pictures} ${width} ${height}`;
+    const fresh = this.targetsFor !== what;
+    if (fresh) {
+      this.targets.forEach((t) => t.destroy());
+      this.targets = new Map();
+      this.targetsFor = what;
+    }
+    if (!fresh && this.checked === look) return false;
+    this.checked = look;
+    return true;
   }
 
   private target(key: string, format: GPUTextureFormat, size: [number, number], sampleCount = 1) {
