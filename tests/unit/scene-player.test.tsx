@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import HavokPhysics from "@babylonjs/havok";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { ScenePlayer } from "../../src/interactive";
@@ -247,5 +247,18 @@ describe("ScenePlayer", () => {
     renderWithStrata(<ScenePlayer src="/gone.glb" label="Box" />);
     expect(await screen.findByText("The scene's file is not there.")).toBeDefined();
     expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+  });
+
+  it("tells a screenshot to wait between the file arriving and the scene being ready", async () => {
+    server.use(
+      http.get("/gone.glb", () => new HttpResponse(null, { status: 404 })),
+      http.get("/box.glb", () => HttpResponse.arrayBuffer(new ArrayBuffer(8))),
+    );
+    const { container, unmount } = renderWithStrata(<ScenePlayer src="/box.glb" label="Box" />);
+    await waitFor(() => expect(container.querySelector("[data-visual-wait]")).not.toBeNull());
+    unmount();
+    renderWithStrata(<ScenePlayer src="/gone.glb" label="Box" />);
+    await screen.findByText("The scene's file is not there.");
+    expect(document.querySelector("[data-visual-wait]")).toBeNull(); // nothing more is coming
   });
 });
