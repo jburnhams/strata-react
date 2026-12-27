@@ -27,10 +27,10 @@ import {
 // reader hears. Its own entry (`strata-react/scene`), like `strata-react/panorama`, so an app without 3D
 // ships none of it. No dependency: the camera maths is in `camera.ts`, and the context is the browser's.
 //
-// - **The app draws.** `render(gl, frame)` is called when the camera, the size or `invalidate()` changes
+// - **The app draws.** `surface(canvas, frame)` is called when the camera, the size or `invalidate()` changes
 //   something, never on a timer (unless `continuous`, for a scene that moves by itself). `frame` has the
-//   matrices and the eye, and the viewport is already set. A context made again after a loss bumps
-//   `frame.context`, so the app knows to recreate what lived on the old one.
+//   matrices and the eye. The app takes the canvas's context itself (WebGPU: Jonathan, 2026-12-26, one stack, no
+//   WebGL), so it also sizes the canvas and deals with a lost device.
 // - **The camera is the app's to hold** (`useOrbitCamera`, or `camera` and `onCameraChange` of its own),
 //   so a link, a saved view or a "focus on this" button just sets it, and the viewport never animates a
 //   change it did not make. The one move it animates is Reset (300 ms ease), and not at all under reduced
@@ -52,7 +52,6 @@ import {
 //   away, turned 45° right"), always current, and a polite status says it once the camera has been still a
 //   moment, never per frame. A Reset button is always there: a keyboard or touch person has no `0` key
 //   to find, and a lost camera needs one visible way home.
-// - **No WebGL, no blank box**: a line says so, and the controls are not drawn.
 // React Aria first: there is no 3D part, so the frame is ours; the Reset button is Strata's `Button`
 // (React Aria's), and the camera maths is plain functions with tests.
 
@@ -101,14 +100,12 @@ export type SceneViewportProps = {
   onCameraChange: (camera: OrbitCamera) => void;
   /** Where Reset goes. Default: the camera the viewport first had. */
   home?: OrbitCamera;
-  /** Draws the scene. Called when the camera or size changed, or after `invalidate()`; the viewport is set. */
-  render: (gl: WebGL2RenderingContext, frame: SceneFrame) => void;
   /**
-   * Draws onto a canvas the app takes the context of itself (WebGPU), in place of `render`. The viewport then makes no
-   * context and leaves the canvas's size to the app (`frame.width` and `frame.height`), since an engine that owns a
-   * canvas must see the size change. A canvas keeps its first kind of context, so give the viewport a new `key` to change.
+   * Draws the scene, on a canvas the app takes the context of itself. Called when the camera or size changed, or after
+   * `invalidate()`. The canvas's size is the app's to set (`frame.width` and `frame.height`), since an engine that owns a
+   * canvas must see the size change.
    */
-  surface?: (canvas: HTMLCanvasElement, frame: SceneFrame) => void;
+  surface: (canvas: HTMLCanvasElement, frame: SceneFrame) => void;
   /** `"orbit"` (default) circles a target; `"fly"` is the eye itself, for a walkthrough; `"look"` is an eye that stands still and turns its head. Give the last two a camera with `distance` 0. */
   mode?: SceneMode;
   /** Which of the world's axes points up. Default `"y"`. */
@@ -141,13 +138,12 @@ const STILL_MS = 600;
 const RESET_MS = 300;
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A sized, focusable canvas for a 3D scene the app draws: orbit by drag, pan by right drag or Shift, zoom by Ctrl/Cmd+wheel or pinch, keys, a Reset button, a fly mode, a lost context restored, and the camera in words. */
+/** A sized, focusable canvas for a 3D scene the app draws: orbit by drag, pan by right drag or Shift, zoom by Ctrl/Cmd+wheel or pinch, keys, a Reset button, a fly mode, and the camera in words. */
 export function SceneViewport({
   label,
   camera,
   onCameraChange,
   home,
-  render,
   surface,
   mode = "orbit",
   up = "y",
@@ -168,7 +164,6 @@ export function SceneViewport({
   const live = React.useRef({
     camera,
     onCameraChange,
-    render,
     surface,
     mode,
     up,
@@ -183,7 +178,6 @@ export function SceneViewport({
   live.current = {
     camera,
     onCameraChange,
-    render,
     surface,
     mode,
     up,
@@ -225,9 +219,6 @@ export function SceneViewport({
     },
     [visibleRef],
   );
-  const gl = React.useRef<WebGL2RenderingContext | null>(null);
-  const context = React.useRef(0);
-  const [unavailable, setUnavailable] = React.useState(false);
   const frameHandle = React.useRef(0);
   const current = React.useRef({ size, inView, continuous });
   current.current = { size, inView, continuous };
@@ -235,10 +226,9 @@ export function SceneViewport({
   const paint = React.useCallback(() => {
     frameHandle.current = 0;
     const c = canvas.current;
-    const ctx = gl.current;
     const { size: s, inView: visible, continuous: again } = current.current;
     const l = live.current;
-    if (!c || (!ctx && !l.surface) || !visible || s.width === 0 || s.height === 0) return;
+    if (!c || !visible || s.width === 0 || s.height === 0) return;
     const dpr = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, 2);
     const w = Math.max(1, Math.round(s.width * dpr));
     const h = Math.max(1, Math.round(s.height * dpr));
@@ -246,19 +236,10 @@ export function SceneViewport({
       fov: l.fov,
       near: l.near,
       far: l.far,
-      context: context.current,
       time: l.time,
       up: l.up,
     });
-    if (l.surface) l.surface(c, frame);
-    else {
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-      }
-      ctx!.viewport(0, 0, w, h);
-      l.render(ctx!, frame);
-    }
+    l.surface(c, frame);
     if (again) frameHandle.current = requestAnimationFrame(paint);
   }, []);
   const schedule = React.useCallback(() => {
@@ -266,37 +247,13 @@ export function SceneViewport({
   }, [paint]);
   React.useImperativeHandle(handle, () => ({ invalidate: schedule, canvas: canvas.current }), [schedule]);
 
-  // The context: made once, made again when restored after a loss (the app sees `frame.context` change).
-  React.useEffect(() => {
-    const c = canvas.current;
-    if (!c) return;
-    if (live.current.surface) {
-      schedule();
-      return () => {
-        if (frameHandle.current) cancelAnimationFrame(frameHandle.current);
-        frameHandle.current = 0;
-      };
-    }
-    const make = () => {
-      gl.current = c.getContext("webgl2") as WebGL2RenderingContext | null;
-      setUnavailable(gl.current === null);
-      if (gl.current) context.current += 1;
-      schedule();
-    };
-    make();
-    const lost = (e: Event) => {
-      e.preventDefault();
-      gl.current = null;
-    };
-    c.addEventListener("webglcontextlost", lost);
-    c.addEventListener("webglcontextrestored", make);
-    return () => {
-      c.removeEventListener("webglcontextlost", lost);
-      c.removeEventListener("webglcontextrestored", make);
+  React.useEffect(
+    () => () => {
       if (frameHandle.current) cancelAnimationFrame(frameHandle.current);
       frameHandle.current = 0;
-    };
-  }, [schedule]);
+    },
+    [],
+  );
   React.useEffect(() => {
     schedule();
   }, [schedule, camera, size.width, size.height, inView, fov, near, far, continuous, time, up]);
@@ -439,18 +396,10 @@ export function SceneViewport({
         style={{ aspectRatio: aspect }}
       >
         <canvas ref={canvas} role="img" aria-label={`${label}. ${words}`} className="absolute inset-0 size-full" />
-        {!unavailable && (
-          <Button size="sm" variant="outline" onPress={reset} className="absolute top-2 right-2">
-            <RotateCcw /> Reset view
-          </Button>
-        )}
+        <Button size="sm" variant="outline" onPress={reset} className="absolute top-2 right-2">
+          <RotateCcw /> Reset view
+        </Button>
       </div>
-      {unavailable && (
-        // The mark says nothing here will ever be drawn, so `strata-visual` does not wait for it.
-        <p data-no-webgl="" className="type-body-sm text-muted-foreground">
-          This browser cannot draw the 3D view.
-        </p>
-      )}
       <VisuallyHidden>
         <span role="status">{said}</span>
       </VisuallyHidden>

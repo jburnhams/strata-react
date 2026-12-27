@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-27 (remove the three.js viewer)
+
+**Remove the three.js viewer and `SceneViewport`'s WebGL path (branch `claude/project-thread-n1091b`).** Jonathan asked to deploy the WebGPU work and then clean up the old code. Etch's model page, the last user of `ModelViewer`, moves to `LookViewer` first.
+
+- `src/model/`, `stories/model-viewer.stories.tsx`, `tests/unit/model-viewer.test.tsx`: removed.
+- `package.json`, `vite.config.ts`: the `./model` entry and the `three` peer are gone.
+- `src/scene/scene-viewport.tsx`, `camera.ts`: `surface` is the only way to draw; no WebGL context, loss handling or `SceneFrame.context`.
+- `src/interactive/scene-player.tsx`, `src/looks/look-viewer.tsx`: no longer pass an empty `render`.
+- `stories/scene-viewport.stories.tsx`: the same cube on a 2D canvas.
+- `README.md`, `CLAUDE.md`, `UPGRADING.md`, tests to match.
+
 ## 2026-12-27 (avoid double appBase prefix in createTaxonomyApi)
 
 **`createTaxonomyApi` no longer double-prefixes paths that already start with `appBase()` (branch `fix/taxonomy-api-double-base-prefix`).**

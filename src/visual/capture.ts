@@ -302,7 +302,7 @@ async function scrollThrough(page: Page, problems: string[]) {
 }
 
 /**
- * What is on screen and says it is still drawing (`data-visual-wait`, on a `ModelViewer` or `ScenePlayer` whose file has arrived or a `PanoramaViewer` with nothing drawn yet) has
+ * What is on screen and says it is still drawing (`data-visual-wait`, on a `LookViewer` or `ScenePlayer` whose file has arrived or a `PanoramaViewer` with nothing drawn yet) has
  * finished. A 3D picture is not an image the pictures' wait knows of, and on a slow runner a shot caught the still
  * standing in for it. Only what is in the window: a viewport off screen draws nothing until it is scrolled to.
  */

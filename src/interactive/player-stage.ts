@@ -153,7 +153,7 @@ export async function loadScene(
     const meshes = [...scene.meshes];
     if (!meshes.length) throw new Error("The scene has nothing to draw.");
     const clips = scene.animationGroups;
-    // Nothing moves until a person asks, as in `ModelViewer`. Lite starts a file's movements as it adds it; stopped
+    // Nothing moves until a person asks, as in `LookViewer`. Lite starts a file's movements as it adds it; stopped
     // here, before the graph's runtime is ready, so what its `onStart` starts still runs.
     clips.forEach(stopAnimation);
     const built = await playScene(bytes, json, havok, playable);

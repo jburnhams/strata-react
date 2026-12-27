@@ -11,13 +11,10 @@ import {
   type SceneViewportProps,
 } from "../../src/scene";
 import { renderWithStrata } from "../../src/testing";
-import { installFakeGl, type FakeGl } from "../utils/gl";
 
-// Issue #370: the frame and its input, with the GPU stood in for (tests/utils/gl.ts). The maths has its own tests.
+// Issue #370: the frame and its input, with the drawing left to the app. The maths has its own tests.
 
-let gl: FakeGl;
 beforeEach(() => {
-  gl = installFakeGl();
   vi.stubGlobal(
     "requestAnimationFrame",
     (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 0) as unknown as number,
@@ -25,7 +22,6 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
 });
 afterEach(() => {
-  gl.uninstall();
   vi.unstubAllGlobals();
 });
 const frames = async () => {
@@ -55,7 +51,7 @@ function Host({
       home={home}
       mode={mode}
       handle={onHandle}
-      render={(_gl, frame) => void seen.frames.push(frame)}
+      surface={(_canvas, frame) => void seen.frames.push(frame)}
       {...props}
     />
   );
@@ -64,7 +60,7 @@ const view = () => screen.getByRole("group", { name: "Map e1m1" });
 const fresh = (): Seen => ({ frames: [], camera: undefined as never });
 
 describe("drawing", () => {
-  it("calls render with the matrices once the box is sized, and not on a timer", async () => {
+  it("calls surface with the matrices once the box is sized, and not on a timer", async () => {
     const seen = fresh();
     renderWithStrata(<Host seen={seen} />);
     await frames();
@@ -90,28 +86,6 @@ describe("drawing", () => {
     act(() => handle!.invalidate());
     await frames();
     expect(seen.frames.length).toBe(again + 1);
-  });
-
-  it("counts a new context so the app recreates what lived on the lost one", async () => {
-    const seen = fresh();
-    renderWithStrata(<Host seen={seen} />);
-    await frames();
-    const first = seen.frames.at(-1)!.context;
-    const canvas = gl.canvas()!;
-    act(() => void canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true })));
-    act(() => void canvas.dispatchEvent(new Event("webglcontextrestored")));
-    await frames();
-    expect(seen.frames.at(-1)!.context).toBe(first + 1);
-  });
-
-  it("says so, and draws no controls, where there is no WebGL", () => {
-    gl.uninstall();
-    const none = installFakeGl({ webgl2: false });
-    renderWithStrata(<Host seen={fresh()} />);
-    expect(screen.getByText("This browser cannot draw the 3D view.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Reset view/ })).toBeNull();
-    none.uninstall();
-    gl = installFakeGl();
   });
 });
 
@@ -325,7 +299,7 @@ describe("time (#386)", () => {
           onCameraChange={setCamera}
           home={home}
           time={time}
-          render={(_gl, frame) => void seen.frames.push(frame)}
+          surface={(_canvas, frame) => void seen.frames.push(frame)}
         />
       );
     }
@@ -339,7 +313,7 @@ describe("time (#386)", () => {
     expect(seen.frames.at(-1)!.time).toBe(1.5);
   });
 
-  it("hands the canvas to an app that takes its own context, and leaves its size alone", async () => {
+  it("hands the canvas over, makes no context of its own and leaves its size alone", async () => {
     const drawn: { canvas: HTMLCanvasElement; frame: SceneFrame }[] = [];
     function Own() {
       const { camera, setCamera } = useOrbitCamera();
@@ -348,15 +322,16 @@ describe("time (#386)", () => {
           label="Own"
           camera={camera}
           onCameraChange={setCamera}
-          render={() => expect.fail("no context is made")}
           surface={(canvas, frame) => void drawn.push({ canvas, frame })}
         />
       );
     }
+    const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
     renderWithStrata(<Own />);
     await frames();
-    expect(gl.contexts).toBe(0);
+    expect(context).not.toHaveBeenCalled();
     expect(drawn.at(-1)!.canvas).toBe(screen.getByRole("img"));
     expect(drawn.at(-1)!.canvas.width).toBe(300); // a new canvas's own size
+    context.mockRestore();
   });
 });
