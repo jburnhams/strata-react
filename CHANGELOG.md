@@ -6,6 +6,7 @@
 
 - **new** `src/interactive/havok.ts`: bodies, shapes and one-axis joints with motors. Not used by the player yet.
 - **new** `tests/unit/havok.test.ts`: a hinged lid holds against gravity and its motor opens it.
+- **new** `src/interactive/glb.ts`, `bodies.ts`, `tests/unit/bodies.test.ts`: the bodies and joints of a GLB built in Havok from the file alone, for every physics fixture.
 
 ## 2026-12-26 (generated strata-taxonomy types and client)
 
