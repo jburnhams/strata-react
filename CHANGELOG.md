@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-27 (scene player on Havok's own API, started)
+
+**A small Havok world for `ScenePlayer` (branch `claude/project-thread-n1091b`).** Part of standardising on Babylon Lite and Havok. Babylon Lite's physics has no constraint motors, so physics will talk to Havok directly and Lite will only draw. Nothing an app sees changes yet.
+
+- **new** `src/interactive/havok.ts`: bodies, shapes and one-axis joints with motors. Not used by the player yet.
+- **new** `tests/unit/havok.test.ts`: a hinged lid holds against gravity and its motor opens it.
+
 ## 2026-12-26 (generated strata-taxonomy types and client)
 
 **`strata-react/taxonomy`: generated OpenAPI types and typed client for `strata-taxonomy` (branch `feat/taxonomy-types-and-client`).**
