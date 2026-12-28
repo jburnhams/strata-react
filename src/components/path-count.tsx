@@ -568,17 +568,19 @@ function Question({
   onEvent,
   art,
 }: PathCountBoardProps) {
-  // A maze's ends need names to be matched: starts are numbered and ways out lettered, unless the map names them.
+  // Where a question asks about each start, the starts need names to be matched: they are numbered, and a maze's ways
+  // out lettered, unless the map names them.
   const stimulus = React.useMemo(
     () =>
-      given.task !== "exits"
+      given.task !== "exits" && given.task !== "reach"
         ? given
         : {
             ...given,
             nodes: given.nodes.map((n) => {
               const s = given.starts.indexOf(n.id);
               const g = given.goals.indexOf(n.id);
-              const mark = s >= 0 ? String(s + 1) : g >= 0 ? String.fromCharCode(65 + g) : undefined;
+              const way = given.task === "exits" && g >= 0 ? String.fromCharCode(65 + g) : undefined;
+              const mark = s >= 0 ? String(s + 1) : way;
               return n.label || !mark ? n : { ...n, label: mark };
             }),
           },

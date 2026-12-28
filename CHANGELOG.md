@@ -11,6 +11,7 @@
 
 ## Unreleased
 
+- PathCount numbers the starts of a "which can reach the flag" question, so each row names a place on the map.
 - An inequality stack can offer only some of the signs (`signs`), for a first lesson's <, > and =.
 
 ## 2026-12-27 (a month of days)
