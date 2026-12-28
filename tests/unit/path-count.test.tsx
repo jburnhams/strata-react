@@ -106,6 +106,14 @@ describe("PathCountBoard", () => {
     expect(onChange).toHaveBeenLastCalledWith({ choice: ["r1", "r2"] });
   });
 
+  it("numbers each start of a reach question on the map and in its row", () => {
+    renderWithStrata(<PathCountBoard stimulus={{ ...stimulus, task: "reach", starts: ["b", "a"] }} />);
+    for (const n of ["1", "2"]) {
+      expect(screen.getByRole("group", { name: n })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: new RegExp(`^${n},.*start`) })).toBeInTheDocument();
+    }
+  });
+
   it("answers reach and crossings, and locks after a verdict", () => {
     const onChange = vi.fn();
     const { unmount } = renderWithStrata(
