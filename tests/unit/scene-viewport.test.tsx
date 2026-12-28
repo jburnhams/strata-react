@@ -173,6 +173,16 @@ describe("input", () => {
     expect(seen.camera).toMatchObject({ yaw: 0, pitch: 0, distance: 10, target: [0, 0, 0] });
   });
 
+  it("zooms with buttons while orbiting", async () => {
+    const seen = fresh();
+    renderWithStrata(<Host seen={seen} />);
+    const from = seen.camera?.distance ?? 10;
+    await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(seen.camera.distance).toBeCloseTo(from * 0.8);
+    await userEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(seen.camera.distance).toBeCloseTo(from);
+  });
+
   it("Reset view goes home, animated unless motion is reduced", async () => {
     const seen = fresh();
     renderWithStrata(<Host seen={seen} />);
