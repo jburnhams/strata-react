@@ -68,6 +68,11 @@ describe("sorting boards", () => {
     expect(await send()).toEqual(rounds.fold_lines.answer);
   });
 
+  it("says how to draw a fold line", () => {
+    show(rounds.fold_lines.stimulus);
+    expect(screen.getByText(/Press a shape to draw a line on it/)).toBeInTheDocument();
+  });
+
   it("sets a line where the drawing is pressed", () => {
     const onChange = vi.fn();
     renderWithStrata(<FoldLinesBoard stimulus={rounds.fold_lines.stimulus as FoldLinesStimulus} onChange={onChange} />);

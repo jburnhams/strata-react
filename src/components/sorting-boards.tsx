@@ -317,6 +317,12 @@ export function FoldLinesBoard(props: ListBoardProps<FoldLinesStimulus, FoldLine
       ready={!locked && response.folds.every((f) => f !== null)}
       onCheck={onSubmit && (() => onSubmit(response))}
     >
+      {!locked && (
+        <p className="mb-2 text-center text-sm text-muted-foreground">
+          Press a shape to draw a line on it.
+          {s.require_halves_colours && " Its two halves are then coloured."}
+        </p>
+      )}
       <div className="flex flex-wrap justify-center gap-3">
         {response.folds.map((fold, i) => (
           <div key={i} className="grid justify-items-center gap-2 rounded-control border border-border p-2">

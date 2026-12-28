@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-28 (FoldLinesBoard says how to draw)
+
+**The fold-line board now says to press a shape to draw a line on it, and that its halves are then coloured.** Its only visible controls were the two turn buttons, so a player could not tell how to start.
+
 ## 2026-12-27 (TileStrip: shared highlight, replace, clear and drag strip)
 
 **Added `TileStrip`, `TileStripTrack`, `TileStripChoice`, `useTileStrip` and `moveTile` for shared sequence and blank-template editing (branch `feat/tile-strip`).** Extracted from Post Island and The Silly Theatre in `strata-game` so both share identical click-to-highlight replace, press-again-to-clear/remove, danger removal badge, and pointer-drag mechanics built on `usePickPlace` and React Aria controls.
