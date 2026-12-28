@@ -56,7 +56,7 @@ import {
 // (React Aria's), and the camera maths is plain functions with tests.
 
 /** What a `SceneViewport` hands the app to hold: the camera, and ways to move it that obey the limits. */
-/** What one press of a zoom key or button multiplies the eye's distance by. */
+/** How far one press of a zoom key or button goes: a factor of the distance to what is looked at. */
 const ZOOM_IN = 0.8;
 const ZOOM_OUT = 1 / ZOOM_IN;
 
