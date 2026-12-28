@@ -459,4 +459,161 @@ describe("TileStrip edge-case invariants", () => {
     await user.click(screen.getByRole("button", { name: "cat" }));
     expect(onPick).toHaveBeenCalledWith(1);
   });
+
+  it("supports dropToRemove bin slot, inert, slotClassName, slotProps, wrapperProps, and disabled drag guard", async () => {
+    const user = userEvent.setup();
+    const BinHarness = ({
+      initial = ["bear", "frog"],
+      max = 3,
+      fixedSlots,
+      locked = false,
+      inert = false,
+    }: {
+      initial?: string[];
+      max?: number;
+      fixedSlots?: number;
+      locked?: boolean;
+      inert?: boolean;
+    }) => {
+      const [items, setItems] = React.useState<string[]>(initial);
+      const [picked, setPicked] = React.useState<number | null>(null);
+      return (
+        <TileStrip
+          items={items}
+          max={max}
+          fixedSlots={fixedSlots}
+          locked={locked}
+          dropToRemove
+          picked={picked}
+          onPick={setPicked}
+          ghostTestId="held-bin"
+          onChange={(next, nextPicked) => {
+            setItems(next);
+            setPicked(nextPicked);
+          }}
+        >
+          <TileStripTrack<string>
+            label="Cards"
+            inert={inert}
+            slotClassName={(i) => `slot-${i}`}
+            slotProps={(i) => ({ "data-teach": `square ${i}`, className: "from-props" })}
+            renderItem={(x) => x}
+            itemLabel={(x, i) => `Card ${i + 1}, ${x}`}
+            nextLabel="Next card"
+            binLabel="Take off"
+            binClassName="size-12 p-0"
+          />
+          <div role="group" aria-label="Deck">
+            {["duck", "cat"].map((w) => (
+              <TileStripChoice
+                key={w}
+                value={w}
+                disabled={w === "cat"}
+                wrapperProps={{ "data-teach": w, className: "wrap-extra" }}
+              >
+                {({ disabled, onClick }) => (
+                  <Button disabled={disabled} onClick={onClick}>
+                    {w}
+                  </Button>
+                )}
+              </TileStripChoice>
+            ))}
+          </div>
+        </TileStrip>
+      );
+    };
+
+    const { rerender } = render(<BinHarness initial={[]} max={2} />);
+    expect(screen.queryByRole("button", { name: "Take off" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next card" })).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Cards" });
+    expect(list.children[0]).toHaveAttribute("data-teach", "square 0");
+    expect(list.children[0]).toHaveClass("slot-0", "from-props");
+    expect(document.querySelector('[data-teach="duck"]')).toHaveClass("wrap-extra");
+
+    // Explicitly disabled choice cannot start a drag (no ghost).
+    fireEvent.pointerDown(within(screen.getByRole("group", { name: "Deck" })).getByRole("button", { name: "cat" }), {
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 500,
+      clientY: 500,
+    });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 20, clientY: 20 });
+    expect(screen.queryByTestId("held-bin")).not.toBeInTheDocument();
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 20, clientY: 20 });
+
+    // Add 1 item -> trailing slot becomes plain Take off button (no aria-pressed).
+    await user.click(screen.getByRole("button", { name: "duck" }));
+    const bin = screen.getByRole("button", { name: "Take off" });
+    expect(bin).not.toHaveAttribute("aria-pressed");
+
+    // Selecting a tile while not full flips trailing slot back to Next card.
+    await user.click(screen.getByRole("button", { name: "Card 1, duck" }));
+    expect(screen.getByRole("button", { name: "Next card" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next card" }));
+    expect(screen.getByRole("button", { name: "Take off" })).toBeInTheDocument();
+
+    // Fill to max=2 -> bin-only trailing slot remains, and enabled choice can still drag to replace.
+    await user.click(screen.getByRole("button", { name: "duck" }));
+    expect(screen.getByRole("button", { name: "Take off" })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Deck" })).getByRole("button", { name: "duck" })).toBeDisabled();
+
+    const place = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const at = this.tagName === "LI" ? [...this.parentElement!.children].indexOf(this) : 0;
+      return new DOMRect(at * 70, 0, 60, 60);
+    });
+    // Drag choice onto bin slot while full -> blocked (no append).
+    drag(
+      within(screen.getByRole("group", { name: "Deck" })).getByRole("button", { name: "duck" }),
+      150,
+      30,
+      "held-bin",
+    );
+    expect(screen.getAllByRole("button", { name: /^Card / })).toHaveLength(2);
+    await settle();
+
+    // Drag first placed tile onto bin slot (to === items.length) -> removes it.
+    drag(screen.getByRole("button", { name: "Card 1, duck" }), 150, 30, "held-bin");
+    expect(screen.getAllByRole("button", { name: /^Card / })).toHaveLength(1);
+    await settle();
+
+    // Drag choice onto bin slot while not full -> appends.
+    drag(within(screen.getByRole("group", { name: "Deck" })).getByRole("button", { name: "duck" }), 80, 30, "held-bin");
+    expect(screen.getAllByRole("button", { name: /^Card / })).toHaveLength(2);
+    place.mockRestore();
+
+    // Click Take off removes last item.
+    await user.click(screen.getByRole("button", { name: "Take off" }));
+    expect(screen.getAllByRole("button", { name: /^Card / })).toHaveLength(1);
+
+    // inert propagates onto <ol>, and locked hides bin.
+    rerender(<BinHarness initial={["bear", "frog"]} max={2} inert />);
+    expect(screen.getByRole("list", { name: "Cards" })).toHaveAttribute("inert");
+    rerender(<BinHarness initial={["bear", "frog"]} max={2} locked />);
+    expect(screen.queryByRole("button", { name: "Take off" })).not.toBeInTheDocument();
+  });
+
+  it("forwards inert, slotClassName, and slotProps in blanks mode", () => {
+    render(
+      <TileStrip slots={["cat", null]} onChange={() => undefined}>
+        <TileStripTrack<string>
+          label="Blanks"
+          inert
+          slotClassName={(i) => `b-${i}`}
+          slotProps={(i) => ({ "data-teach": `blank ${i}` })}
+          renderItem={(x) => x}
+          itemLabel={(x, i) => `Blank ${i + 1}, ${x}`}
+        />
+      </TileStrip>,
+    );
+    const list = screen.getByRole("list", { name: "Blanks" });
+    expect(list).toHaveAttribute("inert");
+    expect(list.children[0]).toHaveAttribute("data-teach", "blank 0");
+    expect(list.children[0]).toHaveClass("b-0");
+    expect(list.children[1]).toHaveAttribute("data-teach", "blank 1");
+    expect(list.children[1]).toHaveClass("b-1");
+  });
 });

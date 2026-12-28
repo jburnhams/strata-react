@@ -20,14 +20,15 @@ export interface Viewport {
 export type ViewportChoice = keyof typeof viewports | Viewport;
 
 /**
- * Named viewports. `wide` and `phone` are what the Storybook tags `visual-wide` and
- * `visual-phone` select; `default` is a laptop-sized screen for routes. (Untagged stories render
- * 1024 wide and 200 tall and grow with the component, see {@link storybookShots}.)
+ * Named viewports. `wide`, `phone` and `phoneLandscape` are what the Storybook tags `visual-wide`,
+ * `visual-phone` and `visual-phone-landscape` select; `default` is a laptop-sized screen for routes.
+ * (Untagged stories render 1024 wide and 200 tall and grow with the component, see {@link storybookShots}.)
  */
 export const viewports = {
   default: { width: 1024, height: 768 },
   wide: { width: 1440, height: 900 },
   phone: { width: 390, height: 844 },
+  phoneLandscape: { width: 844, height: 390 },
 } as const satisfies Record<string, Viewport>;
 
 /**

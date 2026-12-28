@@ -34,8 +34,8 @@ interface IndexEntry {
 
 /**
  * Shots for every story in a built Storybook (its `index.json`), in each theme. Tags pick the
- * viewport: `visual-phone` 390×844, `visual-wide` 1440×900, otherwise 1024 wide; `no-visual`
- * skips the story; `visual-webgpu`
+ * viewport: `visual-phone-landscape` 844×390, `visual-phone` 390×844, `visual-wide` 1440×900,
+ * otherwise 1024 wide; `no-visual` skips the story; `visual-webgpu`
  * shoots it in a browser that draws WebGPU. A story's own tag beats its file's, since Storybook merges both.
  */
 export function storybookShots(
@@ -49,9 +49,15 @@ export function storybookShots(
   return Object.values(index.entries)
     .filter((e) => e.type === "story" && !e.tags?.includes("no-visual"))
     .flatMap((story) => {
-      const tag = ["visual-phone", "visual-wide"].find((t) => story.tags?.includes(t));
+      const tag = ["visual-phone-landscape", "visual-phone", "visual-wide"].find((t) => story.tags?.includes(t));
       const viewport =
-        tag === "visual-phone" ? viewports.phone : tag === "visual-wide" ? viewports.wide : storyViewport;
+        tag === "visual-phone-landscape"
+          ? viewports.phoneLandscape
+          : tag === "visual-phone"
+            ? viewports.phone
+            : tag === "visual-wide"
+              ? viewports.wide
+              : storyViewport;
       return themes.map((theme) => ({
         name: `${story.id}--${theme}`,
         path: `iframe.html?id=${story.id}&viewMode=story&globals=${global}:${theme}`,
