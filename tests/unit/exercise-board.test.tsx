@@ -67,10 +67,7 @@ describe("ExerciseBoard / MepMathsBoard", () => {
     const onChange = vi.fn();
 
     renderWithStrata(
-      <MepMathsBoard
-        stimulus={{ kind: "column_addition", op: "-", terms: [52, 27], width: 2 }}
-        onChange={onChange}
-      />,
+      <MepMathsBoard stimulus={{ kind: "column_addition", op: "-", terms: [52, 27], width: 2 }} onChange={onChange} />,
     );
 
     expect(screen.getByRole("group", { name: /52 (take away|minus) 27/ })).toBeInTheDocument();
