@@ -1572,6 +1572,23 @@ export {
 export { SwatchPicker, SizePicker, TilePicker, type Swatch, type DotSize, type Tile } from "./components/paint-pickers";
 /** The picture, pen and game `stimulus.kind` values `ExerciseBoard` draws, their payload union, and how a `game_engine` round is played. */
 export {
+  BranchingArrowsBoard,
+  ClassificationBoard,
+  FoldLinesBoard,
+  NumberGridBoard,
+  PrimeListBoard,
+  foldAngleAt,
+  type BranchingArrowsStimulus,
+  type ClassificationResponse,
+  type ClassificationStimulus,
+  type FoldLinesResponse,
+  type FoldLinesStimulus,
+  type MissingNumbersResponse,
+  type NumberGridStimulus,
+  type PrimeListResponse,
+  type PrimeListStimulus,
+} from "./components/sorting-boards";
+export {
   NumberOrderBoard,
   PlaceValueBoard,
   RomanNumeralsBoard,

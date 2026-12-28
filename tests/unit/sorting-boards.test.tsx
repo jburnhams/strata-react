@@ -1,0 +1,89 @@
+import { fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { ExerciseBoard, FoldLinesBoard, foldAngleAt, type FoldLinesStimulus } from "../../src";
+import { renderWithStrata } from "../../src/testing";
+import rounds from "../../stories/fixtures/sorting-boards-rounds.json";
+
+const press = async (name: string) => userEvent.click(screen.getByRole("button", { name }));
+const check = () => screen.getByRole("button", { name: "Check" });
+// Through the dispatcher, as an app draws them.
+const show = (stimulus: { kind: string }) => {
+  const onSubmit = vi.fn();
+  renderWithStrata(<ExerciseBoard stimulus={stimulus} onSubmit={onSubmit} />);
+  return async () => {
+    await press("Check");
+    return onSubmit.mock.lastCall?.[0];
+  };
+};
+const fill = async (values: number[]) => {
+  for (const [i, box] of screen.getAllByRole("textbox").entries()) await userEvent.type(box, String(values[i]));
+};
+
+describe("sorting boards", () => {
+  it("sends the hidden arrow results in order", async () => {
+    const send = show(rounds.branching_arrows.stimulus);
+    expect(check()).toBeDisabled();
+    await fill(rounds.branching_arrows.answer.values);
+    expect(await send()).toEqual(rounds.branching_arrows.answer);
+  });
+
+  it("sends a grid's missing numbers in reading order", async () => {
+    const send = show(rounds.number_grid.stimulus);
+    await fill(rounds.number_grid.answer.values);
+    expect(await send()).toEqual(rounds.number_grid.answer);
+  });
+
+  it("sorts each number into one group", async () => {
+    const send = show(rounds.classification.stimulus);
+    const s = rounds.classification.stimulus;
+    for (const [list, name] of [
+      [rounds.classification.answer.matching, s.matching_label],
+      [rounds.classification.answer.complement, s.complement_label],
+    ] as const) {
+      for (const v of list) {
+        const group = screen.getByRole("group", { name: String(v) });
+        await userEvent.click([...group.querySelectorAll("button")].find((b) => b.textContent === name)!);
+      }
+    }
+    const sent = await send();
+    const sorted = (list: number[]) => list.toSorted((a, b) => a - b);
+    expect(sorted(sent.matching)).toEqual(sorted(rounds.classification.answer.matching));
+    expect(sorted(sent.complement)).toEqual(sorted(rounds.classification.answer.complement));
+  });
+
+  it("picks primes", async () => {
+    const send = show(rounds.prime_list.stimulus);
+    for (const v of rounds.prime_list.answer.values) await press(String(v));
+    expect(await send()).toEqual(rounds.prime_list.answer);
+  });
+
+  it("turns a fold line on every copy with the keyboard buttons", async () => {
+    const send = show(rounds.fold_lines.stimulus);
+    const want = rounds.fold_lines.answer.folds.map((f) => f.angle);
+    const order = [0, 18, 30, 36, 45, 60, 72, 90, 108, 120, 135, 144, 150, 162];
+    for (const [i, angle] of want.entries()) {
+      for (let k = 0; k <= order.indexOf(angle); k++) await press(`Turn the line on copy ${i + 1} right`);
+    }
+    expect(await send()).toEqual(rounds.fold_lines.answer);
+  });
+
+  it("sets a line where the drawing is pressed", () => {
+    const onChange = vi.fn();
+    renderWithStrata(<FoldLinesBoard stimulus={rounds.fold_lines.stimulus as FoldLinesStimulus} onChange={onChange} />);
+    const drawing = screen.getByRole("img", { name: "Copy 1, square, no line" });
+    drawing.getBoundingClientRect = () => ({ left: 100, top: 200, width: 160, height: 160 }) as DOMRect;
+    // Up and to the right of the centre of the drawing.
+    fireEvent.click(drawing, { clientX: 220, clientY: 240 });
+    expect(onChange).toHaveBeenLastCalledWith({
+      folds: [{ angle: 45, colours: ["red", "blue"] }, null, null, null],
+    });
+  });
+
+  it("snaps a press to the nearest direction, either end of the line", () => {
+    expect(foldAngleAt(0, -10)).toBe(0);
+    expect(foldAngleAt(0, 10)).toBe(0);
+    expect(foldAngleAt(10, -10)).toBe(45);
+    expect(foldAngleAt(-10, -10)).toBe(135);
+  });
+});

@@ -11,6 +11,7 @@
 
 ## Unreleased
 
+- Boards for `strata.maths` branching_arrows, classification, fold_lines, number_grid and prime_list, which had none: `ExerciseBoard` draws them.
 - PathCount numbers the starts of a "which can reach the flag" question, so each row names a place on the map.
 - An inequality stack can offer only some of the signs (`signs`), for a first lesson's <, > and =.
 

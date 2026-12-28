@@ -1,0 +1,178 @@
+{
+  "branching_arrows": {
+    "stimulus": {
+      "kind": "branching_arrows",
+      "start": 42,
+      "branches": [
+        {
+          "op": "+",
+          "operand": 35,
+          "result": 77
+        },
+        {
+          "op": "-",
+          "operand": 1,
+          "result": 41
+        },
+        {
+          "op": "-",
+          "operand": 31,
+          "result": null
+        },
+        {
+          "op": "+",
+          "operand": 15,
+          "result": null
+        },
+        {
+          "op": "+",
+          "operand": 11,
+          "result": null
+        }
+      ],
+      "hidden_indices": [
+        2,
+        3,
+        4
+      ]
+    },
+    "answer": {
+      "values": [
+        11,
+        57,
+        53
+      ]
+    }
+  },
+  "number_grid": {
+    "stimulus": {
+      "kind": "number_grid",
+      "rows": [
+        [
+          37,
+          39,
+          41,
+          43,
+          45
+        ],
+        [
+          null,
+          49,
+          51,
+          53,
+          null
+        ],
+        [
+          57,
+          59,
+          61,
+          63,
+          65
+        ]
+      ],
+      "hidden": [
+        5,
+        9
+      ],
+      "step": 2
+    },
+    "answer": {
+      "values": [
+        47,
+        55
+      ]
+    }
+  },
+  "classification": {
+    "stimulus": {
+      "kind": "classification",
+      "values": [
+        77,
+        0,
+        81,
+        74,
+        76,
+        61,
+        60,
+        8
+      ],
+      "predicate": {
+        "op": "odd"
+      },
+      "matching_label": "odd numbers",
+      "complement_label": "even numbers"
+    },
+    "answer": {
+      "matching": [
+        77,
+        81,
+        61
+      ],
+      "complement": [
+        0,
+        74,
+        76,
+        60,
+        8
+      ]
+    }
+  },
+  "prime_list": {
+    "stimulus": {
+      "kind": "prime_list",
+      "first": 8,
+      "last": 36
+    },
+    "answer": {
+      "values": [
+        11,
+        13,
+        17,
+        19,
+        23,
+        29,
+        31
+      ]
+    }
+  },
+  "fold_lines": {
+    "stimulus": {
+      "kind": "fold_lines",
+      "shape": "square",
+      "copies": 4,
+      "require_halves_colours": true
+    },
+    "answer": {
+      "folds": [
+        {
+          "angle": 0,
+          "colours": [
+            "red",
+            "blue"
+          ]
+        },
+        {
+          "angle": 45,
+          "colours": [
+            "red",
+            "blue"
+          ]
+        },
+        {
+          "angle": 90,
+          "colours": [
+            "red",
+            "blue"
+          ]
+        },
+        {
+          "angle": 135,
+          "colours": [
+            "red",
+            "blue"
+          ]
+        }
+      ]
+    }
+  }
+}
