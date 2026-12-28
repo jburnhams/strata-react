@@ -28,6 +28,25 @@ describe("sorting boards", () => {
     expect(await send()).toEqual(rounds.branching_arrows.answer);
   });
 
+  it("sends the factors typed, sorted, and takes one out again", async () => {
+    const send = show(rounds.factor_list.stimulus);
+    expect(check()).toBeDisabled();
+    for (const v of [...rounds.factor_list.answer.values].reverse()) {
+      await userEvent.type(screen.getByRole("textbox", { name: "A factor" }), `${v}{Enter}`);
+    }
+    await userEvent.type(screen.getByRole("textbox", { name: "A factor" }), "5");
+    await press("Add");
+    await press("Take out 5");
+    expect(await send()).toEqual(rounds.factor_list.answer);
+  });
+
+  it("sends a column addition's missing digits in reading order", async () => {
+    const send = show(rounds.missing_digit.stimulus);
+    expect(check()).toBeDisabled();
+    await fill(rounds.missing_digit.answer.values);
+    expect(await send()).toEqual(rounds.missing_digit.answer);
+  });
+
   it("sends a grid's missing numbers in reading order", async () => {
     const send = show(rounds.number_grid.stimulus);
     await fill(rounds.number_grid.answer.values);

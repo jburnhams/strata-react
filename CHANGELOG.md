@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-28 (missing digits and factor lists have boards; speakers clear the words)
+
+**Two maths kinds showed only a heading and a text box**, and a choice tile's speaker button sat on its words. Found by round reviews.
+
+- `src/components/sorting-boards.tsx`: `MissingDigitBoard` and `FactorListBoard`, registered in `exercise-mep-boards.tsx` and exported.
+- `src/components/choice-grid.tsx`: a tile with a speaker leaves room above its contents.
+- `tests/unit/sorting-boards.test.tsx`, `stories/sorting-boards.stories.tsx` and its fixtures.
+
 ## 2026-12-28 (column take-aways on the maths board)
 
 **strata-python's column sums can now be take-aways**, and the board only drew additions.

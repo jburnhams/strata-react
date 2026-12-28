@@ -1577,6 +1577,8 @@ export {
   FoldLinesBoard,
   NumberGridBoard,
   PrimeListBoard,
+  FactorListBoard,
+  MissingDigitBoard,
   foldAngleAt,
   type BranchingArrowsStimulus,
   type ClassificationResponse,
@@ -1587,6 +1589,10 @@ export {
   type NumberGridStimulus,
   type PrimeListResponse,
   type PrimeListStimulus,
+  type FactorListResponse,
+  type FactorListStimulus,
+  type MissingDigitResponse,
+  type MissingDigitStimulus,
 } from "./components/sorting-boards";
 export {
   NumberOrderBoard,

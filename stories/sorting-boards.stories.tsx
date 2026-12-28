@@ -2,11 +2,15 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   BranchingArrowsBoard,
   ClassificationBoard,
+  FactorListBoard,
+  MissingDigitBoard,
   FoldLinesBoard,
   NumberGridBoard,
   PrimeListBoard,
   type BranchingArrowsStimulus,
   type ClassificationStimulus,
+  type FactorListStimulus,
+  type MissingDigitStimulus,
   type FoldLinesStimulus,
   type NumberGridStimulus,
   type PrimeListStimulus,
@@ -41,6 +45,13 @@ export const Sort: Story = {
 };
 export const Primes: Story = {
   render: () => <PrimeListBoard stimulus={rounds.prime_list.stimulus as PrimeListStimulus} onSubmit={go} />,
+};
+export const Factors: Story = {
+  render: () => <FactorListBoard stimulus={rounds.factor_list.stimulus as FactorListStimulus} onSubmit={go} />,
+};
+export const MissingDigits: Story = {
+  tags: ["visual-phone"],
+  render: () => <MissingDigitBoard stimulus={rounds.missing_digit.stimulus as MissingDigitStimulus} onSubmit={go} />,
 };
 export const Folds: Story = {
   tags: ["visual-phone"],

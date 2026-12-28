@@ -47,6 +47,20 @@ export type ClassificationResponse = { matching: number[]; complement: number[] 
 export type PrimeListStimulus = { kind: "prime_list"; first: number; last: number };
 export type PrimeListResponse = { values: number[] };
 
+/** `strata.maths.factor_list@1`. */
+export type FactorListStimulus = { kind: "factor_list"; number: number };
+export type FactorListResponse = { values: number[] };
+
+/** `strata.maths.missing_digit@1`: a column addition, null where a digit is missing. */
+export type MissingDigitStimulus = {
+  kind: "missing_digit";
+  addends: readonly (readonly (number | null)[])[];
+  total: readonly (number | null)[];
+  use_all_digits?: boolean;
+};
+/** The missing digits in reading order: the addends' rows, then the total. */
+export type MissingDigitResponse = { values: (number | null)[] };
+
 /** `strata.maths.fold_lines@1`. */
 export type FoldLinesStimulus = {
   kind: "fold_lines";
@@ -265,6 +279,109 @@ export function PrimeListBoard(props: ListBoardProps<PrimeListStimulus, PrimeLis
             </AriaButton>
           );
         })}
+      </div>
+    </Frame>
+  );
+}
+
+/** Every factor of a number, typed one at a time; pressing one in the list takes it out. */
+export function FactorListBoard(props: ListBoardProps<FactorListStimulus, FactorListResponse>) {
+  const { stimulus: s, onSubmit, label, className } = props;
+  const [response, set] = useBoardValue<FactorListResponse>(props.value, () => ({ values: [] }), props.onChange);
+  const [typed, type] = React.useState<number | null>(null);
+  const locked = off(props);
+  const add = () => {
+    if (typed === null || locked) return;
+    if (!response.values.includes(typed)) set({ values: [...response.values, typed].sort((a, b) => a - b) });
+    type(null);
+  };
+  return (
+    <Frame
+      label={label ?? `Factors of ${s.number}`}
+      className={className}
+      ready={!locked && response.values.length > 0}
+      onCheck={onSubmit && (() => onSubmit(response))}
+    >
+      <p className="type-title tabular-nums">Factors of {s.number}</p>
+      <ul className="flex flex-wrap justify-center gap-2" aria-label="Your factors">
+        {response.values.map((n) => (
+          <li key={n}>
+            <AriaButton
+              aria-label={`Take out ${n}`}
+              isDisabled={locked}
+              onPress={() => set({ values: response.values.filter((v) => v !== n) })}
+              className={cn(PICK, PICKED, "min-w-16 tabular-nums")}
+            >
+              {n}
+            </AriaButton>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <DigitBox label="A factor" value={typed} disabled={locked} onValue={type} className="w-24" />
+        <Button type="submit" variant="outline" disabled={locked || typed === null}>
+          Add
+        </Button>
+      </form>
+    </Frame>
+  );
+}
+
+/** A column addition with a box for each hidden digit. */
+export function MissingDigitBoard(props: ListBoardProps<MissingDigitStimulus, MissingDigitResponse>) {
+  const { stimulus: s, onSubmit, label, className } = props;
+  const rows = [...s.addends, s.total];
+  const holes = rows.flatMap((row, r) => row.flatMap((d, c) => (d === null ? [`${r}:${c}`] : [])));
+  const [response, set] = useBoardValue<MissingDigitResponse>(
+    props.value,
+    () => ({ values: holes.map(() => null) }),
+    props.onChange,
+  );
+  const locked = off(props);
+  const places = ["ones", "tens", "hundreds", "thousands", "ten thousands"];
+  return (
+    <Frame
+      label={label ?? "Column addition with missing digits"}
+      className={className}
+      ready={!locked && response.values.every((v) => v !== null)}
+      onCheck={onSubmit && (() => onSubmit(response))}
+    >
+      <div className="grid gap-2">
+        {rows.map((row, r) => (
+          <div
+            key={r}
+            className={cn("flex items-center gap-2", r === rows.length - 1 && "border-t-2 border-foreground pt-2")}
+          >
+            <span aria-hidden className="w-8 text-center type-title">
+              {r === rows.length - 2 ? "+" : ""}
+            </span>
+            {row.map((d, c) => {
+              const at = holes.indexOf(`${r}:${c}`);
+              const line = r === rows.length - 1 ? "total" : `number ${r + 1}`;
+              return d === null ? (
+                <DigitBox
+                  key={c}
+                  single
+                  label={`${places[row.length - 1 - c]} of ${line}`}
+                  value={response.values[at]}
+                  disabled={locked}
+                  onValue={(v) => set({ values: response.values.map((old, k) => (k === at ? v : old)) })}
+                  className="w-14 text-center"
+                />
+              ) : (
+                <span key={c} className="grid w-14 place-items-center type-title tabular-nums">
+                  {d}
+                </span>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </Frame>
   );
