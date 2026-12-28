@@ -62,6 +62,19 @@ describe("ExerciseBoard / MepMathsBoard", () => {
     expect(onChange).toHaveBeenLastCalledWith({ digits: [null, 1], carries: [2, null] });
   });
 
+  it("draws a take-away and takes its answer digits", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    renderWithStrata(
+      <MepMathsBoard stimulus={{ kind: "column_addition", op: "-", terms: [52, 27], width: 2 }} onChange={onChange} />,
+    );
+
+    expect(screen.getByRole("group", { name: /52 (take away|minus) 27/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "5" }));
+    expect(onChange).toHaveBeenLastCalledWith({ digits: [null, 5] });
+  });
+
   it("dispatches comparison_signs and fraction_shading directly", async () => {
     const user = userEvent.setup();
     const onSignChange = vi.fn();
