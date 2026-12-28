@@ -193,6 +193,9 @@ type InternalContext<T, F> = TileStripState<T> & {
   readonly template: readonly TileTemplatePart<F>[] | undefined;
   readonly max: number | undefined;
   readonly fixedSlots: number | undefined;
+  readonly spaces: number;
+  readonly showBinOnly: boolean;
+  readonly isTrailingBin: boolean;
   readonly dropToRemove: boolean;
   readonly valueKey: (value: T) => string;
   readonly registerChoice: (key: string, value: T) => () => void;
@@ -329,6 +332,17 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
     }
   }, [controlledPicked, internalPicked, picked, onPick]);
   const full = !isBlanks && max !== undefined && items.length >= max;
+  const spaces = isBlanks
+    ? 0
+    : locked || full
+      ? 0
+      : fixedSlots !== undefined
+        ? Math.max(0, fixedSlots - items.length)
+        : 1;
+  const showBinOnly = Boolean(!isBlanks && dropToRemove && !locked && spaces === 0 && items.length > 0);
+  const isTrailingBin = Boolean(
+    !isBlanks && dropToRemove && !locked && items.length > 0 && (picked === null || showBinOnly),
+  );
 
   const choicesRef = React.useRef(new Map<string, { value: T; count: number }>());
   const registerChoice = React.useCallback((key: string, value: T) => {
@@ -475,10 +489,10 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
         const nextEmpty = next.findIndex((s) => s === null);
         commitBlanks(next, nextEmpty >= 0 ? nextEmpty : to);
       } else {
-        if (dropToRemove && to === items.length) {
+        if (isTrailingBin && to === items.length) {
           if (from >= 0 && from < items.length) {
             if (captured && (captured.index !== from || !Object.is(items[from], captured.value))) return;
-            commitSequence(items.toSpliced(from, 1), null);
+            remove(from);
           }
           return;
         }
@@ -509,6 +523,9 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
     template,
     max,
     fixedSlots,
+    spaces,
+    showBinOnly,
+    isTrailingBin,
     dropToRemove,
     valueKey,
     registerChoice,
@@ -579,9 +596,9 @@ export function TileStripTrack<T, F = T>({
     items,
     slots,
     template,
-    fixedSlots,
-    dropToRemove,
-    full,
+    spaces,
+    showBinOnly,
+    isTrailingBin,
     locked,
     picked,
     pick,
@@ -631,12 +648,16 @@ export function TileStripTrack<T, F = T>({
       <li
         key={reactKey}
         {...li.rest}
-        ref={target.ref}
-        data-over={target["data-over"]}
-        onPointerDownCapture={(e) => {
-          captureDragSource(index, item);
-          source.onPointerDown(e);
-        }}
+        ref={inert ? undefined : target.ref}
+        data-over={inert ? undefined : target["data-over"]}
+        onPointerDownCapture={
+          inert
+            ? undefined
+            : (e) => {
+                captureDragSource(index, item);
+                source.onPointerDown(e);
+              }
+        }
         onDragStart={(e) => e.preventDefault()}
         className={li.className}
       >
@@ -702,7 +723,13 @@ export function TileStripTrack<T, F = T>({
           const target = pp.target(slotId);
           const li = slotLi(k);
           return (
-            <li key={reactKey} {...li.rest} ref={target.ref} data-over={target["data-over"]} className={li.className}>
+            <li
+              key={reactKey}
+              {...li.rest}
+              ref={inert ? undefined : target.ref}
+              data-over={inert ? undefined : target["data-over"]}
+              className={li.className}
+            >
               {locked ? (
                 <span
                   role="img"
@@ -729,8 +756,6 @@ export function TileStripTrack<T, F = T>({
     );
   }
 
-  const spaces = locked || full ? 0 : fixedSlots !== undefined ? Math.max(0, fixedSlots - items.length) : 1;
-  const showBinOnly = Boolean(dropToRemove && !locked && spaces === 0 && items.length > 0);
   const slotCount = showBinOnly ? 1 : spaces;
 
   return (
@@ -745,15 +770,13 @@ export function TileStripTrack<T, F = T>({
         const slotIndex = items.length + space;
         const target = pp.target(`slot:${slotIndex}`);
         const li = slotLi(slotIndex);
-        const isBin = Boolean(
-          dropToRemove && !locked && space === 0 && items.length > 0 && (picked === null || showBinOnly),
-        );
+        const isBin = space === 0 && isTrailingBin;
         return (
           <li
             key={`space-${slotIndex}`}
             {...li.rest}
-            ref={target.ref}
-            data-over={target["data-over"]}
+            ref={inert ? undefined : target.ref}
+            data-over={inert ? undefined : target["data-over"]}
             className={li.className}
           >
             {isBin ? (

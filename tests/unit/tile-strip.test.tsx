@@ -504,7 +504,7 @@ describe("TileStrip edge-case invariants", () => {
             binClassName="size-12 p-0"
           />
           <div role="group" aria-label="Deck">
-            {["duck", "cat"].map((w) => (
+            {["bear", "frog", "duck", "cat"].map((w) => (
               <TileStripChoice
                 key={w}
                 value={w}
@@ -544,18 +544,18 @@ describe("TileStrip edge-case invariants", () => {
     fireEvent.pointerUp(window, { pointerId: 1, clientX: 20, clientY: 20 });
 
     // Add 1 item -> trailing slot becomes plain Take off button (no aria-pressed).
-    await user.click(screen.getByRole("button", { name: "duck" }));
+    await user.click(screen.getByRole("button", { name: "bear" }));
     const bin = screen.getByRole("button", { name: "Take off" });
     expect(bin).not.toHaveAttribute("aria-pressed");
 
     // Selecting a tile while not full flips trailing slot back to Next card.
-    await user.click(screen.getByRole("button", { name: "Card 1, duck" }));
+    await user.click(screen.getByRole("button", { name: "Card 1, bear" }));
     expect(screen.getByRole("button", { name: "Next card" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next card" }));
     expect(screen.getByRole("button", { name: "Take off" })).toBeInTheDocument();
 
-    // Fill to max=2 -> bin-only trailing slot remains, and enabled choice can still drag to replace.
-    await user.click(screen.getByRole("button", { name: "duck" }));
+    // Fill to max=2 with distinct items -> bin-only trailing slot remains, and enabled choice can still drag to replace.
+    await user.click(screen.getByRole("button", { name: "frog" }));
     expect(screen.getByRole("button", { name: "Take off" })).toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Deck" })).getByRole("button", { name: "duck" })).toBeDisabled();
 
@@ -572,28 +572,140 @@ describe("TileStrip edge-case invariants", () => {
       30,
       "held-bin",
     );
-    expect(screen.getAllByRole("button", { name: /^Card / })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Card / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Card 1, bear",
+      "Card 2, frog",
+    ]);
     await settle();
 
-    // Drag first placed tile onto bin slot (to === items.length) -> removes it.
-    drag(screen.getByRole("button", { name: "Card 1, duck" }), 150, 30, "held-bin");
-    expect(screen.getAllByRole("button", { name: /^Card / })).toHaveLength(1);
+    // Drag first placed tile onto bin slot (to === items.length) -> removes the dragged tile ("bear"), not the last.
+    drag(screen.getByRole("button", { name: "Card 1, bear" }), 150, 30, "held-bin");
+    expect(screen.getAllByRole("button", { name: /^Card / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Card 1, frog",
+    ]);
     await settle();
 
-    // Drag choice onto bin slot while not full -> appends.
+    // Drag choice onto bin slot while not full -> appends that exact choice value.
     drag(within(screen.getByRole("group", { name: "Deck" })).getByRole("button", { name: "duck" }), 80, 30, "held-bin");
-    expect(screen.getAllByRole("button", { name: /^Card / })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Card / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Card 1, frog",
+      "Card 2, duck",
+    ]);
     place.mockRestore();
 
-    // Click Take off removes last item.
+    // Click Take off removes last item ("duck").
     await user.click(screen.getByRole("button", { name: "Take off" }));
-    expect(screen.getAllByRole("button", { name: /^Card / })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Card / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Card 1, frog",
+    ]);
+
+    // Dragging the lone focused tile onto the bin restores focus to Next card.
+    const lone = screen.getByRole("button", { name: "Card 1, frog" });
+    lone.focus();
+    const placeLone = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const at = this.tagName === "LI" ? [...this.parentElement!.children].indexOf(this) : 0;
+      return new DOMRect(at * 70, 0, 60, 60);
+    });
+    drag(lone, 80, 30, "held-bin");
+    expect(screen.queryAllByRole("button", { name: /^Card / })).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Next card" })).toHaveFocus();
+    placeLone.mockRestore();
+    await settle();
 
     // inert propagates onto <ol>, and locked hides bin.
     rerender(<BinHarness initial={["bear", "frog"]} max={2} inert />);
     expect(screen.getByRole("list", { name: "Cards" })).toHaveAttribute("inert");
     rerender(<BinHarness initial={["bear", "frog"]} max={2} locked />);
     expect(screen.queryByRole("button", { name: "Take off" })).not.toBeInTheDocument();
+  });
+
+  it("reorders instead of removing when dropping on the trailing Next slot while a tile is selected", async () => {
+    const user = userEvent.setup();
+    const Harness = () => {
+      const [items, setItems] = React.useState(["bear", "frog"]);
+      const [picked, setPicked] = React.useState<number | null>(null);
+      return (
+        <TileStrip
+          items={items}
+          max={3}
+          dropToRemove
+          picked={picked}
+          onPick={setPicked}
+          ghostTestId="held-reorder"
+          onChange={(next, nextPicked) => {
+            setItems(next);
+            setPicked(nextPicked);
+          }}
+        >
+          <TileStripTrack<string>
+            label="Cards"
+            nextLabel="Next card"
+            binLabel="Take off"
+            renderItem={(x) => x}
+            itemLabel={(x, i) => `Card ${i + 1}, ${x}`}
+          />
+        </TileStrip>
+      );
+    };
+    render(<Harness />);
+    // Select first tile so the trailing slot displays Next card instead of Take off.
+    await user.click(screen.getByRole("button", { name: "Card 1, bear" }));
+    expect(screen.getByRole("button", { name: "Next card" })).toBeInTheDocument();
+    const place = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const at = this.tagName === "LI" ? [...this.parentElement!.children].indexOf(this) : 0;
+      return new DOMRect(at * 70, 0, 60, 60);
+    });
+    drag(screen.getByRole("button", { name: "Card 1, bear" }), 150, 30, "held-reorder");
+    place.mockRestore();
+    expect(screen.getAllByRole("button", { name: /^Card / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Card 1, frog",
+      "Card 2, bear",
+    ]);
+  });
+
+  it("rejects drops onto inert sequence and blanks tracks", async () => {
+    const seqChange = vi.fn();
+    const blanksChange = vi.fn();
+    const place = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const at = this.tagName === "LI" ? [...this.parentElement!.children].indexOf(this) : 0;
+      return new DOMRect(at * 70, 0, 60, 60);
+    });
+    try {
+      const seq = render(
+        <TileStrip items={["bear"]} max={3} dropToRemove ghostTestId="held-seq" onChange={seqChange}>
+          <TileStripTrack<string> label="Seq" inert renderItem={(x) => x} itemLabel={(x, i) => `Card ${i + 1}, ${x}`} />
+          <TileStripChoice value="duck">{({ onClick }) => <button onClick={onClick}>duck</button>}</TileStripChoice>
+        </TileStrip>,
+      );
+      drag(screen.getByRole("button", { name: "duck" }), 20, 30, "held-seq");
+      drag(screen.getByRole("button", { name: "duck" }), 80, 30, "held-seq");
+      expect(seqChange).not.toHaveBeenCalled();
+      seq.unmount();
+      await settle();
+
+      render(
+        <TileStrip slots={["cat", null]} ghostTestId="held-blanks" onChange={blanksChange}>
+          <TileStripTrack<string>
+            label="Blanks"
+            inert
+            renderItem={(x) => x}
+            itemLabel={(x, i) => `Blank ${i + 1}, ${x}`}
+          />
+          <TileStripChoice value="frog">{({ onClick }) => <button onClick={onClick}>frog</button>}</TileStripChoice>
+        </TileStrip>,
+      );
+      drag(screen.getByRole("button", { name: "frog" }), 20, 30, "held-blanks");
+      drag(screen.getByRole("button", { name: "frog" }), 80, 30, "held-blanks");
+      expect(blanksChange).not.toHaveBeenCalled();
+    } finally {
+      place.mockRestore();
+    }
   });
 
   it("forwards inert, slotClassName, and slotProps in blanks mode", () => {
