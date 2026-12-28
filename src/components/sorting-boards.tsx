@@ -317,7 +317,7 @@ export function FoldLinesBoard(props: ListBoardProps<FoldLinesStimulus, FoldLine
       label={label ?? `Lines of symmetry of the ${name}`}
       className={className}
       ready={!locked && response.folds.every((f) => f !== null)}
-      onCheck={onSubmit && (() => onSubmit(response as FoldLinesResponse))}
+      onCheck={onSubmit && (() => onSubmit(response))}
     >
       <div className="flex flex-wrap justify-center gap-3">
         {response.folds.map((fold, i) => (

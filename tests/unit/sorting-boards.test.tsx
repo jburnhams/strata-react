@@ -1,7 +1,7 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { ExerciseBoard, foldAngleAt } from "../../src";
+import { ExerciseBoard, FoldLinesBoard, foldAngleAt, type FoldLinesStimulus } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 import rounds from "../../stories/fixtures/sorting-boards-rounds.json";
 
@@ -66,6 +66,18 @@ describe("sorting boards", () => {
       for (let k = 0; k <= order.indexOf(angle); k++) await press(`Turn the line on copy ${i + 1} right`);
     }
     expect(await send()).toEqual(rounds.fold_lines.answer);
+  });
+
+  it("sets a line where the drawing is pressed", () => {
+    const onChange = vi.fn();
+    renderWithStrata(<FoldLinesBoard stimulus={rounds.fold_lines.stimulus as FoldLinesStimulus} onChange={onChange} />);
+    const drawing = screen.getByRole("img", { name: "Copy 1, square, no line" });
+    drawing.getBoundingClientRect = () => ({ left: 100, top: 200, width: 160, height: 160 }) as DOMRect;
+    // Up and to the right of the centre of the drawing.
+    fireEvent.click(drawing, { clientX: 220, clientY: 240 });
+    expect(onChange).toHaveBeenLastCalledWith({
+      folds: [{ angle: 45, colours: ["red", "blue"] }, null, null, null],
+    });
   });
 
   it("snaps a press to the nearest direction, either end of the line", () => {
