@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, RotateCcw, RotateCw } from "lucide-react";
+import { ArrowRight, Check, RotateCcw, RotateCw } from "lucide-react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { isUnjudged } from "../lib/verdict";
@@ -114,9 +114,7 @@ export function BranchingArrowsBoard(props: ListBoardProps<BranchingArrowsStimul
                 <span className="min-w-20 text-center type-heading tabular-nums">
                   {SIGN[b.op]} {b.operand}
                 </span>
-                <span aria-hidden className="type-heading">
-                  {"→"}
-                </span>
+                <ArrowRight aria-hidden className="size-5" />
                 {at < 0 ? (
                   <span className={NUMBER}>{b.result}</span>
                 ) : (
