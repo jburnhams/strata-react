@@ -1,5 +1,5 @@
 import * as React from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { VisuallyHidden } from "react-aria";
 import { Button } from "../components/button";
 import { useInView } from "../lib/in-view";
@@ -50,12 +50,16 @@ import {
 //   the app's own terms ("Facing north, 300 units from the run") where the default's coordinates mean nothing.
 // - **Said in words.** The canvas is an `img` named by `label` and the camera ("Looking at 0, 2, 0 from 5
 //   away, turned 45° right"), always current, and a polite status says it once the camera has been still a
-//   moment, never per frame. A Reset button is always there: a keyboard or touch person has no `0` key
+//   moment, never per frame. Orbiting has Zoom in and Zoom out buttons, since the wheel only zooms with Ctrl. A Reset button is always there: a keyboard or touch person has no `0` key
 //   to find, and a lost camera needs one visible way home.
 // React Aria first: there is no 3D part, so the frame is ours; the Reset button is Strata's `Button`
 // (React Aria's), and the camera maths is plain functions with tests.
 
 /** What a `SceneViewport` hands the app to hold: the camera, and ways to move it that obey the limits. */
+/** How far one press of a zoom key or button goes: a factor of the distance to what is looked at. */
+const ZOOM_IN = 0.8;
+const ZOOM_OUT = 1 / ZOOM_IN;
+
 export type OrbitCameraState = {
   camera: OrbitCamera;
   setCamera: (next: OrbitCamera) => void;
@@ -138,7 +142,7 @@ const STILL_MS = 600;
 const RESET_MS = 300;
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A sized, focusable canvas for a 3D scene the app draws: orbit by drag, pan by right drag or Shift, zoom by Ctrl/Cmd+wheel or pinch, keys, a Reset button, a fly mode, and the camera in words. */
+/** A sized, focusable canvas for a 3D scene the app draws: orbit by drag, pan by right drag or Shift, zoom by Ctrl/Cmd+wheel or pinch, keys, zoom and Reset buttons, a fly mode, and the camera in words. */
 export function SceneViewport({
   label,
   camera,
@@ -356,8 +360,8 @@ export function SceneViewport({
         held.current.add(key);
         startFly(e.shiftKey);
       }
-    } else if (l.mode !== "look" && (key === "+" || key === "=")) change(near(0.8));
-    else if (l.mode !== "look" && (key === "-" || key === "_")) change(near(1.25));
+    } else if (l.mode !== "look" && (key === "+" || key === "=")) change(near(ZOOM_IN));
+    else if (l.mode !== "look" && (key === "-" || key === "_")) change(near(ZOOM_OUT));
     else if (key.startsWith("Arrow")) {
       const step = e.shiftKey ? 30 : 10; // pixels' worth, so keys and the pointer agree
       const dx = key === "ArrowRight" ? step : key === "ArrowLeft" ? -step : 0;
@@ -396,9 +400,32 @@ export function SceneViewport({
         style={{ aspectRatio: aspect }}
       >
         <canvas ref={canvas} role="img" aria-label={`${label}. ${words}`} className="absolute inset-0 size-full" />
-        <Button size="sm" variant="outline" onPress={reset} className="absolute top-2 right-2">
-          <RotateCcw /> Reset view
-        </Button>
+        <div className="absolute top-2 right-2 flex gap-1">
+          {/* A plain wheel scrolls the page, so the wheel's zoom is not one a person finds: say it with buttons. */}
+          {mode === "orbit" && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label="Zoom in"
+                onPress={() => change(dolly(live.current.camera, ZOOM_IN))}
+              >
+                <ZoomIn />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label="Zoom out"
+                onPress={() => change(dolly(live.current.camera, ZOOM_OUT))}
+              >
+                <ZoomOut />
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant="outline" onPress={reset}>
+            <RotateCcw /> Reset view
+          </Button>
+        </div>
       </div>
       <VisuallyHidden>
         <span role="status">{said}</span>

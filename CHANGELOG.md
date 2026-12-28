@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-28 (3D views have zoom buttons)
+
+**Asked for: zoom controls on the 3D viewer.** The wheel zooms only with Ctrl or Cmd, so a person did not find it.
+
+- `src/scene/scene-viewport.tsx`: Zoom in and Zoom out beside Reset view while orbiting (look and scene viewers).
+- `tests/unit/scene-viewport.test.tsx`, baselines of the 3D stories.
+
 ## 2026-12-28 (FoldLinesBoard says how to draw)
 
 **The fold-line board now says to press a shape to draw a line on it, and that its halves are then coloured.** Its only visible controls were the two turn buttons, so a player could not tell how to start.

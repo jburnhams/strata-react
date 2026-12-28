@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2026-12-28
+
+- `SceneViewport`, and the viewers built on it, have "Zoom in" and "Zoom out" buttons when orbiting: update visual baselines, and a test that counts a view's buttons.
+
 ## 2026-12-27
 
 - `strata-react/model` (`ModelViewer`) is gone, with the `three` peer. Show a model with `LookViewer` from `strata-react/looks`, from scene files your server prepares (strata-python `model3d.looks`), and uninstall `three`.
