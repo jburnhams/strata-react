@@ -67,6 +67,18 @@ import {
 } from "./spoken-answer";
 import { ValueEntryBoard, type ValueEntryStimulus } from "./value-entry";
 import { ShapeAttributesBoard, type ShapeAttributesStimulus } from "./shape-attributes";
+import {
+  BranchingArrowsBoard,
+  ClassificationBoard,
+  FoldLinesBoard,
+  NumberGridBoard,
+  PrimeListBoard,
+  type BranchingArrowsStimulus,
+  type ClassificationStimulus,
+  type FoldLinesStimulus,
+  type NumberGridStimulus,
+  type PrimeListStimulus,
+} from "./sorting-boards";
 import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-problem-story";
 
 // The picture, pen and game boards behind `ExerciseBoard`. Unlike the nine slot boards, each of these owns its own
@@ -77,6 +89,11 @@ import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-pro
 export type MepBoardStimulus =
   | ArrangePiecesStimulus
   | ArrowDiagramStimulus
+  | BranchingArrowsStimulus
+  | ClassificationStimulus
+  | FoldLinesStimulus
+  | NumberGridStimulus
+  | PrimeListStimulus
   | DiagramEntryStimulus
   | DrawCutStimulus
   | RulerStimulus
@@ -279,6 +296,11 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   arrange_pieces: plain(ArrangePiecesBoard, true),
   arrow_diagram: plain(ArrowDiagramBoard, false),
   basket_additions: plain(BasketAdditionsBoard, false),
+  branching_arrows: plain(BranchingArrowsBoard, false),
+  classification: plain(ClassificationBoard, false),
+  fold_lines: plain(FoldLinesBoard, false),
+  number_grid: plain(NumberGridBoard, false),
+  prime_list: plain(PrimeListBoard, false),
   chance_lists: plain(ChanceListsBoard, false),
   heard_count: {
     saysVerdict: false,
