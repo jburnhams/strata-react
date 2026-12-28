@@ -4,7 +4,7 @@
 
 **Asked for: zoom controls on the 3D viewer.** The wheel zooms only with Ctrl or Cmd, so a person did not find it.
 
-- `src/scene/scene-viewport.tsx`: Zoom in and Zoom out beside Reset view while orbiting (model, look and scene viewers).
+- `src/scene/scene-viewport.tsx`: Zoom in and Zoom out beside Reset view while orbiting (look and scene viewers).
 - `tests/unit/scene-viewport.test.tsx`, baselines of the 3D stories.
 
 ## 2026-12-28 (FoldLinesBoard says how to draw)

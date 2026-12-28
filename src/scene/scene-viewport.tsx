@@ -56,6 +56,10 @@ import {
 // (React Aria's), and the camera maths is plain functions with tests.
 
 /** What a `SceneViewport` hands the app to hold: the camera, and ways to move it that obey the limits. */
+/** What one press of a zoom key or button multiplies the eye's distance by. */
+const ZOOM_IN = 0.8;
+const ZOOM_OUT = 1 / ZOOM_IN;
+
 export type OrbitCameraState = {
   camera: OrbitCamera;
   setCamera: (next: OrbitCamera) => void;
@@ -356,8 +360,8 @@ export function SceneViewport({
         held.current.add(key);
         startFly(e.shiftKey);
       }
-    } else if (l.mode !== "look" && (key === "+" || key === "=")) change(near(0.8));
-    else if (l.mode !== "look" && (key === "-" || key === "_")) change(near(1.25));
+    } else if (l.mode !== "look" && (key === "+" || key === "=")) change(near(ZOOM_IN));
+    else if (l.mode !== "look" && (key === "-" || key === "_")) change(near(ZOOM_OUT));
     else if (key.startsWith("Arrow")) {
       const step = e.shiftKey ? 30 : 10; // pixels' worth, so keys and the pointer agree
       const dx = key === "ArrowRight" ? step : key === "ArrowLeft" ? -step : 0;
@@ -404,7 +408,7 @@ export function SceneViewport({
                 size="sm"
                 variant="outline"
                 aria-label="Zoom in"
-                onPress={() => change(dolly(live.current.camera, 0.8))}
+                onPress={() => change(dolly(live.current.camera, ZOOM_IN))}
               >
                 <ZoomIn />
               </Button>
@@ -412,7 +416,7 @@ export function SceneViewport({
                 size="sm"
                 variant="outline"
                 aria-label="Zoom out"
-                onPress={() => change(dolly(live.current.camera, 1.25))}
+                onPress={() => change(dolly(live.current.camera, ZOOM_OUT))}
               >
                 <ZoomOut />
               </Button>

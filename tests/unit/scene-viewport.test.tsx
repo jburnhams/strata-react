@@ -183,6 +183,11 @@ describe("input", () => {
     expect(seen.camera.distance).toBeCloseTo(from);
   });
 
+  it.each(["fly", "look"] as const)("has no zoom buttons in %s mode, where the eye does not dolly", (mode) => {
+    renderWithStrata(<Host seen={fresh()} mode={mode} />);
+    expect(screen.queryByRole("button", { name: /^Zoom/ })).toBeNull();
+  });
+
   it("Reset view goes home, animated unless motion is reduced", async () => {
     const seen = fresh();
     renderWithStrata(<Host seen={seen} />);
