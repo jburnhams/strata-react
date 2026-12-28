@@ -288,7 +288,7 @@ function defaultResponse(stimulus: ExerciseStimulus): unknown {
       const cols = columnCount(s);
       return {
         digits: Array.from({ length: cols }, () => null),
-        ...(s.check_carries === false ? {} : { carries: Array.from({ length: cols }, () => null) }),
+        ...(s.check_carries === false || s.op === "-" ? {} : { carries: Array.from({ length: cols }, () => null) }),
       } satisfies ColumnAdditionResponse;
     }
     case "comparison_signs": {
@@ -609,7 +609,7 @@ function ColumnAdditionBoard({
   label?: string;
 }) {
   const cols = columnCount(stimulus);
-  const checkCarries = stimulus.check_carries !== false;
+  const checkCarries = stimulus.check_carries !== false && stimulus.op !== "-";
   const [target, setTarget] = React.useState<{ row: "answer" | "carry"; col: number }>({
     row: "answer",
     col: cols - 1,

@@ -68,7 +68,7 @@ describe("ExerciseBoard / MepMathsBoard", () => {
 
     renderWithStrata(
       <MepMathsBoard
-        stimulus={{ kind: "column_addition", op: "-", terms: [52, 27], width: 2, check_carries: false }}
+        stimulus={{ kind: "column_addition", op: "-", terms: [52, 27], width: 2 }}
         onChange={onChange}
       />,
     );
