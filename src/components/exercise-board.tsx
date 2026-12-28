@@ -46,6 +46,8 @@ export type BarModelStimulus = {
 /** `strata.maths.column_addition@1` stimulus payload. */
 export type ColumnAdditionStimulus = {
   kind: "column_addition";
+  /** `-` for a take-away: `terms` is then the top number and the one taken from it, and only the answer is entered. */
+  op?: "-";
   terms: readonly number[];
   width: number;
   check_carries?: boolean;
@@ -516,6 +518,7 @@ function VerdictNotice({ verdict }: { verdict: ExerciseVerdict }) {
 }
 
 function columnCount(s: ColumnAdditionStimulus): number {
+  if (s.op === "-") return String(s.terms[0]).length;
   const total = s.terms.reduce((acc, n) => acc + n, 0);
   return Math.max(...s.terms.map((t) => String(t).length), String(total).length);
 }
@@ -651,7 +654,9 @@ function ColumnAdditionBoard({
   return (
     <div className="grid justify-items-center gap-4">
       <ColumnSum
-        terms={stimulus.terms}
+        {...(stimulus.op === "-"
+          ? { top: stimulus.terms[0] ?? 0, bottom: stimulus.terms[1] ?? 0, op: stimulus.op }
+          : { terms: stimulus.terms })}
         answer={answer}
         carries={carries}
         answerStatuses={answerStatuses}

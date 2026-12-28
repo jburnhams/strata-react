@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-28 (column take-aways on the maths board)
+
+**strata-python's column sums can now be take-aways**, and the board only drew additions.
+
+- `src/components/exercise-board.tsx`: `op: "-"` in a `column_addition` stimulus draws the take-away, answer cells only.
+- `tests/unit/exercise-board.test.tsx`, `stories/written-sums.stories.tsx` and its baselines.
+
 ## 2026-12-28 (3D views have zoom buttons)
 
 **Asked for: zoom controls on the 3D viewer.** The wheel zooms only with Ctrl or Cmd, so a person did not find it.

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { BarModel, ColumnSum } from "../src";
+import { BarModel, ColumnSum, MepMathsBoard } from "../src";
 
 // A written sum in columns, and a bar model for a missing part.
 
@@ -56,6 +56,13 @@ export const ColumnAdditionMultiTermInteractive: Story = {
       onSelectCarry={() => {}}
       onSelectAnswer={() => {}}
     />
+  ),
+};
+
+/** A take-away on the maths board: only the answer is entered. */
+export const ColumnSubtractionBoard: Story = {
+  render: () => (
+    <MepMathsBoard stimulus={{ kind: "column_addition", op: "-", terms: [52, 27], width: 2, check_carries: false }} />
   ),
 };
 
