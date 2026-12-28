@@ -13,6 +13,7 @@ function SequenceDemo({
   fixedSlots,
   currentIndex,
   locked = false,
+  dropToRemove = false,
 }: {
   initial?: Dir[];
   initialPicked?: number | null;
@@ -20,6 +21,7 @@ function SequenceDemo({
   fixedSlots?: number;
   currentIndex?: number;
   locked?: boolean;
+  dropToRemove?: boolean;
 }) {
   const [items, setItems] = React.useState<Dir[]>(initial);
   const [picked, setPicked] = React.useState<number | null>(initialPicked);
@@ -32,6 +34,7 @@ function SequenceDemo({
         picked={picked}
         onPick={setPicked}
         locked={locked}
+        dropToRemove={dropToRemove}
         onChange={(next, nextPicked) => {
           setItems(next);
           setPicked(nextPicked);
@@ -53,6 +56,7 @@ function SequenceDemo({
           emptyClassName="size-14 p-0"
           nextLabel="Next card"
           emptyLabel="Empty square"
+          binLabel="Take off"
           renderItem={(dir) => {
             const Icon = ICONS[dir];
             return <Icon aria-hidden className="size-6" />;
@@ -182,4 +186,14 @@ export const Phone: Story = {
       deck={["red", "blue", "hat", "crown"]}
     />
   ),
+};
+export const DropToRemove: Story = {
+  render: () => <SequenceDemo initial={["Right", "Up", "Right"]} max={8} dropToRemove />,
+};
+export const DropToRemoveFull: Story = {
+  render: () => <SequenceDemo initial={["Right", "Up", "Right"]} max={3} dropToRemove />,
+};
+export const PhoneLandscape: Story = {
+  tags: ["visual-phone-landscape"],
+  render: () => <SequenceDemo initial={["Right", "Up", "Right"]} max={8} dropToRemove />,
 };

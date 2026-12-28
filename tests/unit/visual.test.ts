@@ -131,6 +131,11 @@ describe("storybookShots", () => {
               type: "story",
               tags: ["visual-wide", "visual-phone"],
             },
+            "screen--landscape": {
+              id: "screen--landscape",
+              type: "story",
+              tags: ["visual-wide", "visual-phone-landscape"],
+            },
             "demo--interactive": { id: "demo--interactive", type: "story", tags: ["no-visual"] },
             "button--docs": { id: "button--docs", type: "docs" },
           },
@@ -144,6 +149,8 @@ describe("storybookShots", () => {
         "screen--wide--dark",
         "screen--phone--light",
         "screen--phone--dark",
+        "screen--landscape--light",
+        "screen--landscape--dark",
       ]);
       expect(shots[0]).toMatchObject({
         viewport: { width: 1024, height: 200 },
@@ -153,6 +160,7 @@ describe("storybookShots", () => {
       expect(shots[1].path).toBe("iframe.html?id=button--default&viewMode=story&globals=theme:dark");
       expect(shots[2].viewport).toEqual({ width: 1440, height: 900 });
       expect(shots[4].viewport).toEqual({ width: 390, height: 844 });
+      expect(shots[6].viewport).toEqual({ width: 844, height: 390 });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -206,11 +214,15 @@ describe("routeShots", () => {
     const shots = routeShots(
       {
         dir: "dist",
-        routes: [{ name: "settings", path: "/settings", viewports: [{ width: 800, height: 600 }] }],
+        routes: [{ name: "settings", path: "/settings", viewports: [{ width: 800, height: 600 }, "phoneLandscape"] }],
       },
       ["light"],
     );
-    expect(shots.map((s) => s.name)).toEqual(["settings--default--800x600--light"]);
+    expect(shots.map((s) => s.name)).toEqual([
+      "settings--default--800x600--light",
+      "settings--default--phoneLandscape--light",
+    ]);
+    expect(shots[1].viewport).toEqual({ width: 844, height: 390 });
   });
 
   it("runs the route's setup, then the state's", async () => {

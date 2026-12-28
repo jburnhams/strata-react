@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { Button as AriaButton, ToggleButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { usePickPlace } from "./use-pick-place";
@@ -66,6 +66,8 @@ export type TileStripSequenceProps<T> = TileStripCommonProps<T> & {
   max?: number;
   /** Fixed number of visible slots (for puzzles such as "only 5 squares"). */
   fixedSlots?: number;
+  /** Turns the trailing slot into a click-or-drop removal bin when items exist (and keeps it even when full). */
+  dropToRemove?: boolean;
   /** Called with the updated item list and the next highlighted slot index. */
   onChange: (items: T[], picked: number | null) => void;
 };
@@ -108,8 +110,22 @@ export type TileStripTrackProps<T, F = T> = {
   label: string;
   /** Layout classes merged onto the `<ol>`. */
   className?: string;
+  /** Marks the ordered list inert (for example during a guided tutorial). */
+  inert?: boolean;
   /** Slot index currently being performed or stepped through (`aria-current="step"`). */
   currentIndex?: number;
+  /** Optional extra classes merged onto each editable/trailing slot's `<li>`. */
+  slotClassName?: (index: number) => string;
+  /** Optional extra HTML/data attributes (such as `data-teach`) spread onto each editable/trailing slot's `<li>`. */
+  slotProps?: (
+    index: number,
+  ) => React.LiHTMLAttributes<HTMLLIElement> & { [key: `data-${string}`]: string | number | boolean | undefined };
+  /** Accessible name for the trailing bin slot when `dropToRemove` is enabled; default `"Remove item"`. */
+  binLabel?: string;
+  /** Content inside the trailing bin slot when `dropToRemove` is enabled; defaults to a trash icon. */
+  renderBin?: () => React.ReactNode;
+  /** Optional extra classes for the trailing bin button when `dropToRemove` is enabled. */
+  binClassName?: string;
   /** Renders the content inside a filled editable tile. */
   renderItem: (item: T, index: number) => React.ReactNode;
   /** Accessible name for a filled editable tile. */
@@ -158,10 +174,14 @@ export type TileStripChoiceRenderProps = {
 export type TileStripChoiceProps<T> = {
   /** Value placed or substituted when the choice is tapped or dragged onto a slot. */
   value: T;
-  /** Disables tapping this choice (dragging remains guarded by `locked`). */
+  /** Disables both tapping and dragging this choice. */
   disabled?: boolean;
   /** Layout classes merged onto the pointer-drag wrapper. */
   className?: string;
+  /** Optional extra HTML/data attributes (such as `data-teach`) spread onto the pointer-drag wrapper `<div>`. */
+  wrapperProps?: React.HTMLAttributes<HTMLDivElement> & {
+    [key: `data-${string}`]: string | number | boolean | undefined;
+  };
   /** Renders the choice button with `disabled` and `onClick`. */
   children: (props: TileStripChoiceRenderProps) => React.ReactNode;
 };
@@ -173,6 +193,10 @@ type InternalContext<T, F> = TileStripState<T> & {
   readonly template: readonly TileTemplatePart<F>[] | undefined;
   readonly max: number | undefined;
   readonly fixedSlots: number | undefined;
+  readonly spaces: number;
+  readonly showBinOnly: boolean;
+  readonly isTrailingBin: boolean;
+  readonly dropToRemove: boolean;
   readonly valueKey: (value: T) => string;
   readonly registerChoice: (key: string, value: T) => () => void;
   readonly registerSlotRef: (key: string, el: HTMLButtonElement | null) => void;
@@ -273,6 +297,7 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
   const template = isBlanks ? props.template : undefined;
   const max = isBlanks ? undefined : props.max;
   const fixedSlots = isBlanks ? undefined : props.fixedSlots;
+  const dropToRemove = isBlanks ? false : Boolean(props.dropToRemove);
   const {
     picked: controlledPicked,
     onPick,
@@ -307,6 +332,17 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
     }
   }, [controlledPicked, internalPicked, picked, onPick]);
   const full = !isBlanks && max !== undefined && items.length >= max;
+  const spaces = isBlanks
+    ? 0
+    : locked || full
+      ? 0
+      : fixedSlots !== undefined
+        ? Math.max(0, fixedSlots - items.length)
+        : 1;
+  const showBinOnly = Boolean(!isBlanks && dropToRemove && !locked && spaces === 0 && items.length > 0);
+  const isTrailingBin = Boolean(
+    !isBlanks && dropToRemove && !locked && items.length > 0 && (picked === null || showBinOnly),
+  );
 
   const choicesRef = React.useRef(new Map<string, { value: T; count: number }>());
   const registerChoice = React.useCallback((key: string, value: T) => {
@@ -453,6 +489,13 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
         const nextEmpty = next.findIndex((s) => s === null);
         commitBlanks(next, nextEmpty >= 0 ? nextEmpty : to);
       } else {
+        if (isTrailingBin && to === items.length) {
+          if (from >= 0 && from < items.length) {
+            if (captured && (captured.index !== from || !Object.is(items[from], captured.value))) return;
+            remove(from);
+          }
+          return;
+        }
         const dest = Math.min(to, items.length - 1);
         if (from !== dest && from >= 0 && from < items.length) {
           if (captured && (captured.index !== from || !Object.is(items[from], captured.value))) return;
@@ -480,6 +523,10 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
     template,
     max,
     fixedSlots,
+    spaces,
+    showBinOnly,
+    isTrailingBin,
+    dropToRemove,
     valueKey,
     registerChoice,
     registerSlotRef,
@@ -519,7 +566,10 @@ export function TileStrip<T, F = T>(props: TileStripProps<T, F>) {
 export function TileStripTrack<T, F = T>({
   label,
   className,
+  inert,
   currentIndex,
+  slotClassName,
+  slotProps,
   renderItem,
   itemLabel,
   itemSay,
@@ -530,6 +580,9 @@ export function TileStripTrack<T, F = T>({
   emptySay,
   emptyClassName,
   renderNext,
+  binLabel = "Remove item",
+  renderBin,
+  binClassName,
   blankLabel = (i) => `Blank ${i + 1}`,
   renderBlank = () => "?",
   blankClassName,
@@ -543,8 +596,9 @@ export function TileStripTrack<T, F = T>({
     items,
     slots,
     template,
-    fixedSlots,
-    full,
+    spaces,
+    showBinOnly,
+    isTrailingBin,
     locked,
     picked,
     pick,
@@ -554,6 +608,11 @@ export function TileStripTrack<T, F = T>({
     pp,
   } = useInternalTileStrip<T, F>();
   const defaultRemoveDesc = mode === "blanks" ? "Press again to clear" : "Press again to take it off";
+
+  const slotLi = (index: number) => {
+    const { className: extraClass, ...rest } = slotProps?.(index) ?? {};
+    return { rest, className: cn(SLOT_LI, extraClass, slotClassName?.(index)) };
+  };
 
   const badge = (
     <span
@@ -574,9 +633,10 @@ export function TileStripTrack<T, F = T>({
     const isPicked = !locked && picked === index;
     const extraClass = itemClassName?.(item, index);
 
+    const li = slotLi(index);
     if (locked) {
       return (
-        <li key={reactKey} className={SLOT_LI}>
+        <li key={reactKey} {...li.rest} className={li.className}>
           <span role="img" aria-label={name} aria-current={now} className={cn(BASE_TILE, "cursor-default", extraClass)}>
             {renderItem(item, index)}
           </span>
@@ -587,14 +647,19 @@ export function TileStripTrack<T, F = T>({
     return (
       <li
         key={reactKey}
-        ref={target.ref}
-        data-over={target["data-over"]}
-        onPointerDownCapture={(e) => {
-          captureDragSource(index, item);
-          source.onPointerDown(e);
-        }}
+        {...li.rest}
+        ref={inert ? undefined : target.ref}
+        data-over={inert ? undefined : target["data-over"]}
+        onPointerDownCapture={
+          inert
+            ? undefined
+            : (e) => {
+                captureDragSource(index, item);
+                source.onPointerDown(e);
+              }
+        }
         onDragStart={(e) => e.preventDefault()}
-        className={SLOT_LI}
+        className={li.className}
       >
         <SlotToggle
           slotRefKey={slotId}
@@ -621,7 +686,7 @@ export function TileStripTrack<T, F = T>({
     const parts: readonly TileTemplatePart<F>[] =
       template ?? slots.map((_, index) => ({ kind: "blank" as const, key: `blank-${index}`, index }));
     return (
-      <ol aria-label={label} className={cn("flex min-h-14 flex-wrap items-center gap-2", className)}>
+      <ol aria-label={label} inert={inert} className={cn("flex min-h-14 flex-wrap items-center gap-2", className)}>
         {parts.map((part, position) => {
           if (part.kind === "fixed") {
             const say = fixedSay?.(part.value, position);
@@ -656,8 +721,15 @@ export function TileStripTrack<T, F = T>({
 
           const slotId = `slot:${k}`;
           const target = pp.target(slotId);
+          const li = slotLi(k);
           return (
-            <li key={reactKey} ref={target.ref} data-over={target["data-over"]} className={SLOT_LI}>
+            <li
+              key={reactKey}
+              {...li.rest}
+              ref={inert ? undefined : target.ref}
+              data-over={inert ? undefined : target["data-over"]}
+              className={li.className}
+            >
               {locked ? (
                 <span
                   role="img"
@@ -684,22 +756,40 @@ export function TileStripTrack<T, F = T>({
     );
   }
 
-  const spaces = locked || full ? 0 : fixedSlots !== undefined ? Math.max(0, fixedSlots - items.length) : 1;
+  const slotCount = showBinOnly ? 1 : spaces;
 
   return (
-    <ol aria-label={label} className={cn("flex min-h-14 flex-wrap items-center gap-2", className)}>
+    <ol aria-label={label} inert={inert} className={cn("flex min-h-14 flex-wrap items-center gap-2", className)}>
       {items.map((item, index) =>
         renderEditableTile(item, index, `${index}-${String(item)}`, () => {
           if (picked === index) remove(index);
           else pick(index);
         }),
       )}
-      {Array.from({ length: spaces }, (_, space) => {
+      {Array.from({ length: slotCount }, (_, space) => {
         const slotIndex = items.length + space;
         const target = pp.target(`slot:${slotIndex}`);
+        const li = slotLi(slotIndex);
+        const isBin = space === 0 && isTrailingBin;
         return (
-          <li key={`space-${slotIndex}`} ref={target.ref} data-over={target["data-over"]} className={SLOT_LI}>
-            {space === 0 ? (
+          <li
+            key={`space-${slotIndex}`}
+            {...li.rest}
+            ref={inert ? undefined : target.ref}
+            data-over={inert ? undefined : target["data-over"]}
+            className={li.className}
+          >
+            {isBin ? (
+              <AriaButton
+                ref={(el) => registerSlotRef("next", el)}
+                aria-label={binLabel}
+                data-say={emptySay}
+                onPress={() => remove()}
+                className={cn(BASE_EMPTY, binClassName ?? emptyClassName)}
+              >
+                {renderBin ? renderBin() : <Trash2 aria-hidden />}
+              </AriaButton>
+            ) : space === 0 ? (
               <SlotToggle
                 slotRefKey="next"
                 registerSlotRef={registerSlotRef}
@@ -727,17 +817,26 @@ export function TileStripTrack<T, F = T>({
 }
 
 /** Wraps a deck choice button so it can be tapped or dragged onto any editable slot in the enclosing `TileStrip`. */
-export function TileStripChoice<T>({ value, disabled = false, className, children }: TileStripChoiceProps<T>) {
+export function TileStripChoice<T>({
+  value,
+  disabled = false,
+  className,
+  wrapperProps,
+  children,
+}: TileStripChoiceProps<T>) {
   const { mode, full, locked, picked, choose, valueKey, registerChoice, pp } = useInternalTileStrip<T, unknown>();
   const key = valueKey(value);
   React.useEffect(() => registerChoice(key, value), [registerChoice, key, value]);
   const source = pp.source(`choice:${key}`);
   const isDisabled = Boolean(disabled || locked || (mode === "sequence" && full && picked === null));
+  const canDrag = !disabled && !locked;
+  const { className: extraClass, ...restWrapper } = wrapperProps ?? {};
   return (
     <div
       role="presentation"
-      className={cn("flex touch-none", className)}
-      onPointerDownCapture={source.onPointerDown}
+      {...restWrapper}
+      className={cn("flex touch-none", extraClass, className)}
+      onPointerDownCapture={canDrag ? source.onPointerDown : undefined}
       onDragStart={(e) => e.preventDefault()}
     >
       {children({
