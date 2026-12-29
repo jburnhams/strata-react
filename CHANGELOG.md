@@ -4,7 +4,7 @@
 
 **Asked for: a client logger**, after a request hung on a tablet and nothing on the server showed it.
 
-- `src/lib/client-log.ts` (new): `startClientLog` sends uncaught errors, `reportError`s, and `fetchJson` requests that fail, are slow or hang to the site's `/_events`, grouped, batched and scrubbed of ids.
+- `src/lib/client-log.ts` (new): `startClientLog` sends uncaught errors, `reportError`s, and `fetchJson` requests that fail, are slow or hang, and a few `console.warn`s, to the site's `/_events`, grouped, batched and scrubbed of ids.
 - `src/query/index.tsx`, `src/components/error-boundary.tsx`, `src/index.ts`: hooked in and exported.
 - `tests/unit/client-log.test.ts` (new).
 

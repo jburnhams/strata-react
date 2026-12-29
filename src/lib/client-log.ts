@@ -7,12 +7,13 @@
 // - Grouped here by fingerprint (kind, message with ids and numbers taken out, top stack frame), so a loop is one
 //   group with a count. Sent every 30 s, 5 s after an error, and as the page goes. A batch keeps its id until the
 //   server takes it, so a repeat is counted once; unsent batches wait in localStorage.
+// - `console.warn` too, held much harder: 5 groups a batch, 20 a page, no early send, and no stack.
 // - Capped: 50 groups a batch, 5 batches kept, what is over is counted and said.
 // - Never the body of a request, a query string, or an id: paths and messages are scrubbed.
 // - Nothing happens until an app calls `startClientLog`, and it never throws into the app.
 
 /** What a group of events is. */
-export type ClientEventKind = "error" | "rejection" | "reported" | "http" | "network" | "slow" | "stalled";
+export type ClientEventKind = "warning" | "error" | "rejection" | "reported" | "http" | "network" | "slow" | "stalled";
 
 /** A request made just before an event: what an app was doing. */
 export type ClientTrail = { at: string; request: string; status?: number; ms: number };
@@ -56,6 +57,9 @@ export type ClientLogOptions = {
 
 const GROUPS = 50;
 const BATCHES = 5;
+// Warnings are far more common than faults and matter less, so a library that warns on every render stays small.
+const WARNINGS = 5;
+const WARNINGS_A_PAGE = 20;
 const TRAIL = 10;
 const SOON = 5000;
 const SEND_AT_MOST = 15_000;
@@ -66,6 +70,7 @@ type Log = Required<Omit<ClientLogOptions, "version">> & {
   groups: Map<string, ClientEventGroup>;
   trail: ClientTrail[];
   dropped: number;
+  warned: Set<string>;
   soon?: ReturnType<typeof setTimeout>;
   sending: boolean;
 };
@@ -179,7 +184,7 @@ export function logClientEvent(
   if (group) {
     group.count += 1;
     group.last = at;
-  } else if (l.groups.size >= GROUPS) {
+  } else if (l.groups.size >= GROUPS || (kind === "warning" && !roomToWarn(l, fingerprint))) {
     l.dropped += 1;
   } else {
     const sample = {
@@ -191,7 +196,14 @@ export function logClientEvent(
     };
     l.groups.set(fingerprint, { fingerprint, kind, message: text, count: 1, first: at, last: at, sample });
   }
-  if (kind !== "slow") l.soon ??= setTimeout(() => void flush(), SOON);
+  if (kind !== "slow" && kind !== "warning") l.soon ??= setTimeout(() => void flush(), SOON);
+}
+
+function roomToWarn(l: Log, fingerprint: string): boolean {
+  if ([...l.groups.values()].filter((g) => g.kind === "warning").length >= WARNINGS) return false;
+  if (!l.warned.has(fingerprint) && l.warned.size >= WARNINGS_A_PAGE) return false;
+  l.warned.add(fingerprint);
+  return true;
 }
 
 /** Records something thrown, once however many listeners saw it. */
@@ -255,6 +267,7 @@ export function startClientLog({
     groups: new Map(),
     trail: [],
     dropped: 0,
+    warned: new Set(),
     sending: false,
   };
   seen = new WeakSet();
@@ -265,12 +278,20 @@ export function startClientLog({
   const onHidden = () => {
     if (document.visibilityState === "hidden") void flush();
   };
+  // `console.warn` still warns. Only the first argument is sent: the rest is often the data warned about.
+  const warn = console.warn;
+  const tapped = (...args: unknown[]) => {
+    warn.apply(console, args);
+    logClientEvent("warning", typeof args[0] === "string" ? args[0] : asText(args[0]));
+  };
+  console.warn = tapped;
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onRejection);
   document.addEventListener("visibilitychange", onHidden);
   const every = setInterval(() => void flush(), flushMs);
   void flush(); // what an earlier visit could not send
   return () => {
+    if (console.warn === tapped) console.warn = warn;
     window.removeEventListener("error", onError);
     window.removeEventListener("unhandledrejection", onRejection);
     document.removeEventListener("visibilitychange", onHidden);

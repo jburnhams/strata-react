@@ -115,4 +115,19 @@ describe("client log", () => {
     expect(sent.length).toBeGreaterThanOrEqual(5);
     expect(sent.reduce((n, b) => n + b.dropped, 0)).toBeGreaterThan(3);
   });
+
+  it("sends warnings with the next batch, and only a few", async () => {
+    const quiet = vi.spyOn(console, "warn").mockImplementation(() => {});
+    start();
+    for (let i = 0; i < 8; i += 1) console.warn(`deprecated ${"y".repeat(i)}`, { name: "private" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sent[0].events).toHaveLength(5);
+    expect(sent[0].dropped).toBe(3);
+    expect(JSON.stringify(sent[0])).not.toContain("private");
+    expect(quiet).toHaveBeenCalledTimes(8);
+    stop();
+    quiet.mockRestore();
+  });
 });
