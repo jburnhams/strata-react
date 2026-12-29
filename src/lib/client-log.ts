@@ -58,6 +58,7 @@ const GROUPS = 50;
 const BATCHES = 5;
 const TRAIL = 10;
 const SOON = 5000;
+const SEND_AT_MOST = 15_000;
 const KEY = "strata:client-log";
 
 type Log = Required<Omit<ClientLogOptions, "version">> & {
@@ -128,8 +129,10 @@ function seal(l: Log): void {
     events: [...l.groups.values()],
   };
   l.groups.clear();
-  l.dropped = 0;
-  write([...queued(), batch].slice(-BATCHES));
+  const all = [...queued(), batch];
+  // What a batch over the cap held is counted, and said in the next one.
+  l.dropped = all.slice(0, -BATCHES).reduce((n, b) => n + b.dropped + b.events.reduce((m, e) => m + e.count, 0), 0);
+  write(all.slice(-BATCHES));
 }
 
 async function flush(): Promise<void> {
@@ -146,6 +149,7 @@ async function flush(): Promise<void> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...batch, sentAt: new Date().toISOString() }),
         keepalive: true,
+        signal: AbortSignal.timeout(SEND_AT_MOST), // a send that hangs would hold every later one
       });
       // A batch the server will never take is dropped; a server that is away, or a login that ran out, is tried later.
       if (!res.ok && ![400, 413, 422].includes(res.status)) break;
