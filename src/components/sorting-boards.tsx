@@ -290,17 +290,28 @@ export function FactorListBoard(props: ListBoardProps<FactorListStimulus, Factor
   const [response, set] = useBoardValue<FactorListResponse>(props.value, () => ({ values: [] }), props.onChange);
   const [typed, type] = React.useState<number | null>(null);
   const locked = off(props);
+  // A number still in the box counts too: Check must not drop it.
+  const all =
+    typed === null || response.values.includes(typed)
+      ? response.values
+      : [...response.values, typed].sort((a, b) => a - b);
   const add = () => {
     if (typed === null || locked) return;
-    if (!response.values.includes(typed)) set({ values: [...response.values, typed].sort((a, b) => a - b) });
+    set({ values: all });
     type(null);
   };
   return (
     <Frame
       label={label ?? `Factors of ${s.number}`}
       className={className}
-      ready={!locked && response.values.length > 0}
-      onCheck={onSubmit && (() => onSubmit(response))}
+      ready={!locked && all.length > 0}
+      onCheck={
+        onSubmit &&
+        (() => {
+          add();
+          onSubmit({ values: all });
+        })
+      }
     >
       <p className="type-title tabular-nums">Factors of {s.number}</p>
       <ul className="flex flex-wrap justify-center gap-2" aria-label="Your factors">
@@ -335,6 +346,11 @@ export function FactorListBoard(props: ListBoardProps<FactorListStimulus, Factor
 
 /** A column addition with a box for each hidden digit. */
 export function MissingDigitBoard(props: ListBoardProps<MissingDigitStimulus, MissingDigitResponse>) {
+  // Another puzzle starts again, with its own number of boxes.
+  return <MissingDigits key={JSON.stringify(props.stimulus)} {...props} />;
+}
+
+function MissingDigits(props: ListBoardProps<MissingDigitStimulus, MissingDigitResponse>) {
   const { stimulus: s, onSubmit, label, className } = props;
   const rows = [...s.addends, s.total];
   const holes = rows.flatMap((row, r) => row.flatMap((d, c) => (d === null ? [`${r}:${c}`] : [])));
@@ -344,13 +360,15 @@ export function MissingDigitBoard(props: ListBoardProps<MissingDigitStimulus, Mi
     props.onChange,
   );
   const locked = off(props);
+  // A draft with too few or too many digits is read against this puzzle's boxes.
+  const values = holes.map((_, i) => response.values[i] ?? null);
   const places = ["ones", "tens", "hundreds", "thousands", "ten thousands"];
   return (
     <Frame
       label={label ?? "Column addition with missing digits"}
       className={className}
-      ready={!locked && response.values.every((v) => v !== null)}
-      onCheck={onSubmit && (() => onSubmit(response))}
+      ready={!locked && values.every((v) => v !== null)}
+      onCheck={onSubmit && (() => onSubmit({ values }))}
     >
       <div className="grid gap-2">
         {rows.map((row, r) => (
@@ -364,14 +382,16 @@ export function MissingDigitBoard(props: ListBoardProps<MissingDigitStimulus, Mi
             {row.map((d, c) => {
               const at = holes.indexOf(`${r}:${c}`);
               const line = r === rows.length - 1 ? "total" : `number ${r + 1}`;
+              // The all-digits puzzle pads each addend with a 0, which is not one of its digits.
+              if (s.use_all_digits && c === 0 && d === 0) return <span key={c} aria-hidden className="w-14" />;
               return d === null ? (
                 <DigitBox
                   key={c}
                   single
                   label={`${places[row.length - 1 - c]} of ${line}`}
-                  value={response.values[at]}
+                  value={values[at]}
                   disabled={locked}
-                  onValue={(v) => set({ values: response.values.map((old, k) => (k === at ? v : old)) })}
+                  onValue={(v) => set({ values: values.map((old, k) => (k === at ? v : old)) })}
                   className="w-14 text-center"
                 />
               ) : (

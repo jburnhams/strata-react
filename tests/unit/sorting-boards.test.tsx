@@ -1,7 +1,7 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { ExerciseBoard, FoldLinesBoard, foldAngleAt, type FoldLinesStimulus } from "../../src";
+import { ExerciseBoard, FoldLinesBoard, foldAngleAt, MissingDigitBoard, type FoldLinesStimulus } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 import rounds from "../../stories/fixtures/sorting-boards-rounds.json";
 
@@ -45,6 +45,38 @@ describe("sorting boards", () => {
     expect(check()).toBeDisabled();
     await fill(rounds.missing_digit.answer.values);
     expect(await send()).toEqual(rounds.missing_digit.answer);
+  });
+
+  it("orders digits by row, leaves the padding zero out and survives a short draft", async () => {
+    const stimulus = {
+      kind: "missing_digit",
+      addends: [
+        [0, null],
+        [null, 9],
+      ],
+      total: [8, null],
+      use_all_digits: true,
+    } as const;
+    const onSubmit = vi.fn();
+    renderWithStrata(<MissingDigitBoard stimulus={stimulus} value={{ values: [] }} onSubmit={onSubmit} />);
+    expect(check()).toBeDisabled();
+    cleanup();
+    renderWithStrata(<MissingDigitBoard stimulus={stimulus} onSubmit={onSubmit} />);
+    expect(screen.queryByText("0")).toBeNull();
+    const type = (name: string, v: string) => userEvent.type(screen.getByRole("textbox", { name }), v);
+    await type("ones of total", "3");
+    await type("tens of number 2", "2");
+    await type("ones of number 1", "1");
+    await press("Check");
+    expect(onSubmit).toHaveBeenLastCalledWith({ values: [1, 2, 3] });
+  });
+
+  it("checks a factor still in the box", async () => {
+    const stimulus = { kind: "factor_list", number: 17 };
+    const send = show(stimulus);
+    await userEvent.type(screen.getByRole("textbox", { name: "A factor" }), "1{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: "A factor" }), "17");
+    expect(await send()).toEqual({ values: [1, 17] });
   });
 
   it("sends a grid's missing numbers in reading order", async () => {

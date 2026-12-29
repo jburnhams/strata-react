@@ -6,7 +6,7 @@
 
 - `src/components/sorting-boards.tsx`: `MissingDigitBoard` and `FactorListBoard`, registered in `exercise-mep-boards.tsx` and exported.
 - `src/components/choice-grid.tsx`: a tile with a speaker leaves room above its contents.
-- `tests/unit/sorting-boards.test.tsx`, `stories/sorting-boards.stories.tsx` and its fixtures.
+- `tests/unit/sorting-boards.test.tsx`, `stories/sorting-boards.stories.tsx` and its fixtures, `stories/choice-grid.stories.tsx` (speakers over long answers).
 
 ## 2026-12-28 (column take-aways on the maths board)
 
