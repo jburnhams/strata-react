@@ -26,6 +26,12 @@ afterEach(async () => {
 const start = () => {
   stop = startClientLog({ app: "test" });
 };
+/** Starts, and lets the start's own event go, so a test sees only its own. */
+const begin = async () => {
+  start();
+  await vi.advanceTimersByTimeAsync(5000);
+  sent = [];
+};
 
 describe("client log", () => {
   it("sends nothing until started", async () => {
@@ -34,8 +40,41 @@ describe("client log", () => {
     expect(sent).toEqual([]);
   });
 
-  it("groups repeats and takes ids out", async () => {
+  it("says it has started, once per start, naming the version", async () => {
+    stop = startClientLog({ app: "test", version: "1.2" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent[0].events).toMatchObject([
+      { kind: "event", message: "start", count: 1, fingerprint: "event|start|1.2" },
+    ]);
+  });
+
+  it("holds an app's events for the next send, a few kinds at a time, apart from warnings", async () => {
+    const quiet = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await begin();
+    for (let batch = 0; batch < 5; batch += 1) {
+      for (let i = 0; i < 6; i += 1) logClientEvent("event", `step ${"z".repeat(batch * 6 + i)}`);
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(sent).toHaveLength(batch);
+      await vi.advanceTimersByTimeAsync(26_000);
+      expect(sent[batch].events.length).toBeLessThanOrEqual(5);
+    }
+    console.warn("still heard");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sent.at(-1)?.events).toMatchObject([{ kind: "warning" }]);
+    stop();
+    quiet.mockRestore();
+  });
+
+  it("keeps the start when stopped while an older batch is still going", async () => {
+    window.localStorage.setItem("strata:client-log", JSON.stringify([{ id: "old", events: [], dropped: 0 }]));
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
     start();
+    stop();
+    expect(window.localStorage.getItem("strata:client-log")).toContain("event|start|");
+  });
+
+  it("groups repeats and takes ids out", async () => {
+    await begin();
     logClientEvent("error", "no learner 0123456789abcdef0123 at /a?q=secret");
     logClientEvent("error", "no learner fedcba98765432100000 at /a?q=other");
     await vi.advanceTimersByTimeAsync(5000);
@@ -44,7 +83,7 @@ describe("client log", () => {
   });
 
   it("logs a request that hangs, then that it was slow, with what went before", async () => {
-    start();
+    await begin();
     let land = () => {};
     answer = () => new Promise((resolve) => (land = () => resolve(new Response("{}"))));
     const request = fetchJson("/api/attempts", { json: {} });
@@ -57,7 +96,7 @@ describe("client log", () => {
   });
 
   it("logs a refusal, a lost connection and a reported error once each", async () => {
-    start();
+    await begin();
     answer = async () => new Response("{}", { status: 500 });
     await expect(fetchJson("/api/a")).rejects.toThrow();
     answer = async () => {
@@ -118,7 +157,7 @@ describe("client log", () => {
 
   it("sends warnings with the next batch, and only a few", async () => {
     const quiet = vi.spyOn(console, "warn").mockImplementation(() => {});
-    start();
+    await begin();
     for (let i = 0; i < 8; i += 1) console.warn(`deprecated ${"y".repeat(i)}`, { name: "private" });
     await vi.advanceTimersByTimeAsync(5000);
     expect(sent).toEqual([]);
@@ -147,9 +186,11 @@ describe("client log", () => {
 
   it("replaces an earlier start, watches a Request, skips blobs and puts fetch back", async () => {
     const seen: string[] = [];
-    const plain = vi.fn(async (input: unknown) => {
+    const bodies: string[] = [];
+    const plain = vi.fn(async (input: unknown, init?: RequestInit) => {
+      if (String(input) === "/_events") bodies.push(init?.body as string);
       seen.push(input instanceof Request ? input.url : String(input));
-      return new Response(null, { status: String(input).includes("_events") ? 404 : 500 });
+      return new Response(null, { status: String(input).includes("_events") ? 204 : 500 });
     });
     vi.stubGlobal("fetch", plain);
     start();
@@ -158,9 +199,10 @@ describe("client log", () => {
     await fetch("blob:nothing");
     await vi.advanceTimersByTimeAsync(5000);
     expect(seen).toContain("/_events");
-    expect(window.localStorage.getItem("strata:client-log") ?? "").not.toContain("POST /_events");
-    expect(window.localStorage.getItem("strata:client-log")).toContain("DELETE /api/thing #");
-    expect(window.localStorage.getItem("strata:client-log") ?? "").not.toContain("blob");
+    const all = bodies.join();
+    expect(all).toContain("DELETE /api/thing #");
+    expect(all).not.toContain("POST /_events");
+    expect(all).not.toContain("blob");
     stop();
     expect(window.fetch).toBe(plain);
   });

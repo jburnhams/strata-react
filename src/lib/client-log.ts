@@ -5,8 +5,10 @@
 // - What: uncaught errors and rejections, errors an app already shows (`reportError`), and `fetch` requests (the
 //   page's `fetch` is wrapped while this runs, so an app's own calls count as much as `fetchJson`'s) that
 //   fail, take over `slowMs`, or are still out after `stalledMs` (a hang is otherwise seen only if it ends).
-// - Grouped here by fingerprint (kind, message with ids and numbers taken out, top stack frame), so a loop is one
-//   group with a count. Sent every 30 s, 5 s after an error, and as the page goes. A batch keeps its id until the
+// - And what did not go wrong: each start, and whatever an app names with `logClientEvent("event", …)`, held as
+//   warnings are.
+// - Grouped here by fingerprint (kind, message with ids and numbers taken out, top stack frame; for an event,
+//   the app's version), so a loop is one group with a count. Sent every 30 s, 5 s after an error, and as the page goes. A batch keeps its id until the
 //   server takes it, so a repeat is counted once; unsent batches wait in localStorage.
 // - `console.warn` too, held much harder: 5 groups a batch, 20 a page, no early send, and no stack.
 // - Capped: 50 groups a batch, 5 batches kept, what is over is counted and said.
@@ -14,7 +16,16 @@
 // - Nothing happens until an app calls `startClientLog`, and it never throws into the app.
 
 /** What a group of events is. */
-export type ClientEventKind = "warning" | "error" | "rejection" | "reported" | "http" | "network" | "slow" | "stalled";
+export type ClientEventKind =
+  | "event"
+  | "warning"
+  | "error"
+  | "rejection"
+  | "reported"
+  | "http"
+  | "network"
+  | "slow"
+  | "stalled";
 
 /** A request made just before an event: what an app was doing. */
 export type ClientTrail = { at: string; request: string; status?: number; ms: number };
@@ -186,13 +197,14 @@ export function logClientEvent(
   const text = scrub(message);
   const stack = detail.stack === undefined ? undefined : scrub(detail.stack).slice(0, 2000);
   const frame = stack?.split("\n").find((line) => /:#/.test(line)) ?? "";
-  const fingerprint = `${kind}|${text}|${frame.trim()}`.slice(0, 700);
+  // Events are told apart by version too, so a list says which builds have started.
+  const fingerprint = `${kind}|${text}|${kind === "event" ? (l.version ?? "") : frame.trim()}`.slice(0, 700);
   const at = new Date().toISOString();
   const group = l.groups.get(fingerprint);
   if (group) {
     group.count += 1;
     group.last = at;
-  } else if (l.groups.size >= GROUPS || (kind === "warning" && !roomToWarn(l, fingerprint))) {
+  } else if (l.groups.size >= GROUPS || (isQuiet(kind) && !roomFor(l, kind, fingerprint))) {
     l.dropped += 1;
   } else {
     const sample = {
@@ -204,12 +216,15 @@ export function logClientEvent(
     };
     l.groups.set(fingerprint, { fingerprint, kind, message: text, count: 1, first: at, last: at, sample });
   }
-  if (kind !== "slow" && kind !== "warning") l.soon ??= setTimeout(() => void flush(), SOON);
+  if (kind !== "slow" && !isQuiet(kind)) l.soon ??= setTimeout(() => void flush(), SOON);
 }
 
-function roomToWarn(l: Log, fingerprint: string): boolean {
-  if ([...l.groups.values()].filter((g) => g.kind === "warning").length >= WARNINGS) return false;
-  if (!l.warned.has(fingerprint) && l.warned.size >= WARNINGS_A_PAGE) return false;
+const isQuiet = (kind: ClientEventKind) => kind === "warning" || kind === "event";
+
+function roomFor(l: Log, kind: ClientEventKind, fingerprint: string): boolean {
+  if ([...l.groups.values()].filter((g) => g.kind === kind).length >= WARNINGS) return false;
+  if (!l.warned.has(fingerprint) && [...l.warned].filter((f) => f.startsWith(`${kind}|`)).length >= WARNINGS_A_PAGE)
+    return false;
   l.warned.add(fingerprint);
   return true;
 }
@@ -327,9 +342,12 @@ export function startClientLog({
     document.removeEventListener("visibilitychange", onHidden);
     clearInterval(every);
     void flush();
+    if (log) seal(log); // a send already under way leaves the newest unsealed: keep them for the next page
     clearTimeout(log?.soon);
     log = null;
   };
   stopLast = stop;
+  logClientEvent("event", "start");
+  log.soon ??= setTimeout(() => void flush(), SOON); // a start is sent at once: it says the app is reporting
   return stop;
 }

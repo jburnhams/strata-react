@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-29 (the client log takes plain events)
+
+**Asked for: application starts and other non-error logs.**
+
+- `src/lib/client-log.ts`: a kind `event`; `start` is logged and sent when the log starts; apps add their own with `logClientEvent("event", name)`.
+
 ## 2026-12-29 (the client log watches every request)
 
 **Found while rolling it out:** most apps call `fetch` themselves, so their failures were never seen.
