@@ -7,8 +7,8 @@
 //   fail, take over `slowMs`, or are still out after `stalledMs` (a hang is otherwise seen only if it ends).
 // - And what did not go wrong: each start, and whatever an app names with `logClientEvent("event", …)`, held as
 //   warnings are.
-// - Grouped here by fingerprint (kind, message with ids and numbers taken out, top stack frame), so a loop is one
-//   group with a count. Sent every 30 s, 5 s after an error, and as the page goes. A batch keeps its id until the
+// - Grouped here by fingerprint (kind, message with ids and numbers taken out, top stack frame; for an event,
+//   the app's version), so a loop is one group with a count. Sent every 30 s, 5 s after an error, and as the page goes. A batch keeps its id until the
 //   server takes it, so a repeat is counted once; unsent batches wait in localStorage.
 // - `console.warn` too, held much harder: 5 groups a batch, 20 a page, no early send, and no stack.
 // - Capped: 50 groups a batch, 5 batches kept, what is over is counted and said.
@@ -223,7 +223,8 @@ const isQuiet = (kind: ClientEventKind) => kind === "warning" || kind === "event
 
 function roomFor(l: Log, kind: ClientEventKind, fingerprint: string): boolean {
   if ([...l.groups.values()].filter((g) => g.kind === kind).length >= WARNINGS) return false;
-  if (!l.warned.has(fingerprint) && l.warned.size >= WARNINGS_A_PAGE) return false;
+  if (!l.warned.has(fingerprint) && [...l.warned].filter((f) => f.startsWith(`${kind}|`)).length >= WARNINGS_A_PAGE)
+    return false;
   l.warned.add(fingerprint);
   return true;
 }
@@ -341,6 +342,7 @@ export function startClientLog({
     document.removeEventListener("visibilitychange", onHidden);
     clearInterval(every);
     void flush();
+    if (log) seal(log); // a send already under way leaves the newest unsealed: keep them for the next page
     clearTimeout(log?.soon);
     log = null;
   };

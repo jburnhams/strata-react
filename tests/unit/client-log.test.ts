@@ -48,6 +48,31 @@ describe("client log", () => {
     ]);
   });
 
+  it("holds an app's events for the next send, a few kinds at a time, apart from warnings", async () => {
+    const quiet = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await begin();
+    for (let batch = 0; batch < 5; batch += 1) {
+      for (let i = 0; i < 6; i += 1) logClientEvent("event", `step ${"z".repeat(batch * 6 + i)}`);
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(sent).toHaveLength(batch);
+      await vi.advanceTimersByTimeAsync(26_000);
+      expect(sent[batch].events.length).toBeLessThanOrEqual(5);
+    }
+    console.warn("still heard");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sent.at(-1)?.events).toMatchObject([{ kind: "warning" }]);
+    stop();
+    quiet.mockRestore();
+  });
+
+  it("keeps the start when stopped while an older batch is still going", async () => {
+    window.localStorage.setItem("strata:client-log", JSON.stringify([{ id: "old", events: [], dropped: 0 }]));
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    start();
+    stop();
+    expect(window.localStorage.getItem("strata:client-log")).toContain("event|start|");
+  });
+
   it("groups repeats and takes ids out", async () => {
     await begin();
     logClientEvent("error", "no learner 0123456789abcdef0123 at /a?q=secret");
