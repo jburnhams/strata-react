@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-29 (browser faults are told to the server)
+
+**Asked for: a client logger**, after a request hung on a tablet and nothing on the server showed it.
+
+- `src/lib/client-log.ts` (new): `startClientLog` sends uncaught errors, `reportError`s, and `fetchJson` requests that fail, are slow or hang to the site's `/_events`, grouped, batched and scrubbed of ids.
+- `src/query/index.tsx`, `src/components/error-boundary.tsx`, `src/index.ts`: hooked in and exported.
+- `tests/unit/client-log.test.ts` (new).
+
 ## 2026-12-28 (missing digits and factor lists have boards; speakers clear the words)
 
 **Two maths kinds showed only a heading and a text box**, and a choice tile's speaker button sat on its words. Found by round reviews.

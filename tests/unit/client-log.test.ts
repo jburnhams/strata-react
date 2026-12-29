@@ -1,0 +1,95 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { fetchJson, logClientEvent, reportError, startClientLog, type ClientBatch } from "../../src";
+
+let sent: ClientBatch[] = [];
+let answer: (url: string) => Promise<Response>;
+let stop = () => {};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  window.localStorage.clear();
+  sent = [];
+  answer = async () => new Response("{}", { status: 200 });
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (url !== "/_events") return answer(url);
+    sent.push(JSON.parse(init?.body as string) as ClientBatch);
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+});
+afterEach(async () => {
+  stop();
+  await vi.advanceTimersByTimeAsync(0);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const start = () => {
+  stop = startClientLog({ app: "test" });
+};
+
+describe("client log", () => {
+  it("sends nothing until started", async () => {
+    logClientEvent("error", "boom");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toEqual([]);
+  });
+
+  it("groups repeats and takes ids out", async () => {
+    start();
+    logClientEvent("error", "no learner 0123456789abcdef0123 at /a?q=secret");
+    logClientEvent("error", "no learner fedcba98765432100000 at /a?q=other");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].events).toMatchObject([{ message: "no learner :id at /a", count: 2 }]);
+  });
+
+  it("logs a request that hangs, then that it was slow, with what went before", async () => {
+    start();
+    let land = () => {};
+    answer = () => new Promise((resolve) => (land = () => resolve(new Response("{}"))));
+    const request = fetchJson("/api/attempts", { json: {} });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(sent[0].events).toMatchObject([{ kind: "stalled", message: "POST /api/attempts" }]);
+    land();
+    await request;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sent[1].events).toMatchObject([{ kind: "slow", sample: { trail: [{ status: 200, ms: 15_000 }] } }]);
+  });
+
+  it("logs a refusal, a lost connection and a reported error once each", async () => {
+    start();
+    answer = async () => new Response("{}", { status: 500 });
+    await expect(fetchJson("/api/a")).rejects.toThrow();
+    answer = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await expect(fetchJson("/api/b")).rejects.toThrow();
+    const error = new Error("shown");
+    reportError(error);
+    reportError(error);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent[0].events.map((e) => [e.kind, e.count])).toEqual([
+      ["http", 1],
+      ["network", 1],
+      ["reported", 1],
+    ]);
+  });
+
+  it("keeps a batch with its id until the server takes it", async () => {
+    let away = true;
+    const tried: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+      tried.push((JSON.parse(init?.body as string) as ClientBatch).id);
+      if (away) throw new TypeError("offline");
+      return new Response(null, { status: 204 });
+    });
+    start();
+    logClientEvent("error", "boom");
+    await vi.advanceTimersByTimeAsync(5000);
+    away = false;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(tried).toHaveLength(2);
+    expect(tried[1]).toBe(tried[0]);
+    expect(window.localStorage.getItem("strata:client-log")).toBe("[]");
+  });
+});
