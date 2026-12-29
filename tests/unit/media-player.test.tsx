@@ -635,6 +635,40 @@ describe("MediaPlayer full screen", () => {
     expect(container.querySelector("video")).toBe(video);
   });
 
+  it("ends its own full screen when the app takes it, and does not ask again when it gets it back", async () => {
+    const user = userEvent.setup();
+    let full: Element | null = null;
+    Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+    Object.defineProperty(document, "fullscreenElement", { get: () => full, configurable: true });
+    const request = vi.fn(function (this: Element) {
+      full = this;
+      return Promise.resolve();
+    });
+    Element.prototype.requestFullscreen = request;
+    document.exitFullscreen = () => {
+      full = null;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      return Promise.resolve();
+    };
+    try {
+      const player = (fullscreen: true | { active: boolean; onActiveChange: () => void }) => (
+        <MediaPlayer label="Tour" kind="video" src="/a.mp4" controls="strata" fullscreen={fullscreen} />
+      );
+      const { rerender } = render(player(true));
+      await user.click(await screen.findByRole("button", { name: "Full screen" }));
+      rerender(player({ active: false, onActiveChange: () => {} }));
+      expect(full).toBeNull();
+      rerender(player(true));
+      expect(screen.getByRole("button", { name: "Full screen" })).toBeInTheDocument();
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (document as { fullscreenEnabled?: unknown }).fullscreenEnabled;
+      delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+      delete (Element.prototype as { requestFullscreen?: unknown }).requestFullscreen;
+      delete (document as { exitFullscreen?: unknown }).exitFullscreen;
+    }
+  });
+
   it("has none without the Fullscreen API, on audio, with fullscreen={false}, or with the browser's own controls", () => {
     const { unmount } = render(<MediaPlayer label="Tour" kind="video" src="/a.mp4" controls="strata" />);
     expect(screen.queryByRole("button", { name: "Full screen" })).not.toBeInTheDocument();
