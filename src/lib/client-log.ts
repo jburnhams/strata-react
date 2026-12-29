@@ -202,7 +202,16 @@ export function logClientError(kind: "error" | "rejection" | "reported", error: 
     seen.add(error);
   }
   if (error instanceof Error) logClientEvent(kind, `${error.name}: ${error.message}`, { stack: error.stack });
-  else logClientEvent(kind, typeof error === "string" ? error : (JSON.stringify(error) ?? String(error)));
+  else logClientEvent(kind, typeof error === "string" ? error : asText(error));
+}
+
+// A circular object or a BigInt makes JSON.stringify throw, and this is called where the app reports its own errors.
+export function asText(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
 }
 
 /** Watches one request; call what it returns with the status, or with nothing when no answer came. */

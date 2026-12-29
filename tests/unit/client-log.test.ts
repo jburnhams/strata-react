@@ -92,4 +92,27 @@ describe("client log", () => {
     expect(tried[1]).toBe(tried[0]);
     expect(window.localStorage.getItem("strata:client-log")).toBe("[]");
   });
+
+  it("caps groups and waiting batches, counting what it leaves out, and survives what cannot be written", async () => {
+    let away = true;
+    vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+      if (away) throw new TypeError("offline");
+      sent.push(JSON.parse(init?.body as string) as ClientBatch);
+      return new Response(null, { status: 204 });
+    });
+    start();
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    expect(() => reportError(loop)).not.toThrow();
+    for (let i = 0; i < 52; i += 1) logClientEvent("error", `fault ${"x".repeat(i)}`);
+    await vi.advanceTimersByTimeAsync(5000);
+    for (let i = 0; i < 6; i += 1) {
+      logClientEvent("error", "again");
+      await vi.advanceTimersByTimeAsync(30_000);
+    }
+    away = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent.length).toBeGreaterThanOrEqual(5);
+    expect(sent.reduce((n, b) => n + b.dropped, 0)).toBeGreaterThan(3);
+  });
 });
