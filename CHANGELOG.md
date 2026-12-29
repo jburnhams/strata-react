@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 (the client log watches every request)
+
+**Found while rolling it out:** most apps call `fetch` themselves, so their failures were never seen.
+
+- `src/lib/client-log.ts`: wraps the page's `fetch` while running; stops sending where there is no collector (404/405); scrubs long ids with letters.
+- `src/query/index.tsx`: `fetchJson` no longer watches on its own.
+
 ## 2026-12-29 (browser faults are told to the server)
 
 **Asked for: a client logger**, after a request hung on a tablet and nothing on the server showed it.

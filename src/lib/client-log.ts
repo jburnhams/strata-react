@@ -2,7 +2,8 @@
 // only the login proxy's timestamps showed it). One endpoint takes every app's events, at the site's `/_events`, not
 // under the app's base, so one collector and one table serve them all.
 //
-// - What: uncaught errors and rejections, errors an app already shows (`reportError`), and `fetchJson` requests that
+// - What: uncaught errors and rejections, errors an app already shows (`reportError`), and `fetch` requests (the
+//   page's `fetch` is wrapped while this runs, so an app's own calls count as much as `fetchJson`'s) that
 //   fail, take over `slowMs`, or are still out after `stalledMs` (a hang is otherwise seen only if it ends).
 // - Grouped here by fingerprint (kind, message with ids and numbers taken out, top stack frame), so a loop is one
 //   group with a count. Sent every 30 s, 5 s after an error, and as the page goes. A batch keeps its id until the
@@ -73,16 +74,23 @@ type Log = Required<Omit<ClientLogOptions, "version">> & {
   warned: Set<string>;
   soon?: ReturnType<typeof setTimeout>;
   sending: boolean;
+  /** The site has no collector: nothing more is sent from this page. */
+  away: boolean;
+  fetch: typeof fetch;
 };
 
 let log: Log | null = null;
+let stopLast: (() => void) | null = null;
 let seen = new WeakSet<object>();
 
 /** Takes ids, numbers and query strings out, so the same fault reads the same and no identifier leaves the device. */
 export function scrub(text: string): string {
   return text
     .replace(/\?[^\s:)'"]*/g, "")
-    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{12,}\b/gi, ":id")
+    .replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{12,}\b|\b(?=[a-z]*\d)[a-z0-9]{12,}\b/gi,
+      ":id",
+    )
     .replace(/\d+/g, "#")
     .slice(0, 500);
 }
@@ -98,12 +106,13 @@ const pathOf = (url: string) => {
 const newId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-function read(): ClientBatch[] {
+/** What storage holds, or null where it cannot be read and the page's own copy is all there is. */
+function read(): ClientBatch[] | null {
   try {
     const kept = JSON.parse(window.localStorage.getItem(KEY) ?? "[]") as unknown;
     return Array.isArray(kept) ? (kept as ClientBatch[]) : [];
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -116,10 +125,7 @@ function write(batches: ClientBatch[]): void {
     // No storage: they wait in this page only.
   }
 }
-const queued = () => {
-  const kept = read();
-  return kept.length ? kept : memory;
-};
+const queued = () => read() ?? memory;
 
 /** Closes what has been gathered into a batch waiting to be sent. */
 function seal(l: Log): void {
@@ -142,14 +148,14 @@ function seal(l: Log): void {
 
 async function flush(): Promise<void> {
   const l = log;
-  if (!l || l.sending) return;
+  if (!l || l.sending || l.away) return;
   clearTimeout(l.soon);
   l.soon = undefined;
   seal(l);
   l.sending = true;
   try {
     for (const batch of queued()) {
-      const res = await fetch(l.endpoint, {
+      const res = await l.fetch.call(window, l.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...batch, sentAt: new Date().toISOString() }),
@@ -157,6 +163,8 @@ async function flush(): Promise<void> {
         signal: AbortSignal.timeout(SEND_AT_MOST), // a send that hangs would hold every later one
       });
       // A batch the server will never take is dropped; a server that is away, or a login that ran out, is tried later.
+      // Where there is no collector at all (an app run on its own), stop asking; the batches wait for a page that has one.
+      if (res.status === 404 || res.status === 405) l.away = true;
       if (!res.ok && ![400, 413, 422].includes(res.status)) break;
       write(queued().filter((b) => b.id !== batch.id));
     }
@@ -257,6 +265,7 @@ export function startClientLog({
   flushMs = 30_000,
 }: ClientLogOptions): () => void {
   if (typeof window === "undefined") return () => {};
+  stopLast?.(); // a second start (hot reload, two entry points) replaces the first rather than wrapping it
   log = {
     app,
     version,
@@ -269,6 +278,8 @@ export function startClientLog({
     dropped: 0,
     warned: new Set(),
     sending: false,
+    away: false,
+    fetch: window.fetch,
   };
   seen = new WeakSet();
   const onError = (e: ErrorEvent) => {
@@ -285,13 +296,32 @@ export function startClientLog({
     logClientEvent("warning", typeof args[0] === "string" ? args[0] : asText(args[0]));
   };
   console.warn = tapped;
+  const plain = window.fetch;
+  const watched: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    const done = /^(blob|data):/.test(url) ? () => {} : watchRequest(url, method);
+    let res: Response;
+    try {
+      res = await plain.call(window, input, init);
+    } catch (error) {
+      done(undefined, error);
+      throw error;
+    }
+    done(res.status);
+    return res;
+  };
+  window.fetch = watched;
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onRejection);
   document.addEventListener("visibilitychange", onHidden);
   const every = setInterval(() => void flush(), flushMs);
   void flush(); // what an earlier visit could not send
-  return () => {
+  const stop = () => {
+    if (stopLast !== stop) return;
+    stopLast = null;
     if (console.warn === tapped) console.warn = warn;
+    if (window.fetch === watched) window.fetch = plain;
     window.removeEventListener("error", onError);
     window.removeEventListener("unhandledrejection", onRejection);
     document.removeEventListener("visibilitychange", onHidden);
@@ -300,4 +330,6 @@ export function startClientLog({
     clearTimeout(log?.soon);
     log = null;
   };
+  stopLast = stop;
+  return stop;
 }
