@@ -144,4 +144,24 @@ describe("client log", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(posts).toBe(1);
   });
+
+  it("replaces an earlier start, watches a Request, skips blobs and puts fetch back", async () => {
+    const seen: string[] = [];
+    const plain = vi.fn(async (input: unknown) => {
+      seen.push(input instanceof Request ? input.url : String(input));
+      return new Response(null, { status: String(input).includes("_events") ? 404 : 500 });
+    });
+    vi.stubGlobal("fetch", plain);
+    start();
+    start();
+    await fetch(new Request("http://localhost/api/thing", { method: "DELETE" }));
+    await fetch("blob:nothing");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(seen).toContain("/_events");
+    expect(window.localStorage.getItem("strata:client-log")).not.toContain("POST /_events");
+    expect(window.localStorage.getItem("strata:client-log")).toContain("DELETE /api/thing #");
+    expect(window.localStorage.getItem("strata:client-log")).not.toContain("blob");
+    stop();
+    expect(window.fetch).toBe(plain);
+  });
 });

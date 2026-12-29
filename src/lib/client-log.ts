@@ -80,6 +80,7 @@ type Log = Required<Omit<ClientLogOptions, "version">> & {
 };
 
 let log: Log | null = null;
+let stopLast: (() => void) | null = null;
 let seen = new WeakSet<object>();
 
 /** Takes ids, numbers and query strings out, so the same fault reads the same and no identifier leaves the device. */
@@ -266,6 +267,7 @@ export function startClientLog({
   flushMs = 30_000,
 }: ClientLogOptions): () => void {
   if (typeof window === "undefined") return () => {};
+  stopLast?.(); // a second start (hot reload, two entry points) replaces the first rather than wrapping it
   log = {
     app,
     version,
@@ -301,14 +303,15 @@ export function startClientLog({
     const url = input instanceof Request ? input.url : String(input);
     const method = init?.method ?? (input instanceof Request ? input.method : "GET");
     const done = /^(blob|data):/.test(url) ? () => {} : watchRequest(url, method);
+    let res: Response;
     try {
-      const res = await plain.call(window, input, init);
-      done(res.status);
-      return res;
+      res = await plain.call(window, input, init);
     } catch (error) {
       done(undefined, error);
       throw error;
     }
+    done(res.status);
+    return res;
   };
   window.fetch = watched;
   window.addEventListener("error", onError);
@@ -316,7 +319,9 @@ export function startClientLog({
   document.addEventListener("visibilitychange", onHidden);
   const every = setInterval(() => void flush(), flushMs);
   void flush(); // what an earlier visit could not send
-  return () => {
+  const stop = () => {
+    if (stopLast !== stop) return;
+    stopLast = null;
     if (console.warn === tapped) console.warn = warn;
     if (window.fetch === watched) window.fetch = plain;
     window.removeEventListener("error", onError);
@@ -327,4 +332,6 @@ export function startClientLog({
     clearTimeout(log?.soon);
     log = null;
   };
+  stopLast = stop;
+  return stop;
 }
