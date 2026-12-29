@@ -17,7 +17,6 @@ import {
   type DescribeError,
   type ErrorBody,
 } from "../lib/errors";
-import { watchRequest } from "../lib/client-log";
 
 export { HttpError, describeHttpError, errorPayload, readErrorBody, type DescribeError, type ErrorBody };
 
@@ -123,15 +122,7 @@ export async function fetchJson<T>(
     rest.body = JSON.stringify(json);
     rest.method ??= "POST";
   }
-  const done = watchRequest(String(input), rest.method);
-  let res: Response;
-  try {
-    res = await fetch(input, { ...rest, headers });
-  } catch (error) {
-    done(undefined, error);
-    throw error;
-  }
-  done(res.status);
+  const res = await fetch(input, { ...rest, headers });
   if (!res.ok) {
     // The body is read as text and parsed only when it parses: a proxy's HTML 502 page or an empty
     // body must still throw the HttpError, never a JSON SyntaxError in its place.

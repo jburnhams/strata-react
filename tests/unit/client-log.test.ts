@@ -130,4 +130,18 @@ describe("client log", () => {
     stop();
     quiet.mockRestore();
   });
+
+  it("watches an app's own fetch, and stops sending where there is no collector", async () => {
+    let posts = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url === "/_events") posts += 1;
+      return new Response(null, { status: url === "/_events" ? 405 : 503 });
+    });
+    start();
+    await fetch("/api/sessions/sheet-k3j9x0q2m5ab", { method: "PUT" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(window.localStorage.getItem("strata:client-log")).toContain("PUT /api/sessions/sheet-:id #");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(posts).toBe(1);
+  });
 });

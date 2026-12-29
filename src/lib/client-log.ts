@@ -2,7 +2,8 @@
 // only the login proxy's timestamps showed it). One endpoint takes every app's events, at the site's `/_events`, not
 // under the app's base, so one collector and one table serve them all.
 //
-// - What: uncaught errors and rejections, errors an app already shows (`reportError`), and `fetchJson` requests that
+// - What: uncaught errors and rejections, errors an app already shows (`reportError`), and `fetch` requests (the
+//   page's `fetch` is wrapped while this runs, so an app's own calls count as much as `fetchJson`'s) that
 //   fail, take over `slowMs`, or are still out after `stalledMs` (a hang is otherwise seen only if it ends).
 // - Grouped here by fingerprint (kind, message with ids and numbers taken out, top stack frame), so a loop is one
 //   group with a count. Sent every 30 s, 5 s after an error, and as the page goes. A batch keeps its id until the
@@ -73,6 +74,9 @@ type Log = Required<Omit<ClientLogOptions, "version">> & {
   warned: Set<string>;
   soon?: ReturnType<typeof setTimeout>;
   sending: boolean;
+  /** The site has no collector: nothing more is sent from this page. */
+  away: boolean;
+  fetch: typeof fetch;
 };
 
 let log: Log | null = null;
@@ -82,7 +86,10 @@ let seen = new WeakSet<object>();
 export function scrub(text: string): string {
   return text
     .replace(/\?[^\s:)'"]*/g, "")
-    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{12,}\b/gi, ":id")
+    .replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{12,}\b|\b(?=[a-z]*\d)[a-z0-9]{12,}\b/gi,
+      ":id",
+    )
     .replace(/\d+/g, "#")
     .slice(0, 500);
 }
@@ -142,14 +149,14 @@ function seal(l: Log): void {
 
 async function flush(): Promise<void> {
   const l = log;
-  if (!l || l.sending) return;
+  if (!l || l.sending || l.away) return;
   clearTimeout(l.soon);
   l.soon = undefined;
   seal(l);
   l.sending = true;
   try {
     for (const batch of queued()) {
-      const res = await fetch(l.endpoint, {
+      const res = await l.fetch.call(window, l.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...batch, sentAt: new Date().toISOString() }),
@@ -157,6 +164,8 @@ async function flush(): Promise<void> {
         signal: AbortSignal.timeout(SEND_AT_MOST), // a send that hangs would hold every later one
       });
       // A batch the server will never take is dropped; a server that is away, or a login that ran out, is tried later.
+      // Where there is no collector at all (an app run on its own), stop asking; the batches wait for a page that has one.
+      if (res.status === 404 || res.status === 405) l.away = true;
       if (!res.ok && ![400, 413, 422].includes(res.status)) break;
       write(queued().filter((b) => b.id !== batch.id));
     }
@@ -269,6 +278,8 @@ export function startClientLog({
     dropped: 0,
     warned: new Set(),
     sending: false,
+    away: false,
+    fetch: window.fetch,
   };
   seen = new WeakSet();
   const onError = (e: ErrorEvent) => {
@@ -285,6 +296,21 @@ export function startClientLog({
     logClientEvent("warning", typeof args[0] === "string" ? args[0] : asText(args[0]));
   };
   console.warn = tapped;
+  const plain = window.fetch;
+  const watched: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    const done = /^(blob|data):/.test(url) ? () => {} : watchRequest(url, method);
+    try {
+      const res = await plain.call(window, input, init);
+      done(res.status);
+      return res;
+    } catch (error) {
+      done(undefined, error);
+      throw error;
+    }
+  };
+  window.fetch = watched;
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onRejection);
   document.addEventListener("visibilitychange", onHidden);
@@ -292,6 +318,7 @@ export function startClientLog({
   void flush(); // what an earlier visit could not send
   return () => {
     if (console.warn === tapped) console.warn = warn;
+    if (window.fetch === watched) window.fetch = plain;
     window.removeEventListener("error", onError);
     window.removeEventListener("unhandledrejection", onRejection);
     document.removeEventListener("visibilitychange", onHidden);
