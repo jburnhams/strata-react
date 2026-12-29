@@ -602,6 +602,73 @@ describe("MediaPlayer full screen", () => {
     }
   });
 
+  it("hands full screen to an app that holds it: the button, f and a double click ask, and the layout follows", async () => {
+    const user = userEvent.setup();
+    const asked = vi.fn();
+    function App() {
+      const [active, setActive] = React.useState(false);
+      return (
+        <MediaPlayer
+          label="Tour"
+          kind="video"
+          src="/a.mp4"
+          controls="strata"
+          fullscreen={{ active, onActiveChange: (a) => (asked(a), setActive(a)) }}
+        />
+      );
+    }
+    const { container } = render(<App />);
+    const video = container.querySelector("video")!;
+    const stage = video.parentElement!;
+    expect(stage).not.toHaveClass("flex-1");
+    await user.click(screen.getByRole("button", { name: "Full screen" }));
+    expect(screen.getByRole("button", { name: "Leave full screen" })).toBeInTheDocument();
+    // The full-screen layout in the app's box: the frame fills it and the picture takes what the controls leave.
+    expect(container.firstElementChild).toHaveClass("h-full");
+    expect(screen.getByRole("group", { name: "Tour" })).toHaveClass("h-full", "flex-col");
+    expect(stage).toHaveClass("flex-1");
+    screen.getByRole("group", { name: "Tour" }).focus();
+    await user.keyboard("f");
+    expect(screen.getByRole("button", { name: "Full screen" })).toBeInTheDocument();
+    fireEvent.doubleClick(video);
+    expect(asked.mock.calls).toEqual([[true], [false], [true]]);
+    expect(container.querySelector("video")).toBe(video);
+  });
+
+  it("ends its own full screen when the app takes it, and does not ask again when it gets it back", async () => {
+    const user = userEvent.setup();
+    let full: Element | null = null;
+    Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+    Object.defineProperty(document, "fullscreenElement", { get: () => full, configurable: true });
+    const request = vi.fn(function (this: Element) {
+      full = this;
+      return Promise.resolve();
+    });
+    Element.prototype.requestFullscreen = request;
+    document.exitFullscreen = () => {
+      full = null;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      return Promise.resolve();
+    };
+    try {
+      const player = (fullscreen: true | { active: boolean; onActiveChange: () => void }) => (
+        <MediaPlayer label="Tour" kind="video" src="/a.mp4" controls="strata" fullscreen={fullscreen} />
+      );
+      const { rerender } = render(player(true));
+      await user.click(await screen.findByRole("button", { name: "Full screen" }));
+      rerender(player({ active: false, onActiveChange: () => {} }));
+      expect(full).toBeNull();
+      rerender(player(true));
+      expect(screen.getByRole("button", { name: "Full screen" })).toBeInTheDocument();
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (document as { fullscreenEnabled?: unknown }).fullscreenEnabled;
+      delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+      delete (Element.prototype as { requestFullscreen?: unknown }).requestFullscreen;
+      delete (document as { exitFullscreen?: unknown }).exitFullscreen;
+    }
+  });
+
   it("has none without the Fullscreen API, on audio, with fullscreen={false}, or with the browser's own controls", () => {
     const { unmount } = render(<MediaPlayer label="Tour" kind="video" src="/a.mp4" controls="strata" />);
     expect(screen.queryByRole("button", { name: "Full screen" })).not.toBeInTheDocument();

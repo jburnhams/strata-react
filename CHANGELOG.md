@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 (an app can hold the player's full screen) (`claude/project-thread-rilqpo`)
+
+**Asked for: choosing Up next in Tubes' full-screen player left full screen.** The next video's page replaces the player, and an element's full screen ends with the element, so the app has to hold full screen.
+
+- `src/components/media-player.tsx`: `fullscreen` also takes `MediaFullscreen` (`active`, `onActiveChange`): the button, `f` and double click ask the app, and the player takes its full-screen layout in the box it is given, calling no Fullscreen API.
+- `src/index.ts`: exports `MediaFullscreen`. `tests/unit/media-player.test.tsx`: a test. `README.md`: a sentence.
+
 ## 2026-12-29 (the client log takes plain events)
 
 **Asked for: application starts and other non-error logs.**

@@ -883,8 +883,8 @@ export type MediaPlayerProps = {
   boost?: number;
   /** The picture's shape before its metadata loads (and after, when given): a width over a height, or "16/9". Default "16/9" until the video says its own. */
   aspect?: number | `${number}/${number}`;
-  /** A video has a Full screen button (and the `f` key) beside the speed and volume. Default true; `false` for a picture that must stay in its place. Only where the browser has the Fullscreen API (the window-filling fallback would mount the video again and lose its place). Not drawn with the browser's own controls (`controls="native"`, or `"auto"` on a touch device), which have their own. */
-  fullscreen?: boolean;
+  /** A video has a Full screen button (and the `f` key) beside the speed and volume. Default true; `false` for a picture that must stay in its place. Where the player holds it, only where the browser has the Fullscreen API (the window-filling fallback would mount the video again and lose its place). Not drawn with the browser's own controls (`controls="native"`, or `"auto"` on a touch device), which have their own. An object hands full screen to the app (`MediaFullscreen`). */
+  fullscreen?: boolean | MediaFullscreen;
   /**
    * A video shows its playback stats over the picture while the heading shows (the pointer moved, a key, paused): resolution, the size
    * it is drawn at, frame rate, dropped frames, codecs and bitrate (from the stream engine, or measured), buffer, bytes fetched and the
@@ -893,6 +893,16 @@ export type MediaPlayerProps = {
   stats?: boolean | readonly MediaStat[];
   className?: string;
 };
+
+/**
+ * Full screen held by the app, for an app that is full screen as a whole (its document element, say) so that the player can be
+ * replaced, by the next video's page, without the browser leaving full screen: an element's full screen ends when it is removed.
+ * The button, `f` and a double click ask through `onActiveChange`; while `active` the player takes its full-screen layout inside the
+ * box the app gives it (it fills its parent, the controls hide while playing) and calls no Fullscreen API of its own.
+ * Make the document element full screen: menus and tooltips portal to `<body>`, so an app that makes something inside it full screen
+ * must also point React Aria's portals there (`UNSAFE_PortalProvider`), or they open out of sight.
+ */
+export type MediaFullscreen = { active: boolean; onActiveChange: (active: boolean) => void };
 
 /** Playback speeds an audiobook or lecture listener expects. */
 export const SPEECH_RATES: readonly number[] = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -1260,11 +1270,16 @@ export function MediaPlayer({
   }, [time]);
 
   // Full screen is the shared `FullscreenFrame` (the Fullscreen API, a window-filling modal on an iPhone), held here so the button and `f` share it.
-  const [full, setFull] = React.useState(false);
+  const owned = typeof fullscreen === "object" ? fullscreen : undefined;
+  const [ownFull, setOwnFull] = React.useState(false);
+  const full = owned ? owned.active : ownFull;
+  // Handing full screen to the app ends the player's own, so taking it back later does not ask the browser again.
+  if (owned && ownFull) setOwnFull(false);
+  const setFull = owned ? owned.onActiveChange : setOwnFull;
   // Only where the browser has the Fullscreen API: the window-filling fallback would mount the video again and lose its place (and iPhone's own video controls have full screen).
   const [fullApi, setFullApi] = React.useState(false);
   React.useEffect(() => setFullApi(canFullscreen()), []);
-  const canFull = fullscreen && fullApi && kind === "video" && !native;
+  const canFull = fullscreen !== false && (!!owned || fullApi) && kind === "video" && !native;
   // A playing video goes idle 3 s after the last pointer move, key or start (or at once when the pointer leaves it): the heading
   // fades then, and in full screen the controls too. Paused, everything stays.
   const autoHide = media.playing && kind === "video";
@@ -1356,12 +1371,12 @@ export function MediaPlayer({
           ]
         : []),
       ...(canFull
-        ? [{ keys: ["f"], label: full ? "Leave full screen" : "Full screen", run: () => setFull((f) => !f) }]
+        ? [{ keys: ["f"], label: full ? "Leave full screen" : "Full screen", run: () => setFull(!full) }]
         : []),
       ...(offer ? [{ keys: ["s"], label: offer.label, run: offer.run }] : []),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [media, time, offsets, index, offer, canFull, full, frames, fps, captions],
+    [media, time, offsets, index, offer, canFull, full, setFull, frames, fps, captions],
   );
   // Several players on a page: the keys follow the last used (see useKeyOwner); alone, they are this one's.
   const owner = useKeyOwner(shortcuts && !native, media.playing);
@@ -1460,7 +1475,7 @@ export function MediaPlayer({
           poster={poster}
           playsInline
           onClick={native ? undefined : () => media.toggle()}
-          onDoubleClick={canFull ? () => setFull((f) => !f) : undefined}
+          onDoubleClick={canFull ? () => setFull(!full) : undefined}
           className="absolute inset-0 size-full object-contain"
         >
           {captions.tracks.map((t) => (
@@ -1512,7 +1527,13 @@ export function MediaPlayer({
   const what = kind === "video" ? "this video" : "this recording";
 
   return (
-    <FullscreenFrame label={label} active={full} onActiveChange={setFull} modal={false} className={className}>
+    <FullscreenFrame
+      label={label}
+      active={full && !owned}
+      onActiveChange={setFull}
+      modal={false}
+      className={cn(owned && full && "h-full min-h-0", className)}
+    >
       <div
         ref={box}
         role="group"

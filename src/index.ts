@@ -203,6 +203,7 @@ export {
   type RowExpansion,
 } from "./components/data-table";
 export {
+  type MediaFullscreen,
   MediaPlayer,
   useMediaElement,
   useAttachedSource,
