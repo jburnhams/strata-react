@@ -73,11 +73,15 @@ import {
   FoldLinesBoard,
   NumberGridBoard,
   PrimeListBoard,
+  FactorListBoard,
+  MissingDigitBoard,
   type BranchingArrowsStimulus,
   type ClassificationStimulus,
   type FoldLinesStimulus,
   type NumberGridStimulus,
   type PrimeListStimulus,
+  type FactorListStimulus,
+  type MissingDigitStimulus,
 } from "./sorting-boards";
 import { WordProblemStoryBoard, type WordProblemStoryStimulus } from "./word-problem-story";
 
@@ -94,6 +98,8 @@ export type MepBoardStimulus =
   | FoldLinesStimulus
   | NumberGridStimulus
   | PrimeListStimulus
+  | FactorListStimulus
+  | MissingDigitStimulus
   | DiagramEntryStimulus
   | DrawCutStimulus
   | RulerStimulus
@@ -301,6 +307,8 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
   fold_lines: plain(FoldLinesBoard, false),
   number_grid: plain(NumberGridBoard, false),
   prime_list: plain(PrimeListBoard, false),
+  factor_list: plain(FactorListBoard, false),
+  missing_digit: plain(MissingDigitBoard, false),
   chance_lists: plain(ChanceListsBoard, false),
   heard_count: {
     saysVerdict: false,

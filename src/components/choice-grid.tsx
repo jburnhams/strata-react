@@ -233,6 +233,8 @@ export function ChoiceGrid<T>({
               (s === "right" || s === "answer") &&
                 "border-4 border-success bg-success-subtle disabled:hover:border-success",
               s === "picked" && "border-4 border-primary bg-surface-sunken disabled:hover:border-primary",
+              // room above the words for the speaker button, which sat on top of them
+              onHear && !over && s === "open" && "pt-12",
             )}
           >
             {onHear && !over && s === "open" && (

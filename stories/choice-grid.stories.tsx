@@ -65,12 +65,15 @@ function Round({
   items = animals,
   states = {},
   size,
+  speakers,
   stretch,
   beckon,
   reading,
   fitLine,
   fitText,
 }: {
+  /** A speaker on each tile. */
+  speakers?: boolean;
   fitLine?: boolean;
   fitText?: boolean;
   reading?: string;
@@ -98,6 +101,7 @@ function Round({
       reading={reading}
       fitLine={fitLine}
       fitText={fitText}
+      onHear={speakers ? () => {} : undefined}
     />
   );
 }
@@ -238,6 +242,12 @@ export const LongAnswers: Story = { args: { items: storyAnswers, size: "lg", fit
 export const LongAnswersPhone: Story = {
   tags: ["visual-phone"],
   args: { items: storyAnswers, size: "lg", fitText: true },
+};
+
+/** Wrapped answers with a speaker on each tile: the words stay clear of it. */
+export const LongAnswersWithSpeakersPhone: Story = {
+  tags: ["visual-phone"],
+  args: { items: longestAnswers, size: "lg", fitText: true, speakers: true },
 };
 
 /** The longest realistic answers (about nine words) on a phone: the whole answer shows, tiles growing taller past the smallest size. */

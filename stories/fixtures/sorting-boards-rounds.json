@@ -174,5 +174,46 @@
         }
       ]
     }
+  },
+  "factor_list": {
+    "stimulus": {
+      "kind": "factor_list",
+      "number": 12
+    },
+    "answer": {
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        12
+      ]
+    }
+  },
+  "missing_digit": {
+    "stimulus": {
+      "kind": "missing_digit",
+      "addends": [
+        [
+          null,
+          0
+        ],
+        [
+          2,
+          9
+        ]
+      ],
+      "total": [
+        8,
+        9
+      ],
+      "use_all_digits": false
+    },
+    "answer": {
+      "values": [
+        6
+      ]
+    }
   }
 }
