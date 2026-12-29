@@ -158,9 +158,9 @@ describe("client log", () => {
     await fetch("blob:nothing");
     await vi.advanceTimersByTimeAsync(5000);
     expect(seen).toContain("/_events");
-    expect(window.localStorage.getItem("strata:client-log")).not.toContain("POST /_events");
+    expect(window.localStorage.getItem("strata:client-log") ?? "").not.toContain("POST /_events");
     expect(window.localStorage.getItem("strata:client-log")).toContain("DELETE /api/thing #");
-    expect(window.localStorage.getItem("strata:client-log")).not.toContain("blob");
+    expect(window.localStorage.getItem("strata:client-log") ?? "").not.toContain("blob");
     stop();
     expect(window.fetch).toBe(plain);
   });

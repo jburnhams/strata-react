@@ -106,12 +106,13 @@ const pathOf = (url: string) => {
 const newId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-function read(): ClientBatch[] {
+/** What storage holds, or null where it cannot be read and the page's own copy is all there is. */
+function read(): ClientBatch[] | null {
   try {
     const kept = JSON.parse(window.localStorage.getItem(KEY) ?? "[]") as unknown;
     return Array.isArray(kept) ? (kept as ClientBatch[]) : [];
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -124,10 +125,7 @@ function write(batches: ClientBatch[]): void {
     // No storage: they wait in this page only.
   }
 }
-const queued = () => {
-  const kept = read();
-  return kept.length ? kept : memory;
-};
+const queued = () => read() ?? memory;
 
 /** Closes what has been gathered into a batch waiting to be sent. */
 function seal(l: Log): void {
