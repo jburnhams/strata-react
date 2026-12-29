@@ -585,6 +585,15 @@ export {
 } from "./query/clips";
 export { describeActionError, fieldErrorsOf } from "./lib/errors";
 export { appBase, withBase } from "./lib/base";
+export {
+  startClientLog,
+  logClientEvent,
+  type ClientLogOptions,
+  type ClientBatch,
+  type ClientEventGroup,
+  type ClientEventKind,
+  type ClientTrail,
+} from "./lib/client-log";
 export { useSearchParam, type SearchParam, type SearchParamOptions } from "./lib/search-param";
 export {
   speak,

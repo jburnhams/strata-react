@@ -7,6 +7,7 @@ import { CopyButton } from "./copy-button";
 import { Dialog } from "./dialog";
 import { overlaySurface } from "../lib/overlay";
 import { cn } from "../lib/utils";
+import { asText, logClientError } from "../lib/client-log";
 
 // One bad answer must not take the app down (Jonathan, 2026-12-25: Etch's review screen read a
 // `null` the old page did not expect, and React Router's "Unexpected Application Error!" replaced
@@ -34,12 +35,13 @@ const watch = (w: () => void) => {
 
 function describe(error: unknown): Reported {
   if (error instanceof Error) return { message: error.message || error.name, details: error.stack ?? String(error) };
-  const message = typeof error === "string" ? error : (JSON.stringify(error) ?? String(error));
+  const message = typeof error === "string" ? error : asText(error);
   return { message, details: message };
 }
 
 /** Puts an error in the app's error notice, with its details. For a failure the app caught itself and cannot say in place. */
 export function reportError(error: unknown): void {
+  logClientError("reported", error);
   set(describe(error));
 }
 
