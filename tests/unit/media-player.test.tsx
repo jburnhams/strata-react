@@ -602,6 +602,33 @@ describe("MediaPlayer full screen", () => {
     }
   });
 
+  it("hands full screen to an app that holds it: the button, f and a double click ask, and the layout follows", async () => {
+    const user = userEvent.setup();
+    const asked = vi.fn();
+    function App() {
+      const [active, setActive] = React.useState(false);
+      return (
+        <MediaPlayer
+          label="Tour"
+          kind="video"
+          src="/a.mp4"
+          controls="strata"
+          fullscreen={{ active, onActiveChange: (a) => (asked(a), setActive(a)) }}
+        />
+      );
+    }
+    const { container } = render(<App />);
+    const video = container.querySelector("video")!;
+    await user.click(screen.getByRole("button", { name: "Full screen" }));
+    expect(screen.getByRole("button", { name: "Leave full screen" })).toBeInTheDocument();
+    screen.getByRole("group", { name: "Tour" }).focus();
+    await user.keyboard("f");
+    expect(screen.getByRole("button", { name: "Full screen" })).toBeInTheDocument();
+    fireEvent.doubleClick(video);
+    expect(asked.mock.calls).toEqual([[true], [false], [true]]);
+    expect(container.querySelector("video")).toBe(video);
+  });
+
   it("has none without the Fullscreen API, on audio, with fullscreen={false}, or with the browser's own controls", () => {
     const { unmount } = render(<MediaPlayer label="Tour" kind="video" src="/a.mp4" controls="strata" />);
     expect(screen.queryByRole("button", { name: "Full screen" })).not.toBeInTheDocument();
