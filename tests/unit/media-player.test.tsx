@@ -619,8 +619,14 @@ describe("MediaPlayer full screen", () => {
     }
     const { container } = render(<App />);
     const video = container.querySelector("video")!;
+    const stage = video.parentElement!;
+    expect(stage).not.toHaveClass("flex-1");
     await user.click(screen.getByRole("button", { name: "Full screen" }));
     expect(screen.getByRole("button", { name: "Leave full screen" })).toBeInTheDocument();
+    // The full-screen layout in the app's box: the frame fills it and the picture takes what the controls leave.
+    expect(container.firstElementChild).toHaveClass("h-full");
+    expect(screen.getByRole("group", { name: "Tour" })).toHaveClass("h-full", "flex-col");
+    expect(stage).toHaveClass("flex-1");
     screen.getByRole("group", { name: "Tour" }).focus();
     await user.keyboard("f");
     expect(screen.getByRole("button", { name: "Full screen" })).toBeInTheDocument();

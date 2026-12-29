@@ -883,7 +883,7 @@ export type MediaPlayerProps = {
   boost?: number;
   /** The picture's shape before its metadata loads (and after, when given): a width over a height, or "16/9". Default "16/9" until the video says its own. */
   aspect?: number | `${number}/${number}`;
-  /** A video has a Full screen button (and the `f` key) beside the speed and volume. Default true; `false` for a picture that must stay in its place. Only where the browser has the Fullscreen API (the window-filling fallback would mount the video again and lose its place). Not drawn with the browser's own controls (`controls="native"`, or `"auto"` on a touch device), which have their own. An object hands full screen to the app (`MediaFullscreen`). */
+  /** A video has a Full screen button (and the `f` key) beside the speed and volume. Default true; `false` for a picture that must stay in its place. Where the player holds it, only where the browser has the Fullscreen API (the window-filling fallback would mount the video again and lose its place). Not drawn with the browser's own controls (`controls="native"`, or `"auto"` on a touch device), which have their own. An object hands full screen to the app (`MediaFullscreen`). */
   fullscreen?: boolean | MediaFullscreen;
   /**
    * A video shows its playback stats over the picture while the heading shows (the pointer moved, a key, paused): resolution, the size
@@ -899,6 +899,8 @@ export type MediaPlayerProps = {
  * replaced, by the next video's page, without the browser leaving full screen: an element's full screen ends when it is removed.
  * The button, `f` and a double click ask through `onActiveChange`; while `active` the player takes its full-screen layout inside the
  * box the app gives it (it fills its parent, the controls hide while playing) and calls no Fullscreen API of its own.
+ * Make the document element full screen: menus and tooltips portal to `<body>`, so an app that makes something inside it full screen
+ * must also point React Aria's portals there (`UNSAFE_PortalProvider`), or they open out of sight.
  */
 export type MediaFullscreen = { active: boolean; onActiveChange: (active: boolean) => void };
 
@@ -1271,6 +1273,8 @@ export function MediaPlayer({
   const owned = typeof fullscreen === "object" ? fullscreen : undefined;
   const [ownFull, setOwnFull] = React.useState(false);
   const full = owned ? owned.active : ownFull;
+  // Handing full screen to the app ends the player's own, so taking it back later does not ask the browser again.
+  if (owned && ownFull) setOwnFull(false);
   const setFull = owned ? owned.onActiveChange : setOwnFull;
   // Only where the browser has the Fullscreen API: the window-filling fallback would mount the video again and lose its place (and iPhone's own video controls have full screen).
   const [fullApi, setFullApi] = React.useState(false);
