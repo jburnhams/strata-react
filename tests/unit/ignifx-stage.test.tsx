@@ -39,4 +39,12 @@ describe("IgnifxStage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not start game");
     expect(onError).toHaveBeenCalled();
   });
+
+  it("leaves the canvas's size to the engine after opening it", () => {
+    const observe = vi.spyOn(ResizeObserver.prototype, "observe");
+    const { container } = renderWithStrata(<IgnifxStage label="BoingBox" webgpuAvailable setup={() => undefined} />);
+    const stage = container.querySelector("[aria-label=BoingBox]");
+    expect(observe.mock.calls.map(([seen]) => seen)).not.toContain(stage);
+    observe.mockRestore();
+  });
 });
