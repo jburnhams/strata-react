@@ -97,7 +97,10 @@ export type EtchFetchOptions = {
   readonly rasterizeSvg?: boolean;
   /** Maximum milliseconds to wait for an SVG fetch or image decode before falling back to PNG. Defaults to `8000`. */
   readonly svgTimeoutMs?: number;
-  /** Coalesce concurrent read-only Etch asset GETs via `createBulkEtchFetch`. */
+  /**
+   * Coalesce concurrent read-only Etch asset GETs via `createBulkEtchFetch`. Callers that need direct
+   * `.prefetch()` or `.clear()` control should create `createBulkEtchFetch` themselves and pass it as `fetch`.
+   */
   readonly bulk?: boolean | Omit<BulkEtchFetchOptions, "baseUrl" | "fetch">;
 };
 

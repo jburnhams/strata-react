@@ -48,9 +48,9 @@ describe("bundle codec", () => {
     expect(dec.decode(unpacked[1]!.body)).toBe('{"detail":"missing"}');
   });
 
-  it("rejects invalid statuses and malformed frames", () => {
+  it("rejects invalid statuses (including 1xx) and malformed frames", () => {
     expect(() =>
-      packBundle([{ path: "/api/v1/a", status: 99, contentType: "text/plain", body: new Uint8Array() }]),
+      packBundle([{ path: "/api/v1/a", status: 101, contentType: "text/plain", body: new Uint8Array() }]),
     ).toThrow(/Invalid HTTP status/);
     expect(() => unpackBundle(new ArrayBuffer(4))).toThrow(/truncated/);
     expect(() => unpackBundle(enc.encode("NOPE0000").buffer)).toThrow(/magic/);
@@ -78,6 +78,7 @@ describe("bundle codec", () => {
         new Uint8Array([1, 2]),
       );
     expect(() => unpackBundle(badItem({ path: "" }))).toThrow(/path/);
+    expect(() => unpackBundle(badItem({ status: 100 }))).toThrow(/status/);
     expect(() => unpackBundle(badItem({ status: 999 }))).toThrow(/status/);
     expect(() => unpackBundle(badItem({ content_type: 1 }))).toThrow(/content_type/);
     expect(() => unpackBundle(badItem({ offset: -1 }))).toThrow(/offset/);
@@ -106,7 +107,7 @@ describe("bundle codec", () => {
 });
 
 describe("createBulkEtchFetch", () => {
-  it("coalesces concurrent GETs, deduplicates #inst hashes, caches 200/404 with independent bodies", async () => {
+  it("coalesces concurrent GETs, dedupes #inst hashes, preserves headers and null-body statuses, and bypasses caller-specific options", async () => {
     const calls: { url: string; method: string; body?: string }[] = [];
     const baseFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -115,11 +116,21 @@ describe("createBulkEtchFetch", () => {
       if (method === "POST" && url.endsWith("/v1/bundle")) {
         const { paths } = JSON.parse(String(init?.body)) as { paths: string[] };
         const buf = packBundle(
-          paths.map((p) =>
-            p.includes("missing")
-              ? { path: p, status: 404, contentType: "application/json", body: enc.encode("{}") }
-              : { path: p, status: 200, contentType: "model/gltf-binary", body: new Uint8Array([1, 2, 3, 4]) },
-          ),
+          paths.map((p) => {
+            if (p.includes("missing")) {
+              return { path: p, status: 404, contentType: "application/json", body: enc.encode("{}") };
+            }
+            if (p.includes("notmod")) {
+              return { path: p, status: 304, contentType: "", body: new Uint8Array(0) };
+            }
+            return {
+              path: p,
+              status: 200,
+              contentType: "model/gltf-binary",
+              body: new Uint8Array([1, 2, 3, 4]),
+              headers: { "X-Etch-Sha256": "deadbeef" },
+            };
+          }),
         );
         return new Response(buf, { status: 200, headers: { "Content-Type": BUNDLE_MEDIA_TYPE } });
       }
@@ -127,24 +138,31 @@ describe("createBulkEtchFetch", () => {
     });
 
     const bulk = createBulkEtchFetch({ baseUrl: "/api/etch", fetch: baseFetch, batchWindowMs: 5 });
-    const [a, b, c, nonBundle, postRes] = await Promise.all([
+    const [a, b, c, notMod, nonBundle, postRes, authRes, noCacheRes] = await Promise.all([
       bulk("/api/etch/v1/models/fox/model.glb#inst=1"),
       bulk("/api/etch/v1/models/fox/model.glb#inst=2"),
       bulk("/api/etch/v1/models/missing/model.glb"),
+      bulk("/api/etch/v1/models/notmod/model.glb"),
       bulk("/api/etch/v1/models/fox/meta"),
       bulk("/api/etch/v1/other", { method: "POST" }),
+      bulk("/api/etch/v1/models/fox/model.glb", { headers: { Authorization: "Bearer secret" } }),
+      bulk("/api/etch/v1/models/fox/model.glb", { cache: "no-store" }),
     ]);
 
     expect(calls.filter((x) => x.method === "POST" && x.url.endsWith("/v1/bundle"))).toHaveLength(1);
     const bundleCall = calls.find((x) => x.url.endsWith("/v1/bundle"))!;
     expect(JSON.parse(bundleCall.body!)).toEqual({
-      paths: ["/api/v1/models/fox/model.glb", "/api/v1/models/missing/model.glb"],
+      paths: ["/api/v1/models/fox/model.glb", "/api/v1/models/missing/model.glb", "/api/v1/models/notmod/model.glb"],
     });
+    expect(a.headers.get("X-Etch-Sha256")).toBe("deadbeef");
+    expect(notMod.status).toBe(304);
+    expect(await notMod.arrayBuffer()).toHaveProperty("byteLength", 0);
     expect(nonBundle.status).toBe(200);
     expect(postRes.status).toBe(200);
+    expect(await authRes.text()).toBe("direct");
+    expect(await noCacheRes.text()).toBe("direct");
     expect(c.status).toBe(404);
 
-    // Mutating one caller's ArrayBuffer must not corrupt cached copies or other callers.
     const bytesA = new Uint8Array(await a.arrayBuffer());
     bytesA[0] = 99;
     expect([...new Uint8Array(await b.arrayBuffer())]).toEqual([1, 2, 3, 4]);
@@ -172,7 +190,7 @@ describe("createBulkEtchFetch", () => {
     await expect(bulk("/api/etch/v1/sounds/3.wav", { signal: ac.signal })).rejects.toThrow(/abort/i);
   });
 
-  it("falls back to bounded individual GETs when /v1/bundle returns 404/405/501 and does not cache 5xx", async () => {
+  it.each([404, 405, 501])("falls back to bounded individual GETs when /v1/bundle returns %i", async (status) => {
     let active = 0;
     let peak = 0;
     let bundleCalls = 0;
@@ -181,7 +199,7 @@ describe("createBulkEtchFetch", () => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if ((init?.method ?? "GET").toUpperCase() === "POST") {
         bundleCalls += 1;
-        return new Response(null, { status: 404 });
+        return new Response(null, { status });
       }
       active += 1;
       peak = Math.max(peak, active);
@@ -204,36 +222,89 @@ describe("createBulkEtchFetch", () => {
     expect(bundleCalls).toBe(1);
     expect(peak).toBeLessThanOrEqual(2);
     expect(results[4]!.status).toBe(503);
-    // 503 was not cached, so retrying fetches fresh 200.
     expect((await bulk("/api/etch/v1/sounds/5.wav")).status).toBe(200);
-    // Clearing resets bundleUnsupported so /v1/bundle is tried again.
     bulk.clear();
     await bulk.prefetch(["/api/etch/v1/sounds/6.wav"]);
     expect(bundleCalls).toBe(2);
   });
 
-  it("does not cache 5xx bundle failures, rejects omitted paths, and integrates with createEtchFetch({ bulk: true })", async () => {
-    let mode: "500" | "omit" | "ok" = "500";
+  it("isolates clear() from pending and in-flight requests and enforces LRU cache bounds", async () => {
+    const postBodies: string[][] = [];
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((r) => {
+      releaseFirst = r;
+    });
+    let callIdx = 0;
     const baseFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       const { paths } = JSON.parse(String(init?.body)) as { paths: string[] };
+      postBodies.push(paths);
+      callIdx += 1;
+      if (callIdx === 1) {
+        await firstGate;
+        return new Response(null, { status: 404 });
+      }
+      return new Response(
+        packBundle(
+          paths.map((p) => ({ path: p, status: 200, contentType: "audio/wav", body: new Uint8Array([callIdx]) })),
+        ),
+        { headers: { "Content-Type": BUNDLE_MEDIA_TYPE } },
+      );
+    });
+    const bulk = createBulkEtchFetch({ baseUrl: "/api/etch", fetch: baseFetch, batchWindowMs: 50, maxCacheEntries: 2 });
+    const oldReq = bulk("/api/etch/v1/sounds/1.wav");
+    bulk.clear(); // flushes oldReq under stale generation before timer fires
+    const freshReq = bulk("/api/etch/v1/sounds/1.wav");
+    await new Promise((r) => setTimeout(r, 60));
+    releaseFirst();
+    await oldReq.catch(() => undefined);
+    expect((await freshReq).status).toBe(200);
+    // Neither POST contained duplicates, and stale 404 did not flip bundleUnsupported.
+    expect(postBodies[0]).toEqual(["/api/v1/sounds/1.wav"]);
+    expect(postBodies[1]).toEqual(["/api/v1/sounds/1.wav"]);
+
+    // LRU cap of 2 evicts oldest item once a 3rd arrives.
+    await bulk("/api/etch/v1/sounds/2.wav");
+    await bulk("/api/etch/v1/sounds/3.wav");
+    const callsBefore = postBodies.length;
+    await bulk("/api/etch/v1/sounds/1.wav");
+    expect(postBodies.length).toBe(callsBefore + 1);
+  });
+
+  it("splits bursts beyond maxBatchSize, rejects errors/corrupt frames, and works with createEtchFetch({ bulk: true })", async () => {
+    let mode: "500" | "network" | "corrupt" | "omit" | "ok" = "500";
+    const batchSizes: number[] = [];
+    const baseFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const { paths } = JSON.parse(String(init?.body)) as { paths: string[] };
+      batchSizes.push(paths.length);
+      if (mode === "network") throw new TypeError("offline");
       if (mode === "500") return new Response("fail", { status: 500 });
+      if (mode === "corrupt") return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
       if (mode === "omit") return new Response(packBundle([]), { headers: { "Content-Type": BUNDLE_MEDIA_TYPE } });
       return new Response(
         packBundle(paths.map((p) => ({ path: p, status: 200, contentType: "audio/wav", body: new Uint8Array([5]) }))),
         { headers: { "Content-Type": BUNDLE_MEDIA_TYPE } },
       );
     });
-    const bulk = createBulkEtchFetch({ baseUrl: "/api/etch", fetch: baseFetch, batchWindowMs: 1, maxBatchSize: 2 });
+    const bulk = createBulkEtchFetch({ baseUrl: "/api/etch", fetch: baseFetch, batchWindowMs: 5, maxBatchSize: 2 });
     await expect(bulk("/api/etch/v1/sounds/1.wav")).rejects.toThrow(/500/);
+    mode = "network";
+    await expect(bulk("/api/etch/v1/sounds/1.wav")).rejects.toThrow(/offline/);
+    mode = "corrupt";
+    await expect(bulk("/api/etch/v1/sounds/1.wav")).rejects.toThrow(/truncated/);
     mode = "omit";
     await expect(bulk("/api/etch/v1/sounds/1.wav")).rejects.toThrow(/omitted/);
     mode = "ok";
-    const [r1, r2] = await Promise.all([bulk("/api/etch/v1/sounds/1.wav"), bulk("/api/etch/v1/sounds/2.wav")]);
-    expect(r1.status).toBe(200);
-    expect(r2.status).toBe(200);
+    batchSizes.length = 0;
+    const [r1, r2, r3] = await Promise.all([
+      bulk("/api/etch/v1/sounds/1.wav"),
+      bulk("/api/etch/v1/sounds/2.wav"),
+      bulk("/api/etch/v1/sounds/3.wav"),
+    ]);
+    expect([r1.status, r2.status, r3.status]).toEqual([200, 200, 200]);
+    expect(batchSizes).toEqual([2, 1]);
 
-    const etchFetch = createEtchFetch({ baseUrl: "/api/etch", fetch: baseFetch, bulk: { batchWindowMs: 1 } });
-    const soundRes = await etchFetch("etch-sound/fox/cheer/default.wav");
-    expect(soundRes.status).toBe(200);
+    const etchFetch = createEtchFetch({ baseUrl: "/api/etch", fetch: baseFetch, bulk: true });
+    expect((await etchFetch("etch-sound/fox/cheer/default.wav")).status).toBe(200);
+    expect((await etchFetch("etch-model/fox/model.glb")).status).toBe(200);
   });
 });

@@ -8,6 +8,8 @@ export const BUNDLE_MAGIC = "STBD";
 export const BUNDLE_VERSION = 1;
 
 const HEADER_BYTES = 8;
+const DEFAULT_MAX_CACHE_ENTRIES = 128;
+const DEFAULT_MAX_CACHE_BYTES = 64 * 1024 * 1024;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -39,6 +41,10 @@ export type BulkEtchFetchOptions = {
   readonly maxBatchSize?: number;
   /** Maximum concurrent individual GETs when the server lacks `/v1/bundle`. Defaults to `6`. */
   readonly fallbackConcurrency?: number;
+  /** Maximum cached 200/404 entries kept in memory. Defaults to `128`. */
+  readonly maxCacheEntries?: number;
+  /** Maximum total bytes held by the in-memory bundle cache. Defaults to 64 MiB. */
+  readonly maxCacheBytes?: number;
 };
 
 export type BulkEtchFetch = FetchLike & {
@@ -97,10 +103,29 @@ function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal | null): Promise
   });
 }
 
+function isNullBodyStatus(status: number): boolean {
+  return status === 204 || status === 205 || status === 304;
+}
+
 function toResponse(entry: CachedEntry): Response {
   const headers = new Headers(entry.headers);
   if (entry.contentType && !headers.has("Content-Type")) headers.set("Content-Type", entry.contentType);
-  return new Response(entry.body.slice(), { status: entry.status, headers });
+  return new Response(isNullBodyStatus(entry.status) ? null : entry.body.slice(), { status: entry.status, headers });
+}
+
+function hasCallerSpecificOptions(input: RequestInfo | URL, init?: RequestInit): boolean {
+  const req = input instanceof Request ? input : null;
+  const headers = new Headers(init?.headers ?? req?.headers);
+  if ([...headers.keys()].length > 0) return true;
+  const cache = init?.cache ?? req?.cache;
+  if (cache !== undefined && cache !== "default") return true;
+  const credentials = init?.credentials ?? req?.credentials;
+  if (credentials !== undefined && credentials !== "same-origin") return true;
+  const mode = init?.mode ?? req?.mode;
+  if (mode !== undefined && mode !== "cors" && mode !== "same-origin") return true;
+  const redirect = init?.redirect ?? req?.redirect;
+  if (redirect !== undefined && redirect !== "follow") return true;
+  return false;
 }
 
 /** Serialize response entries into an `STBD` binary bundle matching `strata_python.bundle.pack_bundle`. */
@@ -108,7 +133,7 @@ export function packBundle(entries: readonly BundleEntry[]): ArrayBuffer {
   let offset = 0;
   const items: ManifestItem[] = [];
   for (const entry of entries) {
-    if (!Number.isInteger(entry.status) || entry.status < 100 || entry.status > 599) {
+    if (!Number.isInteger(entry.status) || entry.status < 200 || entry.status > 599) {
       throw new Error(`Invalid HTTP status ${entry.status} for bundle item ${entry.path}`);
     }
     items.push({
@@ -171,7 +196,7 @@ export function unpackBundle(buffer: ArrayBuffer): BundleEntry[] {
     const { path, status, content_type: contentType, offset, length } = item;
     const rawHeaders = item.headers ?? {};
     if (typeof path !== "string" || !path) throw new Error("Bundle item 'path' must be a non-empty string.");
-    if (typeof status !== "number" || !Number.isInteger(status) || status < 100 || status > 599) {
+    if (typeof status !== "number" || !Number.isInteger(status) || status < 200 || status > 599) {
       throw new Error(`Invalid bundle item status: ${String(status)}.`);
     }
     if (typeof contentType !== "string") throw new Error("Bundle item 'content_type' must be a string.");
@@ -240,9 +265,10 @@ function responseHeadersRecord(headers: Headers): Record<string, string> {
 
 /**
  * Wraps `fetch` so concurrent read-only Etch GET requests under `baseUrl/v1/...` are deduplicated
- * (ignoring `#hash` fragments such as `#inst=N`), cached on 200/404, and coalesced into batched
- * `POST {baseUrl}/v1/bundle` calls. Falls back to bounded individual GETs if the server returns
- * 404, 405, or 501 for `/v1/bundle`.
+ * (ignoring `#hash` fragments such as `#inst=N`), cached on 200/404 in a bounded LRU cache, and
+ * coalesced into batched `POST {baseUrl}/v1/bundle` calls. Requests carrying caller-specific
+ * headers or non-default cache/credentials/mode/redirect options bypass bundling. Falls back to
+ * bounded individual GETs if the server returns 404, 405, or 501 for `/v1/bundle`.
  */
 export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetch {
   const baseFetch: FetchLike =
@@ -250,12 +276,15 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
   const batchWindowMs = options.batchWindowMs ?? 10;
   const maxBatchSize = Math.max(1, options.maxBatchSize ?? 128);
   const fallbackConcurrency = Math.max(1, options.fallbackConcurrency ?? 6);
+  const maxCacheEntries = Math.max(0, options.maxCacheEntries ?? DEFAULT_MAX_CACHE_ENTRIES);
+  const maxCacheBytes = Math.max(0, options.maxCacheBytes ?? DEFAULT_MAX_CACHE_BYTES);
   const resolvedBase = new URL(trimTrailingSlash(options.baseUrl) + "/", pageBaseUri());
   const basePath = trimTrailingSlash(resolvedBase.pathname);
   const bundleUrl = `${trimTrailingSlash(resolvedBase.href)}/v1/bundle`;
   const v1Prefix = `${basePath}/v1/`;
 
   const cache = new Map<string, CachedEntry>();
+  let cacheBytes = 0;
   const inFlight = new Map<string, Promise<CachedEntry>>();
   type Deferred = {
     readonly path: string;
@@ -266,8 +295,42 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
   let pending: Deferred[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   let bundleUnsupported = false;
+  let generation = 0;
   let fallbackActive = 0;
   const fallbackQueue: (() => void)[] = [];
+
+  const getCached = (path: string): CachedEntry | undefined => {
+    const hit = cache.get(path);
+    if (!hit) return undefined;
+    cache.delete(path);
+    cache.set(path, hit);
+    return hit;
+  };
+
+  const setCached = (path: string, entry: CachedEntry) => {
+    if (maxCacheEntries === 0 || entry.body.byteLength > maxCacheBytes) return;
+    const prev = cache.get(path);
+    if (prev) {
+      cacheBytes -= prev.body.byteLength;
+      cache.delete(path);
+    }
+    while (cache.size >= maxCacheEntries || cacheBytes + entry.body.byteLength > maxCacheBytes) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldest = cache.get(oldestKey)!;
+      cacheBytes -= oldest.body.byteLength;
+      cache.delete(oldestKey);
+    }
+    cache.set(path, entry);
+    cacheBytes += entry.body.byteLength;
+  };
+
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
 
   const runFallbackSlot = <T>(work: () => Promise<T>): Promise<T> =>
     new Promise<T>((resolve, reject) => {
@@ -285,7 +348,7 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
       else fallbackQueue.push(start);
     });
 
-  const fetchOneIndividual = (path: string, url: string): Promise<CachedEntry> =>
+  const fetchOneIndividual = (path: string, url: string, gen: number): Promise<CachedEntry> =>
     runFallbackSlot(async () => {
       const res = await baseFetch(url, { method: "GET" });
       const body = new Uint8Array(await res.arrayBuffer());
@@ -295,19 +358,20 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
         body,
         headers: responseHeadersRecord(res.headers),
       };
-      if (entry.status === 200 || entry.status === 404) cache.set(path, entry);
+      if (gen === generation && (entry.status === 200 || entry.status === 404)) setCached(path, entry);
       return entry;
     });
 
-  const settleFallback = (batch: readonly Deferred[]) => {
+  const settleFallback = (batch: readonly Deferred[], gen: number) => {
     for (const item of batch) {
-      fetchOneIndividual(item.path, item.url).then(item.resolve, item.reject);
+      fetchOneIndividual(item.path, item.url, gen).then(item.resolve, item.reject);
     }
   };
 
-  const flushBatch = (batch: readonly Deferred[]) => {
-    if (bundleUnsupported) {
-      settleFallback(batch);
+  const flushBatch = (batch: readonly Deferred[], gen: number) => {
+    if (batch.length === 0) return;
+    if (bundleUnsupported && gen === generation) {
+      settleFallback(batch, gen);
       return;
     }
     void (async () => {
@@ -323,8 +387,8 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
         return;
       }
       if (res.status === 404 || res.status === 405 || res.status === 501) {
-        bundleUnsupported = true;
-        settleFallback(batch);
+        if (gen === generation) bundleUnsupported = true;
+        settleFallback(batch, gen);
         return;
       }
       if (!res.ok) {
@@ -341,13 +405,14 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
       }
       const byPath = new Map<string, CachedEntry>();
       for (const item of entries) {
+        // Slice out of the shared bundle ArrayBuffer so cached items never pin the manifest or uncached bodies.
         const cached: CachedEntry = {
           status: item.status,
           contentType: item.contentType,
-          body: item.body,
+          body: item.body.slice(),
           headers: item.headers ?? {},
         };
-        if (cached.status === 200 || cached.status === 404) cache.set(item.path, cached);
+        if (gen === generation && (cached.status === 200 || cached.status === 404)) setCached(item.path, cached);
         byPath.set(item.path, cached);
       }
       for (const item of batch) {
@@ -358,33 +423,32 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
     })();
   };
 
-  const flushAll = () => {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
+  const flushAll = (gen = generation) => {
+    clearTimer();
     while (pending.length > 0) {
       const batch = pending.slice(0, maxBatchSize);
       pending = pending.slice(maxBatchSize);
-      flushBatch(batch);
+      flushBatch(batch, gen);
     }
   };
 
   const enqueue = (path: string, url: string): Promise<CachedEntry> => {
     const existing = inFlight.get(path);
     if (existing) return existing;
+    const gen = generation;
     const promise = new Promise<CachedEntry>((resolve, reject) => {
       if (bundleUnsupported) {
-        fetchOneIndividual(path, url).then(resolve, reject);
+        fetchOneIndividual(path, url, gen).then(resolve, reject);
         return;
       }
       pending.push({ path, url, resolve, reject });
       if (pending.length >= maxBatchSize) {
         const batch = pending.slice(0, maxBatchSize);
         pending = pending.slice(maxBatchSize);
-        flushBatch(batch);
+        if (pending.length === 0) clearTimer();
+        flushBatch(batch, gen);
       } else if (timer === null) {
-        timer = setTimeout(flushAll, batchWindowMs);
+        timer = setTimeout(() => flushAll(generation), batchWindowMs);
       }
     }).finally(() => {
       if (inFlight.get(path) === promise) inFlight.delete(path);
@@ -395,7 +459,7 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
 
   const wrapped = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    if (method !== "GET") return baseFetch(input, init);
+    if (method !== "GET" || hasCallerSpecificOptions(input, init)) return baseFetch(input, init);
     const raw = extractUrlString(input);
     let resolved: URL;
     try {
@@ -410,7 +474,7 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
     if (!isBundleableEtchPath(etchPath)) return baseFetch(input, init);
     const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     if (signal?.aborted) throw abortError();
-    const hit = cache.get(etchPath);
+    const hit = getCached(etchPath);
     if (hit) return toResponse(hit);
     resolved.hash = "";
     const entry = await raceAbort(enqueue(etchPath, resolved.href), signal);
@@ -431,9 +495,15 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
   });
   Object.defineProperty(wrapped, "clear", {
     value: () => {
+      const prevGen = generation;
+      generation += 1;
       cache.clear();
+      cacheBytes = 0;
       inFlight.clear();
       bundleUnsupported = false;
+      // Flush pre-clear queued callers under the stale generation so they settle without repopulating cache/flags.
+      if (pending.length > 0) flushAll(prevGen);
+      else clearTimer();
     },
   });
   return wrapped;
