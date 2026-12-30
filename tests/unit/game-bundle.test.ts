@@ -399,6 +399,44 @@ describe("createBulkEtchFetch", () => {
                       headers: { "Cache-Control": 'public, max-age="1"' },
                     };
                   }
+                  if (p.includes("quoted404")) {
+                    return n === 1
+                      ? {
+                          path: p,
+                          status: 404,
+                          contentType: "application/json",
+                          body: enc.encode("{}"),
+                          headers: { "Cache-Control": 'example="a,max-age=60,b"' },
+                        }
+                      : { path: p, status: 200, contentType: "audio/wav", body: new Uint8Array([n]) };
+                  }
+                  if (p.includes("quoted200")) {
+                    return {
+                      path: p,
+                      status: 200,
+                      contentType: "audio/wav",
+                      body: new Uint8Array([n]),
+                      headers: { "Cache-Control": 'max-age=60, example="alpha\\",no-store,beta"' },
+                    };
+                  }
+                  if (p.includes("agefresh200")) {
+                    return {
+                      path: p,
+                      status: 200,
+                      contentType: "audio/wav",
+                      body: new Uint8Array([n]),
+                      headers: { "Cache-Control": "public, max-age=10", Age: "9" },
+                    };
+                  }
+                  if (p.includes("agestale200")) {
+                    return {
+                      path: p,
+                      status: 200,
+                      contentType: "audio/wav",
+                      body: new Uint8Array([n]),
+                      headers: { "Cache-Control": "public, max-age=5", age: "5" },
+                    };
+                  }
                   return { path: p, status: 200, contentType: "model/gltf-binary", body: new Uint8Array([n]) };
                 },
               ),
@@ -407,6 +445,12 @@ describe("createBulkEtchFetch", () => {
           );
         }
         const n = nextCount(url);
+        if (url.endsWith("/100.wav")) {
+          return new Response(new Uint8Array([n]), {
+            status: 200,
+            headers: { "Content-Type": "audio/wav", "Cache-Control": "public, max-age=10", Age: "9" },
+          });
+        }
         return new Response(new Uint8Array([n]), {
           status: n === 1 ? 404 : 200,
           headers: { "Content-Type": "audio/wav", "Cache-Control": "no-store" },
@@ -421,7 +465,21 @@ describe("createBulkEtchFetch", () => {
       };
 
       // Concurrent requests for the same no-store 404 still deduplicate into a single POST entry.
-      const [missA, missB, bareMiss, agedMiss, ns200, nc200, z200, ttl200, hexRes] = await run(
+      const [
+        missA,
+        missB,
+        bareMiss,
+        agedMiss,
+        ns200,
+        nc200,
+        z200,
+        ttl200,
+        quoted404,
+        quoted200,
+        ageFresh200,
+        ageStale200,
+        hexRes,
+      ] = await run(
         Promise.all([
           bulk("/api/etch/v1/models/nostore404/model.glb"),
           bulk("/api/etch/v1/models/nostore404/model.glb#inst=2"),
@@ -431,6 +489,10 @@ describe("createBulkEtchFetch", () => {
           bulk("/api/etch/v1/models/nocache200/model.glb"),
           bulk("/api/etch/v1/models/zero200/model.glb"),
           bulk("/api/etch/v1/models/ttl200/model.glb"),
+          bulk("/api/etch/v1/models/quoted404/model.glb"),
+          bulk("/api/etch/v1/models/quoted200/model.glb"),
+          bulk("/api/etch/v1/models/agefresh200/model.glb"),
+          bulk("/api/etch/v1/models/agestale200/model.glb"),
           bulk("/api/etch/v1/models/cake/model.glb?colour.sponge=%23e8c48d"),
         ]),
       );
@@ -442,12 +504,28 @@ describe("createBulkEtchFetch", () => {
       expect(nc200.status).toBe(200);
       expect(z200.status).toBe(200);
       expect(ttl200.status).toBe(200);
+      expect(quoted404.status).toBe(404);
+      expect(quoted200.status).toBe(200);
+      expect(ageFresh200.status).toBe(200);
+      expect(ageStale200.status).toBe(200);
       expect(hexRes.status).toBe(200);
       expect(postPaths[0]).toContain("/api/v1/models/cake/model.glb?colour.sponge=%23e8c48d");
       expect(postPaths[0]!.filter((p) => p.includes("nostore404"))).toHaveLength(1);
 
-      // Follow-up calls refetch uncached 404s and non-cacheable 200s, while ttl200 and aged404 stay cached before 1s.
-      const [retryNs404, retryBare404, hitAged404, retryNs200, retryNc200, retryZ200, hitTtl200] = await run(
+      // Follow-up calls refetch uncached 404s/quoted404 and already-expired entries while ttl200, quoted200, agefresh200, and aged404 hit cache.
+      const [
+        retryNs404,
+        retryBare404,
+        hitAged404,
+        retryNs200,
+        retryNc200,
+        retryZ200,
+        hitTtl200,
+        retryQuoted404,
+        hitQuoted200,
+        hitAgeFresh200,
+        retryAgeStale200,
+      ] = await run(
         Promise.all([
           bulk("/api/etch/v1/models/nostore404/model.glb"),
           bulk("/api/etch/v1/models/bare404/model.glb"),
@@ -456,34 +534,63 @@ describe("createBulkEtchFetch", () => {
           bulk("/api/etch/v1/models/nocache200/model.glb"),
           bulk("/api/etch/v1/models/zero200/model.glb"),
           bulk("/api/etch/v1/models/ttl200/model.glb"),
+          bulk("/api/etch/v1/models/quoted404/model.glb"),
+          bulk("/api/etch/v1/models/quoted200/model.glb"),
+          bulk("/api/etch/v1/models/agefresh200/model.glb"),
+          bulk("/api/etch/v1/models/agestale200/model.glb"),
         ]),
       );
       expect(retryNs404.status).toBe(200);
       expect(retryBare404.status).toBe(200);
       expect(hitAged404.status).toBe(404);
+      expect(retryQuoted404.status).toBe(200);
       expect([...new Uint8Array(await retryNs200.arrayBuffer())]).toEqual([2]);
       expect([...new Uint8Array(await retryNc200.arrayBuffer())]).toEqual([2]);
       expect([...new Uint8Array(await retryZ200.arrayBuffer())]).toEqual([2]);
       expect([...new Uint8Array(await hitTtl200.arrayBuffer())]).toEqual([1]);
+      expect([...new Uint8Array(await hitQuoted200.arrayBuffer())]).toEqual([1]);
+      expect([...new Uint8Array(await hitAgeFresh200.arrayBuffer())]).toEqual([1]);
+      expect([...new Uint8Array(await retryAgeStale200.arrayBuffer())]).toEqual([2]);
       expect(postPaths[1]).not.toContain("/api/v1/models/ttl200/model.glb");
       expect(postPaths[1]).not.toContain("/api/v1/models/aged404/model.glb");
+      expect(postPaths[1]).not.toContain("/api/v1/models/quoted200/model.glb");
+      expect(postPaths[1]).not.toContain("/api/v1/models/agefresh200/model.glb");
 
-      // After max-age=1 expires, ttl200 and aged404 are evicted and refetched.
+      // After 1.1s, ttl200, aged404, and agefresh200 (max-age=10 - Age=9 = 1s) are evicted and refetched, while quoted200 stays cached.
       await vi.advanceTimersByTimeAsync(1100);
-      const [expiredTtl, expiredAged] = await run(
-        Promise.all([bulk("/api/etch/v1/models/ttl200/model.glb"), bulk("/api/etch/v1/models/aged404/model.glb")]),
+      const [expiredTtl, expiredAged, expiredAgeFresh, stillQuoted200] = await run(
+        Promise.all([
+          bulk("/api/etch/v1/models/ttl200/model.glb"),
+          bulk("/api/etch/v1/models/aged404/model.glb"),
+          bulk("/api/etch/v1/models/agefresh200/model.glb"),
+          bulk("/api/etch/v1/models/quoted200/model.glb"),
+        ]),
       );
       expect([...new Uint8Array(await expiredTtl.arrayBuffer())]).toEqual([2]);
       expect(expiredAged.status).toBe(404);
-      expect(postPaths[2]).toEqual(["/api/v1/models/ttl200/model.glb", "/api/v1/models/aged404/model.glb"]);
+      expect([...new Uint8Array(await expiredAgeFresh.arrayBuffer())]).toEqual([2]);
+      expect([...new Uint8Array(await stillQuoted200.arrayBuffer())]).toEqual([1]);
+      expect(postPaths[2]).toEqual([
+        "/api/v1/models/ttl200/model.glb",
+        "/api/v1/models/aged404/model.glb",
+        "/api/v1/models/agefresh200/model.glb",
+      ]);
 
-      // Fallback individual GET path also respects Cache-Control: no-store on 404.
+      // Fallback individual GET path skips caching no-store 404s AND caches/expires positive max-age (minus Age).
       bulk.clear();
       fallbackMode = true;
       const fb1 = await run(bulk("/api/etch/v1/sounds/99.wav"));
       const fb2 = await run(bulk("/api/etch/v1/sounds/99.wav"));
       expect(fb1.status).toBe(404);
       expect(fb2.status).toBe(200);
+
+      const fbCached1 = await run(bulk("/api/etch/v1/sounds/100.wav"));
+      const fbCached2 = await run(bulk("/api/etch/v1/sounds/100.wav"));
+      expect([...new Uint8Array(await fbCached1.arrayBuffer())]).toEqual([1]);
+      expect([...new Uint8Array(await fbCached2.arrayBuffer())]).toEqual([1]);
+      await vi.advanceTimersByTimeAsync(1100);
+      const fbCached3 = await run(bulk("/api/etch/v1/sounds/100.wav"));
+      expect([...new Uint8Array(await fbCached3.arrayBuffer())]).toEqual([2]);
     } finally {
       vi.useRealTimers();
     }

@@ -6,11 +6,13 @@
 cached every `200` and `404` response without checking `Cache-Control` or expiry, preventing retries from seeing newly
 approved models or sounds.
 
-- `src/game/bundle.ts`: parse `Cache-Control` case-insensitively (`no-store`, `no-cache`, `max-age`), skip caching
-  `no-store`/`no-cache`/`max-age<=0` responses and `404`s without an explicit positive `max-age`, and evict entries
-  once `max-age` expires (in both batch and fallback GET paths while keeping in-flight deduplication intact).
-- `tests/unit/game-bundle.test.ts`: cover `no-store` / headerless `404` retries, `max-age` expiry, in-flight
-  deduplication, percent-encoded hex query params, and fallback GET cache rules.
+- `src/game/bundle.ts`: parse `Cache-Control` case-insensitively with quote-aware directive splitting (`no-store`,
+  `no-cache`, `max-age`), subtract the `Age` header from `max-age`, skip caching `no-store`/`no-cache`/expired responses
+  and `404`s without positive remaining freshness, and evict entries once expired (in both batch and fallback GET paths
+  while keeping in-flight deduplication intact).
+- `tests/unit/game-bundle.test.ts`: cover `no-store` / headerless `404` retries, quoted comma extensions, `Age`
+  subtraction, `max-age` expiry, in-flight deduplication, percent-encoded hex query params, and cacheable/expired
+  fallback GET rules.
 
 ## 2026-12-30 (bulk Etch asset bundle fetcher)
 

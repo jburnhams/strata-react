@@ -77,12 +77,50 @@ function getHeader(headers: Readonly<Record<string, string>>, name: string): str
   return values.length > 0 ? values.join(", ") : undefined;
 }
 
+function splitCacheControlDirectives(headerValue: string): string[] {
+  const directives: string[] = [];
+  let start = 0;
+  let inQuotes = false;
+  let escaped = false;
+  for (let i = 0; i < headerValue.length; i += 1) {
+    const ch = headerValue[i]!;
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (inQuotes && ch === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+      continue;
+    }
+    if (!inQuotes && ch === ",") {
+      directives.push(headerValue.slice(start, i));
+      start = i + 1;
+    }
+  }
+  directives.push(headerValue.slice(start));
+  return directives;
+}
+
+function parseAgeSeconds(headerValue: string | undefined): number {
+  if (!headerValue) return 0;
+  let age = 0;
+  for (const part of headerValue.split(",")) {
+    const trimmed = part.trim();
+    if (/^\d+$/.test(trimmed)) age = Math.max(age, Number.parseInt(trimmed, 10));
+  }
+  return age;
+}
+
 function parseCacheControl(headerValue: string | undefined): CacheControlDirectives {
   if (!headerValue) return { noStore: false, noCache: false };
   let noStore = false;
   let noCache = false;
   let maxAge: number | undefined;
-  for (const rawDirective of headerValue.split(",")) {
+  for (const rawDirective of splitCacheControlDirectives(headerValue)) {
     const directive = rawDirective.trim().toLowerCase();
     if (!directive) continue;
     if (directive === "no-store") {
@@ -380,9 +418,14 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
     if (entry.status !== 200 && entry.status !== 404) return;
     const cc = parseCacheControl(getHeader(entry.headers, "Cache-Control"));
     if (cc.noStore || cc.noCache || (cc.maxAge !== undefined && cc.maxAge <= 0)) return;
-    if (entry.status === 404 && (cc.maxAge === undefined || cc.maxAge <= 0)) return;
+    let remainingSeconds: number | undefined;
+    if (cc.maxAge !== undefined) {
+      remainingSeconds = cc.maxAge - parseAgeSeconds(getHeader(entry.headers, "Age"));
+      if (remainingSeconds <= 0) return;
+    }
+    if (entry.status === 404 && (remainingSeconds === undefined || remainingSeconds <= 0)) return;
     const toStore: CachedEntry =
-      cc.maxAge !== undefined ? { ...entry, expiresAt: Date.now() + cc.maxAge * 1000 } : entry;
+      remainingSeconds !== undefined ? { ...entry, expiresAt: Date.now() + remainingSeconds * 1000 } : entry;
     setCached(path, toStore);
   };
 
