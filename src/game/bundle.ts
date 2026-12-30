@@ -10,6 +10,7 @@ export const BUNDLE_VERSION = 1;
 const HEADER_BYTES = 8;
 const DEFAULT_MAX_CACHE_ENTRIES = 128;
 const DEFAULT_MAX_CACHE_BYTES = 64 * 1024 * 1024;
+const MAX_DELTA_SECONDS = 2 ** 31;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -110,7 +111,7 @@ function parseAgeSeconds(headerValue: string | undefined): number {
   let age = 0;
   for (const part of headerValue.split(",")) {
     const trimmed = part.trim();
-    if (/^\d+$/.test(trimmed)) age = Math.max(age, Number.parseInt(trimmed, 10));
+    if (/^\d+$/.test(trimmed)) age = Math.max(age, Math.min(Number.parseInt(trimmed, 10), MAX_DELTA_SECONDS));
   }
   return age;
 }
@@ -133,7 +134,7 @@ function parseCacheControl(headerValue: string | undefined): CacheControlDirecti
         .trim()
         .replace(/^"(.*)"$/, "$1");
       if (/^\d+$/.test(rawValue)) {
-        const parsed = Number.parseInt(rawValue, 10);
+        const parsed = Math.min(Number.parseInt(rawValue, 10), MAX_DELTA_SECONDS);
         maxAge = maxAge === undefined ? parsed : Math.min(maxAge, parsed);
       } else {
         maxAge = 0;
@@ -421,9 +422,14 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
     let remainingSeconds: number | undefined;
     if (cc.maxAge !== undefined) {
       remainingSeconds = cc.maxAge - parseAgeSeconds(getHeader(entry.headers, "Age"));
-      if (remainingSeconds <= 0) return;
+      if (!Number.isFinite(remainingSeconds) || remainingSeconds <= 0) return;
     }
-    if (entry.status === 404 && (remainingSeconds === undefined || remainingSeconds <= 0)) return;
+    if (
+      entry.status === 404 &&
+      (remainingSeconds === undefined || !Number.isFinite(remainingSeconds) || remainingSeconds <= 0)
+    ) {
+      return;
+    }
     const toStore: CachedEntry =
       remainingSeconds !== undefined ? { ...entry, expiresAt: Date.now() + remainingSeconds * 1000 } : entry;
     setCached(path, toStore);

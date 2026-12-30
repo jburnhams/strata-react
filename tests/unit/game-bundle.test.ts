@@ -437,6 +437,27 @@ describe("createBulkEtchFetch", () => {
                       headers: { "Cache-Control": "public, max-age=5", age: "5" },
                     };
                   }
+                  if (p.includes("trailing200")) {
+                    return {
+                      path: p,
+                      status: 200,
+                      contentType: "audio/wav",
+                      body: new Uint8Array([n]),
+                      headers: { "Cache-Control": 'example="a,b", no-store' },
+                    };
+                  }
+                  if (p.includes("huge404")) {
+                    const huge = "9".repeat(310);
+                    return n === 1
+                      ? {
+                          path: p,
+                          status: 404,
+                          contentType: "application/json",
+                          body: enc.encode("{}"),
+                          headers: { "Cache-Control": `public, max-age=${huge}`, Age: huge },
+                        }
+                      : { path: p, status: 200, contentType: "audio/wav", body: new Uint8Array([n]) };
+                  }
                   return { path: p, status: 200, contentType: "model/gltf-binary", body: new Uint8Array([n]) };
                 },
               ),
@@ -478,6 +499,8 @@ describe("createBulkEtchFetch", () => {
         quoted200,
         ageFresh200,
         ageStale200,
+        trailing200,
+        huge404,
         hexRes,
       ] = await run(
         Promise.all([
@@ -493,6 +516,8 @@ describe("createBulkEtchFetch", () => {
           bulk("/api/etch/v1/models/quoted200/model.glb"),
           bulk("/api/etch/v1/models/agefresh200/model.glb"),
           bulk("/api/etch/v1/models/agestale200/model.glb"),
+          bulk("/api/etch/v1/models/trailing200/model.glb"),
+          bulk("/api/etch/v1/models/huge404/model.glb"),
           bulk("/api/etch/v1/models/cake/model.glb?colour.sponge=%23e8c48d"),
         ]),
       );
@@ -508,11 +533,13 @@ describe("createBulkEtchFetch", () => {
       expect(quoted200.status).toBe(200);
       expect(ageFresh200.status).toBe(200);
       expect(ageStale200.status).toBe(200);
+      expect(trailing200.status).toBe(200);
+      expect(huge404.status).toBe(404);
       expect(hexRes.status).toBe(200);
       expect(postPaths[0]).toContain("/api/v1/models/cake/model.glb?colour.sponge=%23e8c48d");
       expect(postPaths[0]!.filter((p) => p.includes("nostore404"))).toHaveLength(1);
 
-      // Follow-up calls refetch uncached 404s/quoted404 and already-expired entries while ttl200, quoted200, agefresh200, and aged404 hit cache.
+      // Follow-up calls refetch uncached 404s/quoted404/huge404, trailing200, and already-expired entries while ttl200, quoted200, agefresh200, and aged404 hit cache.
       const [
         retryNs404,
         retryBare404,
@@ -525,6 +552,8 @@ describe("createBulkEtchFetch", () => {
         hitQuoted200,
         hitAgeFresh200,
         retryAgeStale200,
+        retryTrailing200,
+        retryHuge404,
       ] = await run(
         Promise.all([
           bulk("/api/etch/v1/models/nostore404/model.glb"),
@@ -538,12 +567,15 @@ describe("createBulkEtchFetch", () => {
           bulk("/api/etch/v1/models/quoted200/model.glb"),
           bulk("/api/etch/v1/models/agefresh200/model.glb"),
           bulk("/api/etch/v1/models/agestale200/model.glb"),
+          bulk("/api/etch/v1/models/trailing200/model.glb"),
+          bulk("/api/etch/v1/models/huge404/model.glb"),
         ]),
       );
       expect(retryNs404.status).toBe(200);
       expect(retryBare404.status).toBe(200);
       expect(hitAged404.status).toBe(404);
       expect(retryQuoted404.status).toBe(200);
+      expect(retryHuge404.status).toBe(200);
       expect([...new Uint8Array(await retryNs200.arrayBuffer())]).toEqual([2]);
       expect([...new Uint8Array(await retryNc200.arrayBuffer())]).toEqual([2]);
       expect([...new Uint8Array(await retryZ200.arrayBuffer())]).toEqual([2]);
@@ -551,6 +583,7 @@ describe("createBulkEtchFetch", () => {
       expect([...new Uint8Array(await hitQuoted200.arrayBuffer())]).toEqual([1]);
       expect([...new Uint8Array(await hitAgeFresh200.arrayBuffer())]).toEqual([1]);
       expect([...new Uint8Array(await retryAgeStale200.arrayBuffer())]).toEqual([2]);
+      expect([...new Uint8Array(await retryTrailing200.arrayBuffer())]).toEqual([2]);
       expect(postPaths[1]).not.toContain("/api/v1/models/ttl200/model.glb");
       expect(postPaths[1]).not.toContain("/api/v1/models/aged404/model.glb");
       expect(postPaths[1]).not.toContain("/api/v1/models/quoted200/model.glb");
