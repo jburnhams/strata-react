@@ -10,6 +10,7 @@ export const BUNDLE_VERSION = 1;
 const HEADER_BYTES = 8;
 const DEFAULT_MAX_CACHE_ENTRIES = 128;
 const DEFAULT_MAX_CACHE_BYTES = 64 * 1024 * 1024;
+const MAX_DELTA_SECONDS = 2 ** 31;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -41,7 +42,7 @@ export type BulkEtchFetchOptions = {
   readonly maxBatchSize?: number;
   /** Maximum concurrent individual GETs when the server lacks `/v1/bundle`. Defaults to `6`. */
   readonly fallbackConcurrency?: number;
-  /** Maximum cached 200/404 entries kept in memory. Defaults to `128`. */
+  /** Maximum cached entries kept in memory (honoring `Cache-Control`; un-aged `404`s are never cached). Defaults to `128`. */
   readonly maxCacheEntries?: number;
   /** Maximum total bytes held by the in-memory bundle cache. Defaults to 64 MiB. */
   readonly maxCacheBytes?: number;
@@ -59,7 +60,89 @@ type CachedEntry = {
   readonly contentType: string;
   readonly body: Uint8Array;
   readonly headers: Readonly<Record<string, string>>;
+  readonly expiresAt?: number;
 };
+
+type CacheControlDirectives = {
+  readonly noStore: boolean;
+  readonly noCache: boolean;
+  readonly maxAge?: number;
+};
+
+function getHeader(headers: Readonly<Record<string, string>>, name: string): string | undefined {
+  const target = name.toLowerCase();
+  const values: string[] = [];
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === target) values.push(value);
+  }
+  return values.length > 0 ? values.join(", ") : undefined;
+}
+
+function splitCacheControlDirectives(headerValue: string): string[] {
+  const directives: string[] = [];
+  let start = 0;
+  let inQuotes = false;
+  let escaped = false;
+  for (let i = 0; i < headerValue.length; i += 1) {
+    const ch = headerValue[i]!;
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (inQuotes && ch === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+      continue;
+    }
+    if (!inQuotes && ch === ",") {
+      directives.push(headerValue.slice(start, i));
+      start = i + 1;
+    }
+  }
+  directives.push(headerValue.slice(start));
+  return directives;
+}
+
+function parseAgeSeconds(headerValue: string | undefined): number {
+  if (!headerValue) return 0;
+  let age = 0;
+  for (const part of headerValue.split(",")) {
+    const trimmed = part.trim();
+    if (/^\d+$/.test(trimmed)) age = Math.max(age, Math.min(Number.parseInt(trimmed, 10), MAX_DELTA_SECONDS));
+  }
+  return age;
+}
+
+function parseCacheControl(headerValue: string | undefined): CacheControlDirectives {
+  if (!headerValue) return { noStore: false, noCache: false };
+  let noStore = false;
+  let noCache = false;
+  let maxAge: number | undefined;
+  for (const rawDirective of splitCacheControlDirectives(headerValue)) {
+    const directive = rawDirective.trim().toLowerCase();
+    if (!directive) continue;
+    if (directive === "no-store") {
+      noStore = true;
+    } else if (directive === "no-cache" || directive.startsWith("no-cache=")) {
+      noCache = true;
+    } else if (directive.startsWith("max-age=")) {
+      const rawValue = directive
+        .slice("max-age=".length)
+        .trim()
+        .replace(/^"(.*)"$/, "$1");
+      if (/^\d+$/.test(rawValue)) {
+        const parsed = Math.min(Number.parseInt(rawValue, 10), MAX_DELTA_SECONDS);
+        maxAge = maxAge === undefined ? parsed : Math.min(maxAge, parsed);
+      } else {
+        maxAge = 0;
+      }
+    }
+  }
+  return maxAge === undefined ? { noStore, noCache } : { noStore, noCache, maxAge };
+}
 
 function trimTrailingSlash(url: string): string {
   return url.endsWith("/") ? url.slice(0, -1) : url;
@@ -265,10 +348,12 @@ function responseHeadersRecord(headers: Headers): Record<string, string> {
 
 /**
  * Wraps `fetch` so concurrent read-only Etch GET requests under `baseUrl/v1/...` are deduplicated
- * (ignoring `#hash` fragments such as `#inst=N`), cached on 200/404 in a bounded LRU cache, and
- * coalesced into batched `POST {baseUrl}/v1/bundle` calls. Requests carrying caller-specific
- * headers or non-default cache/credentials/mode/redirect options bypass bundling. Falls back to
- * bounded individual GETs if the server returns 404, 405, or 501 for `/v1/bundle`.
+ * (ignoring `#hash` fragments such as `#inst=N`), cached in a bounded LRU cache honoring
+ * `Cache-Control` (skipping `no-store`, `no-cache`, `max-age<=0`, and `404` responses without a
+ * positive `max-age`), and coalesced into batched `POST {baseUrl}/v1/bundle` calls. Requests
+ * carrying caller-specific headers or non-default cache/credentials/mode/redirect options bypass
+ * bundling. Falls back to bounded individual GETs if the server returns 404, 405, or 501 for
+ * `/v1/bundle`.
  */
 export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetch {
   const baseFetch: FetchLike =
@@ -302,6 +387,11 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
   const getCached = (path: string): CachedEntry | undefined => {
     const hit = cache.get(path);
     if (!hit) return undefined;
+    if (hit.expiresAt !== undefined && Date.now() >= hit.expiresAt) {
+      cacheBytes -= hit.body.byteLength;
+      cache.delete(path);
+      return undefined;
+    }
     cache.delete(path);
     cache.set(path, hit);
     return hit;
@@ -323,6 +413,26 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
     }
     cache.set(path, entry);
     cacheBytes += entry.body.byteLength;
+  };
+
+  const cacheEntryIfAllowed = (path: string, entry: CachedEntry) => {
+    if (entry.status !== 200 && entry.status !== 404) return;
+    const cc = parseCacheControl(getHeader(entry.headers, "Cache-Control"));
+    if (cc.noStore || cc.noCache || (cc.maxAge !== undefined && cc.maxAge <= 0)) return;
+    let remainingSeconds: number | undefined;
+    if (cc.maxAge !== undefined) {
+      remainingSeconds = cc.maxAge - parseAgeSeconds(getHeader(entry.headers, "Age"));
+      if (!Number.isFinite(remainingSeconds) || remainingSeconds <= 0) return;
+    }
+    if (
+      entry.status === 404 &&
+      (remainingSeconds === undefined || !Number.isFinite(remainingSeconds) || remainingSeconds <= 0)
+    ) {
+      return;
+    }
+    const toStore: CachedEntry =
+      remainingSeconds !== undefined ? { ...entry, expiresAt: Date.now() + remainingSeconds * 1000 } : entry;
+    setCached(path, toStore);
   };
 
   const clearTimer = () => {
@@ -358,7 +468,7 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
         body,
         headers: responseHeadersRecord(res.headers),
       };
-      if (gen === generation && (entry.status === 200 || entry.status === 404)) setCached(path, entry);
+      if (gen === generation) cacheEntryIfAllowed(path, entry);
       return entry;
     });
 
@@ -412,7 +522,7 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
           body: item.body.slice(),
           headers: item.headers ?? {},
         };
-        if (gen === generation && (cached.status === 200 || cached.status === 404)) setCached(item.path, cached);
+        if (gen === generation) cacheEntryIfAllowed(item.path, cached);
         byPath.set(item.path, cached);
       }
       for (const item of batch) {
