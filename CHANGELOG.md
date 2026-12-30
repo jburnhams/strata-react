@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-30 (bulk Etch asset bundle fetcher)
+
+**Opening a 3D town blasted dozens of individual Etch asset requests at once and exhausted Etch's DB pool.** Added an
+`STBD` binary bundle codec matching `strata_python.bundle` and a coalescing browser fetcher that batches concurrent
+read-only Etch GETs into `POST {baseUrl}/v1/bundle`.
+
+- **new** `src/game/bundle.ts`: `packBundle`, `unpackBundle`, `isBundleableEtchPath`, `createBulkEtchFetch` (dedupes
+  `#hash` fragments such as `#inst=N`, caches 200/404 with independent `Response` bodies, preserves per-caller
+  `AbortSignal`, falls back to bounded individual GETs on 404/405/501, exposes `.prefetch()` and `.clear()`).
+- `src/game/etch.ts`: optional `bulk` flag/options on `createEtchFetch`.
+- `src/game/index.ts`: exports the bundle helpers and types. `tests/unit/game-bundle.test.ts`: unit tests.
+
 ## 2026-12-30 (a game's canvas is sized by its engine alone)
 
 **Reported: a game's picture goes black, with "Invalid CommandBuffer ... due to a previous error".** `IgnifxStage` resized the canvas on every container change. An engine that was holding a frame back (a frame-rate cap) then found the canvas already at its size, rebuilt nothing, and drew into buffers of two sizes.

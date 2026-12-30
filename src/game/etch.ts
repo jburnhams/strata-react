@@ -19,6 +19,8 @@ import {
 // When an approved Etch sound does not exist yet (404 or load failure), `playSound` plays a gentle
 // synthesized WebAudio fallback instead of failing silently or throwing.
 
+import { createBulkEtchFetch, type BulkEtchFetchOptions } from "./bundle";
+
 const SPRITE_MARKER = "etch-sprite/";
 const SOUND_MARKER = "etch-sound/";
 const MODEL_MARKER = "etch-model/";
@@ -95,6 +97,11 @@ export type EtchFetchOptions = {
   readonly rasterizeSvg?: boolean;
   /** Maximum milliseconds to wait for an SVG fetch or image decode before falling back to PNG. Defaults to `8000`. */
   readonly svgTimeoutMs?: number;
+  /**
+   * Coalesce concurrent read-only Etch asset GETs via `createBulkEtchFetch`. Callers that need direct
+   * `.prefetch()` or `.clear()` control should create `createBulkEtchFetch` themselves and pass it as `fetch`.
+   */
+  readonly bulk?: boolean | Omit<BulkEtchFetchOptions, "baseUrl" | "fetch">;
 };
 
 /** Options for {@link etchAssets}. */
@@ -410,7 +417,14 @@ function matchSyntheticTail(raw: string, marker: string, suffix: string): string
  * requested by ignifx resolve cleanly against an Etch API or reverse-proxy URL.
  */
 export function createEtchFetch(options: EtchFetchOptions): FetchLike {
-  const underlying = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+  const rawFetch = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+  const underlying = options.bulk
+    ? createBulkEtchFetch({
+        baseUrl: options.baseUrl,
+        fetch: rawFetch,
+        ...(typeof options.bulk === "object" ? options.bulk : {}),
+      })
+    : rawFetch;
   const absoluteBase = resolveAbsoluteBase(options.baseUrl);
   const rasterizeSvg = options.rasterizeSvg ?? true;
   const svgTimeoutMs =

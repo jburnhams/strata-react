@@ -17,5 +17,17 @@ export {
   type EtchSpriteOptions,
   type FallbackToneKind,
 } from "./etch";
+export {
+  BUNDLE_MAGIC,
+  BUNDLE_MEDIA_TYPE,
+  BUNDLE_VERSION,
+  createBulkEtchFetch,
+  isBundleableEtchPath,
+  packBundle,
+  unpackBundle,
+  type BulkEtchFetch,
+  type BulkEtchFetchOptions,
+  type BundleEntry,
+} from "./bundle";
 export { createHttpStorageBackend, type HttpStorageBackendOptions } from "./storage";
 export { HoldToConfirmButton, type HoldToConfirmButtonProps } from "./hold-button";
