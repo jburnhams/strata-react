@@ -178,6 +178,9 @@ export function IgnifxStage({
       }
     };
 
+    // Sized once, so the engine opens at about the right size. From then on the canvas is the engine's alone: it follows the
+    // element before each frame, within its own pixel-ratio cap, and rebuilds its buffers when it changes the size. A size
+    // set from here is one it does not hear of, so its buffers stay the old size and every frame is refused (a black picture).
     const resize = () => {
       const rect = container.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -189,8 +192,6 @@ export function IgnifxStage({
       }
     };
     resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(container);
 
     document.addEventListener("visibilitychange", syncVisibility);
 
@@ -249,7 +250,6 @@ export function IgnifxStage({
 
     return () => {
       cancelled = true;
-      observer.disconnect();
       document.removeEventListener("visibilitychange", syncVisibility);
       container.removeEventListener("pointerdown", onUnlock);
       // If setup() is still pending, let its completion branch run user cleanup before disposing.

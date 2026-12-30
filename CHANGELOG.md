@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 (a game's canvas is sized by its engine alone)
+
+**Reported: a game's picture goes black, with "Invalid CommandBuffer ... due to a previous error".** `IgnifxStage` resized the canvas on every container change. An engine that was holding a frame back (a frame-rate cap) then found the canvas already at its size, rebuilt nothing, and drew into buffers of two sizes.
+
+- `src/game/ignifx-stage.tsx`: sizes the canvas once before the engine opens; no `ResizeObserver`. `tests/unit/ignifx-stage.test.tsx`: a test.
+
 ## 2026-12-29 (an app can hold the player's full screen) (`claude/project-thread-rilqpo`)
 
 **Asked for: choosing Up next in Tubes' full-screen player left full screen.** The next video's page replaces the player, and an element's full screen ends with the element, so the app has to hold full screen.
