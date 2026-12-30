@@ -1349,6 +1349,34 @@ export {
 } from "./components/picture-group";
 export { TallyMarks, tallyWords, type TallyMarksProps } from "./components/tally-marks";
 export { Picture, PictureSources, type PictureProps, type PictureSource } from "./components/picture";
+export {
+  EtchAssetsProvider,
+  EtchImage,
+  useBulkAssetUrl,
+  useEtchAssets,
+  type BulkAssetUrlState,
+  type EtchAssetsProviderProps,
+  type EtchImageProps,
+} from "./components/etch-assets";
+export {
+  BUNDLE_MAGIC,
+  BUNDLE_MEDIA_TYPE,
+  BUNDLE_VERSION,
+  createBulkEtchFetch,
+  isBundleableEtchPath,
+  packBundle,
+  unpackBundle,
+  type BulkEtchFetch,
+  type BulkEtchFetchOptions,
+  type BundleEntry,
+  type FetchLike,
+} from "./lib/etch-bundle";
+export {
+  createBulkAssetUrls,
+  type AssetUrlLease,
+  type BulkAssetUrls,
+  type BulkAssetUrlsOptions,
+} from "./lib/etch-assets";
 export { ALIASES as PICTURE_ALIASES, pictureRef, type PictureRef, type PictureSet } from "./lib/pictures";
 export { BaseTenBlocks, baseTenWords, type BaseTenBlocksProps } from "./components/base-ten-blocks";
 export { EqualGroups, equalGroupsWords, type EqualGroupsProps } from "./components/equal-groups";

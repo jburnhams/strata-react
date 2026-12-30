@@ -2,6 +2,7 @@ import * as React from "react";
 import { withBase } from "../lib/base";
 import { pictureRef } from "../lib/pictures";
 import { cn } from "../lib/utils";
+import { useBulkAssetUrl, useEtchAssets } from "./etch-assets";
 
 // A picture by name, drawn from the Noto colour emoji and Lucide line icon sets (both from npm, `@iconify-json/*`).
 // Shaped that way because of three findings:
@@ -47,12 +48,21 @@ export function Picture({ name, label, size, className }: PictureProps) {
   const bundled = withBase(`/${PICTURES_DIR}${set}/${icon}.svg`);
   const source = React.useContext(Source);
   const served = source?.(`${set}:${icon}`) ?? null;
+  const assets = useEtchAssets();
+  const shouldBundle = served !== null && assets !== null && assets.canLoad(served);
+  const resolved = useBulkAssetUrl(shouldBundle ? served : null, assets);
   // The address that failed, not a flag, so a tile that goes on to show another picture asks the library again.
   const [failed, setFailed] = React.useState<string | null>(null);
+  const activeSrc = shouldBundle
+    ? resolved.loading || resolved.error || !resolved.src
+      ? bundled
+      : resolved.src
+    : served;
+  const useBundled = served === null || served === failed || activeSrc === null;
   return (
     <img
-      src={served === null || served === failed ? bundled : served}
-      onError={served === null ? undefined : () => setFailed(served)}
+      src={useBundled ? bundled : activeSrc}
+      onError={useBundled || activeSrc === bundled ? undefined : () => setFailed(served)}
       alt={label}
       aria-hidden={label === "" ? true : undefined}
       width={size}

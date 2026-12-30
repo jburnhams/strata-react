@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-30 (top-level bulk Etch fetcher and blob-URL image loader)
+
+**Non-game React apps can now batch Etch assets and `<img>`/`<Picture>` grids without importing `strata-react/game`.**
+Under Caddy every app can point straight at `/etch/api`, so moving the bundle codec and fetcher out of the game entry
+and adding a ref-counted blob-URL loader makes bulk loading reusable across every Strata UI.
+
+- **new** `src/lib/etch-bundle.ts` (re-exported by `src/game/bundle.ts` and top-level `src/index.ts`):
+  engine-independent `packBundle`, `unpackBundle`, `isBundleableEtchPath`, `createBulkEtchFetch` (adds `.baseUrl` and
+  `.canBundle(url)`), and shared `computeCacheTtlMs` (simplifying the redundant 404 finite check).
+- **new** `src/lib/etch-assets.ts`: `createBulkAssetUrls` ref-counted blob-URL cache with `#hash` deduping,
+  `AbortSignal` safety, `Cache-Control`/`Age` expiry, `no-store` immediate revocation on release, LRU eviction of idle
+  entries, `.clear()`, and `.dispose()`.
+- **new** `src/components/etch-assets.tsx` & updated `src/components/picture.tsx`: `EtchAssetsProvider`,
+  `useEtchAssets`, `useBulkAssetUrl`, `EtchImage` (loading skeleton, `fallbackSrc`/`fallback`/neutral fallback tile),
+  and transparent bulk loading inside `<Picture>` when wrapped in `<EtchAssetsProvider>` + `<PictureSources>`.
+- `tests/unit/etch-assets.test.tsx`, `tests/integration/package.test.ts`, `stories/etch-image.stories.tsx`: unit
+  tests, top-level non-`@ignifx/` export check, Storybook stories, and light/dark visual baselines.
+
 ## 2026-12-30 (bulk Etch fetcher honors Cache-Control)
 
 **Missing assets marked `Cache-Control: no-store` stayed stuck at 404 in open tabs.** `createBulkEtchFetch` previously
