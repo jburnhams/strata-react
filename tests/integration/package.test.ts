@@ -65,9 +65,19 @@ describe("package exports", () => {
       "fetchJson",
       "cn",
       "format",
+      "createBulkEtchFetch",
+      "createBulkAssetUrls",
+      "EtchAssetsProvider",
+      "EtchImage",
+      "useBulkAssetUrl",
+      "useEtchAssets",
+      "packBundle",
+      "unpackBundle",
+      "isBundleableEtchPath",
     ]) {
       expect(mod[name], name).toBeDefined();
     }
+    expect(readFileSync(join(root, "dist/index.js"), "utf8")).not.toContain("@ignifx/");
     const testing = await import(pathToFileURL(join(root, "dist/testing.js")).href);
     for (const name of [
       "renderWithStrata",
