@@ -67,7 +67,15 @@ type CachedEntry = {
   readonly body: Uint8Array;
   readonly headers: Readonly<Record<string, string>>;
   readonly expiresAt?: number;
+  readonly storedAt?: number;
 };
+
+const responseExpiries = new WeakMap<Response, number>();
+
+/** Return the original absolute expiry (epoch ms) carried by a cached `BulkEtchFetch` response, if any. */
+export function cachedResponseExpiresAt(response: Response): number | undefined {
+  return responseExpiries.get(response);
+}
 
 type CacheControlDirectives = {
   readonly noStore: boolean;
@@ -216,7 +224,19 @@ function isNullBodyStatus(status: number): boolean {
 function toResponse(entry: CachedEntry): Response {
   const headers = new Headers(entry.headers);
   if (entry.contentType && !headers.has("Content-Type")) headers.set("Content-Type", entry.contentType);
-  return new Response(isNullBodyStatus(entry.status) ? null : entry.body.slice(), { status: entry.status, headers });
+  if (entry.storedAt !== undefined) {
+    const elapsedSec = Math.max(0, Math.floor((Date.now() - entry.storedAt) / 1000));
+    if (elapsedSec > 0) {
+      const baseAge = parseAgeSeconds(getHeader(entry.headers, "Age"));
+      headers.set("Age", String(Math.min(baseAge + elapsedSec, MAX_DELTA_SECONDS)));
+    }
+  }
+  const response = new Response(isNullBodyStatus(entry.status) ? null : entry.body.slice(), {
+    status: entry.status,
+    headers,
+  });
+  if (entry.expiresAt !== undefined) responseExpiries.set(response, entry.expiresAt);
+  return response;
 }
 
 function hasCallerSpecificOptions(input: RequestInfo | URL, init?: RequestInit): boolean {
@@ -453,12 +473,14 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
     cacheBytes += entry.body.byteLength;
   };
 
-  const cacheEntryIfAllowed = (path: string, entry: CachedEntry) => {
+  const cacheEntryIfAllowed = (path: string, entry: CachedEntry): CachedEntry => {
     const policy = computeCacheTtlMs(entry.headers, entry.status);
-    if (!policy.cacheable) return;
+    if (!policy.cacheable) return entry;
+    const now = Date.now();
     const toStore: CachedEntry =
-      policy.ttlMs !== undefined ? { ...entry, expiresAt: Date.now() + policy.ttlMs } : entry;
+      policy.ttlMs !== undefined ? { ...entry, storedAt: now, expiresAt: now + policy.ttlMs } : entry;
     setCached(path, toStore);
+    return toStore;
   };
 
   const clearTimer = () => {
@@ -494,8 +516,7 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
         body,
         headers: responseHeadersRecord(res.headers),
       };
-      if (gen === generation) cacheEntryIfAllowed(path, entry);
-      return entry;
+      return gen === generation ? cacheEntryIfAllowed(path, entry) : entry;
     });
 
   const settleFallback = (batch: readonly Deferred[], gen: number) => {
@@ -548,8 +569,8 @@ export function createBulkEtchFetch(options: BulkEtchFetchOptions): BulkEtchFetc
           body: item.body.slice(),
           headers: item.headers ?? {},
         };
-        if (gen === generation) cacheEntryIfAllowed(item.path, cached);
-        byPath.set(item.path, cached);
+        const stored = gen === generation ? cacheEntryIfAllowed(item.path, cached) : cached;
+        byPath.set(item.path, stored);
       }
       for (const item of batch) {
         const found = byPath.get(item.path);

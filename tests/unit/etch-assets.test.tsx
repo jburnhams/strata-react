@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -262,6 +263,7 @@ describe("EtchAssetsProvider, EtchImage, and Picture integration", () => {
   const originalRevoke = URL.revokeObjectURL;
 
   afterEach(() => {
+    vi.useRealTimers();
     Object.defineProperty(URL, "createObjectURL", { value: originalCreate, configurable: true, writable: true });
     Object.defineProperty(URL, "revokeObjectURL", { value: originalRevoke, configurable: true, writable: true });
   });
@@ -377,5 +379,143 @@ describe("EtchAssetsProvider, EtchImage, and Picture integration", () => {
     );
     view.unmount();
     expect(disposeSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the owned loader usable after StrictMode effect replay", async () => {
+    const mocks = installObjectUrlMock();
+    const baseFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const { paths } = JSON.parse(String(init?.body)) as { paths: string[] };
+      return new Response(
+        packBundle(
+          paths.map((p) => ({
+            path: p,
+            status: 200,
+            contentType: "image/svg+xml",
+            body: SVG_BYTES,
+            headers: { "Cache-Control": "public, max-age=60" },
+          })),
+        ),
+        { headers: { "Content-Type": BUNDLE_MEDIA_TYPE } },
+      );
+    });
+    const view = render(
+      <StrictMode>
+        <EtchAssetsProvider baseUrl="/etch/api" fetch={baseFetch} batchWindowMs={1}>
+          <EtchImage src="/etch/api/v1/pictures/owl?format=svg" alt="Owl" />
+        </EtchAssetsProvider>
+      </StrictMode>,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("img", { name: "Owl" }).getAttribute("src")).toMatch(/^blob:/);
+    });
+    expect(baseFetch).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      view.unmount();
+    });
+    expect(mocks.live.size).toBe(0);
+  });
+
+  it("invalidates revoked blob state on A -> null -> A and A -> B -> A transitions", async () => {
+    const mocks = installObjectUrlMock();
+    let seq = 0;
+    const baseFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const { paths } = JSON.parse(String(init?.body)) as { paths: string[] };
+      seq += 1;
+      const body = enc.encode(`<svg xmlns="http://www.w3.org/2000/svg"><text>${seq}</text></svg>`);
+      return new Response(
+        packBundle(
+          paths.map((p) => ({
+            path: p,
+            status: 200,
+            contentType: "image/svg+xml",
+            body,
+            headers: { "Cache-Control": "no-store" },
+          })),
+        ),
+        { headers: { "Content-Type": BUNDLE_MEDIA_TYPE } },
+      );
+    });
+    const fetcher = createBulkEtchFetch({ baseUrl: "/etch/api", fetch: baseFetch, batchWindowMs: 1 });
+    const loader = createBulkAssetUrls(fetcher);
+    const urlA = "/etch/api/v1/pictures/alpha?format=svg";
+    const urlB = "/etch/api/v1/pictures/beta?format=svg";
+
+    const view = render(<EtchImage assets={loader} src={urlA} alt="Asset" />);
+    let firstBlob = "";
+    await waitFor(() => {
+      firstBlob = screen.getByRole("img", { name: "Asset" }).getAttribute("src") ?? "";
+      expect(firstBlob).toMatch(/^blob:/);
+    });
+
+    // A -> null revokes firstBlob; returning to A must show loading instead of the revoked URL.
+    view.rerender(<EtchImage assets={loader} src={null} alt="Asset" />);
+    expect(mocks.revoked).toContain(firstBlob);
+    view.rerender(<EtchImage assets={loader} src={urlA} alt="Asset" />);
+    expect(screen.getByRole("img", { name: "Asset" })).toHaveAttribute("aria-busy", "true");
+    let secondBlob = "";
+    await waitFor(() => {
+      secondBlob = screen.getByRole("img", { name: "Asset" }).getAttribute("src") ?? "";
+      expect(secondBlob).toMatch(/^blob:/);
+      expect(secondBlob).not.toBe(firstBlob);
+    });
+
+    // A -> B -> A must also report loading until the fresh lease for A arrives.
+    view.rerender(<EtchImage assets={loader} src={urlB} alt="Asset" />);
+    view.rerender(<EtchImage assets={loader} src={urlA} alt="Asset" />);
+    expect(screen.getByRole("img", { name: "Asset" })).toHaveAttribute("aria-busy", "true");
+    await waitFor(() => {
+      const thirdBlob = screen.getByRole("img", { name: "Asset" }).getAttribute("src") ?? "";
+      expect(thirdBlob).toMatch(/^blob:/);
+      expect(thirdBlob).not.toBe(secondBlob);
+    });
+
+    view.unmount();
+    loader.dispose();
+    expect(mocks.live.size).toBe(0);
+  });
+
+  it("preserves original byte-cache expiry when minting a blob URL after prefetch", async () => {
+    vi.useFakeTimers();
+    installObjectUrlMock();
+    let calls = 0;
+    const baseFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      calls += 1;
+      const { paths } = JSON.parse(String(init?.body)) as { paths: string[] };
+      return new Response(
+        packBundle(
+          paths.map((p) => ({
+            path: p,
+            status: 200,
+            contentType: "image/svg+xml",
+            body: SVG_BYTES,
+            headers: { "Cache-Control": "public, max-age=10" },
+          })),
+        ),
+        { headers: { "Content-Type": BUNDLE_MEDIA_TYPE } },
+      );
+    });
+    const fetcher = createBulkEtchFetch({ baseUrl: "/etch/api", fetch: baseFetch, batchWindowMs: 1 });
+    const assets = createBulkAssetUrls(fetcher);
+    const url = "/etch/api/v1/pictures/ttl?format=svg";
+    const run = async <T,>(promise: Promise<T>): Promise<T> => {
+      await vi.advanceTimersByTimeAsync(5);
+      return promise;
+    };
+
+    await run(assets.prefetch([url]));
+    expect(calls).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(9000);
+    const lease1 = await run(assets.acquire(url));
+    expect(calls).toBe(1);
+    lease1!.release();
+
+    // At t = 11s the original max-age=10 has expired; blob cache must refetch rather than reuse.
+    await vi.advanceTimersByTimeAsync(2000);
+    const lease2 = await run(assets.acquire(url));
+    expect(calls).toBe(2);
+    expect(lease2!.blobUrl).not.toBe(lease1!.blobUrl);
+    lease2!.release();
+    assets.dispose();
   });
 });

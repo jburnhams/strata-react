@@ -5,6 +5,7 @@
 import {
   abortError,
   type BulkEtchFetch,
+  cachedResponseExpiresAt,
   computeCacheTtlMs,
   pageBaseUri,
   raceAbort,
@@ -165,13 +166,19 @@ export function createBulkAssetUrls(fetcher: BulkEtchFetch, options?: BulkAssetU
       const blob = await res.blob();
       if (disposed || !canCreateObjectUrl()) return null;
       const policy = computeCacheTtlMs(responseHeadersRecord(res.headers), res.status);
+      const now = Date.now();
+      const sharedExpiresAt = cachedResponseExpiresAt(res);
+      const expiresAt = policy.cacheable
+        ? (sharedExpiresAt ?? (policy.ttlMs !== undefined ? now + policy.ttlMs : undefined))
+        : undefined;
       const blobUrl = URL.createObjectURL(blob);
       const stale = gen !== generation || disposed;
-      const cacheable = policy.cacheable && !stale && maxEntries > 0;
+      const fresh = expiresAt === undefined || expiresAt > now;
+      const cacheable = policy.cacheable && fresh && !stale && maxEntries > 0;
       const entry: BlobCacheEntry = {
         key,
         blobUrl,
-        expiresAt: policy.ttlMs !== undefined ? Date.now() + policy.ttlMs : undefined,
+        expiresAt,
         refs: 0,
         inCache: cacheable,
         revokeOnRelease: !cacheable,

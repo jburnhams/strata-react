@@ -65,9 +65,22 @@ export function EtchAssetsProvider(props: EtchAssetsProviderProps) {
     maxBlobUrls,
   ]);
 
+  const pendingDispose = React.useRef(new Map<BulkAssetUrls, object>());
+
   React.useEffect(() => {
     if (!owned) return undefined;
-    return () => owned.dispose();
+    // Cancel any StrictMode replay teardown for this loader; dispose on real unmount or prop replacement.
+    pendingDispose.current.delete(owned);
+    return () => {
+      const token = {};
+      pendingDispose.current.set(owned, token);
+      queueMicrotask(() => {
+        if (pendingDispose.current.get(owned) === token) {
+          pendingDispose.current.delete(owned);
+          owned.dispose();
+        }
+      });
+    };
   }, [owned]);
 
   const value = external ?? owned;
@@ -85,6 +98,13 @@ export type BulkAssetUrlState = {
   readonly error: boolean;
 };
 
+const EMPTY_ASSET_STATE: {
+  readonly forUrl: string | null;
+  readonly forAssets: BulkAssetUrls | null;
+  readonly src: string | null;
+  readonly error: boolean;
+} = { forUrl: null, forAssets: null, src: null, error: false };
+
 /**
  * Resolve a bundleable Etch asset URL into a ref-counted `blob:` URL through the active loader.
  * Non-Etch URLs (or calls with no provider/override) pass straight through without fetching.
@@ -97,12 +117,7 @@ export function useBulkAssetUrl(
   const assets = assetsOverride === undefined ? ctx : assetsOverride;
   const shouldBundle = Boolean(url && assets && assets.canLoad(url));
 
-  const [state, setState] = React.useState<{
-    readonly forUrl: string | null;
-    readonly forAssets: BulkAssetUrls | null;
-    readonly src: string | null;
-    readonly error: boolean;
-  }>({ forUrl: null, forAssets: null, src: null, error: false });
+  const [state, setState] = React.useState(EMPTY_ASSET_STATE);
 
   React.useEffect(() => {
     if (!shouldBundle || !url || !assets) return undefined;
@@ -127,6 +142,7 @@ export function useBulkAssetUrl(
       active = false;
       ac.abort();
       lease?.release();
+      setState((prev) => (prev.forUrl === url && prev.forAssets === assets ? EMPTY_ASSET_STATE : prev));
     };
   }, [shouldBundle, url, assets]);
 
