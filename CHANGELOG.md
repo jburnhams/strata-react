@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-30 (bulk Etch fetcher honors Cache-Control)
+
+**Missing assets marked `Cache-Control: no-store` stayed stuck at 404 in open tabs.** `createBulkEtchFetch` previously
+cached every `200` and `404` response without checking `Cache-Control` or expiry, preventing retries from seeing newly
+approved models or sounds.
+
+- `src/game/bundle.ts`: parse `Cache-Control` case-insensitively (`no-store`, `no-cache`, `max-age`), skip caching
+  `no-store`/`no-cache`/`max-age<=0` responses and `404`s without an explicit positive `max-age`, and evict entries
+  once `max-age` expires (in both batch and fallback GET paths while keeping in-flight deduplication intact).
+- `tests/unit/game-bundle.test.ts`: cover `no-store` / headerless `404` retries, `max-age` expiry, in-flight
+  deduplication, percent-encoded hex query params, and fallback GET cache rules.
+
 ## 2026-12-30 (bulk Etch asset bundle fetcher)
 
 **Opening a 3D town blasted dozens of individual Etch asset requests at once and exhausted Etch's DB pool.** Added an

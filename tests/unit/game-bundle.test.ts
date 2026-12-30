@@ -307,4 +307,185 @@ describe("createBulkEtchFetch", () => {
     expect((await etchFetch("etch-sound/fox/cheer/default.wav")).status).toBe(200);
     expect((await etchFetch("etch-model/fox/model.glb")).status).toBe(200);
   });
+
+  it("honors Cache-Control directives, avoids caching un-aged 404s, dedupes in-flight misses, and bundles encoded hex queries", async () => {
+    vi.useFakeTimers();
+    try {
+      const postPaths: string[][] = [];
+      const counts = new Map<string, number>();
+      let fallbackMode = false;
+      const nextCount = (key: string) => {
+        const n = (counts.get(key) ?? 0) + 1;
+        counts.set(key, n);
+        return n;
+      };
+      const baseFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if ((init?.method ?? "GET").toUpperCase() === "POST") {
+          if (fallbackMode) return new Response(null, { status: 404 });
+          const { paths } = JSON.parse(String(init?.body)) as { paths: string[] };
+          postPaths.push(paths);
+          return new Response(
+            packBundle(
+              paths.map(
+                (
+                  p,
+                ): {
+                  path: string;
+                  status: number;
+                  contentType: string;
+                  body: Uint8Array;
+                  headers?: Record<string, string>;
+                } => {
+                  const n = nextCount(p);
+                  if (p.includes("nostore404")) {
+                    return n === 1
+                      ? {
+                          path: p,
+                          status: 404,
+                          contentType: "application/json",
+                          body: enc.encode("{}"),
+                          headers: { "cache-control": "no-store" },
+                        }
+                      : { path: p, status: 200, contentType: "audio/wav", body: new Uint8Array([n]) };
+                  }
+                  if (p.includes("bare404")) {
+                    return n === 1
+                      ? { path: p, status: 404, contentType: "application/json", body: enc.encode("{}") }
+                      : { path: p, status: 200, contentType: "audio/wav", body: new Uint8Array([n]) };
+                  }
+                  if (p.includes("aged404")) {
+                    return {
+                      path: p,
+                      status: 404,
+                      contentType: "application/json",
+                      body: enc.encode("{}"),
+                      headers: { "Cache-Control": "public, max-age=1" },
+                    };
+                  }
+                  if (p.includes("nostore200")) {
+                    return {
+                      path: p,
+                      status: 200,
+                      contentType: "audio/wav",
+                      body: new Uint8Array([n]),
+                      headers: { "Cache-Control": "no-store" },
+                    };
+                  }
+                  if (p.includes("nocache200")) {
+                    return {
+                      path: p,
+                      status: 200,
+                      contentType: "audio/wav",
+                      body: new Uint8Array([n]),
+                      headers: { "Cache-Control": "no-cache" },
+                    };
+                  }
+                  if (p.includes("zero200")) {
+                    return {
+                      path: p,
+                      status: 200,
+                      contentType: "audio/wav",
+                      body: new Uint8Array([n]),
+                      headers: { "Cache-Control": "max-age=0" },
+                    };
+                  }
+                  if (p.includes("ttl200")) {
+                    return {
+                      path: p,
+                      status: 200,
+                      contentType: "audio/wav",
+                      body: new Uint8Array([n]),
+                      headers: { "Cache-Control": 'public, max-age="1"' },
+                    };
+                  }
+                  return { path: p, status: 200, contentType: "model/gltf-binary", body: new Uint8Array([n]) };
+                },
+              ),
+            ),
+            { headers: { "Content-Type": BUNDLE_MEDIA_TYPE } },
+          );
+        }
+        const n = nextCount(url);
+        return new Response(new Uint8Array([n]), {
+          status: n === 1 ? 404 : 200,
+          headers: { "Content-Type": "audio/wav", "Cache-Control": "no-store" },
+        });
+      });
+
+      const bulk = createBulkEtchFetch({ baseUrl: "/api/etch", fetch: baseFetch, batchWindowMs: 5 });
+
+      const run = async <T>(promise: Promise<T>): Promise<T> => {
+        await vi.advanceTimersByTimeAsync(10);
+        return promise;
+      };
+
+      // Concurrent requests for the same no-store 404 still deduplicate into a single POST entry.
+      const [missA, missB, bareMiss, agedMiss, ns200, nc200, z200, ttl200, hexRes] = await run(
+        Promise.all([
+          bulk("/api/etch/v1/models/nostore404/model.glb"),
+          bulk("/api/etch/v1/models/nostore404/model.glb#inst=2"),
+          bulk("/api/etch/v1/models/bare404/model.glb"),
+          bulk("/api/etch/v1/models/aged404/model.glb"),
+          bulk("/api/etch/v1/models/nostore200/model.glb"),
+          bulk("/api/etch/v1/models/nocache200/model.glb"),
+          bulk("/api/etch/v1/models/zero200/model.glb"),
+          bulk("/api/etch/v1/models/ttl200/model.glb"),
+          bulk("/api/etch/v1/models/cake/model.glb?colour.sponge=%23e8c48d"),
+        ]),
+      );
+      expect(missA.status).toBe(404);
+      expect(missB.status).toBe(404);
+      expect(bareMiss.status).toBe(404);
+      expect(agedMiss.status).toBe(404);
+      expect(ns200.status).toBe(200);
+      expect(nc200.status).toBe(200);
+      expect(z200.status).toBe(200);
+      expect(ttl200.status).toBe(200);
+      expect(hexRes.status).toBe(200);
+      expect(postPaths[0]).toContain("/api/v1/models/cake/model.glb?colour.sponge=%23e8c48d");
+      expect(postPaths[0]!.filter((p) => p.includes("nostore404"))).toHaveLength(1);
+
+      // Follow-up calls refetch uncached 404s and non-cacheable 200s, while ttl200 and aged404 stay cached before 1s.
+      const [retryNs404, retryBare404, hitAged404, retryNs200, retryNc200, retryZ200, hitTtl200] = await run(
+        Promise.all([
+          bulk("/api/etch/v1/models/nostore404/model.glb"),
+          bulk("/api/etch/v1/models/bare404/model.glb"),
+          bulk("/api/etch/v1/models/aged404/model.glb"),
+          bulk("/api/etch/v1/models/nostore200/model.glb"),
+          bulk("/api/etch/v1/models/nocache200/model.glb"),
+          bulk("/api/etch/v1/models/zero200/model.glb"),
+          bulk("/api/etch/v1/models/ttl200/model.glb"),
+        ]),
+      );
+      expect(retryNs404.status).toBe(200);
+      expect(retryBare404.status).toBe(200);
+      expect(hitAged404.status).toBe(404);
+      expect([...new Uint8Array(await retryNs200.arrayBuffer())]).toEqual([2]);
+      expect([...new Uint8Array(await retryNc200.arrayBuffer())]).toEqual([2]);
+      expect([...new Uint8Array(await retryZ200.arrayBuffer())]).toEqual([2]);
+      expect([...new Uint8Array(await hitTtl200.arrayBuffer())]).toEqual([1]);
+      expect(postPaths[1]).not.toContain("/api/v1/models/ttl200/model.glb");
+      expect(postPaths[1]).not.toContain("/api/v1/models/aged404/model.glb");
+
+      // After max-age=1 expires, ttl200 and aged404 are evicted and refetched.
+      await vi.advanceTimersByTimeAsync(1100);
+      const [expiredTtl, expiredAged] = await run(
+        Promise.all([bulk("/api/etch/v1/models/ttl200/model.glb"), bulk("/api/etch/v1/models/aged404/model.glb")]),
+      );
+      expect([...new Uint8Array(await expiredTtl.arrayBuffer())]).toEqual([2]);
+      expect(expiredAged.status).toBe(404);
+      expect(postPaths[2]).toEqual(["/api/v1/models/ttl200/model.glb", "/api/v1/models/aged404/model.glb"]);
+
+      // Fallback individual GET path also respects Cache-Control: no-store on 404.
+      bulk.clear();
+      fallbackMode = true;
+      const fb1 = await run(bulk("/api/etch/v1/sounds/99.wav"));
+      const fb2 = await run(bulk("/api/etch/v1/sounds/99.wav"));
+      expect(fb1.status).toBe(404);
+      expect(fb2.status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
