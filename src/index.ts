@@ -435,6 +435,10 @@ export {
   type ViewGroup,
   type ViewGroupRows,
 } from "./components/view-options";
+/** A lamp by a board that waits for its question: red while a press does not count, green once it does, with its word; pulses when the shut board is pressed. */
+export { ReadyLight, type ReadyLightProps } from "./components/ready-light";
+/** One of a fixed set of twelve signs that show a round's aim without words (same, different, listen, most...), named by the app. */
+export { CueSign, CUE_SIGNS, isCueSign, type CueSignName, type CueSignProps } from "./components/cue-sign";
 export {
   ChoiceGrid,
   ChoiceGridSkeleton,
