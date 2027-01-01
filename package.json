@@ -217,7 +217,7 @@
     "@fontsource-variable/instrument-sans": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.1",
-    "@iconify-json/lucide": "1.2.164",
+    "@iconify-json/lucide": "1.2.170",
     "@iconify-json/noto": "1.2.10",
     "@tanstack/react-table": "^9.3.1",
     "class-variance-authority": "^0.7.1",
@@ -233,7 +233,7 @@
   },
   "devDependencies": {
     "@babylonjs/havok": "^1.3.14",
-    "@babylonjs/lite": "1.34.0",
+    "@babylonjs/lite": "1.48.0",
     "@dimforge/rapier2d-deterministic-compat": "^0.21.0",
     "@fontsource-variable/public-sans": "^5.3.0",
     "@ignifx/2d": "^0.22.0",
@@ -263,7 +263,7 @@
     "msw": "^3.0.4",
     "msw-storybook-addon": "^3.0.3",
     "openapi-typescript": "^7.13.0",
-    "playwright": "1.65.1",
+    "playwright": "1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.1",
@@ -273,8 +273,8 @@
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript7": "npm:typescript@~7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0",
-    "vitest": "5.1.1"
+    "vite-plus": "1.12.0",
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=26.0.0"
@@ -295,6 +295,6 @@
     },
     "vite-plus": "$vite-plus",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }
