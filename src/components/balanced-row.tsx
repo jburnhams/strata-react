@@ -8,7 +8,7 @@ import { cn } from "../lib/utils";
 // it at any width and nothing is measured. A pattern's `unit` moves the cut to the nearest repeat.
 // `data-balanced` and each `data-line` (a part never split) let an app that scales its screen see whether it split.
 
-/** A part this short is never split: five 56px boxes still fit the narrowest phone. */
+/** A part this short is not halved: five 56px boxes still fit the narrowest phone. Five wider ones wrap plainly. */
 const WHOLE = 5;
 
 /** Where to cut `n` things in two: the middle, or the repeat of `unit` nearest it if neither part gets much longer. */
@@ -21,7 +21,7 @@ export function evenCut(n: number, unit = 1): number {
 function Part({ items, unit, gap }: { items: React.ReactNode[]; unit: number; gap: string }) {
   if (items.length <= WHOLE)
     return (
-      <span data-line className={cn("flex justify-center", gap)}>
+      <span data-line className={cn("flex max-w-full flex-wrap justify-center", gap)}>
         {items}
       </span>
     );

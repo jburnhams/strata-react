@@ -93,6 +93,30 @@ describe("PathCountBoard", () => {
     expect(onChange).toHaveBeenLastCalledWith({ paths: [], total: 1 });
   });
 
+  it("starts a new way after a miss, and not from the way being shown", () => {
+    const onChange = vi.fn();
+    renderWithStrata(
+      <PathCountBoard
+        stimulus={{ ...stimulus, task: "all-routes" }}
+        value={{ paths: [["a", "d", "e"]], total: 1 }}
+        verdict={{ correct: false, score: 0 }}
+        onChange={onChange}
+      />,
+    );
+    const map = screen.getByRole("group", { name: "Map" });
+    const tap = (i: number) =>
+      fireEvent.click(within(map).getByRole("button", { name: new RegExp(`^junction ${i},`) }));
+    expect(map.querySelector("[data-walk]")).not.toBeNull();
+    tap(1);
+    expect(map.querySelector("[data-walk]")).toBeNull();
+    for (const i of [2, 3, 5]) tap(i);
+    const ways = [
+      ["a", "d", "e"],
+      ["a", "b", "c", "e"],
+    ];
+    expect(onChange).toHaveBeenLastCalledWith({ paths: ways, total: 1 });
+  });
+
   it("chooses a route or says they are the same", () => {
     const onChange = vi.fn();
     const routes = [

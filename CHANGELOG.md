@@ -23,6 +23,9 @@ app's heading.
 - `src/components/comparison-count.tsx`: an answer picked from two or three words (which side, yes or no, Nobody) is
   as big as a choice tile's word, not a number key's; a group's box is as tall as the fullest group needs, where three
   ducks had sat in a box for fifteen.
+- From the review: `path-count.tsx` starts a new way from the draft and not from the way being shown; `number-line-marking.tsx`
+  keeps the mark that begins another go; `shape-attributes.tsx` still folds the shape after a miss; `drag-ghost.tsx` gives
+  the dragged copy its board's scale (`use-pick-place` reports it) and draws it inside a full-screen board.
 - **new** `src/components/balanced-row.tsx`: `BalancedRow`, one line while it fits, else even lines with never one thing
   alone, cut at a pattern's repeat where that is near the middle. `src/components/pattern-continue.tsx` draws its rows
   and choices in it. The owner, the same day: the pattern round "overflowed only a single item".

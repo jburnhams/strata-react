@@ -6,7 +6,8 @@ import type { PickPlace } from "./use-pick-place";
 // nowhere. The MEP boards that move things need it: a drag that shows nothing moving reads as a failed tap. Kept apart
 // from the hook so a board that moves its own art (`PlaceBoard`) is not changed. Decoration only (`aria-hidden`): the
 // moved thing is reported by the board's own names. Drawn on the page's body: `fixed` is measured from the nearest
-// transformed ancestor, so inside a board an app has scaled to fit the screen the copy was off the finger. The return is a CSS transition, so reduced motion ends it at once.
+// transformed ancestor, so inside a board an app has scaled to fit the screen the copy was off the finger. There it has lost that scale, so it is given it back.
+// A page in full screen shows only what is inside the full-screen element, so then the copy goes there. The return is a CSS transition, so reduced motion ends it at once.
 
 /** A drop that missed: what, from where the pointer let go, to where the thing sits. */
 export type DragReturn = { id: string; x: number; y: number; toX: number; toY: number; w: number; h: number };
@@ -17,6 +18,18 @@ export function dragReturn(id: string, at: { x: number; y: number }, from: DOMRe
 }
 
 const COPY = "pointer-events-none fixed top-0 left-0 layer-overlay flex items-center justify-center";
+
+const layer = () => document.fullscreenElement ?? document.body;
+
+/** The picture at the size its board is drawn, in a box already that size. */
+function Scaled({ w, h, scale, children }: { w: number; h: number; scale: number; children: React.ReactNode }) {
+  if (Math.abs(scale - 1) < 0.01) return <>{children}</>;
+  return (
+    <span className="flex shrink-0 items-center justify-center" style={{ width: w / scale, height: h / scale, scale }}>
+      {children}
+    </span>
+  );
+}
 
 function Homing({ back, onDone, children }: { back: DragReturn; onDone: () => void; children: React.ReactNode }) {
   const [gone, setGone] = React.useState(false);
@@ -47,7 +60,7 @@ function Homing({ back, onDone, children }: { back: DragReturn; onDone: () => vo
     >
       {children}
     </span>,
-    document.body,
+    layer(),
   );
 }
 
@@ -64,6 +77,8 @@ export function DragGhost({
   /** The picture of a source. */
   children: (id: string) => React.ReactNode;
 }) {
+  const scale = React.useRef(1); // a return follows the drag it ends, so it is drawn at that drag's
+  if (drag) scale.current = drag.scale;
   if (drag)
     return createPortal(
       <span
@@ -72,14 +87,18 @@ export function DragGhost({
         className={`${COPY} scale-110`}
         style={{ width: drag.w, height: drag.h, translate: `${drag.x - drag.w / 2}px ${drag.y - drag.h / 2}px` }}
       >
-        {children(drag.id)}
+        <Scaled w={drag.w} h={drag.h} scale={drag.scale}>
+          {children(drag.id)}
+        </Scaled>
       </span>,
-      document.body,
+      layer(),
     );
   if (!back) return null;
   return (
     <Homing key={`${back.id}:${back.x}:${back.y}`} back={back} onDone={() => onReturned?.()}>
-      {children(back.id)}
+      <Scaled w={back.w} h={back.h} scale={scale.current}>
+        {children(back.id)}
+      </Scaled>
     </Homing>
   );
 }

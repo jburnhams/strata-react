@@ -274,6 +274,7 @@ function Fold({
   line,
   onLine,
   off,
+  judged,
 }: {
   id: string;
   number: number;
@@ -281,6 +282,8 @@ function Fold({
   line: ScenePoint[] | undefined;
   onLine: (line: ScenePoint[]) => void;
   off: boolean;
+  /** Marked, right or wrong: the shape folds along the line, which stays there to be drawn again after a miss. */
+  judged: boolean;
 }) {
   const xs = outline.map((p) => p[0]);
   const ys = outline.map((p) => p[1]);
@@ -323,7 +326,7 @@ function Fold({
             strokeDasharray={`${size / 30}`}
           />
         )}
-        {off && line && line.length === 2 && <FoldOver points={outline} line={[line[0]!, line[1]!]} />}
+        {judged && line && line.length === 2 && <FoldOver points={outline} line={[line[0]!, line[1]!]} />}
       </svg>
       <LiveStroke points={stroke.live} />
       {snapPoints(outline).map((p, i) => (
@@ -1177,6 +1180,7 @@ function Question({
               outline={stimulus.outlines[s.id]!}
               line={fold[s.id]}
               off={off}
+              judged={off || !!verdict}
               onLine={(line) => set({ circled, fold: { ...fold, [s.id]: line } })}
             />
           ) : null,

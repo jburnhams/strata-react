@@ -30,7 +30,8 @@ export function isShowing(): boolean {
   return held > 0;
 }
 
-/** Re-renders when a board starts or ends showing its feedback; hold a countdown on `useSpeaking() || useShowing()`. */
+/** Re-renders when a board starts or ends showing its feedback; to hold a countdown, call this and `useSpeaking` each on
+ * a line of its own, then join the answers (`useSpeaking() || useShowing()` would skip a hook). */
 export function useShowing(): boolean {
   return React.useSyncExternalStore(
     (listener) => {

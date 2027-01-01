@@ -148,6 +148,8 @@ export type PathMapProps = {
   onGrab?: (start: string) => readonly string[] | undefined;
   /** The route drawn so far. */
   path?: readonly string[];
+  /** What a tap or a drag adds to, when `path` shows something else (a route being walked as feedback). */
+  editing?: readonly string[];
   /** Called with the new route. Omit for a picture. */
   onPath?: (next: string[], pointer: PathCountEvent["pointer"]) => void;
   /** Walk the drawn route again, junction by junction, with these counts at each step. */
@@ -188,7 +190,8 @@ const ROUTE_TONES = ["stroke-tag-5", "stroke-tag-0", "stroke-tag-3", "stroke-tag
 /** A map of junctions and roads that can be traced by dragging or by tapping the next junction. */
 export function PathMap({
   map,
-  path = [],
+  path: seen = [],
+  editing,
   onPath,
   walk,
   label,
@@ -220,6 +223,7 @@ export function PathMap({
     ]
       .filter(Boolean)
       .join(", ");
+  const path = editing ?? seen;
   const tap = (id: string, by: PathCountEvent["pointer"]) => {
     if (!onPath) return;
     if (path.length && path[path.length - 1] === id) {
@@ -318,24 +322,24 @@ export function PathMap({
             />
           ) : null,
         )}
-        {path.length > 1 && (
+        {seen.length > 1 && (
           <polyline
             data-trail
-            points={line(map, path)}
+            points={line(map, seen)}
             fill="none"
             className={tone ?? "stroke-primary"}
             strokeWidth={3}
             strokeLinecap="round"
           />
         )}
-        {walk && path.length > 1 && (
+        {walk && seen.length > 1 && (
           <polyline
             data-walk
-            points={line(map, path)}
+            points={line(map, seen)}
             pathLength={1}
             fill="none"
             className="draw-on stroke-ring"
-            style={{ animationDuration: `${(path.length - 1) * 0.5}s` }}
+            style={{ animationDuration: `${(seen.length - 1) * 0.5}s` }}
             strokeWidth={5}
             strokeLinecap="round"
           />
@@ -606,6 +610,7 @@ function Question({
     },
   );
   const [note, setNote] = React.useState("");
+  const [drawnSince, setDrawnSince] = React.useState<PathCountBoardProps["verdict"]>(null);
   const off = disabled || isFinal(verdict);
   const { task } = stimulus;
   const seq = React.useRef(0);
@@ -661,6 +666,7 @@ function Question({
       setNote("Begin at the start.");
       return;
     }
+    setDrawnSince(verdict ?? null);
     const grid = many ? kept.length : 0;
     if (next.length === 0 && drawing.length) report("clear", pointer, { grid });
     else if (next.length < drawing.length) report("back", pointer, { node: drawing[next.length]!, grid });
@@ -717,7 +723,11 @@ function Question({
   };
   // Marked: walk the learner's own route, or the one the server shows after a second miss.
   const demo = (verdict?.demo as { path?: string[] } | undefined)?.path;
-  const walked = verdict && !exiting ? (demo ?? (drawing.length > 1 ? drawing : (answer.paths?.[0] ?? []))) : [];
+  // It ends at the next thing drawn, which starts from the draft and not from the route being shown.
+  const walked =
+    verdict && !exiting && drawnSince !== verdict
+      ? (demo ?? (drawing.length > 1 ? drawing : (answer.paths?.[0] ?? [])))
+      : [];
   const counts = walkCounts(task, stimulus.nodes, walked);
   const aloud = counts.filter((c) => c !== null).join(", ");
   const blanks = task === "all-routes" ? Math.max(0, (stimulus.grids ?? 0) - kept.length) : 0;
@@ -771,6 +781,7 @@ function Question({
         }
         onGrab={exiting && !off ? grab : undefined}
         path={walked.length > 1 ? walked : drawing}
+        editing={drawing}
         walk={walked.length > 1 ? counts : undefined}
         onPath={tracing && !off ? onPath : undefined}
       />

@@ -1162,13 +1162,19 @@ function Question({
   const [, setScrolls] = React.useState(0);
 
   // Another go after a wrong mark: what was right stays, what was wrong comes off.
+  // Only while the answer is the one that was marked: an app may clear the verdict as the next answer is made.
   const marked = React.useRef<ExerciseVerdict | null>(null);
+  const markedFor = React.useRef(response);
   React.useEffect(() => {
     if (verdict) {
       marked.current = verdict;
+      markedFor.current = latest.current;
       return;
     }
-    const wrong = marked.current?.correct === false ? (marked.current.item_statuses ?? []) : [];
+    const wrong =
+      marked.current?.correct === false && markedFor.current === latest.current
+        ? (marked.current.item_statuses ?? [])
+        : [];
     marked.current = null;
     wrong.forEach((status, n) => {
       if (status !== "wrong") return;

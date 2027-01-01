@@ -81,9 +81,24 @@ describe("a board under the app's own heading", () => {
 it("draws a dragged copy on the page's body, where a scaled board cannot move it", () => {
   render(
     <div data-testid="scaled" style={{ transform: "scale(2)" }}>
-      <DragGhost drag={{ id: "cup", x: 10, y: 10, w: 4, h: 4 } as never}>{(id) => <b>{id}</b>}</DragGhost>
+      <DragGhost drag={{ id: "cup", x: 10, y: 10, w: 40, h: 20, scale: 2, over: null }}>
+        {(id) => <b>{id}</b>}
+      </DragGhost>
     </div>,
   );
   expect(screen.getByText("cup").closest("[data-drag-ghost]")?.parentElement).toBe(document.body);
   expect(screen.getByTestId("scaled")).toBeEmptyDOMElement();
+  // It is drawn at the scale it left behind: laid out at half the box and doubled.
+  expect(screen.getByText("cup").parentElement).toHaveStyle({ width: "20px", height: "10px", scale: "2" });
+});
+
+it("draws the copy inside a full-screen board, which is all the browser then shows", () => {
+  const full = document.body.appendChild(document.createElement("div"));
+  Object.defineProperty(document, "fullscreenElement", { configurable: true, value: full });
+  render(
+    <DragGhost drag={{ id: "cup", x: 1, y: 1, w: 4, h: 4, scale: 1, over: null }}>{(id) => <b>{id}</b>}</DragGhost>,
+  );
+  expect(full).toHaveTextContent("cup");
+  Reflect.deleteProperty(document, "fullscreenElement");
+  full.remove();
 });

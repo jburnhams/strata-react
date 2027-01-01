@@ -56,6 +56,7 @@ describe("usePickPlace", () => {
       y: 120,
       w: 40,
       h: 40,
+      scale: expect.any(Number),
     });
     fireEvent.pointerUp(window, { pointerId: 1, clientX: 120, clientY: 120 });
     expect(onDrop).toHaveBeenCalledExactlyOnceWith("a", "spot");
