@@ -31,6 +31,25 @@ describe("ReadyLight", () => {
     expect(second).not.toBe(first);
   });
 
+  it("pulses afresh when the count rises by two in one render", () => {
+    const { rerender } = renderWithStrata(<ReadyLight open={false} words={words} presses={1} />);
+    rerender(<ReadyLight open={false} words={words} presses={2} />);
+    const before = lamp().className.match(/\bbeckon(-again)?\b/)?.[0];
+    rerender(<ReadyLight open={false} words={words} presses={4} />);
+    const after = lamp().className.match(/\bbeckon(-again)?\b/)?.[0];
+    expect(after).toBeTruthy();
+    expect(after).not.toBe(before);
+  });
+
+  it("is at rest when it shuts again with the count it had, until it is pressed", () => {
+    const { rerender } = renderWithStrata(<ReadyLight open={false} words={words} presses={1} />);
+    rerender(<ReadyLight open words={words} presses={1} />);
+    rerender(<ReadyLight open={false} words={words} presses={1} />);
+    expect(lamp().className).not.toMatch(/beckon/);
+    rerender(<ReadyLight open={false} words={words} presses={2} />);
+    expect(lamp().className).toMatch(/beckon/);
+  });
+
   it("does not pulse once open, whatever was pressed before", () => {
     renderWithStrata(<ReadyLight open words={words} presses={3} />);
     expect(lamp().className).not.toMatch(/beckon/);
@@ -56,5 +75,6 @@ describe("CueSign", () => {
     expect(isCueSign("listen")).toBe(true);
     expect(isCueSign("shout")).toBe(false);
     expect(isCueSign("toString")).toBe(false);
+    expect(Object.isFrozen(CUE_SIGNS)).toBe(true);
   });
 });

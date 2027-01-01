@@ -44,8 +44,8 @@ const signs = {
 /** The aims a round can show: the fixed set of signs. */
 export type CueSignName = keyof typeof signs;
 
-/** Every sign's name, in the order of the set (for a legend, or a check that a round names a real one). */
-export const CUE_SIGNS = Object.keys(signs) as CueSignName[];
+/** Every sign's name, in the order of the set (for a legend, or a check that a round names a real one). Frozen: copy it to sort it. */
+export const CUE_SIGNS: readonly CueSignName[] = Object.freeze(Object.keys(signs) as CueSignName[]);
 
 /** Whether a string names one of the signs: for an app whose rounds name their sign as data. */
 export const isCueSign = (name: string): name is CueSignName => Object.hasOwn(signs, name);

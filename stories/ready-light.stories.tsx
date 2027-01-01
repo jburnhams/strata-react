@@ -34,7 +34,9 @@ function Pressing() {
     <div className="grid justify-items-start gap-4">
       <ReadyLight open={open} words={words} presses={presses} size="lg" />
       <div className="flex gap-2">
-        <Button onPress={() => setPresses((n) => n + 1)}>Press the shut board</Button>
+        <Button disabled={open} onPress={() => setPresses((n) => n + 1)}>
+          Press the shut board
+        </Button>
         <Button onPress={() => setOpen((o) => !o)}>{open ? "Shut the board" : "Open the board"}</Button>
       </div>
     </div>
@@ -63,7 +65,7 @@ export const SignBesideATarget: Story = {
   render: () => (
     <div className="flex items-center gap-4">
       <CueSign sign="different" label="Which is different?" size="lg" />
-      <span aria-hidden className="type-picture">
+      <span role="img" aria-label="b, d, b" className="type-picture">
         b d b
       </span>
     </div>

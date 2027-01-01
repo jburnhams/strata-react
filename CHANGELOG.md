@@ -14,6 +14,9 @@ built: the plan's first build shows the light and counts red taps only.
   `beckon-again` in turn as `presses` rises, so each press on the shut board pulses it once.
 - **new** `src/components/cue-sign.tsx`: `CueSign` (`sign`, `label`, `size`), `CUE_SIGNS` and `isCueSign`: twelve
   signs (same, different, listen, say, most, fewest, next, count, find, order, match, sort) as a named picture.
+- Review (strata-agent on #761): the pulse follows rises seen while shut, not the parity of `presses` (a rise of two
+  pulsed nothing, and a board shut again with its old count pulsed for no press); `CUE_SIGNS` is frozen and readonly;
+  the story's press button is disabled while open and its target has a name.
 - `src/index.ts`, `README.md`: the exports and the component table's row.
 - **new** `tests/unit/ready-light.test.tsx`, `stories/ready-light.stories.tsx`, and their baselines in
   `tests/visual/baselines/`.

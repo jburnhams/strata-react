@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Hourglass, Pointer } from "lucide-react";
 import { cn } from "../lib/utils";
 
@@ -10,7 +11,9 @@ import { cn } from "../lib/utils";
 // A press on the shut board does nothing but pulse the light: the app counts those presses and passes the count as
 // `presses`, and the lamp swells once each time it rises. The pulse is the `beckon` utility under its two names, taken
 // in turn, because a CSS animation runs again only when its name changes (as `useBeckon` does); it starts and ends at
-// rest and the base layer's reduced-motion rule collapses it. No pause and no "wait" picture here: the plan's first
+// rest and the base layer's reduced-motion rule collapses it. The turn is a count of rises seen while shut, not the
+// parity of `presses`: a rise of two in one render still pulses, and a board that shuts again with the count it had
+// (the next question) is at rest until it is pressed. No pause and no "wait" picture here: the plan's first
 // build shows the light and counts red taps only, since a pause for tapping can become a game of its own.
 //
 // It is a `status` live region, so a screen reader hears the board open once ("Tap now"); the pulse says nothing.
@@ -31,6 +34,12 @@ export type ReadyLightProps = {
 
 /** A lamp by a board that waits: red with an hourglass while a press does not count, green with a pointing hand once it does, each with its word; it pulses when the shut board is pressed. */
 export function ReadyLight({ open, words, presses = 0, size = "md", className }: ReadyLightProps) {
+  // State that follows props, set in render as React's docs do: `beat` counts the rises seen while shut and goes back
+  // to 0 when the board opens, so nothing carries over to the next time it is shut.
+  const [seen, setSeen] = React.useState({ presses, open, beat: 0 });
+  if (seen.presses !== presses || seen.open !== open)
+    setSeen({ presses, open, beat: open ? 0 : !seen.open && presses > seen.presses ? seen.beat + 1 : seen.beat });
+  const beat = open ? 0 : seen.beat;
   const Icon = open ? Pointer : Hourglass;
   return (
     <span
@@ -50,7 +59,7 @@ export function ReadyLight({ open, words, presses = 0, size = "md", className }:
           "flex shrink-0 items-center justify-center rounded-pill border-2 transition-state",
           size === "lg" ? "size-11" : "size-7",
           open ? "border-success bg-success-subtle" : "border-danger bg-danger-subtle",
-          !open && presses > 0 && (presses % 2 ? "beckon" : "beckon-again"),
+          beat > 0 && (beat % 2 ? "beckon" : "beckon-again"),
         )}
       >
         <Icon className={size === "lg" ? "size-6" : "size-4"} />
