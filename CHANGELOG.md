@@ -1,5 +1,14 @@
 # Changelog
 
+## 2027-01-01 (a placed piece fills its place)
+
+**A piece put in a place of its own is as big as the place (branch `claude/project-thread-mptpau`).** A reviewer of
+Flashtap's "put the days in order" said four times that a day shrank into a corner of its box once it was placed.
+
+- `src/components/place-board.tsx`: with `limit` 1 and several places the piece fills the place, and a place named in
+  words keeps less empty room over it. Words are drawn at the longest one's size, so no day stands out from the others.
+- `tests/unit/place-board.test.tsx`, `UPGRADING.md`, and the baselines of every board with one piece to a place.
+
 ## 2027-01-01 (a basket its pieces sit in)
 
 **`PlaceBoard` can draw its one place as a basket (branch `claude/project-thread-mptpau`).** "Put 3 ducks in the basket"

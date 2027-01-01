@@ -13,6 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2027-01-01
 
+- `PlaceBoard`: with `limit` 1 and several places, a placed piece fills its place, so the board is taller; words are all drawn at the longest one's size. Update visual baselines.
 - `PathCountBoard`: on a picture map to choose a road from (`extreme`, `compare` with a place's `picture`), pressing the road, or "They are the same", calls `onSubmit` at once and there is no Check button. Drop the second press from tests; other maps are unchanged.
 - `PatternContinueBoard`: with one slot to fill from the bank, the tap calls `onSubmit` at once and there is no Check button. Squares and strokes (`cells`, `strokes`), typing and more slots are unchanged.
 - The exercise boards no longer lock on a wrong `verdict`: the answer can be changed and checked again. Pass `disabled` when there are no more tries, and clear `verdict` in `onChange` so old marks do not stay on a new answer. A right or unjudged verdict still locks.

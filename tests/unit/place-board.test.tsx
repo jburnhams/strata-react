@@ -629,3 +629,40 @@ describe("PlaceBoard word tiles and onPick", () => {
     expect(picked).toEqual(["w1"]);
   });
 });
+
+describe("PlaceBoard: one piece to a place", () => {
+  const days = ["Monday", "Tuesday", "Wednesday"].map((id) => ({ id }));
+  const board = (limit?: () => number) => (
+    <PlaceBoard
+      label="Put the days in order"
+      pieces={days}
+      pieceKey={(p) => p.id}
+      pieceLabel={(p) => p.id}
+      renderPiece={(p) => p.id}
+      places={[{ id: "first" }, { id: "second" }]}
+      placeKey={(s) => s.id}
+      placeLabel={(s) => s.id}
+      placement={{ Monday: "first" }}
+      onMove={() => {}}
+      pileLabel="Days"
+      marks={marks}
+      limit={limit}
+    />
+  );
+  const inFirst = () => screen.getByRole("group", { name: "In first" });
+  const word = (name: string) => within(screen.getByRole("button", { name })).getByText(name);
+
+  it("fills the place with its piece, which keeps the small size where there is room for more", () => {
+    const { rerender } = renderWithStrata(board(() => 1));
+    expect(inFirst().style.gridTemplateColumns).toBe("minmax(0px, 1fr)");
+    expect(word("Monday").style.getPropertyValue("--type-picture-size")).toBe("");
+    rerender(board());
+    expect(inFirst().style.gridTemplateColumns).toContain("72px");
+    expect(word("Monday").style.getPropertyValue("--type-picture-size")).toBe("2.5rem");
+  });
+
+  it("draws every word at the longest one's size", () => {
+    renderWithStrata(board(() => 1));
+    expect(word("Monday").style.fontSize).toBe(word("Wednesday").style.fontSize);
+  });
+});

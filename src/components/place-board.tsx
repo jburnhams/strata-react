@@ -295,6 +295,7 @@ export function PlaceBoard<P, S>({
   };
   // How many pieces a place keeps room for: its limit, never more than there are pieces.
   const room = (s: S) => Math.min(pieces.length, limit === undefined ? Infinity : limit(s));
+  const single = (s: S) => room(s) === 1 && only === undefined;
   const send = (key: string, to: string | null) => {
     const out = to === null ? undefined : bumped(key, to);
     if (out !== undefined) onMove(pieceKey(out), null);
@@ -317,7 +318,10 @@ export function PlaceBoard<P, S>({
       key === lit?.key && cn(lit.className, "border-primary"),
       key === reading && "border-primary ring-4 ring-primary",
     );
-  const picture = (p: P, placed: boolean) => {
+  // Words are all drawn at the longest one's size: with each sized to itself, Monday and Friday stood out among the days.
+  const texts = pieces.map(renderPiece).filter((d): d is string => typeof d === "string" && /^\p{L}/u.test(d));
+  const longest = texts.length === pieces.length ? texts.reduce((a, b) => (b.length > a.length ? b : a), "") : null;
+  const picture = (p: P, small: boolean) => {
     const drawn = renderPiece(p);
     if (words)
       return (
@@ -339,7 +343,7 @@ export function PlaceBoard<P, S>({
       <span
         aria-hidden
         className="type-picture"
-        style={placed ? { ...placedPicture, ...pictureInTile(drawn) } : pictureInTile(drawn)}
+        style={{ ...(small && placedPicture), ...pictureInTile(longest ?? drawn) }}
       >
         {drawn}
       </span>
@@ -363,6 +367,9 @@ export function PlaceBoard<P, S>({
     const key = pieceKey(p);
     const isHeld = held !== undefined && pieceKey(held) === key;
     const name = pieceLabel(p);
+    // The one piece of a place that takes one is as big as the place, not a small copy in its corner.
+    const at = places.find((s) => placeKey(s) === where(p));
+    const alone = at !== undefined && single(at);
     const control =
       only !== undefined ? (
         <AriaButton
@@ -378,7 +385,7 @@ export function PlaceBoard<P, S>({
           data-beckon={key === lit?.key || undefined}
           className={cn(pieceClass(key), "group", isHeld && "border-info bg-info-subtle ring-4 ring-info")}
         >
-          {picture(p, placed)}
+          {picture(p, placed && !alone)}
           {caption(p)}
           {placed && !locked && (
             // The way out, drawn on hover and keyboard focus: the name already says it, so it is hidden from a reader.
@@ -402,7 +409,7 @@ export function PlaceBoard<P, S>({
           data-beckon={key === lit?.key || undefined}
           className={pieceClass(key)}
         >
-          {picture(p, placed)}
+          {picture(p, placed && !alone)}
           {caption(p)}
           {isHeld && (
             // Over the foot of the piece, not under its picture: a word in the flow made the held piece taller and
@@ -543,7 +550,13 @@ export function PlaceBoard<P, S>({
                 }
                 className={cn(
                   // The front comes after the pieces and over their feet, and lets every press through to them.
-                  woven ? "pointer-events-none relative z-10 order-last -mt-5" : words ? "min-h-10" : "min-h-30",
+                  woven
+                    ? "pointer-events-none relative z-10 order-last -mt-5"
+                    : words
+                      ? "min-h-10"
+                      : single(s) && !renderPlace
+                        ? "min-h-14"
+                        : "min-h-30",
                   "flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-surface outline-offset-2 transition-state press hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent",
                 )}
               >
@@ -562,8 +575,8 @@ export function PlaceBoard<P, S>({
               </AriaButton>
               {/* Room for as many as the place can hold, from the start (its `limit`, else every piece): empty slots of a
                   placed piece's size fill what is not yet used, so a place never grows as it fills (the owner, 2026-11-28:
-                  the basket "should always be big enough to store the max number"). Placed pieces keep to their size: a
-                  place holds several, and a stretched one would fill it with one. */}
+                  the basket "should always be big enough to store the max number"). Placed pieces keep to their size
+                  where a place holds several; where it holds one, that one fills it. */}
               <div
                 role={inside.length > 0 ? "group" : undefined}
                 aria-label={inside.length > 0 ? `In ${name}` : undefined}
@@ -571,7 +584,10 @@ export function PlaceBoard<P, S>({
                 style={
                   words
                     ? undefined
-                    : { ...columns(placedSide, "auto-fill"), ...(woven && { paddingInline: BASKET_SIDE }) }
+                    : {
+                        ...(single(s) ? { gridTemplateColumns: "minmax(0, 1fr)" } : columns(placedSide, "auto-fill")),
+                        ...(woven && { paddingInline: BASKET_SIDE }),
+                      }
                 }
               >
                 {inside.map((p) => piece(p, true))}
