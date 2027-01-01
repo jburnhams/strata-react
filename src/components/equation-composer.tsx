@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import type { SceneData } from "../lib/scene";
 import { cn } from "../lib/utils";
@@ -78,7 +79,7 @@ export function EquationComposer({
 
   return (
     <div role="group" aria-label={label ?? s.instruction} className={cn("flex w-full flex-col gap-4", className)}>
-      <p className="type-body">{s.instruction}</p>
+      <BoardPrompt text={s.instruction} speaker="none" small />
       {s.panels.map((panel, p) => (
         <div key={p} className="flex flex-col items-center gap-2">
           {panel.scene && <PictureScene scene={panel.scene} alt={panel.alt} disabled />}

@@ -1,3 +1,4 @@
+import { BoardPrompt, useHeaded } from "./board-prompt";
 import { Check } from "lucide-react";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
@@ -5,7 +6,6 @@ import { cn } from "../lib/utils";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { sceneNodeArt, scenePatterns } from "./picture-scene-art";
-import { SayAgain } from "./say-again";
 import { useCountAlong } from "../lib/count-along";
 import { cellMark, type CellStroke } from "../lib/stroke-shapes";
 import { isUnjudged } from "../lib/verdict";
@@ -298,7 +298,8 @@ function Question({
   // With nothing to draw or tap, a pen answer is typed rather than impossible.
   const typed = stimulus.input === "type" || (stimulus.input === "pen" && !custom && !stimulus.bank.length);
   const grid = stimulus.mode === "strokes" || stimulus.mode === "cells";
-  useSayOnShow(stimulus.instruction);
+  const headed = useHeaded(stimulus.instruction);
+  useSayOnShow(headed ? null : stimulus.instruction);
   const wrong = !!verdict && !verdict.correct && !isUnjudged(verdict);
   const flat = verdict?.item_statuses?.indexOf("wrong") ?? -1;
   let point: { row: number; slot: number } | null = null;
@@ -348,10 +349,7 @@ function Question({
 
   return (
     <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-4", className)}>
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{stimulus.instruction}</p>
-        <SayAgain text={stimulus.instruction} />
-      </div>
+      <BoardPrompt text={stimulus.instruction} />
       {stimulus.rows.map((row, r) => (
         <div
           key={r}

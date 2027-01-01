@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import { Check, Flag } from "lucide-react";
 import { penIsDown } from "./use-pick-place";
 import * as React from "react";
@@ -731,10 +732,7 @@ function Question({
       }
       onKeyDownCapture={() => (via.current = "key")}
     >
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{stimulus.prompt}</p>
-        <SayAgain text={stimulus.prompt} />
-      </div>
+      <BoardPrompt text={stimulus.prompt} />
       {exiting && (
         <div role="group" aria-label="Who is walking" className="flex flex-wrap justify-center gap-2">
           {stimulus.starts.map((s, i) => (

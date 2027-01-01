@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { ArrowLeft, ArrowRight, Check, Eraser, PaintBucket, Pencil, Stamp as StampIcon, Undo2 } from "lucide-react";
 import {
@@ -830,12 +831,7 @@ export function PenCanvas({
 
   return (
     <div className={cn("mx-auto flex w-full max-w-4xl flex-col gap-3", className)}>
-      {instruction && (
-        <div className="flex items-center gap-2">
-          <SayAgain text={instruction} />
-          <p className="type-heading">{instruction}</p>
-        </div>
-      )}
+      {instruction && <BoardPrompt text={instruction} speaker="first" />}
       <Paged minWidth={minWidth ?? leastWidth(stimulus)}>
         <div
           className="relative w-full rounded-surface border border-border"

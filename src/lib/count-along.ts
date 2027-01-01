@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useReducedMotion } from "./beckon";
+import { beginShowing } from "./showing";
 
 // Counting along, one thing at a time: the step the MEP feedback animations share (count on from the biggest coin,
 // number the pictured things, say the unit again). Under reduced motion the whole count shows at once, which is also
@@ -13,12 +14,21 @@ export function useCountAlong(total: number, run: string | null, ms = 500): numb
     if (run === null || still || total <= 0) return;
     let n = 1;
     setSeen({ run, n });
+    // Until the last step has had its time too: an app's Next waits for it.
+    const shownAll = beginShowing();
     const timer = setInterval(() => {
+      if (n >= total) {
+        clearInterval(timer);
+        shownAll();
+        return;
+      }
       n += 1;
       setSeen({ run, n });
-      if (n >= total) clearInterval(timer);
     }, ms);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      shownAll();
+    };
   }, [run, total, ms, still]);
   if (run === null) return 0;
   if (still) return total;

@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -245,7 +246,7 @@ function Question({
 
   return (
     <div role="group" aria-label={label ?? s.instruction} className={cn("flex w-full flex-col gap-4", className)}>
-      <p className="type-body">{s.instruction}</p>
+      <BoardPrompt text={s.instruction} speaker="none" small />
       {body}
       {s.allow_impossible ? (
         <div className="flex justify-center">

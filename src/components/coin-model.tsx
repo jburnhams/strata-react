@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton, ToggleButton } from "react-aria-components";
 import { cn } from "../lib/utils";
@@ -629,7 +630,7 @@ function Question({
       aria-label={label ?? s.instruction}
       className={cn("flex w-full flex-col gap-3", className)}
     >
-      <p className="type-body">{s.instruction}</p>
+      <BoardPrompt text={s.instruction} speaker="none" small />
       {inks ? (
         <ToggleButton
           isSelected={drawing}

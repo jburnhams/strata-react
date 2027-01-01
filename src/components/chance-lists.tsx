@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Check, Eraser, Plus, Undo2 } from "lucide-react";
 import { Button as AriaButton } from "react-aria-components";
@@ -875,7 +876,7 @@ function Board(props: Props) {
   const inner = { ...props, value, set, marked, off };
   return (
     <div role="group" aria-label={label ?? s.prompt} className={cn("flex w-full flex-col gap-4", className)}>
-      <p className="type-body">{s.prompt}</p>
+      <BoardPrompt text={s.prompt} speaker="none" small />
       {s.way === "tally" ? <Tally {...inner} /> : s.way === "throws" ? <Throws {...inner} /> : <Lists {...inner} />}
       <CheckRow value={value} onSubmit={onSubmit} disabled={off} />
     </div>

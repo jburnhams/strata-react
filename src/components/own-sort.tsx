@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
@@ -93,7 +94,7 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
       aria-label={label ?? s.prompt}
       className={cn("flex w-full flex-col items-center gap-4", className)}
     >
-      <p className="type-body">{s.prompt}</p>
+      <BoardPrompt text={s.prompt} speaker="none" small />
       {kept.map((sort, i) => (
         <div
           key={i}

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2027-01-01 (boards under an app's heading, and waiting for their feedback)
+
+**`useShowing`, `ExerciseBoard headed=` and a dragged copy that follows the finger on a scaled board (branch
+`claude/project-thread-3but6d`).** Asked for by Flashtap's owner: "the next button countdown cut off the round
+finishing speech / animation" and "everything should be as big as possible to fill screen". A countdown held on
+`useSpeaking()` ended in the gap between two words of a walk, and a board drew the question a second time under the
+app's heading.
+
+- **new** `src/lib/showing.ts`: `beginShowing`, `isShowing`, `useShowing`, a page-wide count of feedback still being
+  shown. `src/components/use-walk.ts` and `src/lib/count-along.ts` hold it from their first step until the last one has
+  had its time.
+- **new** `src/components/board-prompt.tsx`: `BoardPrompt`, a board's question with its speaker, left out when
+  `ExerciseBoard`'s new `headed` is the same words (a board that says its prompt by itself does not then either). The
+  boards that wrote that row by hand now use it; without `headed` they draw what they drew.
+- `src/components/drag-ghost.tsx`: the dragged copy and its flight home are drawn on the page's body, since `fixed` is
+  measured from a transformed ancestor.
+- **new** `tests/unit/showing.test.tsx`; `src/index.ts`, `UPGRADING.md`.
+
 ## 2026-12-31 (a ready light and aim signs for round boards)
 
 **`ReadyLight` and `CueSign`, for Flashtap's anti-guessing work (branch `claude/project-thread-wiirbr`).** Asked for

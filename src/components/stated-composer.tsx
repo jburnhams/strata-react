@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import { cn } from "../lib/utils";
 import type { SceneData } from "../lib/scene";
 import type { EquationFromPictureResponse } from "./equation-from-picture";
@@ -51,7 +52,7 @@ export function StatedComposer({
   const off = disabled || !!verdict;
   return (
     <div role="group" aria-label={label ?? s.instruction} className={cn("flex w-full flex-col gap-4", className)}>
-      <p className="type-body">{s.instruction}</p>
+      <BoardPrompt text={s.instruction} speaker="none" small />
       {s.text && <p className="type-body-sm">{s.text}</p>}
       {s.scene && <PictureScene scene={s.scene} alt={s.text ?? "The picture"} disabled />}
       <EquationRows

@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2027-01-01
+
+- A dragged copy on the exercise boards (`data-drag-ghost`, `data-drag-return`) is a child of `document.body`, not of the board: a test that looked for it inside the board looks in the document.
+
 ## 2026-12-28
 
 - `SceneViewport`, and the viewers built on it, have "Zoom in" and "Zoom out" buttons when orbiting: update visual baselines, and a test that counts a view's buttons.

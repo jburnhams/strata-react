@@ -1,3 +1,4 @@
+import { BoardPrompt, useHeaded } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { X } from "lucide-react";
@@ -11,7 +12,6 @@ import { DragGhost } from "./drag-ghost";
 import type { ExerciseVerdict } from "./exercise-board";
 import { usePenGuard } from "./gesture";
 import { CheckRow, statusClass, useBoardValue } from "./rule-parts";
-import { SayAgain } from "./say-again";
 import { usePickPlace, type PickPlace } from "./use-pick-place";
 
 // Keep different ways of sharing, picking, paying or splitting, or write take-away chains
@@ -369,7 +369,8 @@ function Question({
   );
   const off = disabled || !!verdict;
   const said = s.instruction ?? s.prompt;
-  useSayOnShow(said);
+  const headed = useHeaded(said);
+  useSayOnShow(headed ? null : said);
   const guard = usePenGuard();
   return (
     <div
@@ -378,10 +379,7 @@ function Question({
       className={cn("grid min-w-0 justify-items-center gap-4", className)}
       {...guard}
     >
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{said}</p>
-        <SayAgain text={said} />
-      </div>
+      <BoardPrompt text={said} />
       {chain ? (
         <ChainRows
           rows={s.rows ?? []}

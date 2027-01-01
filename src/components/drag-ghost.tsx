@@ -1,10 +1,12 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import type { PickPlace } from "./use-pick-place";
 
 // The copy of a thing that follows the finger while `usePickPlace` drags it, and that flies home when it is let go
 // nowhere. The MEP boards that move things need it: a drag that shows nothing moving reads as a failed tap. Kept apart
 // from the hook so a board that moves its own art (`PlaceBoard`) is not changed. Decoration only (`aria-hidden`): the
-// moved thing is reported by the board's own names. The return is a CSS transition, so reduced motion ends it at once.
+// moved thing is reported by the board's own names. Drawn on the page's body: `fixed` is measured from the nearest
+// transformed ancestor, so inside a board an app has scaled to fit the screen the copy was off the finger. The return is a CSS transition, so reduced motion ends it at once.
 
 /** A drop that missed: what, from where the pointer let go, to where the thing sits. */
 export type DragReturn = { id: string; x: number; y: number; toX: number; toY: number; w: number; h: number };
@@ -30,7 +32,7 @@ function Homing({ back, onDone, children }: { back: DragReturn; onDone: () => vo
     };
   }, []);
   const [x, y] = gone ? [back.toX, back.toY] : [back.x, back.y];
-  return (
+  return createPortal(
     <span
       aria-hidden
       data-drag-return={back.id}
@@ -44,7 +46,8 @@ function Homing({ back, onDone, children }: { back: DragReturn; onDone: () => vo
       }}
     >
       {children}
-    </span>
+    </span>,
+    document.body,
   );
 }
 
@@ -62,7 +65,7 @@ export function DragGhost({
   children: (id: string) => React.ReactNode;
 }) {
   if (drag)
-    return (
+    return createPortal(
       <span
         aria-hidden
         data-drag-ghost={drag.id}
@@ -70,7 +73,8 @@ export function DragGhost({
         style={{ width: drag.w, height: drag.h, translate: `${drag.x - drag.w / 2}px ${drag.y - drag.h / 2}px` }}
       >
         {children(drag.id)}
-      </span>
+      </span>,
+      document.body,
     );
   if (!back) return null;
   return (

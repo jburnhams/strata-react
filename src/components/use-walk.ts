@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useReducedMotion } from "../lib/beckon";
+import { beginShowing } from "../lib/showing";
 import { ownSpeech } from "../lib/speech";
 
 // Counting along as feedback: one step at a time, each said aloud, so a learner follows the counting rather than
@@ -33,6 +34,8 @@ export function useWalk(on: boolean, words: readonly string[], ms = WALK_MS): nu
     let at = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let over = false;
+    // What waits for the feedback to end (an app's Next) waits for the gaps between the words too.
+    const shownAll = beginShowing();
     // A step is over when its words are (never cut off by the next), and no sooner than `ms`.
     const step = () => {
       const began = Date.now();
@@ -41,19 +44,20 @@ export function useWalk(on: boolean, words: readonly string[], ms = WALK_MS): nu
         if (ended || over) return;
         ended = true;
         clearTimeout(timer);
-        timer = setTimeout(step, Math.max(0, ms - (Date.now() - began)));
+        timer = setTimeout(last ? shownAll : step, Math.max(0, ms - (Date.now() - began)));
       };
       const word = latest.current.words[at]!;
       at += 1;
       setShown(at);
       const last = at >= count;
-      const speaking = own.speak(word, last ? {} : { onEnd: next });
-      if (!last && !ended) timer = setTimeout(step, speaking ? SAID_BY_MS : ms);
+      const speaking = own.speak(word, { onEnd: next });
+      if (!ended) timer = setTimeout(last ? shownAll : step, speaking ? SAID_BY_MS : ms);
     };
     step();
     return () => {
       over = true;
       clearTimeout(timer);
+      shownAll();
     };
   }, [on, count, still, ms, own]);
   return on ? shown : 0;

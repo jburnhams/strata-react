@@ -1,3 +1,4 @@
+import { BoardPrompt, useHeaded } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
@@ -10,7 +11,6 @@ import { GrowingPieceArt, growingPieceName, growingPieceShape, type GrowingPiece
 import { RuleChips, RuleWalk, type RuleStep } from "./growing-rule";
 import { DrawSlot } from "./pattern-continue";
 import { CheckRow, useBoardValue } from "./rule-parts";
-import { SayAgain } from "./say-again";
 import { usePickPlace } from "./use-pick-place";
 import { WriteNumber } from "./write-number";
 
@@ -114,7 +114,8 @@ function Question({
   const off = disabled || !!verdict;
   const wrong = !!verdict && !verdict.correct && !isUnjudged(verdict);
   const said = s.instruction ?? s.prompt;
-  useSayOnShow(said);
+  const headed = useHeaded(said);
+  useSayOnShow(headed ? null : said);
   const guard = usePenGuard();
   const pieces = (s.bank ?? []).filter((b): b is GrowingPiece => typeof b !== "string");
   const bank = (s.bank ?? []).map((b) => (typeof b === "string" ? b : b.id));
@@ -368,10 +369,7 @@ function Question({
       className={cn("grid min-w-0 justify-items-center gap-4", className)}
       {...guard}
     >
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{said}</p>
-        <SayAgain text={said} />
-      </div>
+      <BoardPrompt text={said} />
       {body}
       {bank.length > 0 && (
         <div role="group" aria-label="Choices" className="flex flex-wrap justify-center gap-2">

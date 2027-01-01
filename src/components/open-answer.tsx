@@ -1,3 +1,4 @@
+import { BoardPrompt, useHeaded } from "./board-prompt";
 import * as React from "react";
 import { X } from "lucide-react";
 import { ToggleButton, ToggleButtonGroup } from "react-aria-components";
@@ -8,7 +9,6 @@ import { Button, IconButton } from "./button";
 import { Field, Input, NativeSelect } from "./field";
 import { PictureScene } from "./picture-scene";
 import { scenePatterns, sceneNodeArt } from "./picture-scene-art";
-import { SayAgain } from "./say-again";
 import { DrawingAnswer, type DrawnStroke } from "./drawing-answer";
 import { Status, type Tone } from "./status";
 import { useAdopt } from "./use-draft";
@@ -224,7 +224,8 @@ export function OpenAnswerBoard({
   // Counts the times the drawing was replaced from outside, so the pad starts again from the new lines.
   const [sheet, setSheet] = React.useState(0);
   const checks = React.useRef(0);
-  useSayOnShow(stimulus.instruction);
+  const headed = useHeaded(stimulus.instruction);
+  useSayOnShow(headed ? null : stimulus.instruction);
   const adopted = useAdopt(value, (next) => {
     setPicked(pickedOf(next));
     setText(textOf(next));
@@ -342,10 +343,7 @@ export function OpenAnswerBoard({
 
   return (
     <div className={cn("grid w-full min-w-0 gap-4", className)}>
-      <div className="flex items-center gap-2">
-        <SayAgain text={stimulus.instruction} />
-        <p className="type-body">{stimulus.instruction}</p>
-      </div>
+      <BoardPrompt text={stimulus.instruction} speaker="first" small />
       {stimulus.scene && <PictureScene scene={stimulus.scene} alt="Picture for the question" disabled />}
       {showChoices && (
         <ToggleButtonGroup

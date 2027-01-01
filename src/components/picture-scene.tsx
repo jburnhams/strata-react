@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { useCountAlong } from "../lib/count-along";
@@ -546,7 +547,7 @@ function Question({ stimulus, value, onChange, verdict, disabled, className }: P
   const counted = useCountAlong(verdict?.numbered?.length ?? 0, verdict?.numbered?.join(" ") || null);
   return (
     <div className={cn("flex w-full flex-col gap-3", className)}>
-      <p className="type-body">{stimulus.instruction}</p>
+      <BoardPrompt text={stimulus.instruction} speaker="none" small />
       <PictureScene
         scene={stimulus.scene}
         alt={stimulus.alt ?? "Picture for the question"}
