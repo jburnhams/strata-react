@@ -26,6 +26,16 @@ answer, so the Check under it was a second press that said nothing. A miss leave
   Check, since any number of places may be the answer, and so do plain maps.
 - `tests/unit/path-count.test.tsx`, `UPGRADING.md`, and the picture map's baselines (no button under it).
 
+## 2027-01-01 (the globe's land from every side)
+
+**The globe painted sea as land, and land as sea, from some sides (branch `claude/globe-horizon`).** Found by a review
+of Flashtap's globe round: facing the middle of the Pacific showed land, and facing South America showed water.
+
+- `src/components/globe.tsx`: a coastline that goes behind the Earth is cut at the horizon and closed round the rim. It
+  was pressed onto the rim and joined with straight lines, which crossed the face.
+- `tests/unit/globe-boards.test.tsx`: what is painted is checked against the coastline from nine sides.
+- Visual baselines: the same.
+
 ## 2027-01-01 (sorting into boxes, and counting on the drawing)
 
 **Numbers are sorted into boxes, and a shape's parts are counted by pressing them (branch `claude/project-thread-mptpau`).**

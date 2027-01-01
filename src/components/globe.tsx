@@ -10,8 +10,8 @@ import { WORLD_LAND } from "./world-land";
 // - Places are `[latitude, longitude]`, the app's; strata-python `geography` judges them, the globe never does.
 // - Dragging turns it, or, with "Draw" on, draws the route under the finger. A tap (a press that does not move) places.
 //   By keys: arrows turn it and Enter places or adds a point at the crosshair in the middle.
-// - Orthographic, as a ball looks. A coast behind the Earth is pressed onto the rim, and a ring with nothing in front
-//   is not drawn at all (pressed to the rim it could cover the whole face).
+// - Orthographic, as a ball looks. Land is cut at the horizon and closed round the rim; pressing the coast behind onto
+//   the rim and joining it with straight lines painted sea as land, and land as sea, from some sides.
 // - No names and no grid lines: they would answer the questions.
 
 /** `[latitude, longitude]` in degrees. */
@@ -86,19 +86,75 @@ function dense(ring: readonly (readonly number[])[]): GlobePlace[] {
 
 const xy = (x: number, y: number) => `${(x * R).toFixed(1)} ${(y * R).toFixed(1)}`;
 
-function landPath(rings: GlobePlace[][], view: GlobeView) {
+type Flat = { x: number; y: number };
+
+/** Where the edge from `a` to `b` passes the horizon. */
+function horizon(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): Flat {
+  const t = a.z / (a.z - b.z);
+  const x = a.x + (b.x - a.x) * t;
+  const y = a.y + (b.y - a.y) * t;
+  const n = Math.hypot(x, y) || 1;
+  return { x: x / n, y: y / n };
+}
+
+const turned = (from: Flat, to: Flat) =>
+  (Math.atan2(to.y, to.x) - Math.atan2(from.y, from.x) + 4 * Math.PI) % (2 * Math.PI);
+
+/**
+ * The part of a ring on the near side, as closed outlines. The ring has its land on the right (clockwise, on a map), so
+ * where it goes behind, the outline runs clockwise round the horizon to the next place a piece of it comes back.
+ */
+function nearSide(ring: readonly GlobePlace[], view: GlobeView): Flat[][] {
+  const at = ring.map((p) => projectPlace(p, view));
+  const behind = at.findIndex((p) => p.z <= 0);
+  if (behind < 0) return [at];
+  const pieces: Flat[][] = [];
+  let piece: Flat[] | null = null;
+  for (let k = 0; k < at.length; k++) {
+    const a = at[(behind + k) % at.length];
+    const b = at[(behind + k + 1) % at.length];
+    if (a.z <= 0 && b.z > 0) piece = [horizon(a, b)];
+    if (piece && b.z > 0) piece.push(b);
+    if (piece && b.z <= 0) {
+      piece.push(horizon(a, b));
+      pieces.push(piece);
+      piece = null;
+    }
+  }
+  const outlines: Flat[][] = [];
+  const left = new Set(pieces);
+  for (const first of pieces) {
+    if (!left.has(first)) continue;
+    const outline: Flat[] = [];
+    let now = first;
+    do {
+      left.delete(now);
+      outline.push(...now);
+      const end = now[now.length - 1];
+      const next = pieces.reduce((best, p) => (turned(end, p[0]) < turned(end, best[0]) ? p : best));
+      const from = Math.atan2(end.y, end.x);
+      const sweep = turned(end, next[0]);
+      for (let a = 0.1; a < sweep; a += 0.1) outline.push({ x: Math.cos(from + a), y: Math.sin(from + a) });
+      now = next;
+    } while (left.has(now));
+    outlines.push(outline);
+  }
+  return outlines;
+}
+
+function landPath(rings: readonly GlobePlace[][], view: GlobeView): string {
   return rings
-    .map((ring) => {
-      const at = ring.map((p) => projectPlace(p, view));
-      if (at.every((p) => p.z <= 0)) return "";
-      return `M${at
-        .map((p) => {
-          if (p.z > 0) return xy(p.x, p.y);
-          const n = Math.hypot(p.x, p.y) || 1;
-          return xy(p.x / n, p.y / n);
-        })
-        .join("L")}Z`;
+    .flatMap((ring) => {
+      // A lake is wound the other way: it is cut as the shape of its water, then turned back so it stays a hole.
+      const lake =
+        ring.reduce((sum, [lat, lon], i) => {
+          const [lat2, lon2] = ring[(i + 1) % ring.length]!;
+          return sum + lon * lat2 - lon2 * lat;
+        }, 0) > 0;
+      const outlines = nearSide(lake ? [...ring].reverse() : ring, view);
+      return lake ? outlines.map((o) => o.reverse()) : outlines;
     })
+    .map((outline) => `M${outline.map((p) => xy(p.x, p.y)).join("L")}Z`)
     .join("");
 }
 

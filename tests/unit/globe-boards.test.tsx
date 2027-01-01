@@ -14,6 +14,7 @@ import {
   type LongerDay,
   type MixSetting,
 } from "../../src";
+import { WORLD_LAND } from "../../src/components/world-land";
 import { renderWithStrata } from "../../src/testing";
 
 const out = () => JSON.parse(screen.getByTestId("value").textContent!);
@@ -195,5 +196,73 @@ describe("SoundMix", () => {
     expect(document.querySelector("[data-pulse]")).toHaveAttribute("data-pulse", "1");
     act(() => void vi.advanceTimersByTime(4000));
     expect(document.querySelector("[data-pulse]")).not.toBeInTheDocument();
+  });
+});
+
+describe("Globe land", () => {
+  // How many times the drawn outlines wind round a point of the face; nonzero is painted as land.
+  const winding = (d: string, px: number, py: number) => {
+    let w = 0;
+    for (const part of d.split("M").filter(Boolean)) {
+      const pts = part
+        .replace("Z", "")
+        .split("L")
+        .map((p) => p.split(" ").map(Number) as [number, number]);
+      pts.forEach(([x1, y1], i) => {
+        const [x2, y2] = pts[(i + 1) % pts.length]!;
+        const side = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1);
+        if (y1 <= py && y2 > py && side > 0) w++;
+        else if (y1 > py && y2 <= py && side < 0) w--;
+      });
+    }
+    return w !== 0;
+  };
+  const onMap = (lat: number, lon: number) => {
+    let inside = false;
+    for (const ring of WORLD_LAND)
+      ring.forEach(([x1, y1], i) => {
+        const [x2, y2] = ring[(i + ring.length - 1) % ring.length]!;
+        if (y1! > lat !== y2! > lat && lon < ((x2! - x1!) * (lat - y1!)) / (y2! - y1!) + x1!) inside = !inside;
+      });
+    return inside;
+  };
+  // Clear of a coast: the same all round, two degrees out.
+  const clear = (lat: number, lon: number) =>
+    [-2, 0, 2].every((a) => [-3, 0, 3].every((b) => onMap(lat + a, lon + b) === onMap(lat, lon)));
+
+  it("keeps a lake the horizon cuts as water, with land round it", () => {
+    // Facing 48 south, the horizon runs along 42 north, across the Caspian Sea.
+    const view = { lat: -48, lon: 51 };
+    const { container } = renderWithStrata(<Globe label="g" start={view} />);
+    const d = container.querySelector("[data-land]")!.getAttribute("d")!;
+    const painted = (lat: number, lon: number) => {
+      const p = projectPlace([lat, lon], view);
+      return winding(d, p.x * 100, p.y * 100);
+    };
+    expect([painted(39, 51.5), painted(39, 46), painted(39, 57)]).toEqual([false, true, true]);
+  });
+
+  it.each([
+    [0, -140],
+    [25, -160],
+    [-25, -62],
+    [-60, 20],
+    [-62, -130],
+    [48, 2],
+    [87, 0],
+    [-82, -20],
+    [10, 20],
+  ])("paints land where the map has it, facing %i, %i", (lat, lon) => {
+    const { container, unmount } = renderWithStrata(<Globe label="g" start={{ lat, lon }} />);
+    const d = container.querySelector("[data-land]")!.getAttribute("d")!;
+    const wrong: number[][] = [];
+    for (let x = -0.9; x <= 0.9; x += 0.15)
+      for (let y = -0.9; y <= 0.9; y += 0.15) {
+        const at = x * x + y * y < 0.85 ? placeAt(x, y, { lat, lon }) : null;
+        if (at && Math.abs(at[0]) < 80 && clear(at[0], at[1]) && winding(d, x * 100, y * 100) !== onMap(at[0], at[1]))
+          wrong.push([Math.round(at[0]), Math.round(at[1])]);
+      }
+    expect(wrong).toEqual([]);
+    unmount();
   });
 });
