@@ -52,6 +52,8 @@ it against the built files:
 | `strata-react/taxonomy` | none (uses main peers) | Generated `strata-taxonomy` OpenAPI v1 types (`ConceptBook`, `ConceptOut`, `WorldFactsOut`, `WorldFactsIn`, `PartOut`, `PartIn`, `Material`, `ColourEntry`, `WorldGapsReport`, `Word`, `WordPage`, `ListSummary`, `WordList`, etc.) and `createTaxonomyApi(base = "/api/taxonomy")` built on `createTypedApi` |
 | `strata-react/visual`, `strata-visual` | `playwright` (exact version), `msw`, `vite` | The screenshot runner; see [Visual regression for apps](#visual-regression-for-apps) |
 
+`HoldToConfirmButton` is also exported from `strata-react`, so an app that needs the child-proof confirmation control without game components does not need the optional ignifx peers.
+
 The map, HLS, testing and visual entries need optional peers: an app that never imports those entries never needs them.
 
 **pnpm 12** will not install a version younger than its `minimumReleaseAge`, and strata-react releases on every merge, so a fresh release is skipped until it is old enough (pnpm then adds that one version to `minimumReleaseAgeExclude`, which exempts only it). To take each release as it comes, exempt the package once in `pnpm-workspace.yaml`:
