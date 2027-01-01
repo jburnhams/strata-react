@@ -139,3 +139,8 @@ test.each(["more", "fewer"] as const)("the difference is asked as how many %s", 
   await user.click(screen.getByRole("button", { name: "duck" }));
   expect(screen.getByRole("button", { name: `How many ${direction} 1` })).toBeTruthy();
 });
+
+test("the keys go past a target that is more than the picture holds", () => {
+  render(<ComparisonCountBoard stimulus={{ ...stimulus, op: "total", target: 10 }} />);
+  expect(screen.getByRole("button", { name: "How many 7" })).toBeInTheDocument();
+});

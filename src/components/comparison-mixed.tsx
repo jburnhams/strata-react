@@ -47,8 +47,8 @@ export function MixedQuestion({
     nodes: picture!.nodes.map((n) => ({ ...n, interactive: stimulus.mark ? ("tap" as const) : ("none" as const) })),
   };
   const name = (id: string) => groups.find((g) => g.id === id)?.label ?? id;
-  // Every thing could be counted, so the last key is not the answer.
-  const keys = keysFor(picture!.nodes.length);
+  // Every thing could be counted, and a target can be past them all.
+  const keys = keysFor(Math.max(picture!.nodes.length, stimulus.target ?? 0));
   const sides = op === "compare" ? (stimulus.ids as readonly (readonly string[])[]) : [];
   const ready =
     op === "compare"
