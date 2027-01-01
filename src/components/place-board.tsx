@@ -91,6 +91,55 @@ import { usePickPlace } from "./use-pick-place";
 // tells the app a piece was picked up (by a tap or a drag), so it can say the word then, as a child who cannot read it
 // yet needs ("a tile's word said when picked up"); `SentenceBuilder` is this board with a sentence's words.
 
+// A basket is drawn round its pieces (`basket`, Flashtap, 2027-01-01): "Put 3 ducks in the basket" showed a picture of a
+// basket with the ducks landing on the page under it, in a dashed box, and a reviewer could not tell what "in" was. The
+// woven front overlaps the foot of the pieces, so they stand in it; it takes no presses, so a piece behind it is still
+// tapped out. It is drawn here, not from a picture, as no picture widens to hold ten things.
+
+const WEAVE_W = 56;
+const WEAVE_H = 22;
+const BASKET_SIDE = 64; // either side of the pieces, for the handles
+
+/** The woven front of a basket, as wide as its box: a handle at each end, a rim, and rows of strips like bricks. */
+function BasketFront() {
+  const id = React.useId();
+  const handle = "absolute -top-10 size-14 rounded-pill border-8 border-warning";
+  return (
+    <span aria-hidden data-basket className="relative block w-full">
+      <span className={cn(handle, "left-2")} />
+      <span className={cn(handle, "right-2")} />
+      <span className="relative block h-5 rounded-pill bg-warning" />
+      <svg
+        className="relative mx-auto -mt-1 block h-24 w-[96%]"
+        style={{ clipPath: "polygon(0 0, 100% 0, 94% 100%, 6% 100%)" }}
+      >
+        <defs>
+          <pattern id={id} width={WEAVE_W} height={WEAVE_H * 2} patternUnits="userSpaceOnUse">
+            <rect width={WEAVE_W} height={WEAVE_H * 2} className="fill-warning" />
+            {/* The second row starts half a strip along, and comes round the edge of the tile. */}
+            {[
+              [0, 0],
+              [-WEAVE_W / 2, 1],
+              [WEAVE_W / 2, 1],
+            ].map(([x = 0, row = 0]) => (
+              <rect
+                key={`${x},${row}`}
+                x={x + 2}
+                y={row * WEAVE_H + 2}
+                width={WEAVE_W - 4}
+                height={WEAVE_H - 4}
+                rx={8}
+                className="fill-warning-subtle"
+              />
+            ))}
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${id})`} />
+      </svg>
+    </span>
+  );
+}
+
 /** A place after the app has checked the arrangement: not checked, or right or wrong. */
 export type PlaceState = "open" | "right" | "wrong";
 
@@ -147,6 +196,8 @@ export type PlaceBoardProps<P, S> = {
   reading?: string | null;
   /** The learner picked a piece up (a tap or the start of a drag): say its word. With one place a tap on a piece in the pile puts it down at once, and that is when this is called. */
   onPick?: (piece: P) => void;
+  /** Draw the one place as a basket its pieces sit in, in place of a dashed box with `renderPlace` above them. Needs a single place. */
+  basket?: boolean;
   /** The shape of a piece: `square` (a picture, the default) or `word`, a tile as wide as its word with the places as a row of slots (a sentence's words). */
   tile?: "square" | "word";
   className?: string;
@@ -186,10 +237,12 @@ export function PlaceBoard<P, S>({
   onHoverPlace,
   reading = null,
   onPick,
+  basket = false,
   tile = "square",
   className,
 }: PlaceBoardProps<P, S>) {
   const words = tile === "word";
+  const woven = basket && places.length === 1;
   const fill = stretch ? "auto-fit" : "auto-fill";
   // The piece to focus once it has moved: its button is a new element in its new area.
   const [follow, setFollow] = React.useState<string | null>(null);
@@ -461,9 +514,17 @@ export function PlaceBoard<P, S>({
               data-place={state}
               onPointerEnter={onHoverPlace && hover(() => onHoverPlace(s))}
               // A word slot is as wide as the longest word (+ its padding), so a filled slot never pushes its neighbour.
-              style={words ? { minWidth: `${slotWidth + 4}ch` } : undefined}
+              // A basket is as wide as everything it may hold in a row, so it looks like one and not like a shelf.
+              style={
+                words
+                  ? { minWidth: `${slotWidth + 4}ch` }
+                  : woven
+                    ? { width: `min(100%, ${room(s) * (placedSide + 12) + BASKET_SIDE * 2}px)` }
+                    : undefined
+              }
               className={cn(
-                "grid min-w-0 content-start items-start gap-2 rounded-overlay border-2 border-dashed border-input p-2 transition-state",
+                "grid min-w-0 content-start items-start rounded-overlay transition-state",
+                woven ? "justify-self-center p-1" : "gap-2 border-2 border-dashed border-input p-2",
                 takes && "border-solid border-info ring-4 ring-info",
                 takes && target(pp.drag?.over === key),
                 state === "right" && "border-solid border-success bg-success-subtle ring-2 ring-success",
@@ -481,13 +542,18 @@ export function PlaceBoard<P, S>({
                     : name) + (state === "open" ? "" : `, ${marks[state].toLowerCase()}`)
                 }
                 className={cn(
-                  words ? "min-h-10" : "min-h-30",
+                  // The front comes after the pieces and over their feet, and lets every press through to them.
+                  woven ? "pointer-events-none relative z-10 order-last -mt-5" : words ? "min-h-10" : "min-h-30",
                   "flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-surface outline-offset-2 transition-state press hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent",
                 )}
               >
-                <span aria-hidden className={words ? "type-label" : renderPlace ? "type-picture" : "type-heading"}>
-                  {renderPlace ? renderPlace(s) : name}
-                </span>
+                {woven ? (
+                  <BasketFront />
+                ) : (
+                  <span aria-hidden className={words ? "type-label" : renderPlace ? "type-picture" : "type-heading"}>
+                    {renderPlace ? renderPlace(s) : name}
+                  </span>
+                )}
                 {state !== "open" && (
                   <Status tone={state === "right" ? "success" : "neutral"} className="max-w-full truncate">
                     {marks[state]}
@@ -502,7 +568,11 @@ export function PlaceBoard<P, S>({
                 role={inside.length > 0 ? "group" : undefined}
                 aria-label={inside.length > 0 ? `In ${name}` : undefined}
                 className="grid min-w-0 items-start gap-2"
-                style={words ? undefined : columns(placedSide, "auto-fill")}
+                style={
+                  words
+                    ? undefined
+                    : { ...columns(placedSide, "auto-fill"), ...(woven && { paddingInline: BASKET_SIDE }) }
+                }
               >
                 {inside.map((p) => piece(p, true))}
                 {Array.from({ length: Math.max(0, room(s) - inside.length) }, (_, i) => (

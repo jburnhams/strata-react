@@ -75,9 +75,11 @@ const apples = [0, 1, 2].map((i) => ({ id: `a${i}` }));
 function Basket({
   onMove = () => {},
   initial = {},
+  woven,
 }: {
   onMove?: (piece: string, place: string | null) => void;
   initial?: Record<string, string>;
+  woven?: boolean;
 }) {
   const [placement, setPlacement] = React.useState<Record<string, string | undefined>>(initial);
   return (
@@ -96,6 +98,7 @@ function Basket({
         setPlacement((m) => ({ ...m, [piece]: place ?? undefined }));
       }}
       pileLabel="Apples"
+      basket={woven}
       marks={marks}
     />
   );
@@ -349,6 +352,16 @@ describe("PlaceBoard", () => {
     await user.click(out);
     expect(onMove).toHaveBeenLastCalledWith("a1", null);
     expect(screen.getByRole("group", { name: "Apples" }).querySelectorAll("[data-gap]")).toHaveLength(0);
+  });
+
+  it("draws one place as a basket over the feet of its pieces, which are still tapped out through it", async () => {
+    const onMove = vi.fn();
+    renderWithStrata(<Basket woven onMove={onMove} initial={{ a1: "basket" }} />);
+    const front = screen.getByRole("button", { name: "the basket" });
+    expect(front.querySelector("[data-basket]")).toBeInTheDocument();
+    expect(front).toHaveClass("pointer-events-none");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Take apple out of the basket" }));
+    expect(onMove).toHaveBeenLastCalledWith("a1", null);
   });
 
   it("drags a piece to a place: it is held and the places outlined while it moves, and let go it moves there", () => {

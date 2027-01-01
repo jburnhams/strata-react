@@ -77,6 +77,7 @@ function Board({
       places={places}
       placeKey={(s) => s.id}
       placeLabel={(s) => s.name}
+      basket={places === basket}
       renderPlace={places.some((s) => s.picture) ? (s) => s.picture : undefined}
       placement={placement}
       onMove={(piece, place) => setPlacement((m) => ({ ...m, [piece]: place ?? undefined }))}
@@ -161,6 +162,19 @@ export const GiveN: Story = {
     places: basket,
     pileLabel: "Apples",
     initial: { apple0: "basket", apple3: "basket" },
+  },
+};
+
+/** The same with the right number in it: the round is over and its mark is on the basket. */
+export const GiveNRight: Story = {
+  args: {
+    label: "Put 4 apples in the basket",
+    pieces: apples,
+    places: basket,
+    pileLabel: "Apples",
+    initial: { apple0: "basket", apple1: "basket", apple2: "basket", apple3: "basket" },
+    states: { basket: "right" },
+    locked: true,
   },
 };
 

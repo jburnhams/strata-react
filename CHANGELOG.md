@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-01 (a basket its pieces sit in)
+
+**`PlaceBoard` can draw its one place as a basket (branch `claude/project-thread-mptpau`).** "Put 3 ducks in the basket"
+put the ducks on the page under a picture of one, and a reviewer of Flashtap's rounds said so four times.
+
+- `src/components/place-board.tsx`: `basket`, a woven front over the feet of the pieces, as wide as the place.
+- `stories/place-board.stories.tsx` (`GiveN`, **new** `GiveNRight`) with their baselines, `tests/unit/place-board.test.tsx`.
+
 ## 2027-01-01 (one tap for the next thing in a pattern)
 
 **"What comes next?" with one gap is answered by the tap (branch `claude/project-thread-mptpau`).** A first step asks for
