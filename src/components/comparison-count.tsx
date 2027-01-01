@@ -335,25 +335,17 @@ function Question({
   } else if (op === "count" || op === "total") {
     input = <NumberKeys label="How many" value={response.n} disabled={off} onValue={(n) => set({ n })} max={keys} />;
   } else if (op === "compare") {
-    const sides = stimulus.ids as readonly (readonly string[])[];
-    const words = (k: number) => (sides[k] ?? []).map(name).join(" and ");
+    // A side is chosen by pressing its picture; only "the same" has none to press.
     input = (
       <>
-        <div role="group" aria-label="Which side" className="flex flex-wrap justify-center gap-2">
-          {(["a", "b", "same"] as const).map((side, k) => (
-            <Chip
-              key={side}
-              className={ANSWER}
-              on={response.side === side}
-              disabled={off}
-              onPress={() =>
-                set(side === "same" ? { side, ...(stimulus.difference && { difference: 0 }) } : { ...response, side })
-              }
-            >
-              {side === "same" ? "Same" : words(k)}
-            </Chip>
-          ))}
-        </div>
+        <Chip
+          className={ANSWER}
+          on={response.side === "same"}
+          disabled={off}
+          onPress={() => set({ side: "same", ...(stimulus.difference && { difference: 0 }) })}
+        >
+          Same
+        </Chip>
         {stimulus.difference && response.side !== "same" && (
           <NumberKeys
             label={differenceLabel(stimulus.direction)}
@@ -433,7 +425,18 @@ function Question({
     );
   }
 
-  const choosable = op === "extreme" || op === "relative";
+  const sideOf = (id: string) =>
+    op === "compare"
+      ? (["a", "b"] as const)[(stimulus.ids as readonly (readonly string[])[]).findIndex((side) => side.includes(id))]
+      : undefined;
+  // What pressing a picture answers; nothing for a picture that is only looked at.
+  const press = (item: ComparisonCountItem): (() => void) | undefined => {
+    const side = sideOf(item.id);
+    if (side) return () => set({ ...response, side });
+    if (op === "extreme" || op === "relative") return () => set({ ids: toggled(ids ?? [], item.id) });
+    if (op === "make" && !building) return () => set({ n: item.items ?? 0 });
+    return undefined;
+  };
   const ready =
     op === "compare"
       ? response.side !== undefined && (!stimulus.difference || response.difference !== undefined)
@@ -472,48 +475,24 @@ function Question({
                 ? (drag.held ?? first) === item.id
                 : op === "make"
                   ? response.n === item.items
-                  : !!ids?.includes(item.id);
+                  : op === "compare"
+                    ? response.side !== undefined && sideOf(item.id) === response.side
+                    : !!ids?.includes(item.id);
             const target = drag.target(item.id);
-            return (
-              <li
-                key={item.id}
-                className={cn(
-                  "grid content-start gap-1 rounded-surface border border-border p-2",
-                  dimension === "length" || dimension === "width"
-                    ? "w-full max-w-md justify-items-start"
-                    : "justify-items-center",
-                )}
-              >
+            const choose = press(item);
+            const along = dimension === "length" || dimension === "width";
+            const tile = cn(
+              "grid w-full content-start gap-1 rounded-surface border border-border p-2",
+              along ? "max-w-md justify-items-start" : "justify-items-center",
+            );
+            const pressed =
+              "press cursor-pointer bg-card disabled:cursor-default aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-info-subtle";
+            const inside = (
+              <>
                 <ItemPicture item={item} beside={scene} dimension={dimension} numbered={numbered} highlight={latest} />
-                {op === "match" ? (
-                  <AriaButton
-                    {...drag.source(item.id)}
-                    ref={target.ref}
-                    data-join={item.id}
-                    data-over={target["data-over"]}
-                    onClick={() => {
-                      if (drag.dragged()) return;
-                      tapMatch(item.id);
-                    }}
-                    isDisabled={off}
-                    aria-pressed={chosen}
-                    className="press relative z-10 min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer touch-none rounded-control border border-border bg-card px-3 type-label aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-info-subtle data-[over]:ring-4 data-[over]:ring-primary"
-                  >
-                    {item.label}
-                  </AriaButton>
-                ) : choosable || (op === "make" && !building) ? (
-                  <Chip
-                    on={chosen}
-                    disabled={off}
-                    onPress={() =>
-                      op === "make" ? set({ n: item.items ?? 0 }) : set({ ids: toggled(ids ?? [], item.id) })
-                    }
-                  >
-                    {item.label}
-                  </Chip>
-                ) : (
-                  <span className="type-label">{item.label}</span>
-                )}
+                <span data-join={item.id} className={cn("type-label", op === "match" && "relative z-10 bg-card px-2")}>
+                  {item.label}
+                </span>
                 {Object.entries(item.attributes)
                   .filter(([k]) => k !== "colour")
                   .map(([k, v]) => (
@@ -521,6 +500,40 @@ function Question({
                       {v}
                     </span>
                   ))}
+              </>
+            );
+            return (
+              <li key={item.id} className={cn("grid", along && "w-full")}>
+                {op === "match" ? (
+                  <AriaButton
+                    {...drag.source(item.id)}
+                    ref={target.ref}
+                    data-over={target["data-over"]}
+                    onClick={() => {
+                      if (drag.dragged()) return;
+                      tapMatch(item.id);
+                    }}
+                    isDisabled={off}
+                    aria-label={item.label}
+                    aria-pressed={chosen}
+                    className={cn(tile, pressed, "touch-none data-[over]:ring-4 data-[over]:ring-primary")}
+                  >
+                    {inside}
+                  </AriaButton>
+                ) : choose ? (
+                  // The picture is the button: a button under it was one thing to look at and another to press.
+                  <AriaButton
+                    isDisabled={off}
+                    aria-label={item.label}
+                    aria-pressed={chosen}
+                    onPress={choose}
+                    className={cn(tile, pressed)}
+                  >
+                    {inside}
+                  </AriaButton>
+                ) : (
+                  <div className={tile}>{inside}</div>
+                )}
               </li>
             );
           })}

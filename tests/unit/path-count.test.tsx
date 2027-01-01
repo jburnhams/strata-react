@@ -117,15 +117,19 @@ describe("PathCountBoard", () => {
     expect(onChange).toHaveBeenLastCalledWith({ paths: ways, total: 1 });
   });
 
-  it("chooses a route or says they are the same", () => {
+  it("chooses a route by pressing its line, or says they are the same", () => {
     const onChange = vi.fn();
     const routes = [
       { id: "r1", path: ["a", "b", "c"] },
       { id: "r2", path: ["a", "d", "e"] },
     ];
     renderWithStrata(<PathCountBoard stimulus={{ ...stimulus, task: "compare", routes }} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Route B" }));
+    const red = screen.getByRole("button", { name: "red way" });
+    fireEvent.click(red);
     expect(onChange).toHaveBeenLastCalledWith({ choice: ["r2"] });
+    expect(red).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(screen.getByRole("button", { name: "blue way" }), { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith({ choice: ["r1"] });
     fireEvent.click(screen.getByRole("button", { name: "They are the same" }));
     expect(onChange).toHaveBeenLastCalledWith({ choice: ["r1", "r2"] });
   });
@@ -151,6 +155,6 @@ describe("PathCountBoard", () => {
     expect(onChange).toHaveBeenLastCalledWith({ count: 1 });
     two.unmount();
     renderWithStrata(<PathCountBoard stimulus={{ ...stimulus, task: "rank" }} verdict={{ correct: true, score: 1 }} />);
-    expect(screen.getByRole("button", { name: "junction 5" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^junction 5, .*flag/ })).toBeDisabled();
   });
 });

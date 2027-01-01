@@ -16,7 +16,8 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 - The exercise boards no longer lock on a wrong `verdict`: the answer can be changed and checked again. Pass `disabled` when there are no more tries, and clear `verdict` in `onChange` so old marks do not stay on a new answer. A right or unjudged verdict still locks.
 - A dragged copy on the exercise boards (`data-drag-ghost`, `data-drag-return`) is a child of `document.body`, not of the board: a test that looked for it inside the board looks in the document.
 - `PositionOrdinalBoard` no longer says a name when one is pressed, and a figure that cannot be picked is a picture (`img`), not a button. An app that wants names said does it as a mouse comes over them.
-- `PathCountBoard` names drawn routes "Route A", "Route B", not "Route 1", "Route 2". Update tests that press them and any recorded clips.
+- `PathCountBoard`: a drawn route is chosen by pressing its line, a button named "blue way", "red way"...; the "Route 1" buttons are gone, and a flag to choose (`rank`) is pressed on the map. Update tests that press them and any recorded clips.
+- `ComparisonCountBoard`: the whole picture is the button, and a `compare` side is chosen by pressing any of its pictures; the row of side buttons keeps only "Same".
 
 ## 2026-12-28
 
