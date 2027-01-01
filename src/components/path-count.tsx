@@ -7,6 +7,7 @@ import { cn } from "../lib/utils";
 import { isFinal, verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
+import { RoadMap, type RoadMapScenery } from "./road-map";
 import { SayAgain } from "./say-again";
 import { useAdopt, useDraft } from "./use-draft";
 
@@ -27,11 +28,21 @@ import { useAdopt, useDraft } from "./use-draft";
 //   with `min_routes`) keeps finished routes like "every way", without a total.
 // - Page art (`background`) lies under the map; with `draw_roads: false` its paths are the roads, and the map's own are
 //   not drawn though they still steer the trace.
+// - Where a place has a `picture` and the question is to choose (`extreme`, `compare`, `reach`), it is drawn as a real
+//   map (`RoadMap`): a road is pressed, and for "can you get there?" the place you would set off from.
 // - Once marked, the learner's route is walked junction by junction, counting aloud what the question counts, and
 //   the drawn routes are pulled straight side by side so their lengths can be seen.
 
 /** A junction of the map, at a spot from 0 to 1 across and down. */
-export type PathNode = { id: string; x: number; y: number; value?: number; crossing?: boolean; label?: string };
+export type PathNode = {
+  id: string;
+  x: number;
+  y: number;
+  value?: number;
+  crossing?: boolean;
+  label?: string;
+  picture?: string;
+};
 /** A road between two junctions, maybe bent through `points`. */
 export type PathEdge = { a: string; b: string; points?: readonly (readonly [number, number])[]; directed?: boolean };
 
@@ -55,6 +66,8 @@ export type PathCountStimulus = {
   /** The app's `art` id of page art to draw under the map. */
   background?: string;
   draw_roads?: boolean;
+  /** Pictures to look at round the roads, where a place has its own `picture` (`RoadMap`). */
+  scenery?: readonly RoadMapScenery[];
   /** One per route or start, for the learner's lines. */
   colours?: readonly string[];
 };
@@ -171,6 +184,10 @@ function points(map: PathMapProps["map"], a: string, b: string): [number, number
   if (edge && edge.a !== a) bends.reverse();
   return [[at.get(a)!.x, at.get(a)!.y], ...bends.map((p) => [...p] as [number, number]), [at.get(b)!.x, at.get(b)!.y]];
 }
+
+/** A route's points, each place once. */
+const routePoints = (map: PathMapProps["map"], path: readonly string[]) =>
+  path.slice(1).flatMap((b, i) => points(map, path[i]!, b).slice(i ? 1 : 0));
 
 function line(map: PathMapProps["map"], path: readonly string[]): string {
   return path
@@ -735,8 +752,19 @@ function Question({
       setAnswer({ ...answer, paths: next.length > 1 ? [next] : [] });
   };
   const sum = drawing.reduce((t, id) => t + (stimulus.nodes.find((n) => n.id === id)?.value ?? 0), 0);
+  // A start is the answer to `reach`, so each needs a picture to press; without one the plain map and its buttons stay.
+  const pictured =
+    task === "reach"
+      ? stimulus.starts.every((s) => stimulus.nodes.find((n) => n.id === s)?.picture)
+      : (task === "extreme" || task === "compare") && stimulus.nodes.some((n) => n.picture);
+  // On a picture map a place not pressed is one you cannot set off from, so none pressed is an answer too.
+  const sent: PathCountResponse =
+    pictured && task === "reach"
+      ? { ...answer, reach: Object.fromEntries(stimulus.starts.map((s) => [s, answer.reach?.[s] ?? false])) }
+      : answer;
   const complete =
-    task === "extreme" || task === "rank" || task === "compare"
+    (pictured && task === "reach") ||
+    (task === "extreme" || task === "rank" || task === "compare"
       ? (answer.choice?.length ?? 0) > 0
       : task === "reach"
         ? stimulus.starts.every((s) => answer.reach?.[s] !== undefined)
@@ -748,7 +776,7 @@ function Question({
               ? many
                 ? kept.length > 0
                 : finished(drawing)
-              : kept.length > 0 && answer.total !== undefined && answer.total !== null;
+              : kept.length > 0 && answer.total !== undefined && answer.total !== null);
   const chosen = answer.choice ?? [];
   const choose = (next: PathCountResponse, item: string) => {
     report("select", via.current, undefined, item);
@@ -764,6 +792,16 @@ function Question({
   const counts = walkCounts(task, stimulus.nodes, walked);
   const aloud = counts.filter((c) => c !== null).join(", ");
   const blanks = task === "all-routes" ? Math.max(0, (stimulus.grids ?? 0) - kept.length) : 0;
+  // The picture a road sets off from walks it once it is right, or along the one the server shows.
+  const road =
+    pictured && verdict
+      ? (demo ?? (verdict.correct && chosen.length === 1 && stimulus.routes.find((r) => r.id === chosen[0])?.path))
+      : null;
+  const setsOff = road ? stimulus.nodes.find((n) => n.id === road[0]) : undefined;
+  const stroll =
+    road && setsOff?.picture
+      ? { picture: setsOff.picture, from: setsOff.id, points: routePoints(stimulus, road) }
+      : null;
   const same = task === "compare" && chosen.length === stimulus.routes.length;
 
   return (
@@ -798,29 +836,57 @@ function Question({
           ))}
         </div>
       )}
-      <PathMap
-        map={stimulus}
-        art={art}
-        label="Map"
-        tone={exiting ? toneOf(stimulus.starts.indexOf(walker)) : many ? toneOf(kept.length) : undefined}
-        trails={
-          exiting
-            ? kept
-                .filter((p) => p[0] !== walker)
-                .map((p) => ({ path: p, tone: toneOf(stimulus.starts.indexOf(p[0]!)) }))
-            : many && task === "sum-route"
-              ? kept.map((p, i) => ({ path: p, tone: toneOf(i) }))
-              : undefined
-        }
-        onGrab={exiting && !off ? grab : undefined}
-        path={walked.length > 1 ? walked : drawing}
-        editing={drawing}
-        walk={walked.length > 1 ? counts : undefined}
-        onPath={tracing && !off ? onPath : undefined}
-        choosing={task === "rank" ? "goals" : task === "extreme" || task === "compare" ? "routes" : undefined}
-        chosen={chosen}
-        onChoose={off ? undefined : (id) => choose({ ...answer, choice: [id] }, id)}
-      />
+      {pictured ? (
+        <RoadMap
+          label="Map"
+          art={art}
+          // As given: a picture with no label is named for what it shows, not the number a plain map would write on it.
+          places={given.nodes}
+          scenery={stimulus.scenery}
+          roads={
+            stimulus.routes.length
+              ? stimulus.routes.map((r, i) => ({
+                  id: r.id,
+                  points: routePoints(stimulus, r.path),
+                  tone: verdict ? ROUTE_TONES[i % ROUTE_TONES.length] : undefined,
+                }))
+              : stimulus.edges.map((e) => ({ id: `${e.a}-${e.b}`, points: points(stimulus, e.a, e.b) }))
+          }
+          chosen={task === "reach" ? stimulus.starts.filter((s) => answer.reach?.[s]) : chosen}
+          onRoad={off || task === "reach" ? undefined : (id) => choose({ ...answer, choice: [id] }, id)}
+          pressable={task === "reach" ? stimulus.starts : undefined}
+          onPlace={
+            off
+              ? undefined
+              : (s) => choose({ ...sent, reach: { ...sent.reach, [s]: !sent.reach?.[s] } }, `${s}:${!sent.reach?.[s]}`)
+          }
+          walk={stroll}
+        />
+      ) : (
+        <PathMap
+          map={stimulus}
+          art={art}
+          label="Map"
+          tone={exiting ? toneOf(stimulus.starts.indexOf(walker)) : many ? toneOf(kept.length) : undefined}
+          trails={
+            exiting
+              ? kept
+                  .filter((p) => p[0] !== walker)
+                  .map((p) => ({ path: p, tone: toneOf(stimulus.starts.indexOf(p[0]!)) }))
+              : many && task === "sum-route"
+                ? kept.map((p, i) => ({ path: p, tone: toneOf(i) }))
+                : undefined
+          }
+          onGrab={exiting && !off ? grab : undefined}
+          path={walked.length > 1 ? walked : drawing}
+          editing={drawing}
+          walk={walked.length > 1 ? counts : undefined}
+          onPath={tracing && !off ? onPath : undefined}
+          choosing={task === "rank" ? "goals" : task === "extreme" || task === "compare" ? "routes" : undefined}
+          chosen={chosen}
+          onChoose={off ? undefined : (id) => choose({ ...answer, choice: [id] }, id)}
+        />
+      )}
       {aloud && (
         <div className="flex items-center gap-2">
           <SayAgain text={aloud} />
@@ -861,6 +927,7 @@ function Question({
         </AriaButton>
       )}
       {task === "reach" &&
+        !pictured &&
         stimulus.starts.map((s) => (
           <div key={s} role="group" aria-label={nodeName(s)} className="flex items-center gap-2">
             <span className="type-label">{nodeName(s)}</span>
@@ -964,7 +1031,7 @@ function Question({
           disabled={off || !complete}
           onPress={() => {
             report("check", via.current);
-            onSubmit(answer);
+            onSubmit(sent);
           }}
         >
           <Check aria-hidden />

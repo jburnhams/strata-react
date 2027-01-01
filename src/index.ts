@@ -1818,6 +1818,15 @@ export {
   PathCountBoard,
   type PathRoads,
 } from "./components/path-count";
+/** A drawn map of wide roads between places: a road or a place is pressed itself, and a picture can walk one. */
+export {
+  RoadMap,
+  roadPath,
+  type RoadMapProps,
+  type RoadMapPlace,
+  type RoadMapRoad,
+  type RoadMapScenery,
+} from "./components/road-map";
 /** Carry on a pattern of pictures, tokens, cells or strokes. */
 export {
   type PatternItem,
