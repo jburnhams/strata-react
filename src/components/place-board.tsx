@@ -538,7 +538,7 @@ export function PlaceBoard<P, S>({
                 takes && "border-solid border-info ring-4 ring-info",
                 takes && target(pp.drag?.over === key),
                 state === "right" && "border-solid border-success bg-success-subtle ring-2 ring-success",
-                state === "wrong" && "border-solid border-muted-foreground",
+                state === "wrong" && (woven ? "ring-2 ring-muted-foreground" : "border-solid border-muted-foreground"),
               )}
             >
               <AriaButton

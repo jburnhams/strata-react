@@ -76,10 +76,12 @@ function Basket({
   onMove = () => {},
   initial = {},
   woven,
+  state,
 }: {
   onMove?: (piece: string, place: string | null) => void;
   initial?: Record<string, string>;
   woven?: boolean;
+  state?: PlaceState;
 }) {
   const [placement, setPlacement] = React.useState<Record<string, string | undefined>>(initial);
   return (
@@ -99,6 +101,7 @@ function Basket({
       }}
       pileLabel="Apples"
       basket={woven}
+      placeState={state && (() => state)}
       marks={marks}
     />
   );
@@ -362,6 +365,11 @@ describe("PlaceBoard", () => {
     expect(front).toHaveClass("pointer-events-none");
     await userEvent.setup().click(screen.getByRole("button", { name: "Take apple out of the basket" }));
     expect(onMove).toHaveBeenLastCalledWith("a1", null);
+  });
+
+  it("outlines a basket that is not right yet, as it has no border to draw firm", () => {
+    renderWithStrata(<Basket woven state="wrong" initial={{ a1: "basket" }} />);
+    expect(board().querySelector("[data-place=wrong]")).toHaveClass("ring-2", "ring-muted-foreground");
   });
 
   it("drags a piece to a place: it is held and the places outlined while it moves, and let go it moves there", () => {
