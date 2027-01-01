@@ -77,6 +77,10 @@ export type ComparisonCountBoardProps = QuestionBoardProps<ComparisonCountStimul
   art?: (name: string) => string | undefined;
 };
 
+/** An answer picked from two or three words: the one thing to press, so it is the size of a choice tile's word and not
+ * of a key among twenty. */
+const ANSWER = "min-h-16 min-w-24 px-4 type-heading";
+
 const COLOURS: readonly string[] = [
   "red",
   "orange",
@@ -331,10 +335,11 @@ function Question({
     const words = (k: number) => (sides[k] ?? []).map(name).join(" and ");
     input = (
       <>
-        <div role="group" aria-label="Which side" className="flex flex-wrap justify-center gap-1">
+        <div role="group" aria-label="Which side" className="flex flex-wrap justify-center gap-2">
           {(["a", "b", "same"] as const).map((side, k) => (
             <Chip
               key={side}
+              className={ANSWER}
               on={response.side === side}
               disabled={off}
               onPress={() =>
@@ -358,15 +363,26 @@ function Question({
     );
   } else if (op === "extreme" || op === "relative") {
     input = (
-      <Chip on={ids !== undefined && ids.length === 0} disabled={off} onPress={() => set({ ids: [] })}>
+      <Chip
+        className={ANSWER}
+        on={ids !== undefined && ids.length === 0}
+        disabled={off}
+        onPress={() => set({ ids: [] })}
+      >
         Nobody
       </Chip>
     );
   } else if (op === "possible") {
     input = (
-      <div role="group" aria-label="Can it be done" className="flex gap-1">
+      <div role="group" aria-label="Can it be done" className="flex gap-2">
         {[true, false].map((yes) => (
-          <Chip key={String(yes)} on={response.possible === yes} disabled={off} onPress={() => set({ possible: yes })}>
+          <Chip
+            key={String(yes)}
+            className={ANSWER}
+            on={response.possible === yes}
+            disabled={off}
+            onPress={() => set({ possible: yes })}
+          >
             {yes ? "Yes" : "No"}
           </Chip>
         ))}

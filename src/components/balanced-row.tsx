@@ -6,6 +6,7 @@ import { cn } from "../lib/utils";
 // overflow then should split so multiple on each line never single"). The row is halved, and each half halved again,
 // as nested wrapping rows: a half goes to its own line only when the two do not fit side by side, so the browser does
 // it at any width and nothing is measured. A pattern's `unit` moves the cut to the nearest repeat.
+// `data-balanced` and each `data-line` (a part never split) let an app that scales its screen see whether it split.
 
 /** A part this short is never split: five 56px boxes still fit the narrowest phone. */
 const WHOLE = 5;
@@ -18,7 +19,12 @@ export function evenCut(n: number, unit = 1): number {
 }
 
 function Part({ items, unit, gap }: { items: React.ReactNode[]; unit: number; gap: string }) {
-  if (items.length <= WHOLE) return <span className={cn("flex justify-center", gap)}>{items}</span>;
+  if (items.length <= WHOLE)
+    return (
+      <span data-line className={cn("flex justify-center", gap)}>
+        {items}
+      </span>
+    );
   const at = evenCut(items.length, unit);
   return (
     <span className={cn("flex max-w-full flex-wrap justify-center", gap)}>
@@ -42,7 +48,7 @@ export function BalancedRow({
   children: React.ReactNode;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex max-w-full justify-center">
+    <div data-balanced role="group" aria-label={label} className="flex max-w-full justify-center">
       <Part items={React.Children.toArray(children)} unit={unit} gap={gap} />
     </div>
   );
