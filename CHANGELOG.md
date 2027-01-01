@@ -1,5 +1,14 @@
 # Changelog
 
+## 2027-01-01 (one press on a picture map)
+
+**Pressing a road on a picture map gives the answer (branch `claude/project-thread-mptpau`).** One road is the whole
+answer, so the Check under it was a second press that said nothing. A miss leaves the roads to press again.
+
+- `src/components/path-count.tsx`: `extreme` and `compare` on a picture map submit as a road is pressed. `reach` keeps its
+  Check, since any number of places may be the answer, and so do plain maps.
+- `tests/unit/path-count.test.tsx`, `UPGRADING.md`, and the picture map's baselines (no button under it).
+
 ## 2027-01-01 (sorting into boxes, and counting on the drawing)
 
 **Numbers are sorted into boxes, and a shape's parts are counted by pressing them (branch `claude/project-thread-mptpau`).**

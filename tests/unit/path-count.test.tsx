@@ -182,7 +182,7 @@ describe("a map of places with pictures", () => {
     ],
   };
 
-  it("chooses a road by pressing the road, and draws no bend, number or colour's name", () => {
+  it("answers with a road as it is pressed, with no Check, and draws no bend, number or colour's name", () => {
     const onSubmit = vi.fn();
     const { container } = renderWithStrata(<PathCountBoard stimulus={roads} onSubmit={onSubmit} />);
     expect(screen.getByRole("img", { name: "dog" })).toBeInTheDocument();
@@ -190,10 +190,11 @@ describe("a map of places with pictures", () => {
     expect(screen.queryByText(/road|way \d|\d/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Road 2" }));
     expect(screen.getByRole("button", { name: "Road 2" })).toHaveAttribute("aria-pressed", "true");
+    expect(onSubmit).toHaveBeenLastCalledWith({ choice: ["r2"] });
     fireEvent.keyDown(screen.getByRole("button", { name: "Road 1" }), { key: "Enter" });
     fireEvent.keyUp(screen.getByRole("button", { name: "Road 1" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("button", { name: "Check" }));
-    expect(onSubmit).toHaveBeenCalledWith({ choice: ["r1"] });
+    expect(onSubmit).toHaveBeenLastCalledWith({ choice: ["r1"] });
+    expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
   });
 
   it("has the start's picture walk the right road, and holds what waits for it meanwhile", () => {

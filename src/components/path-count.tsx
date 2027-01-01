@@ -29,7 +29,8 @@ import { useAdopt, useDraft } from "./use-draft";
 // - Page art (`background`) lies under the map; with `draw_roads: false` its paths are the roads, and the map's own are
 //   not drawn though they still steer the trace.
 // - Where a place has a `picture` and the question is to choose (`extreme`, `compare`, `reach`), it is drawn as a real
-//   map (`RoadMap`): a road is pressed, and for "can you get there?" the place you would set off from.
+//   map (`RoadMap`): a road is pressed, and for "can you get there?" the place you would set off from. One road is the
+//   whole answer, so the press gives it and there is no Check, as with any one of a few pictures to tap.
 // - Once marked, the learner's route is walked junction by junction, counting aloud what the question counts, and
 //   the drawn routes are pulled straight side by side so their lengths can be seen.
 
@@ -757,6 +758,7 @@ function Question({
     task === "reach"
       ? stimulus.starts.every((s) => stimulus.nodes.find((n) => n.id === s)?.picture)
       : (task === "extreme" || task === "compare") && stimulus.nodes.some((n) => n.picture);
+  const atOnce = pictured && task !== "reach";
   // On a picture map a place not pressed is one you cannot set off from, so none pressed is an answer too.
   const sent: PathCountResponse =
     pictured && task === "reach"
@@ -781,6 +783,7 @@ function Question({
   const choose = (next: PathCountResponse, item: string) => {
     report("select", via.current, undefined, item);
     setAnswer(next);
+    if (atOnce) onSubmit?.(next);
   };
   // Marked: walk the learner's own route, or the one the server shows after a second miss.
   const demo = (verdict?.demo as { path?: string[] } | undefined)?.path;
@@ -1024,7 +1027,7 @@ function Question({
         </>
       )}
       {verdict && <p role="status">{verdictSentence(verdict)}</p>}
-      {onSubmit && (
+      {onSubmit && !atOnce && (
         <Button
           variant="default"
           size="lg"
