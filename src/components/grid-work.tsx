@@ -37,7 +37,8 @@ import { usePickPlace } from "./use-pick-place";
 // (split, draw, plot, lines, shade, terms), with any numbers and choices asked beside them. Shaped that way because:
 // - Cells and dots are 48px buttons, so a finger hits one; a grid wider than the screen scrolls.
 // - A shape or piece is dragged, or tapped and then its square tapped (`usePickPlace`), which is the keyboard's way.
-//   A shape goes down by its first cell (topmost, then leftmost).
+//   A shape goes down by its first cell (topmost, then leftmost). With one pair to find, the numbers themselves are
+//   pressed instead (`PressFind`).
 // - No running total and no preview of the path: working them out is the question.
 // - It reports what was laid and never judges.
 
@@ -442,6 +443,94 @@ function Find({ stimulus, response, set, off }: Part) {
           return t ? <Outline cells={shapeOf(id)} colour={t.colour} /> : null;
         }}
       </DragGhost>
+    </>
+  );
+}
+
+/** Whether the numbers themselves can be pressed: one pair to find, lying as it is drawn. A bigger block is laid whole. */
+const pressable = (s: GridWorkStimulus) =>
+  s.need === 1 &&
+  !s.outline &&
+  !s.orient &&
+  !s.write &&
+  !s.colour &&
+  !!s.templates?.length &&
+  s.templates.every((t) => !t.rule && t.cells.length === 2);
+
+/**
+ * One pair to find: press the two numbers themselves and they light. Picking a shape up first and
+ * laying it by its corner is a step that has nothing to do with the sum. Two that do not lie as the shape does start
+ * again from the last one pressed.
+ */
+function PressFind({ stimulus, response, set, off }: Part) {
+  const templates = stimulus.templates ?? [];
+  const grid = (stimulus.grid ?? []).map((row) =>
+    typeof row === "string" ? [...row].map((v) => (v === "." ? null : Number(v))) : row,
+  );
+  const cols = Math.max(0, ...grid.map((row) => row.length));
+  const placed = response.placements?.[0];
+  const laid = placed ? covered(templates.find((t) => t.id === placed.template)?.cells ?? [], placed.at) : [];
+  const [some, setSome] = React.useState<readonly GridAt[]>([]);
+  const lit: readonly GridAt[] = placed ? laid : some;
+  const has = (cells: readonly GridAt[], [c, r]: GridAt) => cells.some((q) => q[0] === c && q[1] === r);
+  const show = (cells: readonly GridAt[]) => {
+    setSome(cells);
+    if (placed) set({ ...response, placements: [] });
+  };
+  const press = (at: GridAt) => {
+    if (has(lit, at)) return show(lit.filter((q) => q[0] !== at[0] || q[1] !== at[1]));
+    if (lit.length >= 2) return show([at]);
+    const now = [...lit, at];
+    if (now.length < 2) return show(now);
+    for (const t of templates) {
+      const from = anchor(now);
+      const first = anchor(t.cells);
+      const corner: [number, number] = [from[0] - first[0], from[1] - first[1]];
+      if (covered(t.cells, corner).every((q) => has(now, q))) {
+        setSome(now);
+        return set({ ...response, placements: [{ template: t.id, at: corner }] });
+      }
+    }
+    show([at]);
+  };
+  return (
+    <>
+      <div aria-hidden className="flex justify-center gap-4">
+        {templates.map((t) => (
+          <Outline key={t.id} cells={t.cells} colour={t.colour} />
+        ))}
+      </div>
+      <div className="max-w-full overflow-auto p-1">
+        <div
+          role="group"
+          aria-label="Numbers"
+          className="grid w-max gap-2"
+          style={{ gridTemplateColumns: `repeat(${cols}, 4rem)`, gridAutoRows: "4rem" }}
+        >
+          {grid.flatMap((row, r) =>
+            Array.from({ length: cols }, (_, c) => {
+              const n = row[c] ?? null;
+              if (n === null) return <span key={`${c}:${r}`} />;
+              const on = has(lit, [c, r]);
+              return (
+                <AriaButton
+                  key={`${c}:${r}`}
+                  isDisabled={off}
+                  aria-label={`${n}, row ${r + 1}, column ${c + 1}`}
+                  aria-pressed={on}
+                  onPress={() => press([c, r])}
+                  className={cn(
+                    "press cursor-pointer rounded-control border border-border bg-card type-title tabular-nums",
+                    on && "border-primary bg-primary text-primary-foreground",
+                  )}
+                >
+                  {n}
+                </AriaButton>
+              );
+            }),
+          )}
+        </div>
+      </div>
     </>
   );
 }
@@ -948,7 +1037,11 @@ function Question({
       {isSheetTask(task) ? (
         <GridSheetTask task={task} stimulus={stimulus} response={response} set={set} off={off} />
       ) : task === "find" ? (
-        <Find {...part} />
+        pressable(stimulus) ? (
+          <PressFind {...part} />
+        ) : (
+          <Find {...part} />
+        )
       ) : task === "path" && write ? (
         <>
           {own ? (

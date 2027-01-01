@@ -51,6 +51,61 @@ describe("GridWorkBoard sheets and grids", () => {
     });
   });
 
+  describe("with one pair to find", () => {
+    const pair: GridWorkStimulus = {
+      kind: "grid_work",
+      task: "find",
+      prompt: "Which two make 5?",
+      instruction: "Which two make 5?",
+      grid: ["31", "24", "5."],
+      templates: [
+        {
+          id: "p",
+          cells: [
+            [0, 0],
+            [0, 1],
+          ],
+        },
+      ],
+      total: 5,
+      need: 1,
+    };
+    const lit = () =>
+      screen.getAllByRole("button", { pressed: true }).map((b) => b.getAttribute("aria-label")!.split(",")[0]);
+
+    it("takes the numbers themselves, in either order", async () => {
+      const user = userEvent.setup();
+      const done = vi.fn();
+      renderWithStrata(<GridWorkBoard stimulus={pair} onSubmit={done} />);
+      await tap(user, /^2,/);
+      expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+      await tap(user, /^3,/);
+      expect(lit()).toEqual(["3", "2"]);
+      await tap(user, "Check");
+      expect(done).toHaveBeenCalledWith({ placements: [{ template: "p", at: [0, 0] }] });
+    });
+
+    it("starts again from the last number when they do not make the shape, or a third is pressed", async () => {
+      const user = userEvent.setup();
+      renderWithStrata(<GridWorkBoard stimulus={pair} onSubmit={() => {}} />);
+      await tap(user, /^3,/, /^1,/);
+      expect(lit()).toEqual(["1"]);
+      await tap(user, /^4,/);
+      expect(lit()).toEqual(["1", "4"]);
+      await tap(user, /^5,/);
+      expect(lit()).toEqual(["5"]);
+      expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+    });
+
+    it("puts a number out when it is pressed again, and the answer with it", async () => {
+      const user = userEvent.setup();
+      renderWithStrata(<GridWorkBoard stimulus={pair} onSubmit={() => {}} />);
+      await tap(user, /^3,/, /^2,/, /^2,/);
+      expect(lit()).toEqual(["3"]);
+      expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+    });
+  });
+
   it("flips a shape before laying it", async () => {
     const out = await work("find turns", async (user) => {
       await tap(user, "Flip shape 1", /^Shape 1,/, /^Square 1, 1/);

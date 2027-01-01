@@ -16,6 +16,8 @@ interacted with directly", and every round has to be possible with a mouse alone
   edges are; the pyramid's and prism's points moved to constants both use.
 - `src/components/comparison-count.tsx`: number keys to 5 or 10 under a picture of a few things, not always
   to 20 (`keysFor` in `answer-chips.tsx`, **new**, which `comparison-mixed.tsx` uses too).
+- `src/components/grid-work.tsx`: a `find` with one pair of numbers to find is answered by pressing the two numbers
+  (`PressFind`). A shape had to be picked up and laid by its corner, which has nothing to do with the sum.
 - `src/components/rule-parts.tsx`: `useBoardValue` keeps a cleared answer cleared when the app hands it back as no value.
 - `tests/unit/`, `stories/`, `UPGRADING.md`, visual baselines: the same.
 

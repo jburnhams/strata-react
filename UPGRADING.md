@@ -20,6 +20,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 - `ComparisonCountBoard`: the whole picture is the button, and a `compare` side is chosen by pressing any of its pictures; the row of side buttons keeps only "Same".
 - `ClassificationBoard`: each number no longer has two buttons beside it. The lit number goes in the box that is pressed (a button named by the group's label), or any number is dragged there; "Take out 7" puts one back. Its response is unchanged.
 - `ShapePropertiesBoard`: corners, edges, squares and sides are buttons on the drawing ("corner", "edge", "square", "side") and pressing them writes the number. The box can still be typed in.
+- `GridWorkBoard`: a `find` with one pair to find (`need: 1`, two-square templates, nothing turned, written or coloured) is answered by pressing the two numbers ("3, row 1, column 1"), not by laying a shape. Its response is unchanged.
 - `ComparisonCountBoard`'s number keys stop at 5 or 10 when the picture holds fewer things than that.
 
 ## 2026-12-28

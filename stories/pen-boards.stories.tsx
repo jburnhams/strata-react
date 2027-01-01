@@ -50,6 +50,31 @@ export const FindShapes: Story = {
   render: () => <GridWorkBoard stimulus={find} value={{ placements: [{ template: "row", at: [0, 0] }] }} />,
 };
 
+/** One pair to find: the numbers themselves are pressed. */
+export const PressThePair: Story = {
+  render: () => (
+    <GridWorkBoard
+      stimulus={grid({
+        task: "find",
+        prompt: "Which two make 5?",
+        grid: ["31", "24"],
+        templates: [
+          {
+            id: "pair",
+            cells: [
+              [0, 0],
+              [0, 1],
+            ],
+          },
+        ],
+        total: 5,
+        need: 1,
+      })}
+      value={{ placements: [{ template: "pair", at: [0, 0] }] }}
+    />
+  ),
+};
+
 export const WriteInShapes: Story = {
   render: () => (
     <GridWorkBoard
