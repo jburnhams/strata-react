@@ -78,8 +78,8 @@ export function usePalmGuard() {
 export type PickPlace = {
   /** The source picked up, by tap or drag. */
   held: string | null;
-  /** The source being dragged, the target under the pointer (or null), the pointer in client px and the source's size, for a board that draws the piece under the finger. */
-  drag: { id: string; over: string | null; x: number; y: number; w: number; h: number } | null;
+  /** The source being dragged, the target under the pointer (or null), the pointer in client px, the source's size and how far an app has scaled it, for a board that draws the piece under the finger. */
+  drag: { id: string; over: string | null; x: number; y: number; w: number; h: number; scale: number } | null;
   /** Put the held source down, or pick one up (`null` puts down). */
   hold: (id: string | null) => void;
   /** Whether a drag has just ended on this source, so the click the browser sends after it is not a tap. For a control that acts on its own click (one place: a tap puts the piece in at once). */
@@ -140,7 +140,7 @@ export function usePickPlace({
     const el = e.currentTarget;
     const { clientX: x0, clientY: y0, pointerId } = e;
     let began = false;
-    let size = { w: 0, h: 0 };
+    let size = { w: 0, h: 0, scale: 1 };
     const under = (ev: PointerEvent) => {
       let over: string | null = null;
       for (const [key, el] of targets.current) {
@@ -167,7 +167,7 @@ export function usePickPlace({
         began = true;
         ignoreClick.current = true;
         const r = el.getBoundingClientRect();
-        size = { w: r.width, h: r.height };
+        size = { w: r.width, h: r.height, scale: el.offsetWidth ? r.width / el.offsetWidth : 1 };
         setHeld(id);
         latest.current.onHold?.(id);
       }

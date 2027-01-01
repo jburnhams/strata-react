@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { cn } from "../lib/utils";
 import { NumberKeys } from "./answer-chips";
@@ -41,7 +42,7 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
       aria-label={label ?? s.prompt}
       className={cn("flex w-full flex-col items-center gap-4", className)}
     >
-      <p className="type-body">{s.prompt}</p>
+      <BoardPrompt text={s.prompt} speaker="none" small />
       <div className="grid gap-1" style={{ gridAutoColumns: "3.5rem", gridAutoRows: "3.5rem" }}>
         {s.cells.map(([row, col], i) => (
           <div

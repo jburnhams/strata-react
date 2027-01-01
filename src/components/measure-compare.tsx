@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import { Label, Slider, SliderThumb, SliderTrack } from "react-aria-components";
 import { joinedBoxes, markedBox, type StrokeXY } from "../lib/gesture";
@@ -161,7 +162,7 @@ function Question({
   const [response, set] = useDraft<MeasureCompareResponse>(value, () => ({}), onChange);
   const [first, setFirst] = React.useState<string | null>(null);
   const [paint, setPaint] = React.useState<string>(stimulus.colours[0] ?? "");
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const { task, items, segments, scene } = stimulus;
 
   const itemName = (id: string) => `picture ${items.findIndex((i) => i.id === id) + 1}`;

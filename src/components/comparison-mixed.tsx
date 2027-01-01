@@ -1,5 +1,5 @@
 import * as React from "react";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import { type ComparisonCountBoardProps, type ComparisonCountResponse, differenceLabel } from "./comparison-count";
 import { PictureScene } from "./picture-scene";
@@ -26,7 +26,7 @@ export function MixedQuestion({
   className,
 }: ComparisonCountBoardProps) {
   const [response, set] = useDraft<ComparisonCountResponse>(value, () => ({}), onChange);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const { op, picture, groups = [] } = stimulus;
   const marks = response.marks ?? [];
   // `item_statuses` are in the order the marks were sent, which a mark changed while the verdict is on its way is not.

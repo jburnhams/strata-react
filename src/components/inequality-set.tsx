@@ -6,7 +6,7 @@ import { Button } from "./button";
 import { CheckRow, DigitBox, statusClass, useBoardValue } from "./rule-parts";
 import { TAP_STROKE } from "./order-slots";
 import { usePickPlace } from "./use-pick-place";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import type { ExerciseVerdict } from "./exercise-board";
 import { MathText } from "./math-text";
 
@@ -308,7 +308,7 @@ function Question({
 }: InequalitySetBoardProps) {
   const [response, setResponse] = useBoardValue(value, () => emptyInequalityResponse(s), onChange);
   const vars = s.vars ?? [];
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const statuses = verdict?.item_statuses;
   const set = (patch: InequalitySetResponse) => setResponse({ ...response, ...patch });
   const single = (name: string) => {

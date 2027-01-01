@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { ShapeAttributesBoard } from "../../src/components/shape-attributes";
+import { ShapeAttributesBoard, type ShapeAttributesResponse } from "../../src/components/shape-attributes";
 import { shape } from "../../stories/fixtures/picture-questions";
 import { renderWithStrata } from "../../src/testing";
 
@@ -82,6 +82,20 @@ describe("ShapeAttributesBoard", () => {
     expect(response.fold[first.id]).toHaveLength(2);
     click("Picture 1");
     expect(last(onChange)).toEqual({ circled: [], fold: {} });
+  });
+
+  it("still folds the shape after a miss, with the line there to be drawn again", () => {
+    const stimulus = shape.symmetry!;
+    const id = stimulus.shapes[0]!.id;
+    const [a, b] = stimulus.outlines[id]!;
+    const value = { circled: [id], fold: { [id]: [[...a!], [...b!]] } } as unknown as ShapeAttributesResponse;
+    const drawn = () => document.querySelectorAll("[data-fold] > svg *").length;
+    const view = renderWithStrata(<ShapeAttributesBoard stimulus={stimulus} value={value} />);
+    const before = drawn();
+    view.unmount();
+    renderWithStrata(<ShapeAttributesBoard stimulus={stimulus} value={value} verdict={{ correct: false, score: 0 }} />);
+    expect(drawn()).toBeGreaterThan(before);
+    expect(screen.getByRole("button", { name: "Shape 1 fold point 1" })).toBeEnabled();
   });
 
   it("draws squares from two corners and asks each area", () => {

@@ -1,4 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react";
+import * as React from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   NumberLineMarkingBoard,
@@ -8,6 +9,7 @@ import {
   replayNumberLineEvents,
   snapToTick,
   type NumberLineEvent,
+  type NumberLineMarkingResponse,
   type NumberLineMarkingStimulus,
   type NumberLineSpec,
 } from "../../src/components/number-line-marking";
@@ -218,11 +220,50 @@ describe("NumberLineMarkingBoard", () => {
       />,
     );
     expect(surface()).toHaveAccessibleName("Line 1, zero to ten, wrong");
-    // A marked board is finished: nothing more can be sent.
-    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+    // A miss can be put right and sent again; `disabled` is what ends it.
+    expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
     unmount();
     renderWithStrata(<NumberLineMarkingBoard stimulus={stim({})} disabled />);
     expect(number("one")).toBeDisabled();
+  });
+});
+
+describe("another go at a number line", () => {
+  function Retry({ change }: { change: (r: unknown) => void }) {
+    const [verdict, setVerdict] = React.useState<{ correct: boolean; score: number; item_statuses: ["wrong"] } | null>({
+      correct: false,
+      score: 0,
+      item_statuses: ["wrong"],
+    });
+    const [value, setValue] = React.useState<NumberLineMarkingResponse>({ marks: [[2]] });
+    return (
+      <>
+        <button type="button" onClick={() => setVerdict(null)}>
+          clear
+        </button>
+        <NumberLineMarkingBoard
+          stimulus={stim({})}
+          value={value}
+          verdict={verdict}
+          onChange={(r) => {
+            setVerdict(null);
+            setValue(r);
+            change(r);
+          }}
+        />
+      </>
+    );
+  }
+
+  it("keeps the mark that began it, and takes the wrong ones off when nothing has been changed", () => {
+    const change = vi.fn();
+    const { unmount } = renderWithStrata(<Retry change={change} />);
+    fireEvent.click(number("three"));
+    expect(change).toHaveBeenLastCalledWith({ marks: [[2, 3]] });
+    unmount();
+    renderWithStrata(<Retry change={change} />);
+    fireEvent.click(screen.getByRole("button", { name: "clear" }));
+    expect(change).toHaveBeenLastCalledWith({ marks: [[]] });
   });
 });
 

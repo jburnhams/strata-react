@@ -52,7 +52,7 @@ describe("stated lines", () => {
     expect(screen.getByRole("button", { name: /^Sentence 2: .* cm$/ })).toBeTruthy();
   });
 
-  it("sends an empty line as [] and locks once judged", async () => {
+  it("sends an empty line as [] and stays open after a miss", async () => {
     const onSubmit = vi.fn();
     const user = userEvent.setup();
     const { unmount } = renderWithStrata(<EquationFromPictureBoard stimulus={stimulus} onSubmit={onSubmit} />);
@@ -67,7 +67,7 @@ describe("stated lines", () => {
       />,
     );
     expect(screen.getByText("Is that true?")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Check" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Check" }).hasAttribute("disabled")).toBe(false);
   });
 });
 

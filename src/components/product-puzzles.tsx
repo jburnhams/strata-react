@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Undo2 } from "lucide-react";
 import { Button as AriaButton } from "react-aria-components";
@@ -520,7 +521,7 @@ function Board(props: Props) {
       aria-label={label ?? s.prompt}
       className={cn("flex w-full flex-col items-center gap-4", className)}
     >
-      <p className="type-body">{s.prompt}</p>
+      <BoardPrompt text={s.prompt} speaker="none" small />
       <div className="w-full">
         {s.task === "fill" ? <Fill {...inner} /> : s.task === "shapes" ? <Shapes {...inner} /> : <Route {...inner} />}
       </div>

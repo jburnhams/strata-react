@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import { cn } from "../lib/utils";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -19,7 +20,7 @@ export type ListBoardProps<S, R> = {
 
 /** The ids a verdict points out, and whether the board is finished with. */
 export function judged(verdict: ExerciseVerdict | null | undefined, disabled: boolean) {
-  return { marked: new Set(verdict?.highlight ?? []), off: disabled || !!verdict };
+  return { marked: new Set(verdict?.highlight ?? []), off: disabled || isFinal(verdict) };
 }
 
 /** The ring a pointed-out thing wears. */

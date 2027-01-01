@@ -1,3 +1,4 @@
+import { HeadedContext } from "./board-prompt";
 import * as React from "react";
 import type { Recording } from "./recorder";
 import type { InkRecorder } from "../lib/ink-recording";
@@ -247,6 +248,8 @@ export type ExerciseBoardProps = {
   registry?: ExerciseBoardRegistry;
   /** Custom fallback rendered when `stimulus.kind` is not in the registry or built-ins. */
   fallback?: (stimulus: ExerciseStimulus) => React.ReactNode;
+  /** The question as the app already shows and says it above the board: a board whose own prompt is these words leaves it out. */
+  headed?: string;
   /** Optional explicit reset key for uncontrolled draft state (e.g. round seed or attempt id). */
   resetKey?: string | number;
   /** Optional accessible label forwarded to the active board. */
@@ -1112,6 +1115,7 @@ export function ExerciseBoard({
   art,
   recorder,
   onUnavailable,
+  headed,
   className,
 }: ExerciseBoardProps) {
   const Custom = lookupRegistry(registry, stimulus.kind);
@@ -1345,7 +1349,7 @@ export function ExerciseBoard({
 
   return (
     <div data-stimulus-kind={stimulus.kind} className={cn("grid w-full gap-4", className)}>
-      {board}
+      <HeadedContext.Provider value={headed}>{board}</HeadedContext.Provider>
       {verdict && (!Mep?.saysVerdict || hidden) && <VerdictNotice verdict={verdict} />}
       {onSubmit && (Custom || BUILT_IN_STIMULUS_KINDS.includes(stimulus.kind as MepMathsStimulus["kind"])) && (
         <div className="flex justify-center">

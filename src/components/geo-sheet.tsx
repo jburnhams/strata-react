@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Check, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { useOwnedSay } from "../query/clips";
@@ -7,7 +8,6 @@ import { Alert } from "./alert";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { Input } from "./field";
-import { SayAgain } from "./say-again";
 import { useAdopt } from "./use-draft";
 
 // What the geometry boards (ruler, draw and cut, arrange pieces, symmetry) share. Shaped that way because:
@@ -474,10 +474,7 @@ export function GeoFrame({
   const locked = disabled || !!verdict?.correct || isUnjudged(verdict);
   return (
     <div className={cn("mx-auto flex w-full max-w-4xl flex-col gap-3", className)}>
-      <div className="flex items-center gap-2">
-        <SayAgain text={prompt} />
-        <p className="type-heading">{prompt}</p>
-      </div>
+      <BoardPrompt text={prompt} speaker="first" />
       {children}
       {!locked && (
         <div className="flex flex-wrap items-center justify-center gap-3">

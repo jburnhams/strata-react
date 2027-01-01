@@ -1,3 +1,5 @@
+import { isFinal } from "../lib/verdict";
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import type { CanvasEvent } from "../lib/canvas-events";
@@ -462,13 +464,13 @@ export function TimesComposer({
     () => (s.task === "table" ? { columns: [] } : { lines: s.slots.map(() => []) }),
     onChange,
   );
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const lines = s.slots.map((_, i) => response.lines?.[i] ?? []);
   const statuses = verdict?.item_statuses;
   const messages = verdict?.item_messages;
   return (
     <div role="group" aria-label={label ?? s.instruction} className={cn("flex w-full flex-col gap-4", className)}>
-      <p className="type-body">{s.instruction}</p>
+      <BoardPrompt text={s.instruction} speaker="none" small />
       {s.text && <p className="type-body-sm">{s.text}</p>}
       {s.scene && <PictureScene scene={s.scene} alt={s.text ?? "The picture"} disabled />}
       {s.colour_first && (

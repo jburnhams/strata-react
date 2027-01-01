@@ -1,6 +1,6 @@
 import { Button as AriaButton } from "react-aria-components";
 import { sceneFromGroups, type SceneColour, type SceneData } from "../lib/scene";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import { PairUp, WideSign } from "./comparison-feedback";
 import { TAP_STROKE } from "./order-slots";
@@ -77,6 +77,10 @@ export type ComparisonCountBoardProps = QuestionBoardProps<ComparisonCountStimul
   art?: (name: string) => string | undefined;
 };
 
+/** An answer picked from two or three words: the one thing to press, so it is the size of a choice tile's word and not
+ * of a key among twenty. */
+const ANSWER = "min-h-16 min-w-24 px-4 type-heading";
+
 const COLOURS: readonly string[] = [
   "red",
   "orange",
@@ -96,7 +100,7 @@ const COLOURS: readonly string[] = [
 export const differenceLabel = (direction: string | null | undefined) =>
   direction === "more" ? "How many more" : direction === "fewer" ? "How many fewer" : "How many more or fewer";
 
-function groupScene(item: ComparisonCountItem): SceneData {
+function groupScene(item: ComparisonCountItem, beside: readonly ComparisonCountItem[] = []): SceneData {
   const scene = sceneFromGroups([{ kind: item.label, items: item.items ?? 0 }]);
   // Five to a row in a box half as wide as the general scene, so a thing in a narrow panel is big enough to count.
   const nodes = scene.nodes.map((n, i) => ({
@@ -104,7 +108,9 @@ function groupScene(item: ComparisonCountItem): SceneData {
     at: [52 + 99 * (i % 5), 52 + 99 * Math.floor(i / 5)] as [number, number],
     size: 88,
   }));
-  const viewBox: [number, number] = [500, Math.max(300, 4 + 99 * Math.ceil(nodes.length / 5))];
+  // As tall as the fullest group beside it, so the boxes match and none is mostly empty.
+  const most = Math.max(1, nodes.length, ...beside.map((i) => i.items ?? 0));
+  const viewBox: [number, number] = [500, 4 + 99 * Math.ceil(most / 5)];
   const colour = item.attributes.colour;
   if (!colour || !COLOURS.includes(colour)) return { viewBox, nodes };
   return { viewBox, nodes: nodes.map((n) => ({ ...n, props: { ...n.props, colour: colour as SceneColour } })) };
@@ -112,11 +118,13 @@ function groupScene(item: ComparisonCountItem): SceneData {
 
 function ItemPicture({
   item,
+  beside,
   dimension,
   numbered,
   highlight,
 }: {
   item: ComparisonCountItem;
+  beside: readonly ComparisonCountItem[];
   dimension: string;
   numbered?: readonly string[];
   highlight?: readonly string[];
@@ -127,7 +135,7 @@ function ItemPicture({
       <LengthBar length={size} max={100} upright={dimension === "height"} label={item.label} className="max-w-40" />
     );
   if (item.items === 0) return <p className="type-caption">No {item.label}</p>;
-  return <PictureScene scene={groupScene(item)} alt={item.label} numbered={numbered} highlight={highlight} />;
+  return <PictureScene scene={groupScene(item, beside)} alt={item.label} numbered={numbered} highlight={highlight} />;
 }
 
 /** The ids of an item's pictures, as `sceneFromGroups` names them. */
@@ -264,7 +272,7 @@ function Question({
 }: ComparisonCountBoardProps) {
   const [response, set] = useDraft<ComparisonCountResponse>(value, () => ({}), onChange);
   const [first, setFirst] = React.useState<string | null>(null);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const { op, scene, dimension } = stimulus;
   const name = (id: string) => scene.find((i) => i.id === id)?.label ?? id;
   const flat = stimulus.ids.filter((i): i is string => typeof i === "string");
@@ -327,24 +335,17 @@ function Question({
   } else if (op === "count" || op === "total") {
     input = <NumberKeys label="How many" value={response.n} disabled={off} onValue={(n) => set({ n })} max={keys} />;
   } else if (op === "compare") {
-    const sides = stimulus.ids as readonly (readonly string[])[];
-    const words = (k: number) => (sides[k] ?? []).map(name).join(" and ");
+    // A side is chosen by pressing its picture; only "the same" has none to press.
     input = (
       <>
-        <div role="group" aria-label="Which side" className="flex flex-wrap justify-center gap-1">
-          {(["a", "b", "same"] as const).map((side, k) => (
-            <Chip
-              key={side}
-              on={response.side === side}
-              disabled={off}
-              onPress={() =>
-                set(side === "same" ? { side, ...(stimulus.difference && { difference: 0 }) } : { ...response, side })
-              }
-            >
-              {side === "same" ? "Same" : words(k)}
-            </Chip>
-          ))}
-        </div>
+        <Chip
+          className={ANSWER}
+          on={response.side === "same"}
+          disabled={off}
+          onPress={() => set({ side: "same", ...(stimulus.difference && { difference: 0 }) })}
+        >
+          Same
+        </Chip>
         {stimulus.difference && response.side !== "same" && (
           <NumberKeys
             label={differenceLabel(stimulus.direction)}
@@ -358,15 +359,26 @@ function Question({
     );
   } else if (op === "extreme" || op === "relative") {
     input = (
-      <Chip on={ids !== undefined && ids.length === 0} disabled={off} onPress={() => set({ ids: [] })}>
+      <Chip
+        className={ANSWER}
+        on={ids !== undefined && ids.length === 0}
+        disabled={off}
+        onPress={() => set({ ids: [] })}
+      >
         Nobody
       </Chip>
     );
   } else if (op === "possible") {
     input = (
-      <div role="group" aria-label="Can it be done" className="flex gap-1">
+      <div role="group" aria-label="Can it be done" className="flex gap-2">
         {[true, false].map((yes) => (
-          <Chip key={String(yes)} on={response.possible === yes} disabled={off} onPress={() => set({ possible: yes })}>
+          <Chip
+            key={String(yes)}
+            className={ANSWER}
+            on={response.possible === yes}
+            disabled={off}
+            onPress={() => set({ possible: yes })}
+          >
             {yes ? "Yes" : "No"}
           </Chip>
         ))}
@@ -413,7 +425,18 @@ function Question({
     );
   }
 
-  const choosable = op === "extreme" || op === "relative";
+  const sideOf = (id: string) =>
+    op === "compare"
+      ? (["a", "b"] as const)[(stimulus.ids as readonly (readonly string[])[]).findIndex((side) => side.includes(id))]
+      : undefined;
+  // What pressing a picture answers; nothing for a picture that is only looked at.
+  const press = (item: ComparisonCountItem): (() => void) | undefined => {
+    const side = sideOf(item.id);
+    if (side) return () => set({ ...response, side });
+    if (op === "extreme" || op === "relative") return () => set({ ids: toggled(ids ?? [], item.id) });
+    if (op === "make" && !building) return () => set({ n: item.items ?? 0 });
+    return undefined;
+  };
   const ready =
     op === "compare"
       ? response.side !== undefined && (!stimulus.difference || response.difference !== undefined)
@@ -452,48 +475,28 @@ function Question({
                 ? (drag.held ?? first) === item.id
                 : op === "make"
                   ? response.n === item.items
-                  : !!ids?.includes(item.id);
+                  : op === "compare"
+                    ? response.side !== undefined && sideOf(item.id) === response.side
+                    : !!ids?.includes(item.id);
             const target = drag.target(item.id);
-            return (
-              <li
-                key={item.id}
-                className={cn(
-                  "grid content-start gap-1 rounded-surface border border-border p-2",
-                  dimension === "length" || dimension === "width"
-                    ? "w-full max-w-md justify-items-start"
-                    : "justify-items-center",
-                )}
-              >
-                <ItemPicture item={item} dimension={dimension} numbered={numbered} highlight={latest} />
-                {op === "match" ? (
-                  <AriaButton
-                    {...drag.source(item.id)}
-                    ref={target.ref}
-                    data-join={item.id}
-                    data-over={target["data-over"]}
-                    onClick={() => {
-                      if (drag.dragged()) return;
-                      tapMatch(item.id);
-                    }}
-                    isDisabled={off}
-                    aria-pressed={chosen}
-                    className="press relative z-10 min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer touch-none rounded-control border border-border bg-card px-3 type-label aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-info-subtle data-[over]:ring-4 data-[over]:ring-primary"
-                  >
-                    {item.label}
-                  </AriaButton>
-                ) : choosable || (op === "make" && !building) ? (
-                  <Chip
-                    on={chosen}
-                    disabled={off}
-                    onPress={() =>
-                      op === "make" ? set({ n: item.items ?? 0 }) : set({ ids: toggled(ids ?? [], item.id) })
-                    }
-                  >
-                    {item.label}
-                  </Chip>
-                ) : (
-                  <span className="type-label">{item.label}</span>
-                )}
+            const choose = press(item);
+            const along = dimension === "length" || dimension === "width";
+            const tile = cn(
+              "grid w-full content-start gap-1 rounded-surface border border-border p-2",
+              along ? "max-w-md justify-items-start" : "justify-items-center",
+            );
+            const pressed =
+              "press cursor-pointer bg-card disabled:cursor-default aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-info-subtle";
+            const inside = (
+              <>
+                <ItemPicture item={item} beside={scene} dimension={dimension} numbered={numbered} highlight={latest} />
+                <span
+                  data-join={item.id}
+                  // Clear of the line the lengths start from, which is drawn down the tiles after a miss.
+                  className={cn("type-label", along && "ps-4", op === "match" && "relative z-10 bg-card px-2")}
+                >
+                  {item.label}
+                </span>
                 {Object.entries(item.attributes)
                   .filter(([k]) => k !== "colour")
                   .map(([k, v]) => (
@@ -501,6 +504,40 @@ function Question({
                       {v}
                     </span>
                   ))}
+              </>
+            );
+            return (
+              <li key={item.id} className={cn("grid", along && "w-full")}>
+                {op === "match" ? (
+                  <AriaButton
+                    {...drag.source(item.id)}
+                    ref={target.ref}
+                    data-over={target["data-over"]}
+                    onClick={() => {
+                      if (drag.dragged()) return;
+                      tapMatch(item.id);
+                    }}
+                    isDisabled={off}
+                    aria-label={item.label}
+                    aria-pressed={chosen}
+                    className={cn(tile, pressed, "touch-none data-[over]:ring-4 data-[over]:ring-primary")}
+                  >
+                    {inside}
+                  </AriaButton>
+                ) : choose ? (
+                  // The picture is the button: a button under it was one thing to look at and another to press.
+                  <AriaButton
+                    isDisabled={off}
+                    aria-label={item.label}
+                    aria-pressed={chosen}
+                    onPress={choose}
+                    className={cn(tile, pressed)}
+                  >
+                    {inside}
+                  </AriaButton>
+                ) : (
+                  <div className={tile}>{inside}</div>
+                )}
               </li>
             );
           })}

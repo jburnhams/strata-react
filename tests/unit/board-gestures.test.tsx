@@ -269,7 +269,7 @@ describe("path map gestures and feedback", () => {
         verdict={{ correct: false, score: 0 }}
       />,
     );
-    expect(screen.getByRole("img", { name: /route 1 50 parts in 100, route 2 longest/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /blue way 50 parts in 100, red way longest/ })).toBeTruthy();
     rerender(<PathCountBoard stimulus={{ ...map, task: "all-routes", grids: 4 }} />);
     expect(document.querySelectorAll("[data-blank-grid]")).toHaveLength(4);
   });

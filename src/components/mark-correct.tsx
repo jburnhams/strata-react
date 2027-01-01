@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import { Check, X } from "lucide-react";
 import * as React from "react";
 import { cn } from "../lib/utils";
@@ -42,7 +43,7 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
       aria-label={label ?? s.prompt}
       className={cn("flex w-full flex-col items-center gap-4", className)}
     >
-      <p className="type-body">{s.prompt}</p>
+      <BoardPrompt text={s.prompt} speaker="none" small />
       <ol className="grid gap-3">
         {s.statements.map((st, i) => {
           const mine = response[st.id];

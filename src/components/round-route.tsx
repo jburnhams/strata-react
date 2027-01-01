@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Undo2 } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -38,7 +39,7 @@ function Board({ stimulus: s, value, onChange, onSubmit, verdict, disabled = fal
       aria-label={label ?? s.prompt}
       className={cn("flex w-full flex-col items-center gap-4", className)}
     >
-      <p className="type-body">{s.prompt}</p>
+      <BoardPrompt text={s.prompt} speaker="none" small />
       {s.parts.map((part, k) => {
         const mine = response[part.id] ?? { route: [], length: null };
         const put = (next: typeof mine) => set({ ...response, [part.id]: next });

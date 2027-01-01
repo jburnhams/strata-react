@@ -1,11 +1,11 @@
+import { BoardPrompt } from "./board-prompt";
 import { Check } from "lucide-react";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { verdictSentence } from "../lib/verdict";
+import { isFinal, verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
-import { SayAgain } from "./say-again";
 import { OrderSlots } from "./order-slots";
 import { StepMark } from "./step-mark";
 import { useDraft } from "./use-draft";
@@ -425,7 +425,7 @@ function Question({
   const started = React.useRef<number | null>(null);
   const pointer = React.useRef<"touch" | "pen">("touch");
   const answer = response.answer;
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const judged = !!verdict && !isUnjudged(verdict) && !stimulus.open;
   const walk = walkOf(stimulus);
   const shown = useWalk(judged, walk.words);
@@ -679,7 +679,7 @@ function Question({
   if (stimulus.needs_today)
     return (
       <section aria-label={label} className={cn("grid justify-items-center gap-4", className)}>
-        <p className="type-heading">{stimulus.prompt}</p>
+        <BoardPrompt text={stimulus.prompt} speaker="none" />
         <p role="status">This question needs today’s date, which is not ready yet.</p>
       </section>
     );
@@ -697,10 +697,7 @@ function Question({
       onPointerDownCapture={(e) => (pointer.current = e.pointerType === "pen" ? "pen" : "touch")}
       className={cn("grid min-w-0 justify-items-center gap-4", className)}
     >
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{stimulus.prompt}</p>
-        <SayAgain text={stimulus.prompt} />
-      </div>
+      <BoardPrompt text={stimulus.prompt} />
       {showWheel && (
         <Ring
           names={wheelNames}

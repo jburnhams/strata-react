@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { flushSync } from "react-dom";
 import { ArrowRight, Delete, Split, X } from "lucide-react";
@@ -17,7 +18,6 @@ import { Input } from "./field";
 import { MARKED, type ListBoardProps } from "./list-parts";
 import { PictureScene, type PictureSceneStimulus } from "./picture-scene";
 import { statusClass, useBoardValue, type ItemStatus } from "./rule-parts";
-import { SayAgain } from "./say-again";
 import { WriteNumber } from "./write-number";
 
 // Typed answers placed where the gaps are on a table, a picture or a factor tree
@@ -1005,11 +1005,8 @@ function Board({
       aria-label={label ?? s.prompt}
       className={cn("mx-auto flex w-full max-w-3xl flex-col items-center gap-4", className)}
     >
-      <div className="flex items-center gap-2">
-        <SayAgain text={s.prompt} />
-        <p className="type-heading">{s.prompt}</p>
-      </div>
-      {s.instruction && <p className="type-body">{s.instruction}</p>}
+      <BoardPrompt text={s.prompt} speaker="first" />
+      {s.instruction && <BoardPrompt text={s.instruction} speaker="none" small />}
       {s.art && !framed && picture(s.art, "max-h-64 max-w-md")}
       {canDraw && !onlyArrows && (
         <Chip

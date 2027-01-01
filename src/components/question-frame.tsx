@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import { Check } from "lucide-react";
 import { cn } from "../lib/utils";
 import { verdictSentence } from "../lib/verdict";
@@ -41,10 +42,7 @@ export function QuestionFrame({
 }) {
   return (
     <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-4", className)}>
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{prompt}</p>
-        <SayAgain text={prompt} />
-      </div>
+      <BoardPrompt text={prompt} />
       {children}
       {verdict && (
         <div className="enter-moment flex items-center gap-2">

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Check } from "lucide-react";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { ArrangePiecesBoard, type ArrangePiecesStimulus } from "./arrange-pieces-board";
 import { BasketAdditionsBoard, type BasketStimulus } from "./basket-additions";
 import { ChanceListsBoard, type ChanceListsStimulus } from "./chance-lists";
@@ -280,13 +280,13 @@ function PictureSceneEntry({ stimulus, value, onChange, onSubmit, submitLabel, v
         value={value as { events: SceneEvent[]; state: SceneState } | undefined}
         onChange={onChange}
         verdict={verdict}
-        disabled={disabled || !!verdict}
+        disabled={disabled || isFinal(verdict)}
       />
       {onSubmit && (
         <Button
           variant="default"
           size="lg"
-          disabled={disabled || !!verdict}
+          disabled={disabled || isFinal(verdict)}
           onPress={() => onSubmit(value ?? { events: [], state: {} })}
         >
           <Check aria-hidden />
@@ -381,7 +381,7 @@ export const MEP_BOARDS: Readonly<Record<MepBoardStimulus["kind"], Entry>> = {
         results={(verdict as { turns?: readonly SpokenTurnResult[] } | null)?.turns?.map((t) =>
           t.feedback === verdict?.feedback ? { ...t, feedback: undefined } : t,
         )}
-        disabled={disabled || !!verdict}
+        disabled={disabled || isFinal(verdict)}
         label={label}
         recognise={recognise}
       />

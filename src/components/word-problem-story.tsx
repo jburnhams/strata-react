@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import { cn } from "../lib/utils";
 import { useSayOnShow } from "../query/clips";
@@ -185,12 +186,12 @@ function Question({
   const [counters, setCounters] = React.useState(0);
   const guard = usePenGuard();
   const pp = usePickPlace({
-    locked: disabled || !!verdict,
+    locked: disabled || isFinal(verdict),
     accepts: (source, target) => source !== target,
     onDrop: (_, target) => setCounters((n) => (target === "mat" ? Math.min(MAX_COUNTERS, n + 1) : Math.max(0, n - 1))),
   });
   const script = verdict && !verdict.correct ? (verdict.act_out as WordProblemActOut | undefined) : undefined;
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const statuses = verdict?.item_statuses;
   useSayOnShow(s.text.join(" "));
   const adopted = useAdopt(value, (next) => setDraft(start(s, next)));

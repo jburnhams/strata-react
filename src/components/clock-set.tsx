@@ -1,10 +1,10 @@
+import { BoardPrompt } from "./board-prompt";
 import { Check } from "lucide-react";
 import * as React from "react";
 import { cn } from "../lib/utils";
-import { verdictSentence } from "../lib/verdict";
+import { isFinal, verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
-import { SayAgain } from "./say-again";
 import { SetClock, type ClockTime } from "./set-clock";
 import { useDraft } from "./use-draft";
 
@@ -66,7 +66,7 @@ function Question({
 }: ClockSetBoardProps) {
   const start = { hour: stimulus.clock.hour, minute: stimulus.clock.minute };
   const [response, setResponse] = useDraft<ClockSetResponse>(value, () => ({ ...start, events: [] }), onChange);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const by = React.useRef<ClockSetEvent["input"]>("mouse");
   const shown = React.useRef<number | null>(null);
   React.useEffect(() => {
@@ -110,10 +110,7 @@ function Question({
       }}
       onKeyDownCapture={() => (by.current = "key")}
     >
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{stimulus.prompt}</p>
-        <SayAgain text={stimulus.prompt} />
-      </div>
+      <BoardPrompt text={stimulus.prompt} />
       <SetClock
         value={{ hours: response.hour, minutes: response.minute }}
         onChange={change}

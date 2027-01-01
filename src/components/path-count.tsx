@@ -1,9 +1,10 @@
+import { BoardPrompt } from "./board-prompt";
 import { Check, Flag } from "lucide-react";
 import { penIsDown } from "./use-pick-place";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { verdictSentence } from "../lib/verdict";
+import { isFinal, verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SayAgain } from "./say-again";
@@ -147,8 +148,16 @@ export type PathMapProps = {
   onGrab?: (start: string) => readonly string[] | undefined;
   /** The route drawn so far. */
   path?: readonly string[];
+  /** What a tap or a drag adds to, when `path` shows something else (a route being walked as feedback). */
+  editing?: readonly string[];
   /** Called with the new route. Omit for a picture. */
   onPath?: (next: string[], pointer: PathCountEvent["pointer"]) => void;
+  /** Called with a drawn route, or a flag, as it is pressed: the line itself is the answer, not a button about it. */
+  onChoose?: (id: string) => void;
+  /** The routes and flags chosen. */
+  chosen?: readonly string[];
+  /** Which can be chosen: the drawn routes, or the flags. */
+  choosing?: "routes" | "goals";
   /** Walk the drawn route again, junction by junction, with these counts at each step. */
   walk?: readonly (string | number | null)[];
   label: string;
@@ -182,12 +191,17 @@ const COLOUR_TONES: Record<string, string> = {
   pink: "stroke-tag-7",
 };
 
-const ROUTE_TONES = ["stroke-tag-5", "stroke-tag-0", "stroke-tag-3", "stroke-tag-6", "stroke-tag-1", "stroke-tag-4"];
+const ROUTE_TONES = ["stroke-tag-5", "stroke-tag-0", "stroke-tag-3", "stroke-tag-6", "stroke-tag-1", "stroke-tag-7"];
+/** A drawn route is called by its colour: a number on a line was read as its length (Flashtap's owner, 2027-01-01). */
+const ROUTE_NAMES = ["blue", "red", "green", "purple", "orange", "pink"];
+const routeName = (i: number) =>
+  `${ROUTE_NAMES[i % ROUTE_NAMES.length]} way${i < ROUTE_NAMES.length ? "" : `, ${i + 1}`}`;
 
 /** A map of junctions and roads that can be traced by dragging or by tapping the next junction. */
 export function PathMap({
   map,
-  path = [],
+  path: seen = [],
+  editing,
   onPath,
   walk,
   label,
@@ -196,6 +210,9 @@ export function PathMap({
   tone,
   trails = [],
   onGrab,
+  onChoose,
+  chosen = [],
+  choosing,
 }: PathMapProps) {
   const [refused, setRefused] = React.useState<string | null>(null);
   const [shaking, setShaking] = React.useState<string | null>(null);
@@ -219,6 +236,7 @@ export function PathMap({
     ]
       .filter(Boolean)
       .join(", ");
+  const path = editing ?? seen;
   const tap = (id: string, by: PathCountEvent["pointer"]) => {
     if (!onPath) return;
     if (path.length && path[path.length - 1] === id) {
@@ -300,7 +318,7 @@ export function PathMap({
             points={line(map, r.path)}
             fill="none"
             className={ROUTE_TONES[i % ROUTE_TONES.length]}
-            strokeWidth={2.5}
+            strokeWidth={chosen.includes(r.id) ? 5 : 2.5}
             strokeDasharray={i === 0 ? undefined : `${i * 2 + 2} 2`}
           />
         ))}
@@ -317,50 +335,61 @@ export function PathMap({
             />
           ) : null,
         )}
-        {path.length > 1 && (
+        {seen.length > 1 && (
           <polyline
             data-trail
-            points={line(map, path)}
+            points={line(map, seen)}
             fill="none"
             className={tone ?? "stroke-primary"}
             strokeWidth={3}
             strokeLinecap="round"
           />
         )}
-        {walk && path.length > 1 && (
+        {walk && seen.length > 1 && (
           <polyline
             data-walk
-            points={line(map, path)}
+            points={line(map, seen)}
             pathLength={1}
             fill="none"
             className="draw-on stroke-ring"
-            style={{ animationDuration: `${(path.length - 1) * 0.5}s` }}
+            style={{ animationDuration: `${(seen.length - 1) * 0.5}s` }}
             strokeWidth={5}
             strokeLinecap="round"
           />
         )}
       </svg>
-      {map.routes.map((r, i) => {
-        // Named half way along the first edge no other route takes: at a junction the label hides under the dot.
-        const edges = r.path.slice(1).map((to, k) => [r.path[k]!, to] as const);
-        const [from, to] =
-          edges.find(([a, b]) =>
-            map.routes.every((o) => o === r || !o.path.some((n, k) => n === a && o.path[k + 1] === b)),
-          ) ?? edges[0]!;
-        const line = points(map, from, to);
-        const [ax, ay] = line[Math.floor((line.length - 1) / 2)]!;
-        const [bx, by] = line[Math.ceil(line.length / 2)]!;
-        const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
-        return (
-          <span
-            key={r.id}
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-pill border border-border bg-card px-2 type-caption"
-            style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
-          >
-            {i + 1}
-          </span>
-        );
-      })}
+      {choosing === "routes" && (
+        // Wider than the line that is seen, so it is easy to hit; only the line takes the press, not the space round it.
+        <svg
+          role="group"
+          aria-label="Ways"
+          viewBox="0 0 100 100"
+          className="pointer-events-none absolute inset-0 size-full overflow-visible"
+        >
+          {map.routes.map((r, i) => (
+            <polyline
+              key={r.id}
+              role="button"
+              tabIndex={onChoose ? 0 : -1}
+              aria-label={routeName(i)}
+              aria-pressed={chosen.includes(r.id)}
+              aria-disabled={!onChoose || undefined}
+              points={line(map, r.path)}
+              fill="none"
+              strokeWidth={12}
+              strokeLinejoin="round"
+              onClick={() => onChoose?.(r.id)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                onChoose?.(r.id);
+              }}
+              style={{ pointerEvents: onChoose ? "stroke" : "none" }}
+              className="cursor-pointer stroke-transparent hover:stroke-ring/30 focus-visible:stroke-ring/40"
+            />
+          ))}
+        </svg>
+      )}
       {map.nodes.map((n, i) => {
         const on = path.includes(n.id);
         const body = (
@@ -395,6 +424,22 @@ export function PathMap({
           shaking === n.id && "shake",
         );
         const style = { left: `${n.x * 100}%`, top: `${n.y * 100}%` };
+        const flag = choosing === "goals" && map.goals.includes(n.id);
+        if (flag)
+          return (
+            <AriaButton
+              key={n.id}
+              data-node={n.id}
+              aria-label={name(n, i)}
+              aria-pressed={chosen.includes(n.id)}
+              isDisabled={!onChoose}
+              onPress={() => onChoose?.(n.id)}
+              className={cn(cls, "press cursor-pointer", chosen.includes(n.id) && "border-primary bg-info-subtle")}
+              style={style}
+            >
+              {body}
+            </AriaButton>
+          );
         return onPath ? (
           <AriaButton
             key={n.id}
@@ -486,7 +531,7 @@ function Strips({ map }: { map: PathCountStimulus }) {
       role="img"
       aria-label={`The routes pulled straight: ${lengths
         .map(
-          (l, i) => `route ${i + 1} ${l === longest ? "longest" : `${Math.round((l / longest) * 100)} parts in 100`}`,
+          (l, i) => `${routeName(i)} ${l === longest ? "longest" : `${Math.round((l / longest) * 100)} parts in 100`}`,
         )
         .join(", ")}`}
       viewBox={`0 0 100 ${lengths.length * 10}`}
@@ -495,13 +540,10 @@ function Strips({ map }: { map: PathCountStimulus }) {
     >
       {lengths.map((l, i) => (
         <g key={map.routes[i]!.id}>
-          <text x={0} y={i * 10 + 7} fontSize={5} className="fill-foreground">
-            {i + 1}
-          </text>
           <line
-            x1={6}
+            x1={2}
             y1={i * 10 + 5}
-            x2={6 + (94 * l) / longest}
+            x2={2 + (96 * l) / longest}
             y2={i * 10 + 5}
             pathLength={1}
             strokeWidth={4}
@@ -605,7 +647,8 @@ function Question({
     },
   );
   const [note, setNote] = React.useState("");
-  const off = disabled || !!verdict;
+  const [drawnSince, setDrawnSince] = React.useState<PathCountBoardProps["verdict"]>(null);
+  const off = disabled || isFinal(verdict);
   const { task } = stimulus;
   const seq = React.useRef(0);
   const shown = React.useRef<number | null>(null);
@@ -660,6 +703,7 @@ function Question({
       setNote("Begin at the start.");
       return;
     }
+    setDrawnSince(verdict ?? null);
     const grid = many ? kept.length : 0;
     if (next.length === 0 && drawing.length) report("clear", pointer, { grid });
     else if (next.length < drawing.length) report("back", pointer, { node: drawing[next.length]!, grid });
@@ -705,10 +749,6 @@ function Question({
                 ? kept.length > 0
                 : finished(drawing)
               : kept.length > 0 && answer.total !== undefined && answer.total !== null;
-  const choices =
-    task === "rank"
-      ? stimulus.goals.map((g) => ({ id: g, text: nodeName(g) }))
-      : stimulus.routes.map((r, i) => ({ id: r.id, text: `Route ${i + 1}` }));
   const chosen = answer.choice ?? [];
   const choose = (next: PathCountResponse, item: string) => {
     report("select", via.current, undefined, item);
@@ -716,7 +756,11 @@ function Question({
   };
   // Marked: walk the learner's own route, or the one the server shows after a second miss.
   const demo = (verdict?.demo as { path?: string[] } | undefined)?.path;
-  const walked = verdict && !exiting ? (demo ?? (drawing.length > 1 ? drawing : (answer.paths?.[0] ?? []))) : [];
+  // It ends at the next thing drawn, which starts from the draft and not from the route being shown.
+  const walked =
+    verdict && !exiting && drawnSince !== verdict
+      ? (demo ?? (drawing.length > 1 ? drawing : (answer.paths?.[0] ?? [])))
+      : [];
   const counts = walkCounts(task, stimulus.nodes, walked);
   const aloud = counts.filter((c) => c !== null).join(", ");
   const blanks = task === "all-routes" ? Math.max(0, (stimulus.grids ?? 0) - kept.length) : 0;
@@ -731,10 +775,7 @@ function Question({
       }
       onKeyDownCapture={() => (via.current = "key")}
     >
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{stimulus.prompt}</p>
-        <SayAgain text={stimulus.prompt} />
-      </div>
+      <BoardPrompt text={stimulus.prompt} />
       {exiting && (
         <div role="group" aria-label="Who is walking" className="flex flex-wrap justify-center gap-2">
           {stimulus.starts.map((s, i) => (
@@ -773,8 +814,12 @@ function Question({
         }
         onGrab={exiting && !off ? grab : undefined}
         path={walked.length > 1 ? walked : drawing}
+        editing={drawing}
         walk={walked.length > 1 ? counts : undefined}
         onPath={tracing && !off ? onPath : undefined}
+        choosing={task === "rank" ? "goals" : task === "extreme" || task === "compare" ? "routes" : undefined}
+        chosen={chosen}
+        onChoose={off ? undefined : (id) => choose({ ...answer, choice: [id] }, id)}
       />
       {aloud && (
         <div className="flex items-center gap-2">
@@ -805,30 +850,15 @@ function Question({
       <p role="status" className="type-caption">
         {note}
       </p>
-      {(task === "extreme" || task === "rank" || task === "compare") && (
-        <div role="group" aria-label="Answer" className="flex flex-wrap justify-center gap-2">
-          {choices.map((c) => (
-            <AriaButton
-              key={c.id}
-              aria-pressed={!same && chosen.includes(c.id)}
-              isDisabled={off}
-              onClick={() => choose({ ...answer, choice: [c.id] }, c.id)}
-              className={cn(CHIP, !same && chosen.includes(c.id) && ON)}
-            >
-              {c.text}
-            </AriaButton>
-          ))}
-          {task === "compare" && (
-            <AriaButton
-              aria-pressed={same}
-              isDisabled={off}
-              onClick={() => choose({ ...answer, choice: stimulus.routes.map((r) => r.id) }, "same")}
-              className={cn(CHIP, same && ON)}
-            >
-              They are the same
-            </AriaButton>
-          )}
-        </div>
+      {task === "compare" && (
+        <AriaButton
+          aria-pressed={same}
+          isDisabled={off}
+          onClick={() => choose({ ...answer, choice: stimulus.routes.map((r) => r.id) }, "same")}
+          className={cn(CHIP, same && ON)}
+        >
+          They are the same
+        </AriaButton>
       )}
       {task === "reach" &&
         stimulus.starts.map((s) => (

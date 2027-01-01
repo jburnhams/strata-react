@@ -90,13 +90,13 @@ describe("ComparisonCountBoard", () => {
     expect(last(onChange)).toEqual({ pairs: [] });
   });
 
-  it("says yes or no, and locks once judged", () => {
+  it("says yes or no, and stays open after a miss", () => {
     const { onChange } = show("possible");
     click("No");
     expect(last(onChange)).toEqual({ possible: false });
     renderWithStrata(<ComparisonCountBoard stimulus={comparison.possible!} verdict={{ correct: false, score: 0 }} />);
     expect(screen.getByRole("status")).toHaveTextContent("Not yet");
-    expect(screen.getAllByRole("button", { name: "Yes" }).at(-1)).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Yes" }).at(-1)).toBeEnabled();
   });
 
   it("draws lengths as bars", () => {

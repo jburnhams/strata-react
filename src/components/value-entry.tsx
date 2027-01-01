@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { flushSync } from "react-dom";
 import { Delete, X } from "lucide-react";
@@ -10,7 +11,6 @@ import { LatticeFigure, type LatticeFigureData } from "./grid-lattice";
 import { MARKED, type ListBoardProps } from "./list-parts";
 import { PictureScene, type PictureSceneStimulus } from "./picture-scene";
 import { statusClass, useBoardValue, type ItemStatus } from "./rule-parts";
-import { SayAgain } from "./say-again";
 import { WriteNumber } from "./write-number";
 
 // Typed answers marked whole and exactly (`strata.maths.value_entry@1`, MEP value-entry spec). Shaped that way because
@@ -637,10 +637,7 @@ function Board({
       aria-label={label ?? s.prompt}
       className={cn("mx-auto flex w-full max-w-3xl flex-col items-center gap-4", className)}
     >
-      <div className="flex items-center gap-2">
-        <SayAgain text={s.prompt} />
-        <p className="type-heading">{s.prompt}</p>
-      </div>
+      <BoardPrompt text={s.prompt} speaker="first" />
       {s.art && drawing(s.art)}
       <div className="flex w-full flex-wrap items-end justify-center gap-4">{fields}</div>
       {list}

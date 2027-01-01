@@ -1,3 +1,4 @@
+import * as React from "react";
 // Regressions for the review of the MEP boards: locks, ranges, stale drafts and small naming and drawing faults.
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -30,14 +31,16 @@ const allDisabled = () => {
 };
 const wrong = { correct: false, score: 0 };
 
-describe("a verdict locks the board", () => {
+const right = { correct: true, score: 1 };
+
+describe("a right verdict locks the board, a wrong one leaves it open for another try", () => {
   it.each([
     [
       "arrow diagram",
       <ArrowDiagramBoard
         key="a"
         stimulus={{ kind: "arrow_diagram", numbers: [1, null], arrows: [[0, 1, "+", null]], ops: ["+"] }}
-        verdict={wrong}
+        verdict={right}
         onSubmit={vi.fn()}
       />,
     ],
@@ -51,7 +54,7 @@ describe("a verdict locks the board", () => {
           vars: [{ name: "a", input: "type", min: 0, max: 9 }],
           constraints: [{ left: "a", op: "<", right: 4 }],
         }}
-        verdict={wrong}
+        verdict={right}
         onSubmit={vi.fn()}
       />,
     ],
@@ -70,7 +73,7 @@ describe("a verdict locks the board", () => {
             tiles: { variables: ["a"], numbers: ["1"], operators: ["+"] },
           } as never
         }
-        verdict={wrong}
+        verdict={right}
         onSubmit={vi.fn()}
       />,
     ],
@@ -79,7 +82,7 @@ describe("a verdict locks the board", () => {
       <SequenceRuleBoard
         key="s"
         stimulus={{ kind: "sequence_rule", mode: "terms", shown: [1, 2], ask: 2, display: "chain" } as never}
-        verdict={wrong}
+        verdict={right}
         onSubmit={vi.fn()}
       />,
     ],
@@ -95,13 +98,20 @@ describe("a verdict locks the board", () => {
           rows: [{ shown: [], ask: 2 }],
           bank: [{ token: "1" }],
         }}
-        verdict={wrong}
+        verdict={right}
         onSubmit={vi.fn()}
       />,
     ],
   ])("%s", (_, board) => {
-    renderWithStrata(board);
+    const view = renderWithStrata(board);
     allDisabled();
+    view.unmount();
+    // A miss with tries left: something on the board must take a press, or the learner is stuck.
+    renderWithStrata(React.cloneElement(board as React.ReactElement<{ verdict: unknown }>, { verdict: wrong }));
+    const open = [...screen.queryAllByRole("button"), ...screen.queryAllByRole("textbox")];
+    expect(open.some((el) => el.getAttribute("aria-label") !== "Hear it again" && !el.hasAttribute("disabled"))).toBe(
+      true,
+    );
   });
 
   it("locks a right or unjudged pen sheet and leaves a wrong one open", () => {
@@ -135,7 +145,8 @@ describe("a verdict locks the board", () => {
     } as never;
     for (const [verdict, buttons] of [
       [undefined, 1],
-      [wrong, 0],
+      [wrong, 1],
+      [right, 0],
     ] as const) {
       const view = renderWithStrata(<ExerciseBoard stimulus={stimulus} verdict={verdict} onSubmit={vi.fn()} />);
       expect(document.querySelectorAll('[data-node-button="a"]')).toHaveLength(buttons);

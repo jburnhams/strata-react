@@ -1,3 +1,4 @@
+import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Play } from "lucide-react";
 import { playSounds, type EffectSound, type Playing } from "../lib/sound-effects";
@@ -6,7 +7,6 @@ import { Alert } from "./alert";
 import { Button } from "./button";
 import { judged, type ListBoardProps } from "./list-parts";
 import { CheckRow, DigitBox, useBoardValue } from "./rule-parts";
-import { SayAgain } from "./say-again";
 import { WriteNumber } from "./write-number";
 
 // Hear claps, stamps or knocks and write how many, or how many more or fewer (`strata.maths.heard_count@1`, MEP
@@ -92,10 +92,7 @@ function Board({
       aria-label={label ?? s.prompt}
       className={cn("flex w-full flex-col items-center gap-4", className)}
     >
-      <div className="flex items-center gap-2">
-        <SayAgain text={s.prompt} />
-        <p className="type-heading">{s.prompt}</p>
-      </div>
+      <BoardPrompt text={s.prompt} speaker="first" />
       {state === "unavailable" ? (
         <Alert tone="warning" announce>
           Sound is not available here, so this one cannot be played.

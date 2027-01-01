@@ -93,12 +93,12 @@ describe("CalendarDaysBoard", () => {
     expect(answered(onChange)).toEqual(["Monday", ""]);
   });
 
-  it("asks a month, never a date of birth, and locks after a verdict", () => {
+  it("asks a month, never a date of birth, and stays open after a miss", () => {
     renderWithStrata(
       <CalendarDaysBoard stimulus={q("own_month", { open: true })} verdict={{ correct: false, score: 0 }} />,
     );
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByRole("button", { name: "Month May" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Month May" })).toBeEnabled();
   });
 
   it("shows today and reports a weekday", () => {

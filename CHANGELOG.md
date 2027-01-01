@@ -1,5 +1,52 @@
 # Changelog
 
+## 2027-01-01 (boards under an app's heading, and waiting for their feedback)
+
+**`useShowing`, `ExerciseBoard headed=` and a dragged copy that follows the finger on a scaled board (branch
+`claude/project-thread-3but6d`).** Asked for by Flashtap's owner: "the next button countdown cut off the round
+finishing speech / animation" and "everything should be as big as possible to fill screen". A countdown held on
+`useSpeaking()` ended in the gap between two words of a walk, and a board drew the question a second time under the
+app's heading.
+
+- **new** `src/lib/showing.ts`: `beginShowing`, `isShowing`, `useShowing`, a page-wide count of feedback still being
+  shown. `src/components/use-walk.ts` and `src/lib/count-along.ts` hold it from their first step until the last one has
+  had its time.
+- **new** `src/components/board-prompt.tsx`: `BoardPrompt`, a board's question with its speaker, left out when
+  `ExerciseBoard`'s new `headed` is the same words (a board that says its prompt by itself does not then either). The
+  boards that wrote that row by hand now use it; without `headed` they draw what they drew.
+- `src/lib/verdict.ts` (`isFinal`) and the 27 board files that locked on any verdict: a wrong verdict leaves the board
+  open, so the answer can be changed and checked again; right, unjudged and `disabled` lock it. The owner, the same day:
+  "a wrong answer on the pattern round wouldn't let me click anything to try again". The boards used to wait for the
+  app to clear the verdict, which an app that clears it on the next change never could. Corrects the tests that held
+  the old lock (`mep-review`, `calendar-days`, `coin-model`, `comparison-count`, `equation-from-picture`,
+  `number-line-marking`, `part-whole`, `stated-composer`).
+- `src/components/comparison-count.tsx`: an answer picked from two or three words (which side, yes or no, Nobody) is
+  as big as a choice tile's word, not a number key's; a group's box is as tall as the fullest group needs, where three
+  ducks had sat in a box for fifteen.
+- `src/components/position-ordinal.tsx`: a press only chooses and says nothing; a figure nobody picks is a picture, not a
+  button. The owner: "Every component should have name read on mouse over not click. Click is to choose".
+- **new** `src/components/typing-pad.tsx`: `TypingPad`, a number line, a pad of digits or letters under any board while it
+  has a box to type in, and `largestNumber`, which reads a question for how long the line should be. The owner: "all rounds
+  should be able to be done fully by mouse - display a number line (or keyboard for harder rounds) for any typing input
+  needed". It wraps a board and writes into the box as a keyboard does, since about twenty boards have such boxes and each
+  holds its own draft. Stories in `stories/typing-pad.stories.tsx`. `pattern-continue.tsx` says a typed row of numbers
+  takes numbers (`inputmode`).
+- `src/components/path-count.tsx`: a drawn route, or a flag to choose between, is chosen by pressing it on the map, not a
+  button about it below, and is called by its colour. They were 1 and 2, and the owner read the numbers on the lines as
+  lengths: "It should ask for the actual line to be clicked ... Buttons should be a last resort if images or other round
+  parts can be clicked".
+- `src/components/comparison-count.tsx`: for the same reason a whole picture is its own button, a side is chosen by pressing
+  its picture, and only "Same" and "Nobody", which have no picture, are buttons of their own.
+- From the review: `path-count.tsx` starts a new way from the draft and not from the way being shown; `number-line-marking.tsx`
+  keeps the mark that begins another go; `shape-attributes.tsx` still folds the shape after a miss; `drag-ghost.tsx` gives
+  the dragged copy its board's scale (`use-pick-place` reports it) and draws it inside a full-screen board.
+- **new** `src/components/balanced-row.tsx`: `BalancedRow`, one line while it fits, else even lines with never one thing
+  alone, cut at a pattern's repeat where that is near the middle. `src/components/pattern-continue.tsx` draws its rows
+  and choices in it. The owner, the same day: the pattern round "overflowed only a single item".
+- `src/components/drag-ghost.tsx`: the dragged copy and its flight home are drawn on the page's body, since `fixed` is
+  measured from a transformed ancestor.
+- **new** `tests/unit/showing.test.tsx`; `src/index.ts`, `UPGRADING.md`.
+
 ## 2026-12-31 (a ready light and aim signs for round boards)
 
 **`ReadyLight` and `CueSign`, for Flashtap's anti-guessing work (branch `claude/project-thread-wiirbr`).** Asked for

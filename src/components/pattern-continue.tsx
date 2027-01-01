@@ -1,3 +1,5 @@
+import { BalancedRow } from "./balanced-row";
+import { BoardPrompt, useHeaded } from "./board-prompt";
 import { Check } from "lucide-react";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
@@ -5,10 +7,9 @@ import { cn } from "../lib/utils";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { sceneNodeArt, scenePatterns } from "./picture-scene-art";
-import { SayAgain } from "./say-again";
 import { useCountAlong } from "../lib/count-along";
 import { cellMark, type CellStroke } from "../lib/stroke-shapes";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { useSayOnShow } from "../query/clips";
 import { useDraft } from "./use-draft";
 
@@ -287,7 +288,7 @@ function Question({
   const answer = {
     rows: stimulus.rows.map((r, i) => Array.from({ length: r.ask }, (_, k) => draft.rows[i]?.[k] ?? null)),
   };
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   // A colouring round's token is a placeholder; the colour is the whole name.
   const named = (item: PatternItem | null) =>
     stimulus.input === "colour" && item?.colour && !item.shape ? item.colour : patternItemName(item);
@@ -298,7 +299,8 @@ function Question({
   // With nothing to draw or tap, a pen answer is typed rather than impossible.
   const typed = stimulus.input === "type" || (stimulus.input === "pen" && !custom && !stimulus.bank.length);
   const grid = stimulus.mode === "strokes" || stimulus.mode === "cells";
-  useSayOnShow(stimulus.instruction);
+  const headed = useHeaded(stimulus.instruction);
+  useSayOnShow(headed ? null : stimulus.instruction);
   const wrong = !!verdict && !verdict.correct && !isUnjudged(verdict);
   const flat = verdict?.item_statuses?.indexOf("wrong") ?? -1;
   let point: { row: number; slot: number } | null = null;
@@ -348,17 +350,9 @@ function Question({
 
   return (
     <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-4", className)}>
-      <div className="flex items-center gap-2">
-        <p className="type-heading">{stimulus.instruction}</p>
-        <SayAgain text={stimulus.instruction} />
-      </div>
+      <BoardPrompt text={stimulus.instruction} />
       {stimulus.rows.map((row, r) => (
-        <div
-          key={r}
-          role="group"
-          aria-label={`Row ${r + 1}`}
-          className={cn("flex max-w-full flex-wrap justify-center", grid ? "gap-0.5" : "gap-2")}
-        >
+        <BalancedRow key={r} label={`Row ${r + 1}`} unit={shownUnit(row.shown)} gap={grid ? "gap-0.5" : "gap-2"}>
           {row.shown.map((item, i) => (
             <span
               key={`s${i}`}
@@ -404,6 +398,7 @@ function Question({
                   value={token ?? ""}
                   disabled={off}
                   maxLength={12}
+                  inputMode={row.shown.every((t) => t === null || /^\d+$/.test(t.token)) ? "numeric" : undefined}
                   onChange={(e) => put(r, i, e.target.value === "" ? null : e.target.value)}
                   className={cn(CELL, "w-16 border-2 text-center type-title tabular-nums", tone)}
                 />
@@ -451,11 +446,11 @@ function Question({
               </span>
             );
           })}
-        </div>
+        </BalancedRow>
       ))}
       {said && <p className="type-body text-center">{said}</p>}
       {!typed && !custom && (
-        <div role="group" aria-label="Choices" className="flex flex-wrap justify-center gap-2">
+        <BalancedRow label="Choices">
           {stimulus.bank.map((b) => {
             const token = stimulus.input === "colour" ? b.colour! : b.token;
             return (
@@ -474,7 +469,7 @@ function Question({
               </AriaButton>
             );
           })}
-        </div>
+        </BalancedRow>
       )}
       {onSubmit && (
         <Button variant="default" size="lg" disabled={off} onPress={() => onSubmit(answer)}>
