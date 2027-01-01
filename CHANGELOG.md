@@ -14,7 +14,9 @@ interacted with directly", and every round has to be possible with a mouse alone
   the names does not count them. Faces stay typed, as a solid's back faces cannot be seen. Typing takes over from the marks.
 - `src/components/solid.tsx`: `solidParts` (**new**, not exported from the package) says where a drawn solid's corners and
   edges are; the pyramid's and prism's points moved to constants both use.
-- `src/components/comparison-count.tsx`: number keys to 5 or 10 under a picture of a few things, not always to 20.
+- `src/components/comparison-count.tsx`: number keys to 5 or 10 under a picture of a few things, not always
+  to 20 (`keysFor` in `answer-chips.tsx`, **new**, which `comparison-mixed.tsx` uses too).
+- `src/components/rule-parts.tsx`: `useBoardValue` keeps a cleared answer cleared when the app hands it back as no value.
 - `tests/unit/`, `stories/`, `UPGRADING.md`, visual baselines: the same.
 
 ## 2027-01-01 (routes as a map)

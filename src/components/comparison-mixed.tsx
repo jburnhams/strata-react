@@ -1,6 +1,6 @@
 import * as React from "react";
 import { isFinal, isUnjudged } from "../lib/verdict";
-import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
+import { Act, Chip, NumberKeys, keysFor, toggled } from "./answer-chips";
 import { type ComparisonCountBoardProps, type ComparisonCountResponse, differenceLabel } from "./comparison-count";
 import { PictureScene } from "./picture-scene";
 import { QuestionFrame } from "./question-frame";
@@ -48,7 +48,7 @@ export function MixedQuestion({
   };
   const name = (id: string) => groups.find((g) => g.id === id)?.label ?? id;
   // Every thing could be counted, so the last key is not the answer.
-  const keys = Math.max(20, Math.ceil((picture!.nodes.length + 1) / 10) * 10);
+  const keys = keysFor(picture!.nodes.length);
   const sides = op === "compare" ? (stimulus.ids as readonly (readonly string[])[]) : [];
   const ready =
     op === "compare"

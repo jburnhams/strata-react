@@ -59,6 +59,13 @@ export function Act({
   );
 }
 
+/** How far the number keys go when the most that could be counted or asked for is `most`. A few things need few keys:
+ * twenty-one under a picture of three was most of the board. Past `most`, so the last key is not the answer, except at
+ * twenty, where that would take a third row. */
+export function keysFor(most: number): number {
+  return most < 5 ? 5 : most < 10 ? 10 : most <= 20 ? 20 : Math.ceil((most + 1) / 10) * 10;
+}
+
 /** One number from 0 to `max`, tapped. */
 export function NumberKeys({
   label,

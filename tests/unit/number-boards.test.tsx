@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ExerciseBoard } from "../../src";
@@ -127,5 +127,16 @@ describe("number boards", () => {
     cleanup();
     show({ kind: "shape_properties", shape: "cube", property: "faces", rows: [] } as { kind: string });
     expect(screen.queryByRole("button", { name: "face" })).toBeNull();
+  });
+
+  it("has no answer once the last mark is taken off, and counts a held key once", () => {
+    show({ kind: "shape_properties", shape: "cube", property: "edges", rows: [] } as { kind: string });
+    const [edge] = screen.getAllByRole("button", { name: "edge" });
+    fireEvent.keyDown(edge!, { key: " " });
+    fireEvent.keyDown(edge!, { key: " ", repeat: true });
+    expect(screen.getByRole("textbox")).toHaveValue("1");
+    fireEvent.click(edge!);
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
   });
 });

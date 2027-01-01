@@ -411,6 +411,7 @@ function CountSpots(p: {
       onKeyDown: (e: React.KeyboardEvent) => {
         if (p.locked || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
+        if (e.repeat) return; // a key held down is one press, not a mark put on and taken off
         p.onPress(spot.id);
       },
     };

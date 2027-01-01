@@ -44,6 +44,21 @@ describe("ComparisonCountBoard", () => {
     expect(last(onSubmit)).toEqual({ n: 0 });
   });
 
+  it("has keys for what is drawn and for the target, and no more", () => {
+    const few = {
+      ...comparison.count!,
+      scene: [{ id: "a", label: "car", items: 3, magnitude: null, attributes: {} }],
+      ids: ["a"],
+      picture: undefined,
+    };
+    const keys = () => screen.getAllByRole("button", { name: /^How many \d+$/ });
+    const view = renderWithStrata(<ComparisonCountBoard stimulus={few} />);
+    expect(keys()).toHaveLength(6);
+    view.unmount();
+    renderWithStrata(<ComparisonCountBoard stimulus={{ ...few, op: "total", target: 10 }} />);
+    expect(keys()).toHaveLength(21);
+  });
+
   it("asks by how many only when the sides differ", () => {
     const { onChange } = show("compare");
     click("Same");
