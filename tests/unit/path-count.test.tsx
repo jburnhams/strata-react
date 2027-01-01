@@ -222,6 +222,40 @@ describe("a map of places with pictures", () => {
     expect(onSubmit).toHaveBeenLastCalledWith({ reach: { a: true } });
   });
 
+  it("names a start by its picture, keeps it to press while the way is shown, and needs every start pictured", () => {
+    const unnamed = { id: "a", x: 0.1, y: 0.2, picture: "noto:dog" };
+    const reach: PathCountStimulus = {
+      ...roads,
+      task: "reach",
+      routes: [],
+      nodes: [unnamed, bone, roads.nodes[2]!],
+      starts: ["a"],
+    };
+    const wrong = { correct: false, score: 0, demo: { path: ["a", "b"] } };
+    const { container, unmount } = renderWithStrata(
+      <PathCountBoard stimulus={reach} value={{ reach: { a: false } }} verdict={wrong} />,
+    );
+    expect(container.querySelector("[data-walker]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "dog" })).toBeEnabled();
+    unmount();
+    const plain = { ...reach, nodes: [{ id: "a", x: 0.1, y: 0.2, label: "1" }, bone, roads.nodes[2]!] };
+    renderWithStrata(<PathCountBoard stimulus={plain} />);
+    expect(screen.getByRole("button", { name: "Can" })).toBeEnabled();
+  });
+
+  it("shows the keyboard's place on a chosen road, and keeps the roads to read once marked", () => {
+    const { container, unmount } = renderWithStrata(<PathCountBoard stimulus={roads} value={{ choice: ["r1"] }} />);
+    act(() => screen.getByRole("button", { name: "Road 1" }).focus());
+    expect(container.querySelector("[data-focus]")).toHaveAttribute("data-focus", "r1");
+    unmount();
+    renderWithStrata(
+      <PathCountBoard stimulus={roads} value={{ choice: ["r1"] }} verdict={{ correct: true, score: 1 }} />,
+    );
+    const road = screen.getByRole("button", { name: "Road 1" });
+    expect(road).toHaveAttribute("aria-disabled", "true");
+    expect(road).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("cuts a road's bends and keeps its ends", () => {
     expect(
       roadPath([

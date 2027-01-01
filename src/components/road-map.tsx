@@ -31,7 +31,7 @@ export type RoadMapProps = {
   scenery?: readonly RoadMapScenery[];
   /** The roads or places chosen. */
   chosen?: readonly string[];
-  /** Called with a road as it is pressed. */
+  /** Called with a road as it is pressed. Left out, the roads can still be read but not pressed. */
   onRoad?: (id: string) => void;
   /** The places that can be pressed, and what is called with one. */
   pressable?: readonly string[];
@@ -105,6 +105,7 @@ export function RoadMap({
   className,
 }: RoadMapProps) {
   const [over, setOver] = React.useState<string | null>(null);
+  const [focused, setFocused] = React.useState<string | null>(null);
   const walking = walk ? roadPath(walk.points) : "";
   // An app's "Next" waits for the walk (`useShowing`).
   React.useEffect(() => {
@@ -132,6 +133,21 @@ export function RoadMap({
         </span>
       ))}
       <svg role="group" aria-label="Roads" viewBox="0 0 100 100" className="absolute inset-0 size-full">
+        {/* The keyboard's place, outside the edge, so it shows on a chosen road too. */}
+        {lines
+          .filter((r) => r.id === focused)
+          .map((r) => (
+            <path
+              key={r.id}
+              aria-hidden
+              data-focus={r.id}
+              d={r.d}
+              fill="none"
+              strokeWidth={18}
+              strokeLinecap="round"
+              className="stroke-ring"
+            />
+          ))}
         {/* Every edge first, then every surface, so roads that meet run into each other. */}
         {lines.map((r) => (
           <path
@@ -170,34 +186,36 @@ export function RoadMap({
             className={r.tone ?? "stroke-muted-foreground"}
           />
         ))}
-        {onRoad !== undefined &&
+        {pressable.length === 0 &&
           lines.map((r, i) => (
             <path
               key={r.id}
               role="button"
-              tabIndex={0}
+              tabIndex={onRoad ? 0 : undefined}
+              aria-disabled={onRoad ? undefined : true}
               aria-label={`Road ${i + 1}`}
               aria-pressed={chosen.includes(r.id)}
               d={r.d}
               fill="none"
               strokeWidth={14}
-              onClick={() => onRoad(r.id)}
+              onClick={() => onRoad?.(r.id)}
               onKeyDown={(e) => {
                 if (e.key !== "Enter" && e.key !== " ") return;
                 e.preventDefault();
-                onRoad(r.id);
+                onRoad?.(r.id);
               }}
-              onPointerEnter={() => setOver(r.id)}
+              onPointerEnter={() => onRoad && setOver(r.id)}
               onPointerLeave={() => setOver(null)}
-              onFocus={() => setOver(r.id)}
-              onBlur={() => setOver(null)}
+              onFocus={(e) => setFocused(e.currentTarget.matches(":focus-visible") ? r.id : null)}
+              onBlur={() => setFocused(null)}
               style={{ pointerEvents: "stroke" }}
-              className="cursor-pointer stroke-transparent outline-none"
+              className={cn("stroke-transparent outline-none", onRoad && "cursor-pointer")}
             />
           ))}
       </svg>
       {places.map((p) => {
-        if (!p.picture || walk?.from === p.id) return null;
+        // The picture leaves its place to walk, except one that is an answer: that has to stay to be changed.
+        if (!p.picture || (walk?.from === p.id && !pressable.includes(p.id))) return null;
         const name = p.label ?? p.picture.replace(/^[a-z]+:/, "").replaceAll("-", " ");
         return pressable.includes(p.id) ? (
           <AriaButton
@@ -218,7 +236,14 @@ export function RoadMap({
           </AriaButton>
         ) : (
           // The press goes through to the road under it.
-          <span key={p.id} data-place={p.id} role="img" aria-label={name} className={AT} style={spot(p.x, p.y, PLACE)}>
+          <span
+            key={p.id}
+            data-place={p.id}
+            role="img"
+            aria-label={name}
+            className={cn(AT, "pointer-events-none")}
+            style={spot(p.x, p.y, PLACE)}
+          >
             <Drawn name={p.picture} art={art} />
           </span>
         );

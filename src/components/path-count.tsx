@@ -752,8 +752,11 @@ function Question({
       setAnswer({ ...answer, paths: next.length > 1 ? [next] : [] });
   };
   const sum = drawing.reduce((t, id) => t + (stimulus.nodes.find((n) => n.id === id)?.value ?? 0), 0);
+  // A start is the answer to `reach`, so each needs a picture to press; without one the plain map and its buttons stay.
   const pictured =
-    (task === "extreme" || task === "compare" || task === "reach") && stimulus.nodes.some((n) => n.picture);
+    task === "reach"
+      ? stimulus.starts.every((s) => stimulus.nodes.find((n) => n.id === s)?.picture)
+      : (task === "extreme" || task === "compare") && stimulus.nodes.some((n) => n.picture);
   // On a picture map a place not pressed is one you cannot set off from, so none pressed is an answer too.
   const sent: PathCountResponse =
     pictured && task === "reach"
@@ -837,7 +840,8 @@ function Question({
         <RoadMap
           label="Map"
           art={art}
-          places={stimulus.nodes}
+          // As given: a picture with no label is named for what it shows, not the number a plain map would write on it.
+          places={given.nodes}
           scenery={stimulus.scenery}
           roads={
             stimulus.routes.length
