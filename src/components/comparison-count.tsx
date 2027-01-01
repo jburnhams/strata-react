@@ -490,7 +490,11 @@ function Question({
             const inside = (
               <>
                 <ItemPicture item={item} beside={scene} dimension={dimension} numbered={numbered} highlight={latest} />
-                <span data-join={item.id} className={cn("type-label", op === "match" && "relative z-10 bg-card px-2")}>
+                <span
+                  data-join={item.id}
+                  // Clear of the line the lengths start from, which is drawn down the tiles after a miss.
+                  className={cn("type-label", along && "ps-4", op === "match" && "relative z-10 bg-card px-2")}
+                >
                   {item.label}
                 </span>
                 {Object.entries(item.attributes)
