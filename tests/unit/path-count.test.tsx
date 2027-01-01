@@ -124,7 +124,7 @@ describe("PathCountBoard", () => {
       { id: "r2", path: ["a", "d", "e"] },
     ];
     renderWithStrata(<PathCountBoard stimulus={{ ...stimulus, task: "compare", routes }} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Route 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Route B" }));
     expect(onChange).toHaveBeenLastCalledWith({ choice: ["r2"] });
     fireEvent.click(screen.getByRole("button", { name: "They are the same" }));
     expect(onChange).toHaveBeenLastCalledWith({ choice: ["r1", "r2"] });

@@ -187,6 +187,9 @@ const COLOUR_TONES: Record<string, string> = {
 
 const ROUTE_TONES = ["stroke-tag-5", "stroke-tag-0", "stroke-tag-3", "stroke-tag-6", "stroke-tag-1", "stroke-tag-4"];
 
+/** A drawn route's name. A number on a line was read as its length (Flashtap's owner, 2027-01-01). */
+const letter = (i: number) => String.fromCharCode(65 + i);
+
 /** A map of junctions and roads that can be traced by dragging or by tapping the next junction. */
 export function PathMap({
   map,
@@ -362,7 +365,7 @@ export function PathMap({
             className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-pill border border-border bg-card px-2 type-caption"
             style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
           >
-            {i + 1}
+            {letter(i)}
           </span>
         );
       })}
@@ -491,7 +494,8 @@ function Strips({ map }: { map: PathCountStimulus }) {
       role="img"
       aria-label={`The routes pulled straight: ${lengths
         .map(
-          (l, i) => `route ${i + 1} ${l === longest ? "longest" : `${Math.round((l / longest) * 100)} parts in 100`}`,
+          (l, i) =>
+            `route ${letter(i)} ${l === longest ? "longest" : `${Math.round((l / longest) * 100)} parts in 100`}`,
         )
         .join(", ")}`}
       viewBox={`0 0 100 ${lengths.length * 10}`}
@@ -501,7 +505,7 @@ function Strips({ map }: { map: PathCountStimulus }) {
       {lengths.map((l, i) => (
         <g key={map.routes[i]!.id}>
           <text x={0} y={i * 10 + 7} fontSize={5} className="fill-foreground">
-            {i + 1}
+            {letter(i)}
           </text>
           <line
             x1={6}
@@ -714,8 +718,12 @@ function Question({
               : kept.length > 0 && answer.total !== undefined && answer.total !== null;
   const choices =
     task === "rank"
-      ? stimulus.goals.map((g) => ({ id: g, text: nodeName(g) }))
-      : stimulus.routes.map((r, i) => ({ id: r.id, text: `Route ${i + 1}` }));
+      ? stimulus.goals.map((g) => ({ id: g, text: nodeName(g), tone: undefined }))
+      : stimulus.routes.map((r, i) => ({
+          id: r.id,
+          text: `Route ${letter(i)}`,
+          tone: ROUTE_TONES[i % ROUTE_TONES.length],
+        }));
   const chosen = answer.choice ?? [];
   const choose = (next: PathCountResponse, item: string) => {
     report("select", via.current, undefined, item);
@@ -822,8 +830,13 @@ function Question({
               aria-pressed={!same && chosen.includes(c.id)}
               isDisabled={off}
               onClick={() => choose({ ...answer, choice: [c.id] }, c.id)}
-              className={cn(CHIP, !same && chosen.includes(c.id) && ON)}
+              className={cn(CHIP, "flex items-center gap-2", !same && chosen.includes(c.id) && ON)}
             >
+              {c.tone && (
+                <svg aria-hidden viewBox="0 0 20 8" className="w-8">
+                  <line x1={1} y1={4} x2={19} y2={4} strokeWidth={4} className={c.tone} />
+                </svg>
+              )}
               {c.text}
             </AriaButton>
           ))}

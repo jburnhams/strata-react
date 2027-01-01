@@ -31,6 +31,8 @@ app's heading.
   needed". It wraps a board and writes into the box as a keyboard does, since about twenty boards have such boxes and each
   holds its own draft. Stories in `stories/typing-pad.stories.tsx`. `pattern-continue.tsx` says a typed row of numbers
   takes numbers (`inputmode`).
+- `src/components/path-count.tsx`: drawn routes are Route A and Route B, with each route's colour on its button. They were
+  1 and 2, and the owner read the numbers on the lines as lengths.
 - From the review: `path-count.tsx` starts a new way from the draft and not from the way being shown; `number-line-marking.tsx`
   keeps the mark that begins another go; `shape-attributes.tsx` still folds the shape after a miss; `drag-ghost.tsx` gives
   the dragged copy its board's scale (`use-pick-place` reports it) and draws it inside a full-screen board.
