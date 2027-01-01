@@ -1,5 +1,14 @@
 # Changelog
 
+## 2027-01-01 (one tap for the next thing in a pattern)
+
+**"What comes next?" with one gap is answered by the tap (branch `claude/project-thread-mptpau`).** A first step asks for
+one thing, and its Check was a second press to find.
+
+- `src/components/pattern-continue.tsx`: one slot filled from the bank submits as the thing is tapped, and a tap after a
+  miss is the next try. Squares and strokes keep Check, since an empty slot can be their answer.
+- `tests/unit/pattern-continue.test.tsx`, `UPGRADING.md`.
+
 ## 2027-01-01 (one press on a picture map)
 
 **Pressing a road on a picture map gives the answer (branch `claude/project-thread-mptpau`).** One road is the whole

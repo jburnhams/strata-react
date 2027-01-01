@@ -197,6 +197,18 @@ describe("a map of places with pictures", () => {
     expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
   });
 
+  it("answers a comparison at once too, with a road or that they are the same, and logs each as checked", () => {
+    const onSubmit = vi.fn();
+    const onEvent = vi.fn();
+    renderWithStrata(<PathCountBoard stimulus={{ ...roads, task: "compare" }} onSubmit={onSubmit} onEvent={onEvent} />);
+    fireEvent.click(screen.getByRole("button", { name: "Road 1" }));
+    expect(onSubmit).toHaveBeenLastCalledWith({ choice: ["r1"] });
+    fireEvent.click(screen.getByRole("button", { name: "They are the same" }));
+    expect(onSubmit).toHaveBeenLastCalledWith({ choice: ["r1", "r2"] });
+    expect(onEvent.mock.calls.map(([e]) => e.action)).toEqual(["select", "check", "select", "check"]);
+    expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+  });
+
   it("has the start's picture walk the right road, and holds what waits for it meanwhile", () => {
     vi.useFakeTimers();
     try {

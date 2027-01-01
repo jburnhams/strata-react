@@ -19,6 +19,8 @@ import { useDraft } from "./use-draft";
 //   not by an "empty" tile.
 // - A tap on a bank item fills the chosen slot (the first empty one when none is chosen) and moves on: one tap per
 //   item. A tap on a filled slot takes it back.
+// - With one slot to fill from the bank the tap is the whole answer, so it is sent at once and there is no Check. Squares
+//   and strokes keep it, as a slot left empty can be their answer.
 // - An item's colour is a fact of the subject ("red"), so it is drawn with that CSS colour as `ColourMixer` draws paint,
 //   and its name is said too, so nothing depends on seeing it.
 // - `pen` input draws in the slot: a stroke pattern's marks are recognised (`cellMark`, "?" when unsure, which the
@@ -299,6 +301,14 @@ function Question({
   // With nothing to draw or tap, a pen answer is typed rather than impossible.
   const typed = stimulus.input === "type" || (stimulus.input === "pen" && !custom && !stimulus.bank.length);
   const grid = stimulus.mode === "strokes" || stimulus.mode === "cells";
+  const atOnce =
+    onSubmit !== undefined &&
+    stimulus.rows.length === 1 &&
+    stimulus.rows[0]!.ask === 1 &&
+    !typed &&
+    !custom &&
+    !draw &&
+    !grid;
   const headed = useHeaded(stimulus.instruction);
   useSayOnShow(headed ? null : stimulus.instruction);
   const wrong = !!verdict && !verdict.correct && !isUnjudged(verdict);
@@ -326,6 +336,13 @@ function Question({
     return null;
   };
   const choose = (token: string) => {
+    if (atOnce) {
+      // After a miss the slot is full: another tap is another answer in the same slot.
+      const sent = { rows: [[token]] };
+      setAnswer(sent);
+      onSubmit(sent);
+      return;
+    }
     const at = active ?? firstEmpty();
     if (!at) return;
     put(at.row, at.slot, token);
@@ -471,7 +488,7 @@ function Question({
           })}
         </BalancedRow>
       )}
-      {onSubmit && (
+      {onSubmit && !atOnce && (
         <Button variant="default" size="lg" disabled={off} onPress={() => onSubmit(answer)}>
           <Check aria-hidden />
           Check

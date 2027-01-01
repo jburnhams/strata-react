@@ -13,7 +13,8 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2027-01-01
 
-- `PathCountBoard`: on a picture map to choose a road from (`extreme`, `compare` with a place's `picture`), pressing the road calls `onSubmit` at once and there is no Check button. Drop the second press from tests; other maps are unchanged.
+- `PathCountBoard`: on a picture map to choose a road from (`extreme`, `compare` with a place's `picture`), pressing the road, or "They are the same", calls `onSubmit` at once and there is no Check button. Drop the second press from tests; other maps are unchanged.
+- `PatternContinueBoard`: with one slot to fill from the bank, the tap calls `onSubmit` at once and there is no Check button. Squares and strokes (`cells`, `strokes`), typing and more slots are unchanged.
 - The exercise boards no longer lock on a wrong `verdict`: the answer can be changed and checked again. Pass `disabled` when there are no more tries, and clear `verdict` in `onChange` so old marks do not stay on a new answer. A right or unjudged verdict still locks.
 - A dragged copy on the exercise boards (`data-drag-ghost`, `data-drag-return`) is a child of `document.body`, not of the board: a test that looked for it inside the board looks in the document.
 - `PositionOrdinalBoard` no longer says a name when one is pressed, and a figure that cannot be picked is a picture (`img`), not a button. An app that wants names said does it as a mouse comes over them.

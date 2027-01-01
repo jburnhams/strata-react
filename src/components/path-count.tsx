@@ -783,7 +783,10 @@ function Question({
   const choose = (next: PathCountResponse, item: string) => {
     report("select", via.current, undefined, item);
     setAnswer(next);
-    if (atOnce) onSubmit?.(next);
+    if (atOnce && onSubmit) {
+      report("check", via.current);
+      onSubmit(next);
+    }
   };
   // Marked: walk the learner's own route, or the one the server shows after a second miss.
   const demo = (verdict?.demo as { path?: string[] } | undefined)?.path;
