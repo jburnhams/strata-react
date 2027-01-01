@@ -652,9 +652,9 @@ describe("PlaceBoard: one piece to a place", () => {
   const inFirst = () => screen.getByRole("group", { name: "In first" });
   const word = (name: string) => within(screen.getByRole("button", { name })).getByText(name);
 
-  it("fills the place with its piece, which keeps the small size where there is room for more", () => {
+  it("draws the piece large in its place, and small where there is room for more", () => {
     const { rerender } = renderWithStrata(board(() => 1));
-    expect(inFirst().style.gridTemplateColumns).toBe("minmax(0px, 1fr)");
+    expect(inFirst().style.gridTemplateColumns).toBe("minmax(0px, 120px)");
     expect(word("Monday").style.getPropertyValue("--type-picture-size")).toBe("");
     rerender(board());
     expect(inFirst().style.gridTemplateColumns).toContain("72px");

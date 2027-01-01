@@ -205,6 +205,9 @@ export type PlaceBoardProps<P, S> = {
 
 const pieceSide = 96;
 const placedSide = 72;
+// The one piece of a place that takes one. Not the whole width of a wide place: the room kept for it would then make the
+// board so tall that an app fitting it to a screen draws every piece smaller.
+const aloneSide = 120;
 // The picture step's own override (strata.css), so a placed numeral keeps its face at a size that fits 72px.
 const placedPicture = { "--type-picture-size": "2.5rem" } as React.CSSProperties;
 const placeSide = 160;
@@ -367,7 +370,7 @@ export function PlaceBoard<P, S>({
     const key = pieceKey(p);
     const isHeld = held !== undefined && pieceKey(held) === key;
     const name = pieceLabel(p);
-    // The one piece of a place that takes one is as big as the place, not a small copy in its corner.
+    // The one piece of a place that takes one is large and in its middle, not a small copy in its corner.
     const at = places.find((s) => placeKey(s) === where(p));
     const alone = at !== undefined && single(at);
     const control =
@@ -576,7 +579,7 @@ export function PlaceBoard<P, S>({
               {/* Room for as many as the place can hold, from the start (its `limit`, else every piece): empty slots of a
                   placed piece's size fill what is not yet used, so a place never grows as it fills (the owner, 2026-11-28:
                   the basket "should always be big enough to store the max number"). Placed pieces keep to their size
-                  where a place holds several; where it holds one, that one fills it. */}
+                  where a place holds several; where it holds one, that one is large and in the middle. */}
               <div
                 role={inside.length > 0 ? "group" : undefined}
                 aria-label={inside.length > 0 ? `In ${name}` : undefined}
@@ -585,7 +588,9 @@ export function PlaceBoard<P, S>({
                   words
                     ? undefined
                     : {
-                        ...(single(s) ? { gridTemplateColumns: "minmax(0, 1fr)" } : columns(placedSide, "auto-fill")),
+                        ...(single(s)
+                          ? { gridTemplateColumns: `minmax(0, ${aloneSide}px)`, justifyContent: "center" }
+                          : columns(placedSide, "auto-fill")),
                         ...(woven && { paddingInline: BASKET_SIDE }),
                       }
                 }
