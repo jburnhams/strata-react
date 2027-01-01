@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
@@ -463,7 +464,7 @@ export function TimesComposer({
     () => (s.task === "table" ? { columns: [] } : { lines: s.slots.map(() => []) }),
     onChange,
   );
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const lines = s.slots.map((_, i) => response.lines?.[i] ?? []);
   const statuses = verdict?.item_statuses;
   const messages = verdict?.item_messages;

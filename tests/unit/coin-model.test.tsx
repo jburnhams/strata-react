@@ -115,7 +115,7 @@ describe("CoinModelBoard", () => {
     expect(onChange).toHaveBeenLastCalledWith({ shares: { Ann: ["s1"], Bo: ["s5"] } });
   });
 
-  it("locks once judged and marks the box", () => {
+  it("marks the box of a miss and stays open for another try", () => {
     renderWithStrata(
       <CoinModelBoard
         stimulus={{ ...base, task: "move", paid: 10, coins }}
@@ -125,7 +125,7 @@ describe("CoinModelBoard", () => {
       />,
     );
     expect(box("After, wrong")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "10p coin 1" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "10p coin 1" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
   });
 });

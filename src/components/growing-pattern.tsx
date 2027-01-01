@@ -2,7 +2,7 @@ import { BoardPrompt, useHeaded } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { useSayOnShow } from "../query/clips";
 import { DragGhost } from "./drag-ghost";
 import type { ExerciseVerdict } from "./exercise-board";
@@ -111,7 +111,7 @@ function Question({
   className,
 }: GrowingPatternBoardProps) {
   const [response, setResponse] = useBoardValue<GrowingPatternResponse>(value, () => emptyResponse(s), onChange);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const wrong = !!verdict && !verdict.correct && !isUnjudged(verdict);
   const said = s.instruction ?? s.prompt;
   const headed = useHeaded(said);

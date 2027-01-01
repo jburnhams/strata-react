@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -129,7 +130,7 @@ function Question({
 }: RuleRewriteBoardProps) {
   const [response, setResponse] = useBoardValue(value, () => emptyRuleRewriteResponse(s), onChange);
   const [row, setRow] = React.useState(0);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const statuses = verdict?.item_statuses;
   const blanks = s.table.flatMap((column, c) => column.flatMap((x, v) => (x === null ? [`${c},${v}`] : [])));
   const own = ownColumns(s, response.own);

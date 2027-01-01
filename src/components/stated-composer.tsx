@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import { BoardPrompt } from "./board-prompt";
 import { cn } from "../lib/utils";
 import type { SceneData } from "../lib/scene";
@@ -49,7 +50,7 @@ export function StatedComposer({
 }) {
   const [held, set] = useBoardValue<EquationFromPictureResponse>(value, () => ({ sentences: [] }), onChange);
   const response = { sentences: s.slots.map((_, i) => held.sentences?.[i] ?? []) };
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   return (
     <div role="group" aria-label={label ?? s.instruction} className={cn("flex w-full flex-col gap-4", className)}>
       <BoardPrompt text={s.instruction} speaker="none" small />

@@ -2,7 +2,7 @@ import { BoardPrompt } from "./board-prompt";
 import { Check } from "lucide-react";
 import * as React from "react";
 import { cn } from "../lib/utils";
-import { verdictSentence } from "../lib/verdict";
+import { isFinal, verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SetClock, type ClockTime } from "./set-clock";
@@ -66,7 +66,7 @@ function Question({
 }: ClockSetBoardProps) {
   const start = { hour: stimulus.clock.hour, minute: stimulus.clock.minute };
   const [response, setResponse] = useDraft<ClockSetResponse>(value, () => ({ ...start, events: [] }), onChange);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const by = React.useRef<ClockSetEvent["input"]>("mouse");
   const shown = React.useRef<number | null>(null);
   React.useEffect(() => {

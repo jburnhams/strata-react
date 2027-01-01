@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import { ArrowRight } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -72,7 +73,7 @@ function Question({
   const [response, setResponse] = useBoardValue(value, () => emptyArrowDiagramResponse(s), onChange);
   const blankNodes = s.numbers.flatMap((n, i) => (n === null ? [i] : []));
   const blankArrows = s.arrows.flatMap((a, i) => (a[2] === null ? [i] : []));
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const statuses = verdict?.item_statuses;
   const seen = new Set<number>();
   const guard = usePenGuard();

@@ -4,7 +4,7 @@ import { penIsDown } from "./use-pick-place";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { verdictSentence } from "../lib/verdict";
+import { isFinal, verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { SayAgain } from "./say-again";
@@ -606,7 +606,7 @@ function Question({
     },
   );
   const [note, setNote] = React.useState("");
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const { task } = stimulus;
   const seq = React.useRef(0);
   const shown = React.useRef<number | null>(null);

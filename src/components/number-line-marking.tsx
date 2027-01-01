@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import { Button as AriaButton, type PressEvent } from "react-aria-components";
 import { cn } from "../lib/utils";
@@ -1069,7 +1070,7 @@ function Question({
   React.useEffect(() => {
     started.current ??= performance.now();
   }, []);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const statuses = verdict?.item_statuses;
   const joining = task === "join-point" || task === "join-line";
   const pen = React.useRef(false);

@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import {
   ArrowDown,
@@ -910,7 +911,7 @@ function Question({
   art,
 }: GridWorkBoardProps) {
   const [response, set] = useDraft<GridWorkResponse>(value, () => ({}), onChange);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const part = { stimulus, response, set, off };
   let out: GridWorkResponse;
   let ready: boolean;

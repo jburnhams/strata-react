@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
@@ -534,6 +535,9 @@ export type PictureSceneBoardProps = {
   onSubmit?: (response: { events: SceneEvent[]; state: SceneState }) => void;
   /** Marks per node, from a verdict on the consuming question. */
   verdict?: {
+    /** Wrong leaves the picture open for another try; left out, any verdict locks it. */
+    correct?: boolean;
+    reason?: string | null;
     statuses?: Readonly<Record<string, "correct" | "wrong">>;
     highlight?: readonly string[];
     numbered?: readonly string[];
@@ -556,7 +560,9 @@ function Question({ stimulus, value, onChange, verdict, disabled, className }: P
         statuses={verdict?.statuses}
         highlight={verdict?.highlight}
         numbered={verdict?.numbered?.slice(0, counted)}
-        disabled={disabled || !!verdict}
+        disabled={
+          disabled || (verdict?.correct === undefined ? !!verdict : isFinal({ ...verdict, correct: verdict.correct }))
+        }
       />
     </div>
   );

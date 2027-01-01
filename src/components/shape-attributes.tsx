@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import { useButton } from "react-aria";
 import { Button as AriaButton } from "react-aria-components";
@@ -913,7 +914,7 @@ function Question({
 }: ShapeAttributesBoardProps) {
   const [response, set] = useDraft<ShapeAttributesResponse>(value, () => ({}), onChange);
   const [brush, setBrush] = React.useState(stimulus.colours[0] ?? stimulus.names[0] ?? "");
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const { task, shapes, constraint, grid } = stimulus;
   const selected = response.selected ?? [];
   const part = { response, set, off };

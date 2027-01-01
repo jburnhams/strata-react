@@ -14,6 +14,15 @@ app's heading.
 - **new** `src/components/board-prompt.tsx`: `BoardPrompt`, a board's question with its speaker, left out when
   `ExerciseBoard`'s new `headed` is the same words (a board that says its prompt by itself does not then either). The
   boards that wrote that row by hand now use it; without `headed` they draw what they drew.
+- `src/lib/verdict.ts` (`isFinal`) and the 27 board files that locked on any verdict: a wrong verdict leaves the board
+  open, so the answer can be changed and checked again; right, unjudged and `disabled` lock it. The owner, the same day:
+  "a wrong answer on the pattern round wouldn't let me click anything to try again". The boards used to wait for the
+  app to clear the verdict, which an app that clears it on the next change never could. Corrects the tests that held
+  the old lock (`mep-review`, `calendar-days`, `coin-model`, `comparison-count`, `equation-from-picture`,
+  `number-line-marking`, `part-whole`, `stated-composer`).
+- **new** `src/components/balanced-row.tsx`: `BalancedRow`, one line while it fits, else even lines with never one thing
+  alone, cut at a pattern's repeat where that is near the middle. `src/components/pattern-continue.tsx` draws its rows
+  and choices in it. The owner, the same day: the pattern round "overflowed only a single item".
 - `src/components/drag-ghost.tsx`: the dragged copy and its flight home are drawn on the page's body, since `fixed` is
   measured from a transformed ancestor.
 - **new** `tests/unit/showing.test.tsx`; `src/index.ts`, `UPGRADING.md`.

@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import { BoardPrompt } from "./board-prompt";
 import { cn } from "../lib/utils";
 import type { SceneData } from "../lib/scene";
@@ -86,10 +87,10 @@ function Question({
         tiles={s.tiles}
         statuses={verdict?.item_statuses}
         messages={verdict?.item_messages}
-        disabled={disabled || !!verdict}
+        disabled={disabled || isFinal(verdict)}
         onChange={(sentences) => setResponse({ sentences })}
       />
-      <CheckRow value={response} onSubmit={onSubmit} disabled={disabled || !!verdict} />
+      <CheckRow value={response} onSubmit={onSubmit} disabled={disabled || isFinal(verdict)} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { useClips } from "../query/clips";
 import { useSpeech } from "../lib/speech";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { Chip, NumberKeys, toggled } from "./answer-chips";
 import { OrderSlots } from "./order-slots";
 import { StepMark } from "./step-mark";
@@ -241,7 +241,7 @@ function Question({
   const [hidden, setHidden] = React.useState(false);
   const started = React.useRef<number | null>(null);
   const pointer = React.useRef<"touch" | "pen">("touch");
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const { items, layout, op, hide_after_s } = stimulus;
   const answer = response.answer;
   const clips = useClips();

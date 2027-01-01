@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { verdictSentence } from "../lib/verdict";
+import { isFinal, verdictSentence } from "../lib/verdict";
 import { Button } from "./button";
 import type { ExerciseVerdict } from "./exercise-board";
 import { OrderSlots } from "./order-slots";
@@ -425,7 +425,7 @@ function Question({
   const started = React.useRef<number | null>(null);
   const pointer = React.useRef<"touch" | "pen">("touch");
   const answer = response.answer;
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const judged = !!verdict && !isUnjudged(verdict) && !stimulus.open;
   const walk = walkOf(stimulus);
   const shown = useWalk(judged, walk.words);

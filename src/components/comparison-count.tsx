@@ -1,6 +1,6 @@
 import { Button as AriaButton } from "react-aria-components";
 import { sceneFromGroups, type SceneColour, type SceneData } from "../lib/scene";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
 import { PairUp, WideSign } from "./comparison-feedback";
 import { TAP_STROKE } from "./order-slots";
@@ -264,7 +264,7 @@ function Question({
 }: ComparisonCountBoardProps) {
   const [response, set] = useDraft<ComparisonCountResponse>(value, () => ({}), onChange);
   const [first, setFirst] = React.useState<string | null>(null);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const { op, scene, dimension } = stimulus;
   const name = (id: string) => scene.find((i) => i.id === id)?.label ?? id;
   const flat = stimulus.ids.filter((i): i is string => typeof i === "string");

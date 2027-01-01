@@ -26,6 +26,7 @@ export {
 } from "./lib/format";
 export { useInView, type InViewOptions } from "./lib/in-view";
 export { useCountdown, type CountdownOptions } from "./lib/countdown";
+export { BalancedRow } from "./components/balanced-row";
 export { beginShowing, isShowing, useShowing } from "./lib/showing";
 export { followAim } from "./lib/follow";
 export { useSettledStatus, useViewPointers, useWheelZoom, type ViewPointerOptions } from "./lib/viewer-input";

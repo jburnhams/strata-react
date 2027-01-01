@@ -38,7 +38,7 @@ describe("EquationFromPictureBoard", () => {
     expect(onChange).toHaveBeenLastCalledWith({ sentences: [[], []] });
   });
 
-  it("submits, and shows the verdict per row and locks", () => {
+  it("submits, and shows the verdict per row and stays open", () => {
     const onSubmit = vi.fn();
     const { rerender } = renderWithStrata(<EquationFromPictureBoard stimulus={stimulus} onSubmit={onSubmit} />);
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
@@ -55,9 +55,9 @@ describe("EquationFromPictureBoard", () => {
       />,
     );
     const list = screen.getByRole("list", { name: "Number sentences" });
-    expect(within(list).getByRole("button", { name: /Sentence 1.*wrong/ })).toBeDisabled();
+    expect(within(list).getByRole("button", { name: /Sentence 1.*wrong/ })).toBeEnabled();
     expect(screen.getByText("Count both sides again")).toBeInTheDocument();
-    expect(tile("2")).toBeDisabled();
+    expect(tile("2")).toBeEnabled();
   });
 
   it("has a picture named without any count", () => {

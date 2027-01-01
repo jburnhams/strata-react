@@ -69,7 +69,7 @@ describe("PartWholeBoard", () => {
     expect(screen.getByRole("textbox", { name: "Split 1, Units" })).toBeInTheDocument();
   });
 
-  it("shows the verdict's message and locks", () => {
+  it("shows the verdict's message and stays open for another try", () => {
     renderWithStrata(
       <PartWholeBoard
         stimulus={share}
@@ -83,7 +83,7 @@ describe("PartWholeBoard", () => {
       />,
     );
     expect(screen.getByText("8 and 5 make 13, we need 14")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Split 1, part 1" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Split 1, part 1" })).toBeEnabled();
   });
 });
 

@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import * as React from "react";
 import { ArrowRight } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -174,7 +175,7 @@ function Question({
 }: SequenceRuleBoardProps) {
   const [response, setResponse] = useBoardValue(value, () => emptySequenceRuleResponse(s), onChange);
   const [active, setActive] = React.useState<number | null>(null);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const statuses = verdict?.item_statuses;
   const terms = response.terms ?? [];
   const shown = s.terms ?? [];

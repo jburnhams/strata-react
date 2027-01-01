@@ -13,6 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2027-01-01
 
+- The exercise boards no longer lock on a wrong `verdict`: the answer can be changed and checked again. Pass `disabled` when there are no more tries, and clear `verdict` in `onChange` so old marks do not stay on a new answer. A right or unjudged verdict still locks.
 - A dragged copy on the exercise boards (`data-drag-ghost`, `data-drag-return`) is a child of `document.body`, not of the board: a test that looked for it inside the board looks in the document.
 
 ## 2026-12-28

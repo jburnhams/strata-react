@@ -3,7 +3,7 @@ import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { X } from "lucide-react";
 import { cn } from "../lib/utils";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { useSayOnShow } from "../query/clips";
 import { Button } from "./button";
 import { ChainRows, type ChainRow } from "./combinations-chain";
@@ -367,7 +367,7 @@ function Question({
     () => (chain ? { chains: (s.rows ?? []).map(() => []) } : { ways: [], impossible: false }),
     onChange,
   );
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const said = s.instruction ?? s.prompt;
   const headed = useHeaded(said);
   useSayOnShow(headed ? null : said);

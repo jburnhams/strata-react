@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import type { SceneData } from "../lib/scene";
@@ -73,7 +74,7 @@ export function EquationComposer({
   const used = response.sentences.reduce((n, row, i) => (row.length || response.words?.[i] ? i + 1 : n), 0);
   const [added, setAdded] = React.useState(s.lines);
   const shown = Math.min(s.slots.length, Math.max(added, used));
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const link = (k: number, next: [string, string]) =>
     set({ ...response, links: response.links!.map((l, i) => (i === k ? next : l)) });
 

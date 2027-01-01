@@ -1,3 +1,4 @@
+import { isFinal } from "../lib/verdict";
 import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { cn } from "../lib/utils";
@@ -106,7 +107,7 @@ function Question({
   className,
 }: PartWholeBoardProps) {
   const [response, setResponse] = useBoardValue(value, () => emptyPartWholeResponse(s), onChange);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const statuses = verdict?.item_statuses;
   const messages = verdict?.item_messages;
   const impossible = "impossible" in response;

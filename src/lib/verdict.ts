@@ -9,6 +9,13 @@ export function isUnjudged(verdict: { correct: boolean; reason?: string | null }
   return !!verdict && !verdict.correct && UNJUDGED.has(verdict.reason ?? "");
 }
 
+/** Whether a verdict ends the question: right, or not to be judged. A wrong one does not: the board stays open so the
+ * answer can be changed and checked again, and the app sets `disabled` once there are no more tries. Boards that locked
+ * on any verdict left a learner with nothing to press after a miss (Flashtap's owner, 2027-01-01). */
+export function isFinal(verdict: { correct: boolean; reason?: string | null } | null | undefined): boolean {
+  return !!verdict && (verdict.correct || isUnjudged(verdict));
+}
+
 /** What to say about an unjudged answer when the server sends no sentence of its own. */
 export function unjudgedMessage(reason: string | null | undefined): string {
   // Nothing here says the answer was kept or that anyone will read it: only the app knows, and says so in `feedback`.

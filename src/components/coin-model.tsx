@@ -2,7 +2,7 @@ import { BoardPrompt } from "./board-prompt";
 import * as React from "react";
 import { Button as AriaButton, ToggleButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { Button } from "./button";
 import { CountOn } from "./coin-count-on";
 import { DragGhost, dragReturn, type DragReturn } from "./drag-ghost";
@@ -186,7 +186,7 @@ function Question({
   className,
 }: CoinModelBoardProps) {
   const [response, setResponse] = useBoardValue(value, () => emptyCoinModelResponse(s), onChange);
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   const statuses = verdict?.item_statuses;
   const { task } = s;
   const coins = s.coins ?? [];

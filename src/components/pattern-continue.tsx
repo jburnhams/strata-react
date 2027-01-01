@@ -1,3 +1,4 @@
+import { BalancedRow } from "./balanced-row";
 import { BoardPrompt, useHeaded } from "./board-prompt";
 import { Check } from "lucide-react";
 import * as React from "react";
@@ -8,7 +9,7 @@ import type { ExerciseVerdict } from "./exercise-board";
 import { sceneNodeArt, scenePatterns } from "./picture-scene-art";
 import { useCountAlong } from "../lib/count-along";
 import { cellMark, type CellStroke } from "../lib/stroke-shapes";
-import { isUnjudged } from "../lib/verdict";
+import { isFinal, isUnjudged } from "../lib/verdict";
 import { useSayOnShow } from "../query/clips";
 import { useDraft } from "./use-draft";
 
@@ -287,7 +288,7 @@ function Question({
   const answer = {
     rows: stimulus.rows.map((r, i) => Array.from({ length: r.ask }, (_, k) => draft.rows[i]?.[k] ?? null)),
   };
-  const off = disabled || !!verdict;
+  const off = disabled || isFinal(verdict);
   // A colouring round's token is a placeholder; the colour is the whole name.
   const named = (item: PatternItem | null) =>
     stimulus.input === "colour" && item?.colour && !item.shape ? item.colour : patternItemName(item);
@@ -351,12 +352,7 @@ function Question({
     <section aria-label={label} className={cn("grid min-w-0 justify-items-center gap-4", className)}>
       <BoardPrompt text={stimulus.instruction} />
       {stimulus.rows.map((row, r) => (
-        <div
-          key={r}
-          role="group"
-          aria-label={`Row ${r + 1}`}
-          className={cn("flex max-w-full flex-wrap justify-center", grid ? "gap-0.5" : "gap-2")}
-        >
+        <BalancedRow key={r} label={`Row ${r + 1}`} unit={shownUnit(row.shown)} gap={grid ? "gap-0.5" : "gap-2"}>
           {row.shown.map((item, i) => (
             <span
               key={`s${i}`}
@@ -449,11 +445,11 @@ function Question({
               </span>
             );
           })}
-        </div>
+        </BalancedRow>
       ))}
       {said && <p className="type-body text-center">{said}</p>}
       {!typed && !custom && (
-        <div role="group" aria-label="Choices" className="flex flex-wrap justify-center gap-2">
+        <BalancedRow label="Choices">
           {stimulus.bank.map((b) => {
             const token = stimulus.input === "colour" ? b.colour! : b.token;
             return (
@@ -472,7 +468,7 @@ function Question({
               </AriaButton>
             );
           })}
-        </div>
+        </BalancedRow>
       )}
       {onSubmit && (
         <Button variant="default" size="lg" disabled={off} onPress={() => onSubmit(answer)}>
