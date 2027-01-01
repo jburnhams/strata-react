@@ -230,6 +230,18 @@ describe("Globe land", () => {
   const clear = (lat: number, lon: number) =>
     [-2, 0, 2].every((a) => [-3, 0, 3].every((b) => onMap(lat + a, lon + b) === onMap(lat, lon)));
 
+  it("keeps a lake the horizon cuts as water, with land round it", () => {
+    // Facing 48 south, the horizon runs along 42 north, across the Caspian Sea.
+    const view = { lat: -48, lon: 51 };
+    const { container } = renderWithStrata(<Globe label="g" start={view} />);
+    const d = container.querySelector("[data-land]")!.getAttribute("d")!;
+    const painted = (lat: number, lon: number) => {
+      const p = projectPlace([lat, lon], view);
+      return winding(d, p.x * 100, p.y * 100);
+    };
+    expect([painted(39, 51.5), painted(39, 46), painted(39, 57)]).toEqual([false, true, true]);
+  });
+
   it.each([
     [0, -140],
     [25, -160],
