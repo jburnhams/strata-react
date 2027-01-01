@@ -398,6 +398,7 @@ function Question({
                   value={token ?? ""}
                   disabled={off}
                   maxLength={12}
+                  inputMode={row.shown.every((t) => t === null || /^\d+$/.test(t.token)) ? "numeric" : undefined}
                   onChange={(e) => put(r, i, e.target.value === "" ? null : e.target.value)}
                   className={cn(CELL, "w-16 border-2 text-center type-title tabular-nums", tone)}
                 />
