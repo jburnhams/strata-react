@@ -100,7 +100,7 @@ const COLOURS: readonly string[] = [
 export const differenceLabel = (direction: string | null | undefined) =>
   direction === "more" ? "How many more" : direction === "fewer" ? "How many fewer" : "How many more or fewer";
 
-function groupScene(item: ComparisonCountItem): SceneData {
+function groupScene(item: ComparisonCountItem, beside: readonly ComparisonCountItem[] = []): SceneData {
   const scene = sceneFromGroups([{ kind: item.label, items: item.items ?? 0 }]);
   // Five to a row in a box half as wide as the general scene, so a thing in a narrow panel is big enough to count.
   const nodes = scene.nodes.map((n, i) => ({
@@ -108,7 +108,9 @@ function groupScene(item: ComparisonCountItem): SceneData {
     at: [52 + 99 * (i % 5), 52 + 99 * Math.floor(i / 5)] as [number, number],
     size: 88,
   }));
-  const viewBox: [number, number] = [500, Math.max(300, 4 + 99 * Math.ceil(nodes.length / 5))];
+  // As tall as the fullest group beside it, so the boxes match and none is mostly empty.
+  const most = Math.max(1, nodes.length, ...beside.map((i) => i.items ?? 0));
+  const viewBox: [number, number] = [500, 4 + 99 * Math.ceil(most / 5)];
   const colour = item.attributes.colour;
   if (!colour || !COLOURS.includes(colour)) return { viewBox, nodes };
   return { viewBox, nodes: nodes.map((n) => ({ ...n, props: { ...n.props, colour: colour as SceneColour } })) };
@@ -116,11 +118,13 @@ function groupScene(item: ComparisonCountItem): SceneData {
 
 function ItemPicture({
   item,
+  beside,
   dimension,
   numbered,
   highlight,
 }: {
   item: ComparisonCountItem;
+  beside: readonly ComparisonCountItem[];
   dimension: string;
   numbered?: readonly string[];
   highlight?: readonly string[];
@@ -131,7 +135,7 @@ function ItemPicture({
       <LengthBar length={size} max={100} upright={dimension === "height"} label={item.label} className="max-w-40" />
     );
   if (item.items === 0) return <p className="type-caption">No {item.label}</p>;
-  return <PictureScene scene={groupScene(item)} alt={item.label} numbered={numbered} highlight={highlight} />;
+  return <PictureScene scene={groupScene(item, beside)} alt={item.label} numbered={numbered} highlight={highlight} />;
 }
 
 /** The ids of an item's pictures, as `sceneFromGroups` names them. */
@@ -480,7 +484,7 @@ function Question({
                     : "justify-items-center",
                 )}
               >
-                <ItemPicture item={item} dimension={dimension} numbered={numbered} highlight={latest} />
+                <ItemPicture item={item} beside={scene} dimension={dimension} numbered={numbered} highlight={latest} />
                 {op === "match" ? (
                   <AriaButton
                     {...drag.source(item.id)}

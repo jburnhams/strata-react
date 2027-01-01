@@ -21,7 +21,8 @@ app's heading.
   the old lock (`mep-review`, `calendar-days`, `coin-model`, `comparison-count`, `equation-from-picture`,
   `number-line-marking`, `part-whole`, `stated-composer`).
 - `src/components/comparison-count.tsx`: an answer picked from two or three words (which side, yes or no, Nobody) is
-  as big as a choice tile's word, not a number key's.
+  as big as a choice tile's word, not a number key's; a group's box is as tall as the fullest group needs, where three
+  ducks had sat in a box for fifteen.
 - **new** `src/components/balanced-row.tsx`: `BalancedRow`, one line while it fits, else even lines with never one thing
   alone, cut at a pattern's repeat where that is near the middle. `src/components/pattern-continue.tsx` draws its rows
   and choices in it. The owner, the same day: the pattern round "overflowed only a single item".
