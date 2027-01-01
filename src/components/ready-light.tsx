@@ -37,8 +37,14 @@ export function ReadyLight({ open, words, presses = 0, size = "md", className }:
   // State that follows props, set in render as React's docs do: `beat` counts the rises seen while shut and goes back
   // to 0 when the board opens, so nothing carries over to the next time it is shut.
   const [seen, setSeen] = React.useState({ presses, open, beat: 0 });
-  if (seen.presses !== presses || seen.open !== open)
-    setSeen({ presses, open, beat: open ? 0 : !seen.open && presses > seen.presses ? seen.beat + 1 : seen.beat });
+  // `Object.is`, so a count that is NaN is not new on every render; a count that falls (an app starting a new round
+  // at 0) is a reset, and puts the lamp at rest.
+  if (!Object.is(seen.presses, presses) || seen.open !== open)
+    setSeen({
+      presses,
+      open,
+      beat: open || presses < seen.presses ? 0 : !seen.open && presses > seen.presses ? seen.beat + 1 : seen.beat,
+    });
   const beat = open ? 0 : seen.beat;
   const Icon = open ? Pointer : Hourglass;
   return (

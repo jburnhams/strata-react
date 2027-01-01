@@ -42,12 +42,23 @@ describe("ReadyLight", () => {
   });
 
   it("is at rest when it shuts again with the count it had, until it is pressed", () => {
-    const { rerender } = renderWithStrata(<ReadyLight open={false} words={words} presses={1} />);
+    const { rerender } = renderWithStrata(<ReadyLight open={false} words={words} />);
+    rerender(<ReadyLight open={false} words={words} presses={1} />);
+    expect(lamp().className).toMatch(/beckon/);
     rerender(<ReadyLight open words={words} presses={1} />);
     rerender(<ReadyLight open={false} words={words} presses={1} />);
     expect(lamp().className).not.toMatch(/beckon/);
     rerender(<ReadyLight open={false} words={words} presses={2} />);
     expect(lamp().className).toMatch(/beckon/);
+  });
+
+  it("is at rest when the count is reset while shut, and draws with a count that is no number", () => {
+    const { rerender } = renderWithStrata(<ReadyLight open={false} words={words} />);
+    rerender(<ReadyLight open={false} words={words} presses={1} />);
+    rerender(<ReadyLight open={false} words={words} presses={0} />);
+    expect(lamp().className).not.toMatch(/beckon/);
+    rerender(<ReadyLight open={false} words={words} presses={Number.NaN} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Wait");
   });
 
   it("does not pulse once open, whatever was pressed before", () => {
