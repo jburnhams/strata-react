@@ -369,7 +369,7 @@ describe("PlaceBoard", () => {
 
   it("outlines a basket that is not right yet, as it has no border to draw firm", () => {
     renderWithStrata(<Basket woven state="wrong" initial={{ a1: "basket" }} />);
-    expect(board().querySelector("[data-place=wrong]")).toHaveClass("ring-2", "ring-muted-foreground");
+    expect(document.querySelector("[data-place=wrong]")).toHaveClass("ring-2", "ring-muted-foreground");
   });
 
   it("drags a piece to a place: it is held and the places outlined while it moves, and let go it moves there", () => {
