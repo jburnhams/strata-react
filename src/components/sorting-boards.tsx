@@ -4,15 +4,19 @@ import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { isUnjudged } from "../lib/verdict";
 import { Button } from "./button";
+import { DragGhost } from "./drag-ghost";
 import type { ListBoardProps } from "./list-parts";
 import { DigitBox, useBoardValue } from "./rule-parts";
+import { usePickPlace } from "./use-pick-place";
 
 // The boards of five `strata_python.maths` kinds that had none, so an app could only show their heading and a text box:
 // branching_arrows, number_grid, classification, prime_list and fold_lines. The server marks; these draw what the
 // stimulus carries and send what its `check()` reads.
 //
 // - A missing number is a blank box, never 0, and Check is off until every box is filled.
-// - A number is put in a group by pressing the group's name beside it, so nothing has to be dragged.
+// - A number is sorted by pressing the box it goes in, or by dragging it there. It used to be a pair of buttons beside
+//   each number, which drew twenty buttons for ten numbers and no boxes (Flashtap's owner, 2027-01-01: "Buttons should be
+//   a last resort if images or other round parts can be clicked or interacted with directly").
 // - A fold line is set by pressing the shape where the line should go, or turned with two buttons for a keyboard. It
 //   snaps to one list of directions for every shape, so the snapping does not give the answer away.
 // - A wrong verdict does not lock the board: there may be another try.
@@ -199,8 +203,13 @@ export function NumberGridBoard(props: ListBoardProps<NumberGridStimulus, Missin
 const PICK =
   "press min-h-(--control-h-touch) min-w-(--control-h-touch) cursor-pointer rounded-control border border-border bg-card px-3 type-label disabled:cursor-default";
 const PICKED = "border-2 border-primary bg-info-subtle";
+const SORTED =
+  "press cursor-pointer touch-none rounded-control border-2 border-border bg-card px-3 tabular-nums select-none disabled:cursor-default";
 
-/** Numbers to sort into two named groups. */
+const GROUP_IDS = ["matching", "complement"] as const;
+type GroupId = (typeof GROUP_IDS)[number];
+
+/** Numbers to sort into two boxes: press a box to put the lit number in it, or drag any number into one. */
 export function ClassificationBoard(props: ListBoardProps<ClassificationStimulus, ClassificationResponse>) {
   const { stimulus: s, onSubmit, label, className } = props;
   const [response, set] = useBoardValue<ClassificationResponse>(
@@ -209,40 +218,95 @@ export function ClassificationBoard(props: ListBoardProps<ClassificationStimulus
     props.onChange,
   );
   const locked = off(props);
-  const groups = [
-    ["matching", s.matching_label],
-    ["complement", s.complement_label],
-  ] as const;
-  const put = (v: number, into: "matching" | "complement") => {
-    const without = (list: readonly number[]) => list.filter((n) => n !== v);
-    set({
-      matching: into === "matching" ? [...without(response.matching), v] : without(response.matching),
-      complement: into === "complement" ? [...without(response.complement), v] : without(response.complement),
-    });
+  const names = { matching: s.matching_label, complement: s.complement_label };
+  const waiting = s.values.filter((v) => !GROUP_IDS.some((g) => response[g].includes(v)));
+  const put = (v: number, into: GroupId | null) => {
+    const list = (g: GroupId) => [...response[g].filter((n) => n !== v), ...(into === g ? [v] : [])];
+    set({ matching: list("matching"), complement: list("complement") });
   };
+  const pp = usePickPlace({
+    locked,
+    accepts: (v, box) => !response[box as GroupId].includes(Number(v)),
+    onDrop: (v, box) => put(Number(v), box as GroupId),
+  });
+  // One number is always ready, so an answer is one press on a box and not a number and then a box.
+  const ready = pp.held !== null ? Number(pp.held) : waiting[0];
   return (
     <Frame
       label={label ?? `Sort into ${s.matching_label} and ${s.complement_label}`}
       className={className}
-      ready={!locked && response.matching.length + response.complement.length === s.values.length}
+      ready={!locked && waiting.length === 0}
       onCheck={onSubmit && (() => onSubmit(response))}
     >
-      {s.values.map((v) => (
-        <div key={v} role="group" aria-label={String(v)} className="flex flex-wrap items-center justify-center gap-2">
-          <span className={NUMBER}>{v}</span>
-          {groups.map(([key, name]) => (
+      <div
+        role="group"
+        aria-label="Numbers to sort"
+        className="flex min-h-20 flex-wrap items-center justify-center gap-2"
+      >
+        {waiting.map((v) => {
+          const source = pp.source(String(v));
+          return (
             <AriaButton
-              key={key}
-              aria-pressed={response[key].includes(v)}
+              key={v}
+              {...source}
+              aria-pressed={v === ready}
               isDisabled={locked}
-              onPress={() => put(v, key)}
-              className={cn(PICK, response[key].includes(v) && PICKED)}
+              className={cn(
+                SORTED,
+                "min-h-20 min-w-20 type-figure",
+                v === ready && "border-primary ring-4 ring-primary",
+              )}
             >
-              {name}
+              {v}
             </AriaButton>
-          ))}
-        </div>
-      ))}
+          );
+        })}
+      </div>
+      <div className="grid w-full grid-cols-2 gap-4">
+        {GROUP_IDS.map((g) => {
+          const target = pp.target(g);
+          return (
+            <div
+              key={g}
+              role="group"
+              aria-label={`In ${names[g]}`}
+              className="relative flex min-h-40 flex-col items-center gap-2 rounded-surface p-3"
+            >
+              {/* The whole box is pressed; what is in it lies over the button and not inside it. */}
+              <AriaButton
+                ref={target.ref as unknown as React.Ref<HTMLButtonElement>}
+                data-over={target["data-over"]}
+                aria-label={names[g]}
+                isDisabled={locked || ready === undefined}
+                onClick={() => {
+                  if (pp.dragged() || ready === undefined) return;
+                  pp.hold(null);
+                  put(ready, g);
+                }}
+                className="absolute inset-0 cursor-pointer rounded-surface border-2 border-dashed border-foreground bg-surface-sunken transition-state hover:border-primary disabled:cursor-default data-[over]:ring-4 data-[over]:ring-primary"
+              />
+              <span className="pointer-events-none relative type-title">{names[g]}</span>
+              <div className="pointer-events-none relative flex flex-wrap justify-center gap-2">
+                {response[g].map((v) => (
+                  <AriaButton
+                    key={v}
+                    onPointerDown={pp.source(String(v)).onPointerDown}
+                    onClick={() => !pp.dragged() && put(v, null)}
+                    aria-label={`Take out ${v}`}
+                    isDisabled={locked}
+                    className={cn(SORTED, "pointer-events-auto min-h-(--control-h-touch) min-w-16 type-title")}
+                  >
+                    {v}
+                  </AriaButton>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <DragGhost drag={pp.drag}>
+        {(id) => <span className={cn(SORTED, "grid size-full place-items-center type-title")}>{id}</span>}
+      </DragGhost>
     </Frame>
   );
 }

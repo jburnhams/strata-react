@@ -1,5 +1,22 @@
 # Changelog
 
+## 2027-01-01 (sorting into boxes, and counting on the drawing)
+
+**Numbers are sorted into boxes, and a shape's parts are counted by pressing them (branch `claude/project-thread-mptpau`).**
+Flashtap's owner, after playing: "Buttons should be a last resort if images or other round parts can be clicked or
+interacted with directly", and every round has to be possible with a mouse alone.
+
+- `src/components/sorting-boards.tsx`: `ClassificationBoard` draws the numbers over two boxes. One number is always lit, so
+  a press on a box sorts it; another number is pressed to take its turn, or dragged. It had a pair of buttons beside every
+  number. The response is the same.
+- `src/components/number-boards.tsx`: `ShapePropertiesBoard` counts corners, edges, unit squares or the sides round a
+  figure as they are pressed on a bigger drawing, each marked with its number. Every part has the same name, so hearing
+  the names does not count them. Faces stay typed, as a solid's back faces cannot be seen. Typing takes over from the marks.
+- `src/components/solid.tsx`: `solidParts` (**new**, not exported from the package) says where a drawn solid's corners and
+  edges are; the pyramid's and prism's points moved to constants both use.
+- `src/components/comparison-count.tsx`: number keys to 5 or 10 under a picture of a few things, not always to 20.
+- `tests/unit/`, `stories/`, `UPGRADING.md`, visual baselines: the same.
+
 ## 2027-01-01 (boards under an app's heading, and waiting for their feedback)
 
 **`useShowing`, `ExerciseBoard headed=` and a dragged copy that follows the finger on a scaled board (branch

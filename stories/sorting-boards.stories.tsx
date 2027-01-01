@@ -43,6 +43,21 @@ export const Sort: Story = {
     />
   ),
 };
+export const SortingFirst: Story = {
+  render: () => (
+    <ClassificationBoard
+      stimulus={{ kind: "classification", values: [3, 8, 5, 2], matching_label: "odd", complement_label: "even" }}
+      value={{ matching: [3], complement: [8] }}
+      onSubmit={go}
+    />
+  ),
+};
+export const SortingPhone: Story = {
+  tags: ["visual-phone"],
+  render: () => (
+    <ClassificationBoard stimulus={rounds.classification.stimulus as ClassificationStimulus} onSubmit={go} />
+  ),
+};
 export const Primes: Story = {
   render: () => <PrimeListBoard stimulus={rounds.prime_list.stimulus as PrimeListStimulus} onSubmit={go} />,
 };

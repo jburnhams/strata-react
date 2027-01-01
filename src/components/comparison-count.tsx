@@ -279,9 +279,10 @@ function Question({
   const pairs = response.pairs ?? [];
   const ids = response.ids;
   const gaps = Math.max(flat.length - 1, 0);
-  // Totals go past 20 (four groups of ten). Rounded up to a ten past the whole scene, so the last key is not the answer.
+  // A few things to count need few keys: twenty-one under a picture of three was most of the board. Totals go past 20
+  // (four groups of ten). Always past the whole scene, so the last key is not the answer.
   const sum = scene.reduce((t, i) => t + (i.items ?? 0), 0);
-  const keys = sum <= 20 ? 20 : Math.ceil((sum + 1) / 10) * 10;
+  const keys = sum < 5 ? 5 : sum < 10 ? 10 : sum <= 20 ? 20 : Math.ceil((sum + 1) / 10) * 10;
   const boxes = response.signs ?? Array.from({ length: gaps }, () => [] as string[]);
 
   const join = (a: string, b: string) => {

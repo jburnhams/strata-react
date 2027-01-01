@@ -11,6 +11,7 @@ import {
   type RomanNumeralsStimulus,
   type ShapePropertiesStimulus,
 } from "../src/components/number-boards";
+import { userEvent, within } from "storybook/test";
 import rounds from "./fixtures/number-boards-rounds.json";
 
 // Number and shape boards on rounds strata-python built.
@@ -60,4 +61,30 @@ export const Solid: Story = {
 };
 export const UnitGrid: Story = {
   render: () => <ShapePropertiesBoard stimulus={rounds.grid.stimulus as ShapePropertiesStimulus} onSubmit={go} />,
+};
+const count = (name: string, n: number) => async (canvasElement: HTMLElement) => {
+  const parts = await within(canvasElement).findAllByRole("button", { name });
+  for (const part of parts.slice(0, n)) await userEvent.click(part);
+};
+export const CountingEdges: Story = {
+  render: () => <ShapePropertiesBoard stimulus={rounds.solid.stimulus as ShapePropertiesStimulus} onSubmit={go} />,
+  play: ({ canvasElement }) => count("edge", 7)(canvasElement),
+};
+export const CountingCorners: Story = {
+  render: () => (
+    <ShapePropertiesBoard
+      stimulus={{ kind: "shape_properties", shape: "square-based-pyramid", property: "vertices", rows: [] }}
+      onSubmit={go}
+    />
+  ),
+  play: ({ canvasElement }) => count("corner", 5)(canvasElement),
+};
+export const CountingSquares: Story = {
+  render: () => (
+    <ShapePropertiesBoard
+      stimulus={{ kind: "shape_properties", shape: "unit-grid", property: "area", rows: ["110", "111"] }}
+      onSubmit={go}
+    />
+  ),
+  play: ({ canvasElement }) => count("square", 3)(canvasElement),
 };

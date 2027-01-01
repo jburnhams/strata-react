@@ -43,6 +43,21 @@ type P = readonly [number, number];
 const path = (...points: P[]) => `M${points.map(([x, y]) => `${x} ${y}`).join(" L")} Z`;
 const line = (a: P, b: P) => `M${a[0]} ${a[1]} L${b[0]} ${b[1]}`;
 
+// The default pyramid (top, then the base from the front left) and the default prism's front face.
+const PYRAMID: [P, P, P, P, P] = [
+  [95, 15],
+  [25, 170],
+  [135, 170],
+  [180, 135],
+  [70, 135],
+];
+const PRISM: [P, P, P] = [
+  [20, 175],
+  [120, 175],
+  [70, 90],
+];
+const prismBack = (p: P): P => [p[0] + 60, p[1] - 55];
+
 const TOP = "fill-primary-3";
 const FRONT = "fill-primary-5";
 const SIDE = "fill-primary-7";
@@ -202,11 +217,7 @@ function Drawing({ shape, size, sides }: Pick<SolidProps, "shape" | "size" | "si
         </>
       );
     case "pyramid": {
-      const apex: P = [95, 15];
-      const fl: P = [25, 170];
-      const fr: P = [135, 170];
-      const br: P = [180, 135];
-      const bl: P = [70, 135];
+      const [apex, fl, fr, br, bl] = PYRAMID;
       return (
         <>
           <path d={path(apex, fl, fr)} className={FRONT} />
@@ -218,10 +229,8 @@ function Drawing({ shape, size, sides }: Pick<SolidProps, "shape" | "size" | "si
       );
     }
     case "prism": {
-      const a: P = [20, 175];
-      const b: P = [120, 175];
-      const c: P = [70, 90];
-      const back = (p: P): P => [p[0] + 60, p[1] - 55];
+      const [a, b, c] = PRISM;
+      const back = prismBack;
       return (
         <>
           <path d={path(c, back(c), back(b), b)} className={SIDE} />
@@ -241,6 +250,50 @@ function basedWords(shape: SolidShape, sides?: number): string {
   if (!sides || (shape !== "prism" && shape !== "pyramid")) return WORDS[shape];
   const base = shape === "prism" && sides === 4 ? "square" : BASES[sides - 3];
   return `${sides === 8 ? "An" : "A"} ${base} ${shape}`;
+}
+
+/** Where a drawn solid's corners and edges are, in the drawing's 200 by 200 box, hidden ones too: for a board whose
+ * learner presses them to count. Only the five flat-faced drawings `ShapePropertiesBoard` asks about. */
+export function solidParts({ shape, size }: Pick<SolidProps, "shape" | "size">): { corners: P[]; edges: [P, P][] } {
+  const joined = (corners: P[], pairs: readonly (readonly [number, number])[]) => ({
+    corners,
+    edges: pairs.map(([a, b]): [P, P] => [corners[a]!, corners[b]!]),
+  });
+  if (shape === "cube" || shape === "cuboid") {
+    const { width = 1, height = 1, depth = 1 } = size ?? {};
+    const [w, h, d] =
+      shape === "cube" ? [110, 110, 60] : size ? [n2(125 * width), n2(125 * height), n2(70 * depth)] : [140, 80, 60];
+    const [x, y] =
+      shape === "cube" ? [30, 70] : size ? [n2(100 - (w + d * 0.7) / 2), n2(100 - (h - d * 0.5) / 2)] : [12, 95];
+    const front: P[] = [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+    ];
+    const ring = [0, 1, 2, 3];
+    return joined(
+      [...front, ...front.map(([px, py]): P => [px + d * 0.7, py - d * 0.5])],
+      ring.flatMap((i) => [[i, (i + 1) % 4] as const, [i + 4, ((i + 1) % 4) + 4] as const, [i, i + 4] as const]),
+    );
+  }
+  if (shape === "pyramid")
+    return joined(PYRAMID, [
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 1],
+      [0, 1],
+      [0, 2],
+      [0, 3],
+      [0, 4],
+    ]);
+  if (shape === "prism")
+    return joined(
+      [...PRISM, ...PRISM.map(prismBack)],
+      [0, 1, 2].flatMap((i) => [[i, (i + 1) % 3] as const, [i + 3, ((i + 1) % 3) + 3] as const, [i, i + 3] as const]),
+    );
+  return { corners: [], edges: [] };
 }
 
 /** A 3-D shape drawn with its faces shaded and its hidden edges dashed: cube, cuboid, sphere, cylinder, cone and more. */

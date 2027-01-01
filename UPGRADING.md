@@ -18,6 +18,9 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 - `PositionOrdinalBoard` no longer says a name when one is pressed, and a figure that cannot be picked is a picture (`img`), not a button. An app that wants names said does it as a mouse comes over them.
 - `PathCountBoard`: a drawn route is chosen by pressing its line, a button named "blue way", "red way"...; the "Route 1" buttons are gone, and a flag to choose (`rank`) is pressed on the map. Update tests that press them and any recorded clips.
 - `ComparisonCountBoard`: the whole picture is the button, and a `compare` side is chosen by pressing any of its pictures; the row of side buttons keeps only "Same".
+- `ClassificationBoard`: each number no longer has two buttons beside it. The lit number goes in the box that is pressed (a button named by the group's label), or any number is dragged there; "Take out 7" puts one back. Its response is unchanged.
+- `ShapePropertiesBoard`: corners, edges, squares and sides are buttons on the drawing ("corner", "edge", "square", "side") and pressing them writes the number. The box can still be typed in.
+- `ComparisonCountBoard`'s number keys stop at 5 or 10 when the picture holds fewer things than that.
 
 ## 2026-12-28
 

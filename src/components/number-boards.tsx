@@ -6,7 +6,7 @@ import { Button } from "./button";
 import { Input } from "./field";
 import type { ListBoardProps } from "./list-parts";
 import { statusClass, useBoardValue } from "./rule-parts";
-import { Solid, type SolidProps } from "./solid";
+import { Solid, solidParts, type SolidProps } from "./solid";
 
 // The boards of five `strata_python.maths` kinds that send numbers or a shape and expect them back: number_order,
 // place_value, roman_numerals, measurement_conversion and shape_properties. The stimulus carries what is asked about
@@ -357,17 +357,144 @@ const SOLIDS: Record<string, Pick<SolidProps, "shape" | "size">> = {
   "square-based-pyramid": { shape: "pyramid" },
 };
 
-/** A solid to count the faces, vertices or edges of, or a figure of unit squares to find the area or perimeter of. */
+type Spot = { id: string; at: readonly [number, number]; to?: readonly [number, number]; square?: boolean };
+
+/** The parts of a figure of unit squares, 40 to a square: its squares (area) or the sides round it (perimeter). */
+function gridSpots(rows: readonly string[], property: string): Spot[] {
+  const full = (r: number, c: number) => rows[r]?.[c] === "1";
+  return rows.flatMap((row, r) =>
+    [...row].flatMap((cell, c): Spot[] => {
+      if (cell !== "1") return [];
+      const [x, y] = [c * 40, r * 40];
+      if (property === "area") return [{ id: `${r}-${c}`, at: [x, y], square: true }];
+      const sides: (Spot & { open: boolean })[] = [
+        { id: `${r}-${c}-top`, at: [x, y], to: [x + 40, y], open: !full(r - 1, c) },
+        { id: `${r}-${c}-right`, at: [x + 40, y], to: [x + 40, y + 40], open: !full(r, c + 1) },
+        { id: `${r}-${c}-bottom`, at: [x, y + 40], to: [x + 40, y + 40], open: !full(r + 1, c) },
+        { id: `${r}-${c}-left`, at: [x, y], to: [x, y + 40], open: !full(r, c - 1) },
+      ];
+      return sides.filter((side) => side.open);
+    }),
+  );
+}
+
+// Every one of a kind has the same name, so hearing them does not count them.
+const SPOT_WORD: Record<ShapePropertiesStimulus["property"], string> = {
+  faces: "face",
+  vertices: "corner",
+  edges: "edge",
+  area: "square",
+  perimeter: "side",
+};
+
+/** Parts of a drawing that are pressed to count them, each marked with its number. `reach` is how wide a press lands. */
+function CountSpots(p: {
+  spots: readonly Spot[];
+  name: string;
+  marked: readonly string[];
+  reach: number;
+  locked: boolean;
+  onPress: (id: string) => void;
+}) {
+  return p.spots.map((spot) => {
+    const at = p.marked.indexOf(spot.id);
+    const [x, y] = spot.at;
+    const [x2, y2] = spot.to ?? spot.at;
+    const [cx, cy] = spot.square ? [x + 20, y + 20] : [(x + x2) / 2, (y + y2) / 2];
+    const shared = {
+      role: "button",
+      tabIndex: p.locked ? -1 : 0,
+      "aria-label": p.name,
+      "aria-pressed": at >= 0,
+      "aria-disabled": p.locked || undefined,
+      onClick: () => !p.locked && p.onPress(spot.id),
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (p.locked || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        p.onPress(spot.id);
+      },
+    };
+    const paint = (kind: "fill" | "stroke") =>
+      kind === "fill"
+        ? "cursor-pointer fill-transparent stroke-none hover:fill-ring/30 focus-visible:fill-ring/40"
+        : "cursor-pointer fill-none stroke-transparent hover:stroke-ring/30 focus-visible:stroke-ring/40";
+    return (
+      <g key={spot.id}>
+        {at >= 0 && spot.to && (
+          <line x1={x} y1={y} x2={x2} y2={y2} strokeWidth={5} strokeLinecap="round" className="stroke-primary" />
+        )}
+        {at >= 0 && (
+          <g aria-hidden className="pointer-events-none">
+            <circle cx={cx} cy={cy} r={p.reach * 0.6} className="fill-primary stroke-none" />
+            <text
+              x={cx}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={p.reach * 0.75}
+              className="fill-primary-foreground stroke-none font-semibold tabular-nums"
+            >
+              {at + 1}
+            </text>
+          </g>
+        )}
+        {spot.square ? (
+          <rect x={x} y={y} width={40} height={40} {...shared} className={paint("fill")} />
+        ) : spot.to ? (
+          <line x1={x} y1={y} x2={x2} y2={y2} strokeWidth={p.reach} {...shared} className={paint("stroke")} />
+        ) : (
+          <circle cx={x} cy={y} r={p.reach} {...shared} className={paint("fill")} />
+        )}
+      </g>
+    );
+  });
+}
+
+/** A solid to count the faces, vertices or edges of, or a figure of unit squares to find the area or perimeter of. The
+ * corners, edges, squares and sides are pressed on the drawing and counted as they are. */
 export function ShapePropertiesBoard(props: ListBoardProps<ShapePropertiesStimulus, ShapePropertiesResponse>) {
+  // Keyed by the question: what was pressed must not carry into the next drawing.
+  return <ShapeProperties key={JSON.stringify(props.stimulus)} {...props} />;
+}
+
+function ShapeProperties(props: ListBoardProps<ShapePropertiesStimulus, ShapePropertiesResponse>) {
   const { stimulus: s, verdict, onSubmit, label, className } = props;
   const [response, set] = useBoardValue<ShapePropertiesResponse | null>(
     props.value,
     () => null,
     props.onChange as ((next: ShapePropertiesResponse | null) => void) | undefined,
   );
+  const [pressed, setPressed] = React.useState<readonly string[]>([]);
   const locked = off(props);
   const words = s.shape.replaceAll("-", " ");
   const solid = SOLIDS[s.shape];
+  // A solid's faces are typed: the back ones cannot be seen to be pressed.
+  const spots: Spot[] = !solid
+    ? gridSpots(s.rows, s.property)
+    : s.property === "vertices"
+      ? solidParts(solid).corners.map((at, i) => ({ id: `corner-${i}`, at }))
+      : s.property === "edges"
+        ? solidParts(solid).edges.map(([at, to], i) => ({ id: `edge-${i}`, at, to }))
+        : [];
+  // Marks that no longer agree with the number (it was typed over, or the app cleared it) are not drawn.
+  const marked = response?.value === pressed.length ? pressed : [];
+  const press = (id: string) => {
+    const next = marked.includes(id) ? marked.filter((m) => m !== id) : [...marked, id];
+    setPressed(next);
+    set(next.length ? { value: next.length } : null);
+  };
+  const over = (reach: number) => (
+    <CountSpots
+      spots={spots}
+      name={SPOT_WORD[s.property]}
+      marked={marked}
+      reach={reach}
+      locked={locked}
+      onPress={press}
+    />
+  );
+  const columns = s.rows[0]?.length ?? 0;
+  const box = { viewBox: `-12 -12 ${columns * 40 + 24} ${s.rows.length * 40 + 24}`, className: "block w-full" };
   return (
     <Frame
       label={label ?? `The ${s.property} of the ${words}`}
@@ -376,32 +503,48 @@ export function ShapePropertiesBoard(props: ListBoardProps<ShapePropertiesStimul
       onCheck={onSubmit && (() => onSubmit(response!))}
     >
       {solid ? (
-        <Solid {...solid} label={`A ${words}`} className="w-56" />
-      ) : (
-        <svg
-          role="img"
-          aria-label="A figure of unit squares"
-          viewBox={`-2 -2 ${(s.rows[0]?.length ?? 0) * 40 + 4} ${s.rows.length * 40 + 4}`}
-          style={{ width: `${(s.rows[0]?.length ?? 0) * 2.5}rem` }}
-          className="max-w-full"
-        >
-          {s.rows.flatMap((row, r) =>
-            [...row].map((cell, c) =>
-              cell === "1" ? (
-                <rect
-                  key={`${r}-${c}`}
-                  data-cell=""
-                  x={c * 40}
-                  y={r * 40}
-                  width={40}
-                  height={40}
-                  className="fill-primary-3 stroke-foreground"
-                  strokeWidth={2}
-                />
-              ) : null,
-            ),
+        <div className="relative w-80 max-w-full">
+          <Solid {...solid} label={`A ${words}`} />
+          {spots.length > 0 && (
+            <svg
+              role="group"
+              aria-label={`The ${s.property} to count`}
+              viewBox="0 0 200 200"
+              className="absolute inset-0 size-full overflow-visible"
+            >
+              {over(s.property === "edges" ? 14 : 15)}
+            </svg>
           )}
-        </svg>
+        </div>
+      ) : (
+        <div className="relative max-w-full" style={{ width: `${columns * 4}rem` }}>
+          <svg role="img" aria-label="A figure of unit squares" {...box}>
+            {s.rows.flatMap((row, r) =>
+              [...row].map((cell, c) =>
+                cell === "1" ? (
+                  <rect
+                    key={`${r}-${c}`}
+                    data-cell=""
+                    x={c * 40}
+                    y={r * 40}
+                    width={40}
+                    height={40}
+                    className="fill-primary-3 stroke-foreground"
+                    strokeWidth={2}
+                  />
+                ) : null,
+              ),
+            )}
+          </svg>
+          <svg
+            role="group"
+            aria-label={`The ${s.property} to count`}
+            viewBox={box.viewBox}
+            className="absolute inset-0 size-full"
+          >
+            {over(16)}
+          </svg>
+        </div>
       )}
       <label className="flex items-center gap-2">
         <span className="type-title">{s.property[0]!.toUpperCase() + s.property.slice(1)}</span>
@@ -409,11 +552,14 @@ export function ShapePropertiesBoard(props: ListBoardProps<ShapePropertiesStimul
           type="text"
           inputMode="numeric"
           autoComplete="off"
+          // Pressing the drawing writes the number, so `TypingPad` has nothing to add.
+          data-own-keys={spots.length ? "" : undefined}
           aria-label={`Number of ${s.property}`}
           disabled={locked}
           value={response?.value ?? ""}
           onChange={(e) => {
             const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+            setPressed([]);
             set(digits ? { value: Number(digits) } : null);
           }}
           className={cn(
