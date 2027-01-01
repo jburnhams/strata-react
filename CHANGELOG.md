@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-01 (HoldToConfirmButton from the main entry)
+
+`HoldToConfirmButton` can now be imported from `strata-react` without installing the optional ignifx peers. The existing `strata-react/game` export remains available.
+
+- `src/index.ts`: export `HoldToConfirmButton` and its props from the main entry.
+- `tests/unit/hold-to-confirm-button.test.tsx`: verify the main entry export.
+- `README.md`: document the peer-free import path.
+
 ## 2026-12-31 (a ready light and aim signs for round boards)
 
 **`ReadyLight` and `CueSign`, for Flashtap's anti-guessing work (branch `claude/project-thread-wiirbr`).** Asked for

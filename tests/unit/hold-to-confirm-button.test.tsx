@@ -1,6 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { HoldToConfirmButton } from "../../src/game";
+import { HoldToConfirmButton } from "../../src";
 import { renderWithStrata } from "../../src/testing";
 
 afterEach(() => {

@@ -39,6 +39,8 @@ export {
   type IconButtonProps,
   type RowActionProps,
 } from "./components/button";
+/** A hold-to-confirm button that prevents accidental activation. */
+export { HoldToConfirmButton, type HoldToConfirmButtonProps } from "./game/hold-button";
 export {
   Menu,
   ContextMenu,
