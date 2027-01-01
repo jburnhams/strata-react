@@ -2,8 +2,6 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import * as React from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
-import { useClips } from "../query/clips";
-import { useSpeech } from "../lib/speech";
 import { isFinal, isUnjudged } from "../lib/verdict";
 import { Chip, NumberKeys, toggled } from "./answer-chips";
 import { OrderSlots } from "./order-slots";
@@ -16,7 +14,7 @@ import { useDraft } from "./use-draft";
 // Where things are and in what order (`strata.maths.position_ordinal@1`): a line, rows, a picture, a table or cards. It
 // draws the frame the question uses and reports a tap, a number, a side or an order with the events that led there.
 // Ordering is a drag to a place or tap a card then a place (a full place swaps), so it works by key, finger and pen
-// alike. A figure says its name when tapped. In a question about someone's own side their hands are marked. Once
+// alike. A press only chooses: an app says a figure's name as a mouse comes over it. In a question about someone's own side their hands are marked. Once
 // judged, the counting is walked from the end the question names, one thing at a time. It never judges.
 
 /** One thing in a position picture. */
@@ -244,13 +242,6 @@ function Question({
   const off = disabled || isFinal(verdict);
   const { items, layout, op, hide_after_s } = stimulus;
   const answer = response.answer;
-  const clips = useClips();
-  const speech = useSpeech({ lang: clips.lang });
-  const speakName = (item: PositionOrdinalItem) => {
-    if (!item.name) return;
-    const parts = clips.parts(item.name);
-    speech.say(parts.length ? parts : item.name);
-  };
 
   // Feedback, once judged: the counting, one thing at a time.
   const judged = !!verdict && !isUnjudged(verdict);
@@ -337,20 +328,7 @@ function Question({
         isDisabled={off}
         aria-pressed={chosen || !!colour}
         aria-label={`${name(item)}${colour ? `, ${colour}` : ""}`}
-        onClick={() => {
-          speakName(item);
-          choose(item.id);
-        }}
-        className={cn(cls, "press cursor-pointer")}
-      >
-        {inner}
-      </AriaButton>
-    ) : item.name ? (
-      <AriaButton
-        key={item.id}
-        style={style}
-        aria-label={name(item)}
-        onClick={() => speakName(item)}
+        onClick={() => choose(item.id)}
         className={cn(cls, "press cursor-pointer")}
       >
         {inner}

@@ -23,6 +23,8 @@ app's heading.
 - `src/components/comparison-count.tsx`: an answer picked from two or three words (which side, yes or no, Nobody) is
   as big as a choice tile's word, not a number key's; a group's box is as tall as the fullest group needs, where three
   ducks had sat in a box for fifteen.
+- `src/components/position-ordinal.tsx`: a press only chooses and says nothing; a figure nobody picks is a picture, not a
+  button. The owner: "Every component should have name read on mouse over not click. Click is to choose".
 - From the review: `path-count.tsx` starts a new way from the draft and not from the way being shown; `number-line-marking.tsx`
   keeps the mark that begins another go; `shape-attributes.tsx` still folds the shape after a miss; `drag-ghost.tsx` gives
   the dragged copy its board's scale (`use-pick-place` reports it) and draws it inside a full-screen board.
