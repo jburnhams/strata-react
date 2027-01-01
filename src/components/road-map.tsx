@@ -1,4 +1,5 @@
 import * as React from "react";
+import { mergeProps, useButton, useFocusRing, useHover } from "react-aria";
 import { Button as AriaButton } from "react-aria-components";
 import { beginShowing } from "../lib/showing";
 import { cn } from "../lib/utils";
@@ -89,6 +90,47 @@ const spot = (x: number, y: number, size: number): React.CSSProperties => ({
   height: `${size}%`,
 });
 const AT = "absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center";
+
+/** What takes a road's press: an unseen line as wide as the road. React Aria's hooks, since its `Button` is an HTML one. */
+function PressedRoad({
+  d,
+  name,
+  chosen,
+  onPress,
+  onOver,
+  onFocused,
+}: {
+  d: string;
+  name: string;
+  chosen: boolean;
+  onPress?: () => void;
+  onOver: (on: boolean) => void;
+  onFocused: (on: boolean) => void;
+}) {
+  const ref = React.useRef<SVGPathElement>(null);
+  const isDisabled = !onPress;
+  const { buttonProps } = useButton({ elementType: "path", isDisabled, onPress, "aria-label": name }, ref);
+  const { hoverProps } = useHover({ isDisabled, onHoverChange: onOver });
+  const { focusProps, isFocusVisible } = useFocusRing();
+  const tell = React.useEffectEvent(onFocused);
+  React.useEffect(() => {
+    if (!isFocusVisible) return;
+    tell(true);
+    return () => tell(false);
+  }, [isFocusVisible]);
+  return (
+    <path
+      {...mergeProps(buttonProps, hoverProps, focusProps)}
+      ref={ref}
+      aria-pressed={chosen}
+      d={d}
+      fill="none"
+      strokeWidth={14}
+      style={{ pointerEvents: "stroke" }}
+      className={cn("stroke-transparent outline-none", !isDisabled && "cursor-pointer")}
+    />
+  );
+}
 
 /** Places with pictures, joined by roads that are pressed themselves. */
 export function RoadMap({
@@ -188,28 +230,14 @@ export function RoadMap({
         ))}
         {pressable.length === 0 &&
           lines.map((r, i) => (
-            <path
+            <PressedRoad
               key={r.id}
-              role="button"
-              tabIndex={onRoad ? 0 : undefined}
-              aria-disabled={onRoad ? undefined : true}
-              aria-label={`Road ${i + 1}`}
-              aria-pressed={chosen.includes(r.id)}
               d={r.d}
-              fill="none"
-              strokeWidth={14}
-              onClick={() => onRoad?.(r.id)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" && e.key !== " ") return;
-                e.preventDefault();
-                onRoad?.(r.id);
-              }}
-              onPointerEnter={() => onRoad && setOver(r.id)}
-              onPointerLeave={() => setOver(null)}
-              onFocus={(e) => setFocused(e.currentTarget.matches(":focus-visible") ? r.id : null)}
-              onBlur={() => setFocused(null)}
-              style={{ pointerEvents: "stroke" }}
-              className={cn("stroke-transparent outline-none", onRoad && "cursor-pointer")}
+              name={`Road ${i + 1}`}
+              chosen={chosen.includes(r.id)}
+              onPress={onRoad && (() => onRoad(r.id))}
+              onOver={(on) => setOver(on ? r.id : null)}
+              onFocused={(on) => setFocused(on ? r.id : null)}
             />
           ))}
       </svg>

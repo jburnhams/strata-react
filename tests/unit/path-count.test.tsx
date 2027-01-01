@@ -191,6 +191,7 @@ describe("a map of places with pictures", () => {
     fireEvent.click(screen.getByRole("button", { name: "Road 2" }));
     expect(screen.getByRole("button", { name: "Road 2" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.keyDown(screen.getByRole("button", { name: "Road 1" }), { key: "Enter" });
+    fireEvent.keyUp(screen.getByRole("button", { name: "Road 1" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(onSubmit).toHaveBeenCalledWith({ choice: ["r1"] });
   });

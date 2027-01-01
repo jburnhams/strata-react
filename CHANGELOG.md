@@ -14,7 +14,7 @@ learners it was for.
   alone is an answer of "cannot". A map without pictures is as it was.
 - From review: a `reach` map needs every start pictured (else the plain map and its buttons stay), a start stays to be
   pressed while the way is shown, a place with no label is named for its picture, a focused road has its own ring, a
-  marked road can still be read, and a picture at a road's end lets the press through to the road.
+  marked road can still be read, the press is React Aria's (`useButton`), and a picture at a road's end lets the press through to the road.
 - `src/styles/strata.bare.css`: `walk-road`, a walk along an `offset-path`; `src/index.ts`: the exports.
 - `stories/path-count.stories.tsx`, **new** `stories/fixtures/road-art.ts` (six Noto pictures as data addresses, since
   Storybook serves none), six new baselines, tests in `tests/unit/path-count.test.tsx`.
