@@ -6,7 +6,8 @@
 Flashtap's "put the days in order" said four times that a day shrank into a corner of its box once it was placed.
 
 - `src/components/place-board.tsx`: with `limit` 1 and several places the piece is 120px wide and centred (72px
-  in the corner before), and a place named in words keeps less empty room over it. Words are drawn at the longest one's size, so no day stands out from the others.
+  in the corner before), and a place named in words keeps less empty room over it. On every board of words, whatever its `limit`, they are
+  drawn at the longest one's size, so no day stands out from the others.
 - `tests/unit/place-board.test.tsx`, `UPGRADING.md`, and the baselines of every board with one piece to a place.
 
 ## 2027-01-01 (a basket its pieces sit in)

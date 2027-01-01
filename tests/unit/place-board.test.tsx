@@ -662,7 +662,10 @@ describe("PlaceBoard: one piece to a place", () => {
   });
 
   it("draws every word at the longest one's size", () => {
-    renderWithStrata(board(() => 1));
+    const { rerender } = renderWithStrata(board(() => 1));
+    expect(word("Monday").style.fontSize).toBe(word("Wednesday").style.fontSize);
+    // Whatever a place holds.
+    rerender(board());
     expect(word("Monday").style.fontSize).toBe(word("Wednesday").style.fontSize);
   });
 });
