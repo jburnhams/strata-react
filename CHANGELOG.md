@@ -1,5 +1,21 @@
 # Changelog
 
+## 2027-01-01 (routes as a map)
+
+**A route round drawn as a map: wide roads pressed themselves, pictures for places, and a walk along the right one
+(branch `claude/project-thread-3but6d`).** Flashtap's owner, of the shortest-route round: "It should ask for the actual
+line to be clicked, not having a reference to a button to then click", and its thin lines and letters were beyond the
+learners it was for.
+
+- **new** `src/components/road-map.tsx`: `RoadMap` (and `roadPath`), a drawn map of roads, places with pictures and
+  scenery. A road is a button as wide as it is drawn; once marked, the start's picture walks the chosen one.
+- `src/components/path-count.tsx`: `PathNode.picture` and `PathCountStimulus.scenery`; an `extreme`, `compare` or
+  `reach` map whose places have pictures is drawn by `RoadMap`. In `reach` the place itself is pressed, and one left
+  alone is an answer of "cannot". A map without pictures is as it was.
+- `src/styles/strata.bare.css`: `walk-road`, a walk along an `offset-path`; `src/index.ts`: the exports.
+- `stories/path-count.stories.tsx`, **new** `stories/fixtures/road-art.ts` (six Noto pictures as data addresses, since
+  Storybook serves none), six new baselines, tests in `tests/unit/path-count.test.tsx`.
+
 ## 2027-01-01 (boards under an app's heading, and waiting for their feedback)
 
 **`useShowing`, `ExerciseBoard headed=` and a dragged copy that follows the finger on a scaled board (branch

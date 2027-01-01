@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { PathCountBoard, type PathCountStimulus } from "../src/components/path-count";
+import { roadArt } from "./fixtures/road-art";
 
 // Route questions on a map of junctions and roads.
 
@@ -99,6 +100,75 @@ const forks: PathCountStimulus = {
     { id: "r1", path: ["s", "u", "g"] },
     { id: "r2", path: ["s", "d", "g"] },
   ],
+};
+
+const walkHome: PathCountStimulus = {
+  ...forks,
+  task: "extreme",
+  prompt: "Which is the shortest way to the bone?",
+  starts: ["s"],
+  goals: ["g"],
+  nodes: [
+    { id: "s", x: 0.14, y: 0.3, label: "dog", picture: "noto:dog" },
+    { id: "g", x: 0.86, y: 0.3, label: "bone", picture: "noto:bone" },
+  ],
+  edges: [],
+  routes: [],
+  scenery: [
+    { picture: "noto:deciduous-tree", x: 0.3, y: 0.12 },
+    { picture: "noto:deciduous-tree", x: 0.72, y: 0.1 },
+    { picture: "noto:evergreen-tree", x: 0.5, y: 0.55 },
+    { picture: "noto:tulip", x: 0.1, y: 0.88 },
+  ],
+};
+const twoRoads: PathCountStimulus = {
+  ...walkHome,
+  nodes: [...walkHome.nodes, { id: "d", x: 0.3, y: 0.8 }, { id: "e", x: 0.7, y: 0.8 }],
+  edges: [
+    { a: "s", b: "g" },
+    { a: "s", b: "d" },
+    { a: "d", b: "e" },
+    { a: "e", b: "g" },
+  ],
+  routes: [
+    { id: "short", path: ["s", "g"] },
+    { id: "long", path: ["s", "d", "e", "g"] },
+  ],
+};
+/** Places with pictures: a real map, whose roads are pressed. */
+export const Roads: Story = {
+  render: () => <PathCountBoard stimulus={twoRoads} art={roadArt} onSubmit={() => undefined} />,
+};
+/** The right road, walked by the dog. */
+export const RoadsRight: Story = {
+  render: () => (
+    <PathCountBoard
+      stimulus={twoRoads}
+      art={roadArt}
+      value={{ choice: ["short"] }}
+      verdict={{ correct: true, score: 1 }}
+      onSubmit={() => undefined}
+    />
+  ),
+};
+/** Which animals can get to the pond: the animal is pressed. */
+export const RoadsReach: Story = {
+  render: () => (
+    <PathCountBoard
+      art={roadArt}
+      stimulus={{
+        ...twoRoads,
+        task: "reach",
+        prompt: "Who can walk to the bone?",
+        starts: ["s", "c"],
+        nodes: [...twoRoads.nodes, { id: "c", x: 0.5, y: 0.6, label: "cat", picture: "noto:cat" }],
+        routes: [],
+        scenery: twoRoads.scenery?.filter((s) => s.y < 0.5),
+      }}
+      value={{ reach: { s: true } }}
+      onSubmit={() => undefined}
+    />
+  ),
 };
 
 /** Every way, none found yet. */
