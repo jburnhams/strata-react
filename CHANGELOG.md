@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-31 (a ready light and aim signs for round boards)
+
+**`ReadyLight` and `CueSign`, for Flashtap's anti-guessing work (branch `claude/project-thread-wiirbr`).** Asked for
+by the owner's plan of 2026-12-31 (learning-research `design/flashtap-way-forward.md`, phase 1, "Taps, speech and the
+ready light"): a board should open as soon as its aim is clear and show plainly when a tap counts, and each round
+shows one sign from a small fixed set kept in strata-react. The plan's speaker corner on picture tiles is
+`ChoiceGrid`'s `onHear`, which exists already, so nothing changed there. The pause after three taps on red is not
+built: the plan's first build shows the light and counts red taps only.
+
+- **new** `src/components/ready-light.tsx`: `ReadyLight` (`open`, `words`, `presses`, `size`), a `status` with a lamp
+  and its word, danger and an hourglass while shut, success and a pointing hand once open; the lamp takes `beckon` and
+  `beckon-again` in turn as `presses` rises, so each press on the shut board pulses it once.
+- **new** `src/components/cue-sign.tsx`: `CueSign` (`sign`, `label`, `size`), `CUE_SIGNS` and `isCueSign`: twelve
+  signs (same, different, listen, say, most, fewest, next, count, find, order, match, sort) as a named picture.
+- Review (strata-agent on #761): the pulse follows rises seen while shut, not the parity of `presses` (a rise of two
+  pulsed nothing, and a board shut again with its old count pulsed for no press); `CUE_SIGNS` is frozen and readonly;
+  the story's press button is disabled while open and its target has a name.
+- `src/index.ts`, `README.md`: the exports and the component table's row.
+- **new** `tests/unit/ready-light.test.tsx`, `stories/ready-light.stories.tsx`, and their baselines in
+  `tests/visual/baselines/`.
+
 ## 2026-12-30 (top-level bulk Etch fetcher and blob-URL image loader)
 
 **Non-game React apps can now batch Etch assets and `<img>`/`<Picture>` grids without importing `strata-react/game`.**
