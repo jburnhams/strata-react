@@ -57,8 +57,10 @@ describe("ReadyLight", () => {
     rerender(<ReadyLight open={false} words={words} presses={1} />);
     rerender(<ReadyLight open={false} words={words} presses={0} />);
     expect(lamp().className).not.toMatch(/beckon/);
+    rerender(<ReadyLight open={false} words={words} presses={1} />);
     rerender(<ReadyLight open={false} words={words} presses={Number.NaN} />);
     expect(screen.getByRole("status")).toHaveTextContent("Wait");
+    expect(lamp().className).not.toMatch(/beckon/);
   });
 
   it("does not pulse once open, whatever was pressed before", () => {

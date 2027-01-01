@@ -33,13 +33,14 @@ export type ReadyLightProps = {
 };
 
 /** A lamp by a board that waits: red with an hourglass while a press does not count, green with a pointing hand once it does, each with its word; it pulses when the shut board is pressed. */
-export function ReadyLight({ open, words, presses = 0, size = "md", className }: ReadyLightProps) {
+export function ReadyLight({ open, words, presses: given = 0, size = "md", className }: ReadyLightProps) {
+  // A count that is no number is no presses: it cannot loop the render below, and it is a reset like any fall.
+  const presses = Number.isFinite(given) ? given : 0;
   // State that follows props, set in render as React's docs do: `beat` counts the rises seen while shut and goes back
   // to 0 when the board opens, so nothing carries over to the next time it is shut.
   const [seen, setSeen] = React.useState({ presses, open, beat: 0 });
-  // `Object.is`, so a count that is NaN is not new on every render; a count that falls (an app starting a new round
-  // at 0) is a reset, and puts the lamp at rest.
-  if (!Object.is(seen.presses, presses) || seen.open !== open)
+  // A count that falls (an app starting a new round at 0) is a reset, and puts the lamp at rest.
+  if (seen.presses !== presses || seen.open !== open)
     setSeen({
       presses,
       open,
