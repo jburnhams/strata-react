@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   PathCountBoard,
@@ -7,6 +7,8 @@ import {
   traceStep,
   type PathCountStimulus,
 } from "../../src/components/path-count";
+import { roadPath } from "../../src/components/road-map";
+import { isShowing } from "../../src/lib/showing";
 import { renderWithStrata } from "../../src/testing";
 
 const nodes = [
@@ -156,5 +158,113 @@ describe("PathCountBoard", () => {
     two.unmount();
     renderWithStrata(<PathCountBoard stimulus={{ ...stimulus, task: "rank" }} verdict={{ correct: true, score: 1 }} />);
     expect(screen.getByRole("button", { name: /^junction 5, .*flag/ })).toBeDisabled();
+  });
+});
+
+describe("a map of places with pictures", () => {
+  const dog = { id: "a", x: 0.1, y: 0.2, label: "dog", picture: "noto:dog" };
+  const bone = { id: "b", x: 0.9, y: 0.2, label: "bone", picture: "noto:bone" };
+  const roads: PathCountStimulus = {
+    ...stimulus,
+    task: "extreme",
+    prompt: "Which is the shortest way?",
+    nodes: [dog, bone, { id: "c", x: 0.5, y: 0.9 }],
+    edges: [
+      { a: "a", b: "b" },
+      { a: "a", b: "c" },
+      { a: "c", b: "b" },
+    ],
+    starts: ["a"],
+    goals: ["b"],
+    routes: [
+      { id: "r1", path: ["a", "b"] },
+      { id: "r2", path: ["a", "c", "b"] },
+    ],
+  };
+
+  it("chooses a road by pressing the road, and draws no bend, number or colour's name", () => {
+    const onSubmit = vi.fn();
+    const { container } = renderWithStrata(<PathCountBoard stimulus={roads} onSubmit={onSubmit} />);
+    expect(screen.getByRole("img", { name: "dog" })).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-place]")).toHaveLength(2);
+    expect(screen.queryByText(/road|way \d|\d/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Road 2" }));
+    expect(screen.getByRole("button", { name: "Road 2" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Road 1" }), { key: "Enter" });
+    fireEvent.keyUp(screen.getByRole("button", { name: "Road 1" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(onSubmit).toHaveBeenCalledWith({ choice: ["r1"] });
+  });
+
+  it("has the start's picture walk the right road, and holds what waits for it meanwhile", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = renderWithStrata(
+        <PathCountBoard stimulus={roads} value={{ choice: ["r1"] }} verdict={{ correct: true, score: 1 }} />,
+      );
+      expect(container.querySelector("[data-walker]")).not.toBeNull();
+      expect(screen.queryByRole("img", { name: "dog" })).toBeNull(); // it has set off
+      expect(isShowing()).toBe(true);
+      act(() => void vi.advanceTimersByTime(3000));
+      expect(isShowing()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks who can get there by pressing who, and nobody is an answer", () => {
+    const onSubmit = vi.fn();
+    const reach: PathCountStimulus = { ...roads, task: "reach", routes: [], starts: ["a"] };
+    renderWithStrata(<PathCountBoard stimulus={reach} onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(onSubmit).toHaveBeenLastCalledWith({ reach: { a: false } });
+    fireEvent.click(screen.getByRole("button", { name: "dog" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(onSubmit).toHaveBeenLastCalledWith({ reach: { a: true } });
+  });
+
+  it("names a start by its picture, keeps it to press while the way is shown, and needs every start pictured", () => {
+    const unnamed = { id: "a", x: 0.1, y: 0.2, picture: "noto:dog" };
+    const reach: PathCountStimulus = {
+      ...roads,
+      task: "reach",
+      routes: [],
+      nodes: [unnamed, bone, roads.nodes[2]!],
+      starts: ["a"],
+    };
+    const wrong = { correct: false, score: 0, demo: { path: ["a", "b"] } };
+    const { container, unmount } = renderWithStrata(
+      <PathCountBoard stimulus={reach} value={{ reach: { a: false } }} verdict={wrong} />,
+    );
+    expect(container.querySelector("[data-walker]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "dog" })).toBeEnabled();
+    unmount();
+    const plain = { ...reach, nodes: [{ id: "a", x: 0.1, y: 0.2, label: "1" }, bone, roads.nodes[2]!] };
+    renderWithStrata(<PathCountBoard stimulus={plain} />);
+    expect(screen.getByRole("button", { name: "Can" })).toBeEnabled();
+  });
+
+  it("shows the keyboard's place on a chosen road, and keeps the roads to read once marked", () => {
+    const { container, unmount } = renderWithStrata(<PathCountBoard stimulus={roads} value={{ choice: ["r1"] }} />);
+    act(() => screen.getByRole("button", { name: "Road 1" }).focus());
+    expect(container.querySelector("[data-focus]")).toHaveAttribute("data-focus", "r1");
+    unmount();
+    renderWithStrata(
+      <PathCountBoard stimulus={roads} value={{ choice: ["r1"] }} verdict={{ correct: true, score: 1 }} />,
+    );
+    const road = screen.getByRole("button", { name: "Road 1" });
+    expect(road).toHaveAttribute("aria-disabled", "true");
+    expect(road).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("cuts a road's bends and keeps its ends", () => {
+    expect(
+      roadPath([
+        [0, 0],
+        [0.5, 0],
+        [0.5, 0.5],
+      ]),
+    ).toBe("M0 0L45 0Q50 0 50 5L50 50");
+    expect(roadPath([])).toBe("");
   });
 });
