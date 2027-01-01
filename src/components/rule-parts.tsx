@@ -31,7 +31,8 @@ export function useBoardValue<T>(
   return [
     current,
     (next: T) => {
-      if (value === undefined) setOwn(next);
+      // A cleared answer is held here as well: an app hands `null` back as no value, which would show the last one.
+      if (value === undefined || next === null) setOwn(next);
       onChange?.(next);
     },
   ];

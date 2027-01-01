@@ -1,7 +1,14 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { ExerciseBoard, FoldLinesBoard, foldAngleAt, MissingDigitBoard, type FoldLinesStimulus } from "../../src";
+import {
+  ClassificationBoard,
+  ExerciseBoard,
+  FoldLinesBoard,
+  foldAngleAt,
+  MissingDigitBoard,
+  type FoldLinesStimulus,
+} from "../../src";
 import { renderWithStrata } from "../../src/testing";
 import rounds from "../../stories/fixtures/sorting-boards-rounds.json";
 
@@ -85,22 +92,50 @@ describe("sorting boards", () => {
     expect(await send()).toEqual(rounds.number_grid.answer);
   });
 
-  it("sorts each number into one group", async () => {
+  it("sorts each number with one press on the box it goes in", async () => {
     const send = show(rounds.classification.stimulus);
     const s = rounds.classification.stimulus;
-    for (const [list, name] of [
-      [rounds.classification.answer.matching, s.matching_label],
-      [rounds.classification.answer.complement, s.complement_label],
-    ] as const) {
-      for (const v of list) {
-        const group = screen.getByRole("group", { name: String(v) });
-        await userEvent.click([...group.querySelectorAll("button")].find((b) => b.textContent === name)!);
-      }
-    }
+    expect(check()).toBeDisabled();
+    for (const v of s.values)
+      await press(rounds.classification.answer.matching.includes(v) ? s.matching_label : s.complement_label);
     const sent = await send();
     const sorted = (list: number[]) => list.toSorted((a, b) => a - b);
     expect(sorted(sent.matching)).toEqual(sorted(rounds.classification.answer.matching));
     expect(sorted(sent.complement)).toEqual(sorted(rounds.classification.answer.complement));
+  });
+
+  it("sorts a number out of turn, and takes one out of a box again", async () => {
+    const stimulus = { kind: "classification", values: [3, 8], matching_label: "odd", complement_label: "even" };
+    const send = show(stimulus);
+    expect(screen.getByRole("button", { name: "3" })).toHaveAttribute("aria-pressed", "true");
+    await press("8");
+    expect(screen.getByRole("button", { name: "8" })).toHaveAttribute("aria-pressed", "true");
+    await press("odd");
+    await press("Take out 8");
+    await press("odd");
+    await press("even");
+    expect(await send()).toEqual({ matching: [3], complement: [8] });
+  });
+
+  it("sorts a number by dragging it into a box", () => {
+    const onChange = vi.fn();
+    const stimulus = {
+      kind: "classification",
+      values: [3, 8],
+      matching_label: "odd",
+      complement_label: "even",
+    } as const;
+    renderWithStrata(<ClassificationBoard stimulus={stimulus} onChange={onChange} />);
+    const odd = screen.getByRole("button", { name: "odd" });
+    const even = screen.getByRole("button", { name: "even" });
+    odd.getBoundingClientRect = () => new DOMRect(0, 100, 100, 100);
+    even.getBoundingClientRect = () => new DOMRect(120, 100, 100, 100);
+    const three = screen.getByRole("button", { name: "3" });
+    fireEvent.pointerDown(three, { pointerId: 1, isPrimary: true, button: 0, clientX: 50, clientY: 20 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 50, clientY: 150 });
+    expect(document.querySelector("[data-drag-ghost]")).toHaveTextContent("3");
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 50, clientY: 150 });
+    expect(onChange).toHaveBeenLastCalledWith({ matching: [3], complement: [] });
   });
 
   it("picks primes", async () => {

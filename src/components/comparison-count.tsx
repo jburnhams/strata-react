@@ -1,7 +1,7 @@
 import { Button as AriaButton } from "react-aria-components";
 import { sceneFromGroups, type SceneColour, type SceneData } from "../lib/scene";
 import { isFinal, isUnjudged } from "../lib/verdict";
-import { Act, Chip, NumberKeys, toggled } from "./answer-chips";
+import { Act, Chip, NumberKeys, keysFor, toggled } from "./answer-chips";
 import { PairUp, WideSign } from "./comparison-feedback";
 import { TAP_STROKE } from "./order-slots";
 import { usePickPlace } from "./use-pick-place";
@@ -279,9 +279,9 @@ function Question({
   const pairs = response.pairs ?? [];
   const ids = response.ids;
   const gaps = Math.max(flat.length - 1, 0);
-  // Totals go past 20 (four groups of ten). Rounded up to a ten past the whole scene, so the last key is not the answer.
   const sum = scene.reduce((t, i) => t + (i.items ?? 0), 0);
-  const keys = sum <= 20 ? 20 : Math.ceil((sum + 1) / 10) * 10;
+  // A question about a target can ask for more than is drawn: three apples, and how many more make ten.
+  const keys = keysFor(Math.max(sum, stimulus.target ?? 0));
   const boxes = response.signs ?? Array.from({ length: gaps }, () => [] as string[]);
 
   const join = (a: string, b: string) => {
