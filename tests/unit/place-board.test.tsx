@@ -75,9 +75,13 @@ const apples = [0, 1, 2].map((i) => ({ id: `a${i}` }));
 function Basket({
   onMove = () => {},
   initial = {},
+  woven,
+  state,
 }: {
   onMove?: (piece: string, place: string | null) => void;
   initial?: Record<string, string>;
+  woven?: boolean;
+  state?: PlaceState;
 }) {
   const [placement, setPlacement] = React.useState<Record<string, string | undefined>>(initial);
   return (
@@ -96,6 +100,8 @@ function Basket({
         setPlacement((m) => ({ ...m, [piece]: place ?? undefined }));
       }}
       pileLabel="Apples"
+      basket={woven}
+      placeState={state && (() => state)}
       marks={marks}
     />
   );
@@ -349,6 +355,21 @@ describe("PlaceBoard", () => {
     await user.click(out);
     expect(onMove).toHaveBeenLastCalledWith("a1", null);
     expect(screen.getByRole("group", { name: "Apples" }).querySelectorAll("[data-gap]")).toHaveLength(0);
+  });
+
+  it("draws one place as a basket over the feet of its pieces, which are still tapped out through it", async () => {
+    const onMove = vi.fn();
+    renderWithStrata(<Basket woven onMove={onMove} initial={{ a1: "basket" }} />);
+    const front = screen.getByRole("button", { name: "the basket" });
+    expect(front.querySelector("[data-basket]")).toBeInTheDocument();
+    expect(front).toHaveClass("pointer-events-none");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Take apple out of the basket" }));
+    expect(onMove).toHaveBeenLastCalledWith("a1", null);
+  });
+
+  it("outlines a basket that is not right yet, as it has no border to draw firm", () => {
+    renderWithStrata(<Basket woven state="wrong" initial={{ a1: "basket" }} />);
+    expect(document.querySelector("[data-place=wrong]")).toHaveClass("ring-2", "ring-muted-foreground");
   });
 
   it("drags a piece to a place: it is held and the places outlined while it moves, and let go it moves there", () => {
@@ -614,5 +635,45 @@ describe("PlaceBoard word tiles and onPick", () => {
     renderWithStrata(<WordBoard onPick={(id) => picked.push(id)} tile="word" places={[0]} />);
     await userEvent.click(screen.getByRole("button", { name: "Put duck in word 1" }));
     expect(picked).toEqual(["w1"]);
+  });
+});
+
+describe("PlaceBoard: one piece to a place", () => {
+  const days = ["Monday", "Tuesday", "Wednesday"].map((id) => ({ id }));
+  const board = (limit?: () => number) => (
+    <PlaceBoard
+      label="Put the days in order"
+      pieces={days}
+      pieceKey={(p) => p.id}
+      pieceLabel={(p) => p.id}
+      renderPiece={(p) => p.id}
+      places={[{ id: "first" }, { id: "second" }]}
+      placeKey={(s) => s.id}
+      placeLabel={(s) => s.id}
+      placement={{ Monday: "first" }}
+      onMove={() => {}}
+      pileLabel="Days"
+      marks={marks}
+      limit={limit}
+    />
+  );
+  const inFirst = () => screen.getByRole("group", { name: "In first" });
+  const word = (name: string) => within(screen.getByRole("button", { name })).getByText(name);
+
+  it("draws the piece large in its place, and small where there is room for more", () => {
+    const { rerender } = renderWithStrata(board(() => 1));
+    expect(inFirst().style.gridTemplateColumns).toBe("minmax(0px, 120px)");
+    expect(word("Monday").style.getPropertyValue("--type-picture-size")).toBe("");
+    rerender(board());
+    expect(inFirst().style.gridTemplateColumns).toContain("72px");
+    expect(word("Monday").style.getPropertyValue("--type-picture-size")).toBe("2.5rem");
+  });
+
+  it("draws every word at the longest one's size", () => {
+    const { rerender } = renderWithStrata(board(() => 1));
+    expect(word("Monday").style.fontSize).toBe(word("Wednesday").style.fontSize);
+    // Whatever a place holds.
+    rerender(board());
+    expect(word("Monday").style.fontSize).toBe(word("Wednesday").style.fontSize);
   });
 });

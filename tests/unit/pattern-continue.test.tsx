@@ -33,6 +33,24 @@ describe("PatternContinueBoard", () => {
     expect(onSubmit).toHaveBeenCalledWith({ rows: [["nut", "nut", "pebble"]] });
   });
 
+  it("sends the one missing thing as it is tapped, and another after a miss", () => {
+    const onSubmit = vi.fn();
+    const one = { ...stimulus, rows: [{ shown: [nut, pebble, nut], ask: 1 }] };
+    const view = renderWithStrata(<PatternContinueBoard stimulus={one} onSubmit={onSubmit} />);
+    expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "brown nut" }));
+    expect(onSubmit).toHaveBeenLastCalledWith({ rows: [["nut"]] });
+    view.rerender(<PatternContinueBoard stimulus={one} onSubmit={onSubmit} verdict={{ correct: false, score: 0 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "grey pebble" }));
+    expect(onSubmit).toHaveBeenLastCalledWith({ rows: [["pebble"]] });
+  });
+
+  it("keeps Check for one square, which may be left empty", () => {
+    const one: PatternContinueStimulus = { ...stimulus, mode: "cells", rows: [{ shown: [nut, null, nut], ask: 1 }] };
+    renderWithStrata(<PatternContinueBoard stimulus={one} onSubmit={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Check" })).toBeInTheDocument();
+  });
+
   it("takes back a slot and lets a gap be skipped", () => {
     const onChange = vi.fn();
     renderWithStrata(<PatternContinueBoard stimulus={stimulus} onChange={onChange} />);

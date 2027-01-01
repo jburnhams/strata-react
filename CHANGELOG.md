@@ -1,5 +1,41 @@
 # Changelog
 
+## 2027-01-01 (a placed piece is large in its place)
+
+**A piece put in a place of its own is large and in the middle of it (branch `claude/project-thread-mptpau`).** A reviewer of
+Flashtap's "put the days in order" said four times that a day shrank into a corner of its box once it was placed.
+
+- `src/components/place-board.tsx`: with `limit` 1 and several places the piece is 120px wide and centred (72px
+  in the corner before), and a place named in words keeps less empty room over it. On every board of words, whatever its `limit`, they are
+  drawn at the longest one's size, so no day stands out from the others.
+- `tests/unit/place-board.test.tsx`, `UPGRADING.md`, and the baselines of every board with one piece to a place.
+
+## 2027-01-01 (a basket its pieces sit in)
+
+**`PlaceBoard` can draw its one place as a basket (branch `claude/project-thread-mptpau`).** "Put 3 ducks in the basket"
+put the ducks on the page under a picture of one, and a reviewer of Flashtap's rounds said so four times.
+
+- `src/components/place-board.tsx`: `basket`, a woven front over the feet of the pieces, as wide as the place.
+- `stories/place-board.stories.tsx` (`GiveN`, **new** `GiveNRight`) with their baselines, `tests/unit/place-board.test.tsx`.
+
+## 2027-01-01 (one tap for the next thing in a pattern)
+
+**"What comes next?" with one gap is answered by the tap (branch `claude/project-thread-mptpau`).** A first step asks for
+one thing, and its Check was a second press to find.
+
+- `src/components/pattern-continue.tsx`: one slot filled from the bank submits as the thing is tapped, and a tap after a
+  miss is the next try. Squares and strokes keep Check, since an empty slot can be their answer.
+- `tests/unit/pattern-continue.test.tsx`, `UPGRADING.md`.
+
+## 2027-01-01 (one press on a picture map)
+
+**Pressing a road on a picture map gives the answer (branch `claude/project-thread-mptpau`).** One road is the whole
+answer, so the Check under it was a second press that said nothing. A miss leaves the roads to press again.
+
+- `src/components/path-count.tsx`: `extreme` and `compare` on a picture map submit as a road is pressed. `reach` keeps its
+  Check, since any number of places may be the answer, and so do plain maps.
+- `tests/unit/path-count.test.tsx`, `UPGRADING.md`, and the picture map's baselines (no button under it).
+
 ## 2027-01-01 (the globe's land from every side)
 
 **The globe painted sea as land, and land as sea, from some sides (branch `claude/globe-horizon`).** Found by a review
