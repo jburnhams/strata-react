@@ -71,7 +71,7 @@ function Thing({ name, art, className }: { name: string; art?: Art; className: s
   return src ? (
     <img src={src} alt="" draggable={false} className={cn("object-contain", className)} />
   ) : (
-    <Picture name={name} label="" className={className} />
+    <Picture name={name} label="" className={cn("object-contain", className)} />
   );
 }
 
