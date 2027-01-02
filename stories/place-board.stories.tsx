@@ -32,6 +32,9 @@ const numberedDays: Piece[] = [
   ["Thursday", 4],
   ["Tuesday", 2],
 ].map(([d, n]) => ({ id: String(d), picture: d, word: String(d), caption: String(n) }));
+const events: Piece[] = ["Pip found a red boot", "The boot fell in the pond", "Nan fished it out with a stick"].map(
+  (t, i) => ({ id: `e${i}`, picture: t, word: t }),
+);
 const marks = { held: "Picked up", right: "Right", wrong: "Not yet" };
 
 const ribbons: Piece[] = [6, 2, 9].map((n) => ({
@@ -53,7 +56,9 @@ function Board({
   check = true,
   reading,
   drawings,
+  tile,
 }: {
+  tile?: "phrase";
   drawings?: boolean;
   reading?: string;
   check?: boolean;
@@ -89,6 +94,7 @@ function Board({
       renderCaption={pieces.some((p) => p.caption) ? (p) => p.caption : undefined}
       reading={reading}
       drawings={drawings}
+      tile={tile}
       // An order's slot holds one: a number put on another sends that one back to the pile.
       limit={places === order || places === shortest || places === panelSlots ? () => 1 : undefined}
       check={
@@ -125,6 +131,20 @@ export const WordsPhone: Story = {
   tags: ["visual-phone"],
   args: { label: "Put the days in order", pileLabel: "Days", pieces: days },
 };
+
+const eventArgs = {
+  label: "Put what happened in order",
+  pileLabel: "Events",
+  pieces: events,
+  tile: "phrase" as const,
+  initial: { e1: "second" },
+};
+
+/** Phrases as pieces (a story's events): the text wraps and keeps its size once placed. */
+export const Phrases: Story = { args: eventArgs };
+
+/** Phrases on a phone. */
+export const PhrasesPhone: Story = { tags: ["visual-phone"], args: eventArgs };
 
 /** Captions and reading aloud: each day with its number under it, Monday placed (its caption shrinks with it), and Tuesday lit while it is being said. */
 export const Reading: Story = {

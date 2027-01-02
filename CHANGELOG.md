@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-02 (phrases that stay readable once placed)
+
+**`PlaceBoard tile="phrase"` (branch `claude/project-thread-f1g8ct`).** Flashtap's story rounds placed sentences in 72px
+squares, where a review could not read them.
+
+- `src/components/place-board.tsx`: a phrase wraps at the body size, in the pile and in its place.
+- `stories/place-board.stories.tsx` (`Phrases`, `PhrasesPhone`) and their baselines, `tests/unit/place-board.test.tsx`.
+
 ## 2027-01-02 (a search box that keeps what you typed)
 
 **`FilterBar`'s search no longer undoes letters typed as the URL catches up (branch `claude/project-thread-mptpau`).** Its

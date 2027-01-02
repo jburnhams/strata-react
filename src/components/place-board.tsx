@@ -198,8 +198,8 @@ export type PlaceBoardProps<P, S> = {
   onPick?: (piece: P) => void;
   /** Draw the one place as a basket its pieces sit in, in place of a dashed box with `renderPlace` above them. Needs a single place. */
   basket?: boolean;
-  /** The shape of a piece: `square` (a picture, the default) or `word`, a tile as wide as its word with the places as a row of slots (a sentence's words). */
-  tile?: "square" | "word";
+  /** The shape of a piece: `square` (a picture, the default), `word`, a tile as wide as its word with the places as a row of slots (a sentence's words), or `phrase`, a tile whose text wraps and keeps its size once placed (a story's events, causes). */
+  tile?: "square" | "word" | "phrase";
   className?: string;
 };
 
@@ -211,6 +211,8 @@ const aloneSide = 120;
 // The picture step's own override (strata.css), so a placed numeral keeps its face at a size that fits 72px.
 const placedPicture = { "--type-picture-size": "2.5rem" } as React.CSSProperties;
 const placeSide = 160;
+// A phrase's place: two side by side on a phone would break each into a word a line.
+const phraseSide = 200;
 
 /** Pictures put into places for an answer that is an arrangement (give a number, order, match, sort): two taps (pick up, put down), one tap when there is one place, or a drag. The app owns where each piece is and checks it; the board only moves what the learner asks, and keeps every piece's slot so nothing shifts. */
 export function PlaceBoard<P, S>({
@@ -244,7 +246,8 @@ export function PlaceBoard<P, S>({
   tile = "square",
   className,
 }: PlaceBoardProps<P, S>) {
-  const words = tile === "word";
+  const phrase = tile === "phrase";
+  const words = tile === "word" || phrase;
   const woven = basket && places.length === 1;
   const fill = stretch ? "auto-fit" : "auto-fill";
   // The piece to focus once it has moved: its button is a new element in its new area.
@@ -257,6 +260,9 @@ export function PlaceBoard<P, S>({
     const at = placement[pieceKey(p)];
     return at !== undefined && placeKeys.has(at) ? at : null;
   };
+  // A phrase wraps at the reading size and keeps it wherever it goes: fitted to a square, "Ben stops at the shop" was too
+  // small to read once placed (Flashtap's round review, 2027-01-02).
+  const wordText = phrase ? "type-body font-medium text-center text-balance" : "type-heading whitespace-nowrap";
   // One place: a tap moves at once (in or out), with nothing held in between.
   const only = places.length === 1 ? places[0] : undefined;
   // The gesture is `usePickPlace`'s (one held thing, then a place; a drag is the same gesture from the press). A piece may
@@ -328,7 +334,7 @@ export function PlaceBoard<P, S>({
     const drawn = renderPiece(p);
     if (words)
       return (
-        <span aria-hidden data-word className="type-heading whitespace-nowrap">
+        <span aria-hidden data-word className={wordText}>
           {drawn}
         </span>
       );
@@ -433,7 +439,12 @@ export function PlaceBoard<P, S>({
         onPointerEnter={onHover && hover(() => onHover(p))}
         data-reading={key === reading || undefined}
         onDragStart={(e) => e.preventDefault()}
-        className={cn("grid min-w-0 items-start", !locked && "touch-none", pp.drag?.id === key && "opacity-30")}
+        className={cn(
+          "grid min-w-0 items-start",
+          phrase && !placed && "max-w-64",
+          !locked && "touch-none",
+          pp.drag?.id === key && "opacity-30",
+        )}
       >
         {control}
       </div>
@@ -452,11 +463,15 @@ export function PlaceBoard<P, S>({
     const key = pieceKey(p);
     const isHeld = held !== undefined && pieceKey(held) === key && only === undefined;
     const gap = words
-      ? "min-h-16 min-w-0 rounded-overlay border-2 border-dashed border-border px-4 py-2"
+      ? cn(
+          "min-h-16 min-w-0 rounded-overlay border-2 border-dashed border-border px-4 py-2",
+          // As the phrase that left it, so the gap is its size and the pile does not reflow.
+          phrase && "flex max-w-64 items-center justify-center",
+        )
       : "aspect-square min-w-0 rounded-overlay border-2 border-dashed border-border";
     // A word's gap is as wide as the word (its tile, unseen), so the pile does not reflow as words leave it.
     const sized = words ? (
-      <span aria-hidden className="type-heading invisible whitespace-nowrap">
+      <span aria-hidden className={cn(wordText, "invisible")}>
         {renderPiece(p)}
       </span>
     ) : null;
@@ -508,8 +523,8 @@ export function PlaceBoard<P, S>({
       </div>
       {/* A lone place (a basket) takes the whole row, so its room for every piece is a row or two, not a tall column. */}
       <div
-        className={words ? "flex min-w-0 flex-wrap items-start gap-3" : "grid min-w-0 gap-4"}
-        style={words || only !== undefined ? undefined : columns(placeSide, fill)}
+        className={words && !phrase ? "flex min-w-0 flex-wrap items-start gap-3" : "grid min-w-0 gap-4"}
+        style={(words && !phrase) || only !== undefined ? undefined : columns(phrase ? phraseSide : placeSide, fill)}
       >
         {places.map((s) => {
           const key = placeKey(s);
@@ -526,11 +541,13 @@ export function PlaceBoard<P, S>({
               // A word slot is as wide as the longest word (+ its padding), so a filled slot never pushes its neighbour.
               // A basket is as wide as everything it may hold in a row, so it looks like one and not like a shelf.
               style={
-                words
-                  ? { minWidth: `${slotWidth + 4}ch` }
-                  : woven
-                    ? { width: `min(100%, ${room(s) * (placedSide + 12) + BASKET_SIDE * 2}px)` }
-                    : undefined
+                phrase
+                  ? undefined
+                  : words
+                    ? { minWidth: `${slotWidth + 4}ch` }
+                    : woven
+                      ? { width: `min(100%, ${room(s) * (placedSide + 12) + BASKET_SIDE * 2}px)` }
+                      : undefined
               }
               className={cn(
                 "grid min-w-0 content-start items-start rounded-overlay transition-state",
