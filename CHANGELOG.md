@@ -1,5 +1,14 @@
 # Changelog
 
+## 2027-01-02 (a search box that keeps what you typed)
+
+**`FilterBar`'s search no longer undoes letters typed as the URL catches up (branch `claude/project-thread-mptpau`).** Its
+test failed once on main: the box took its own text, arriving in the URL, for a change from outside, and put it back over
+what had been typed or cleared since. The space at the end of "moon " was lost the same way.
+
+- `src/components/filter-bar.tsx`: the box remembers what it sent until the URL shows it.
+- `tests/unit/filter-bar.test.tsx`: two words with a pause between them.
+
 ## 2027-01-02 (charts for someone who cannot read yet)
 
 **A block diagram and a table draw each thing's picture and can say its name, and equal groups split evenly (branch
