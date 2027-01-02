@@ -44,6 +44,7 @@ describe("PitchLadder beats", () => {
     unmount();
     vi.advanceTimersByTime(2000);
     expect(sounded).toBe(7);
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 });
