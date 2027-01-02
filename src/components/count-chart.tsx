@@ -42,6 +42,10 @@ const HEAD = 12;
 function check(rows: readonly CountChartRow[], most: number): void {
   if (rows.length < 1 || rows.length > most)
     throw new RangeError(`a chart has one to ${most} things, not ${rows.length}`);
+  // Two columns called "Cats" have no right answer between them.
+  const names = rows.map((r) => r.label);
+  const twice = names.find((name, i) => names.indexOf(name) !== i);
+  if (twice !== undefined) throw new RangeError(`each thing in a chart is counted once: ${twice} is there twice`);
   for (const r of rows)
     if (!Number.isInteger(r.value) || r.value < 0)
       throw new RangeError(`${r.label} must be a whole number, not ${r.value}`);

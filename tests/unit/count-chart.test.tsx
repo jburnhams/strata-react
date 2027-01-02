@@ -35,6 +35,7 @@ describe("BlockDiagram", () => {
     expect(() => render(<BlockDiagram rows={[]} />)).toThrow(/one to 6/);
     expect(() => render(<BlockDiagram rows={[{ label: "Cats", value: 1.5 }]} />)).toThrow(/whole number/);
     expect(() => render(<BlockDiagram rows={[{ label: "Cats", value: 13 }]} />)).toThrow(/at most 12/);
+    expect(() => render(<CountTable headings={["Pet", "How many"]} rows={[PETS[0], PETS[0]]} />)).toThrow(/twice/);
   });
 });
 
