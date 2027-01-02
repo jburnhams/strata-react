@@ -97,18 +97,19 @@ function SearchBox({
   onCommit: (text: string) => void;
 }) {
   const [typed, setTyped] = React.useState(value);
-  // What this box last put in the URL, until the URL shows it. It may arrive after more was typed, and it is trimmed:
+  // What this box put in the URL, oldest first, until the URL shows it. It may arrive after more was typed, and it is trimmed:
   // taken as a change from outside, it would undo the newer letters, or the space between two words.
-  const sent = React.useRef<string | null>(null);
+  const sent = React.useRef<string[]>([]);
   const commit = React.useRef<(text: string) => void>(onCommit); // the latest one, so a parent that re-renders does not restart the wait
   commit.current = (text) => {
-    if (text !== value) sent.current = text;
+    if (text !== value) sent.current.push(text);
     onCommit(text);
   };
   React.useEffect(() => {
-    const own = sent.current === value;
-    sent.current = null;
-    if (!own) setTyped(value);
+    const own = sent.current.indexOf(value);
+    // One the URL skipped, overtaken by the next, is forgotten with those before it.
+    sent.current = own < 0 ? [] : sent.current.slice(own + 1);
+    if (own < 0) setTyped(value);
   }, [value]);
   React.useEffect(() => {
     if (typed.trim() === value) return;
