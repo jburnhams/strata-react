@@ -159,6 +159,23 @@ describe("PlaceBoard", () => {
     expect(place("second")).toBeDisabled();
   });
 
+  it("takes the held piece from a tap anywhere in a place, not only on its name", async () => {
+    const user = userEvent.setup();
+    const onMove = vi.fn();
+    renderWithStrata(<Order onMove={onMove} />);
+    const square = place("first").closest("[data-place]") as HTMLElement;
+    const room = square.querySelector("[data-room]") as HTMLElement;
+    await user.click(room); // nothing in hand: nothing happens
+    expect(onMove).not.toHaveBeenCalled();
+    await user.click(piece("2"));
+    await user.click(room);
+    expect(onMove.mock.calls).toEqual([["n2", "first"]]);
+    // A tap on the piece already there is the piece's own: it is picked up, not moved again.
+    await user.click(piece("2"));
+    expect(piece("2, picked up")).toHaveAttribute("aria-pressed", "true");
+    expect(onMove).toHaveBeenCalledTimes(1);
+  });
+
   it("puts a piece down again when it is tapped a second time", async () => {
     const user = userEvent.setup();
     const onMove = vi.fn();
