@@ -33,3 +33,27 @@ export const ToOneHundred: Story = { args: { min: 0, max: 100, marks: [{ value: 
 
 /** Above zero: a line that starts at five, with numbers only where the round asks. */
 export const FromFive: Story = { args: { min: 5, max: 15, labelEvery: 5, marks: [{ value: 12 }] } };
+
+/** Counting on three from four: a jump for each one, landing where it points. */
+export const Jumps: Story = {
+  args: {
+    jumps: [
+      { from: 4, to: 5 },
+      { from: 5, to: 6 },
+      { from: 6, to: 7 },
+    ],
+  },
+};
+
+/** Counting in fives to twenty, and one jump back: each says how far it goes. */
+export const LongJumps: Story = {
+  args: {
+    max: 20,
+    labelEvery: 5,
+    jumps: [
+      { from: 0, to: 5, label: "+5" },
+      { from: 5, to: 10, label: "+5" },
+      { from: 20, to: 17, label: "−3" },
+    ],
+  },
+};

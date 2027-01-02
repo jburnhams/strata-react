@@ -1,5 +1,16 @@
 # Changelog
 
+## 2027-01-02 (pictures a maths question is read from)
+
+**Jumps on a number line, a thing on a ruler, a block diagram and a simple table (branch `claude/project-thread-mptpau`).**
+Flashtap has Year 1 and 2 questions with answer tiles and nothing to count or read above them, because these four
+pictures did not exist.
+
+- `src/components/number-line.tsx`: `jumps`, an arc with an arrowhead where it lands, and words over it if it has any.
+- `src/components/ruler.tsx`: `thing`, a ribbon or a pencil along the numbered edge, from 0 or from a later mark.
+- **New** `src/components/count-chart.tsx`: `BlockDiagram` and `CountTable`, only to read (`ChartBuilder` is for making one).
+- Stories (**new** `count-chart`, `ruler-thing`; `number-line`) with their baselines, unit tests, README.
+
 ## 2027-01-01 (a placed piece is large in its place)
 
 **A piece put in a place of its own is large and in the middle of it (branch `claude/project-thread-mptpau`).** A reviewer of

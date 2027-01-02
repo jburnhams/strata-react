@@ -10,7 +10,11 @@ import { numberWord } from "../lib/number-words";
 // - Numbers under the ticks are words up to twenty ("seven") and numerals above, as the other counting pictures do, and
 //   a mark is only the place the caller says. The app's question sits in its own words through `label`, so the name
 //   never gives the answer away.
-// - Theme roles only (`foreground` for the line and ticks, `primary` for marks), so dark mode needs nothing extra.
+// - Jumps are arcs with an arrowhead where they land, over the line: counting on, counting back and counting in steps are
+//   taught as jumps, and the arrow says which way. A jump's height follows its length, so a jump of five looks bigger
+//   than a jump of one.
+// - Theme roles only (`foreground` for the line and ticks, `primary` for marks and jumps), so dark mode needs nothing
+//   extra.
 
 const MAX_INTERVALS = 100;
 const VIEW = 400; // width in view units; the picture scales to its container
@@ -18,12 +22,24 @@ const MARGIN = 24;
 const LINE_Y = 60;
 const TICK = 10;
 const MARK = 8;
+const JUMP_LOW = 16; // an arc's height over the line: a jump between close ticks is still seen to leave it
+const JUMP_HIGH = 42;
+const JUMP_FOOT = 7; // the gap between the line and an arc's feet, so the arrowhead is not on the tick
+const JUMP_TEXT = 20; // room over the picture for what a jump says
 
 /** A mark on the line: a dot at `value`, with an optional word or numeral above it. */
 export type NumberLineMark = {
   /** Where the mark sits: a whole number from `min` to `max`. */
   value: number;
   /** Text above the mark, if the picture should say something there. */
+  label?: string;
+};
+
+/** A jump along the line, from one whole number to another: to a smaller one, it goes back. */
+export type NumberLineJump = {
+  from: number;
+  to: number;
+  /** Text over the jump, such as "+2". */
   label?: string;
 };
 
@@ -35,6 +51,8 @@ export type NumberLineProps = {
   max: number;
   /** Marks to show, each a whole number from `min` to `max`. */
   marks?: readonly NumberLineMark[];
+  /** Jumps to draw over the line, each between two different whole numbers on it. */
+  jumps?: readonly NumberLineJump[];
   /** Which ticks are numbered: every one by default up to ten intervals, every tenth above that. */
   labelEvery?: number;
   /** What a screen reader hears; by default the range, in words. */
@@ -48,20 +66,24 @@ function spoken(n: number): string {
   return numberWord(n) ?? String(n);
 }
 
-/** A number line from `min` to `max` with a tick at each whole number, numbered every `labelEvery`, and `marks` on it. */
-export function NumberLine({ min, max, marks = [], labelEvery, label, className }: NumberLineProps) {
+/** A number line from `min` to `max` with a tick at each whole number, numbered every `labelEvery`, with `marks` on it and `jumps` over it. */
+export function NumberLine({ min, max, marks = [], jumps = [], labelEvery, label, className }: NumberLineProps) {
   if (!Number.isInteger(min) || !Number.isInteger(max) || max <= min || max - min > MAX_INTERVALS)
     throw new RangeError(`min and max must be whole numbers with max above min, at most ${MAX_INTERVALS} apart`);
   for (const mark of marks)
     if (!Number.isInteger(mark.value) || mark.value < min || mark.value > max)
       throw new RangeError(`a mark must be a whole number from ${min} to ${max}, not ${mark.value}`);
+  for (const { from, to } of jumps)
+    if (![from, to].every((n) => Number.isInteger(n) && n >= min && n <= max) || from === to)
+      throw new RangeError(`a jump must be between two whole numbers from ${min} to ${max}, not ${from} to ${to}`);
   const step = labelEvery ?? (max - min <= 10 ? 1 : 10);
   if (!Number.isInteger(step) || step < 1) throw new RangeError("labelEvery must be a positive whole number");
   const x = (value: number) => MARGIN + ((value - min) / (max - min)) * (VIEW - MARGIN * 2);
   const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+  const over = jumps.some((jump) => jump.label !== undefined) ? JUMP_TEXT : 0;
   return (
     <svg
-      viewBox={`0 0 ${VIEW} ${LINE_Y + 50}`}
+      viewBox={`0 ${-over} ${VIEW} ${LINE_Y + 50 + over}`}
       role="img"
       aria-label={label ?? `A number line from ${spoken(min)} to ${spoken(max)}`}
       className={cn("block w-full", className)}
@@ -99,6 +121,29 @@ export function NumberLine({ min, max, marks = [], labelEvery, label, className 
             {value}
           </text>
         ))}
+      {jumps.map(({ from, to, label: words }, i) => {
+        const [a, b] = [x(from), x(to)];
+        const foot = LINE_Y - JUMP_FOOT;
+        const high = Math.min(JUMP_HIGH, Math.max(JUMP_LOW, Math.abs(b - a) / 2));
+        return (
+          <g key={`jump-${i}`} data-jump={`${from}-${to}`}>
+            {/* A cubic's top is three quarters of the way to its handles. */}
+            <path
+              d={`M${a} ${foot} C${a} ${foot - high / 0.75} ${b} ${foot - high / 0.75} ${b} ${foot}`}
+              fill="none"
+              strokeWidth={3}
+              strokeLinecap="round"
+              className="stroke-primary"
+            />
+            <path d={`M${b - 6} ${foot - 7} L${b + 6} ${foot - 7} L${b} ${foot + 3} Z`} className="fill-primary" />
+            {words !== undefined && (
+              <text x={(a + b) / 2} y={foot - high - 6} textAnchor="middle" fontSize={16} className="fill-foreground">
+                {words}
+              </text>
+            )}
+          </g>
+        );
+      })}
       {marks.map((mark) => (
         <g key={`mark-${mark.value}`}>
           <circle cx={x(mark.value)} cy={LINE_Y} r={MARK} className="fill-primary stroke-primary" strokeWidth={2} />

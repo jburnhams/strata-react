@@ -59,4 +59,36 @@ describe("NumberLine", () => {
     expect(() => renderWithStrata(<NumberLine min={0} max={10} marks={[{ value: 11 }]} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<NumberLine min={0.5} max={10} />)).toThrow(RangeError);
   });
+
+  it("draws a jump from one number to another, pointing where it lands", () => {
+    const { container } = renderWithStrata(
+      <NumberLine
+        min={0}
+        max={10}
+        jumps={[
+          { from: 2, to: 5, label: "+3" },
+          { from: 9, to: 8 },
+        ]}
+      />,
+    );
+    const [on, back] = [...container.querySelectorAll("[data-jump]")];
+    const xs = ticks(container);
+    const ends = (jump: Element) => {
+      const d =
+        jump
+          .querySelector("path")
+          ?.getAttribute("d")
+          ?.match(/[\d.-]+/g)
+          ?.map(Number) ?? [];
+      return [d[0], d[6]];
+    };
+    expect(ends(on)).toEqual([xs[2], xs[5]]);
+    expect(ends(back)).toEqual([xs[9], xs[8]]);
+    expect(screen.getByText("+3")).toBeInTheDocument();
+  });
+
+  it("refuses a jump off the line, or to where it started", () => {
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[{ from: 8, to: 11 }]} />)).toThrow(/a jump/);
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[{ from: 3, to: 3 }]} />)).toThrow(/a jump/);
+  });
 });
