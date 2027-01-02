@@ -608,7 +608,9 @@ describe("PlaceBoard word tiles and onPick", () => {
     expect(container.querySelector("[data-word]")).not.toHaveClass("whitespace-nowrap");
     expect((container.querySelector("[data-place]") as HTMLElement).style.minWidth).toBe("");
     await userEvent.click(screen.getByRole("button", { name: "duck" }));
+    expect(screen.getByRole("button", { name: "duck, picked up" }).closest("[data-piece]")).toHaveClass("max-w-64");
     await userEvent.click(screen.getByRole("button", { name: "Put duck in word 2" }));
+    expect(container.querySelector("[data-gap]")).toHaveClass("max-w-64");
     const placed = within(screen.getByRole("group", { name: "In word 2" }));
     expect(placed.getByRole("button").querySelector("[data-word]")).toHaveClass("type-body");
   });

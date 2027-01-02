@@ -463,7 +463,11 @@ export function PlaceBoard<P, S>({
     const key = pieceKey(p);
     const isHeld = held !== undefined && pieceKey(held) === key && only === undefined;
     const gap = words
-      ? "min-h-16 min-w-0 rounded-overlay border-2 border-dashed border-border px-4 py-2"
+      ? cn(
+          "min-h-16 min-w-0 rounded-overlay border-2 border-dashed border-border px-4 py-2",
+          // As the phrase that left it, so the gap is its size and the pile does not reflow.
+          phrase && "flex max-w-64 items-center justify-center",
+        )
       : "aspect-square min-w-0 rounded-overlay border-2 border-dashed border-border";
     // A word's gap is as wide as the word (its tile, unseen), so the pile does not reflow as words leave it.
     const sized = words ? (
