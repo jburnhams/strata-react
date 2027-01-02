@@ -102,7 +102,8 @@ function SearchBox({
   const sent = React.useRef<string[]>([]);
   const commit = React.useRef<(text: string) => void>(onCommit); // the latest one, so a parent that re-renders does not restart the wait
   commit.current = (text) => {
-    if (text !== value) sent.current.push(text);
+    if (text === value) sent.current = []; // back to what the URL shows: whatever was on its way is called off
+    else sent.current.push(text);
     onCommit(text);
   };
   React.useEffect(() => {
