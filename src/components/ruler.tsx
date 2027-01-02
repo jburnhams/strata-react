@@ -61,14 +61,16 @@ function Thing({ x, width, look }: { x: number; width: number; look: NonNullable
       <rect data-thing x={x} y={top} width={width} height={THING} className="fill-primary stroke-foreground" {...ink} />
     );
   // The point is at the end that is read, and is the pencil's own end: a gap past it would be a second answer.
-  const neck = x + width - Math.min(70, width / 2);
+  const cone = Math.min(70, width / 2);
+  const neck = x + width - cone;
+  const lead = (cone * 22) / 70;
   const middle = (top + bottom) / 2;
   return (
     <g data-thing className="stroke-foreground" {...ink}>
       <path d={`M${x} ${top} H${neck} V${bottom} H${x} Z`} className="fill-secondary-9" />
       <path d={`M${neck} ${top} L${x + width} ${middle} L${neck} ${bottom} Z`} className="fill-card" />
       <path
-        d={`M${x + width - 22} ${middle - 10} L${x + width} ${middle} L${x + width - 22} ${middle + 10} Z`}
+        d={`M${x + width - lead} ${middle - 10} L${x + width} ${middle} L${x + width - lead} ${middle + 10} Z`}
         className="fill-foreground"
       />
     </g>

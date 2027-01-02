@@ -76,6 +76,10 @@ export function NumberLine({ min, max, marks = [], jumps = [], labelEvery, label
   for (const { from, to } of jumps)
     if (![from, to].every((n) => Number.isInteger(n) && n >= min && n <= max) || from === to)
       throw new RangeError(`a jump must be between two whole numbers from ${min} to ${max}, not ${from} to ${to}`);
+  // There and back again is one arc drawn over another, with both labels in one place: draw them as two lines.
+  const spans = jumps.map(({ from, to }) => `${Math.min(from, to)} and ${Math.max(from, to)}`);
+  const twice = spans.find((span, i) => spans.indexOf(span) !== i);
+  if (twice !== undefined) throw new RangeError(`two jumps between ${twice} would be drawn over each other`);
   const step = labelEvery ?? (max - min <= 10 ? 1 : 10);
   if (!Number.isInteger(step) || step < 1) throw new RangeError("labelEvery must be a positive whole number");
   const x = (value: number) => MARGIN + ((value - min) / (max - min)) * (VIEW - MARGIN * 2);

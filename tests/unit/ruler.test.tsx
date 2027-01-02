@@ -15,6 +15,12 @@ describe("Ruler", () => {
     expect(point).toContain("L930 "); // 2 + 7 centimetres from nought, which is at 30
   });
 
+  test("the lead of a very short pencil stays inside it", () => {
+    const { container } = render(<Ruler length={10} thing={{ length: 0.1, look: "pencil" }} />);
+    const lead = container.querySelectorAll("[data-thing] path")[2].getAttribute("d");
+    expect(Number(lead?.match(/M([\d.]+)/)?.[1])).toBeGreaterThan(30);
+  });
+
   test("a thing that does not fit on it is refused", () => {
     expect(() => render(<Ruler length={5} thing={{ length: 4, start: 2 }} />)).toThrow(/fits on it/);
     expect(() => render(<Ruler length={5} thing={{ length: 0 }} />)).toThrow(/fits on it/);

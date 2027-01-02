@@ -51,6 +51,9 @@ function check(rows: readonly CountChartRow[], most: number): void {
       throw new RangeError(`${r.label} must be a whole number, not ${r.value}`);
 }
 
+/** The most room a name can need at 16 units high. */
+const widest = (name: string) => [...name].reduce((sum, letter) => sum + (/[MWmw@]/.test(letter) ? 16 : 9.5), 0);
+
 /** The counts in words: "Cats, three; dogs, five". */
 export function countChartWords(rows: readonly CountChartRow[]): string {
   return rows.map((r) => `${r.label}, ${numberWord(r.value) ?? r.value}`).join("; ");
@@ -87,8 +90,10 @@ export function BlockDiagram({ rows, axis = true, label, className }: BlockDiagr
         ))}
       {rows.map((row, c) => {
         const middle = left + c * COLUMN + COLUMN / 2;
-        // A long name is squeezed into its own column, never run into the next one's.
-        const long = row.label.length > 8 ? { textLength: COLUMN - 6, lengthAdjust: "spacingAndGlyphs" as const } : {};
+        // A long name is squeezed into its own column, never run into the next one's. Its width is guessed high, since
+        // text cannot be measured here: a name near the limit is spaced out a little instead.
+        const long =
+          widest(row.label) > COLUMN - 6 ? { textLength: COLUMN - 6, lengthAdjust: "spacingAndGlyphs" as const } : {};
         return (
           <g key={row.label} data-column={row.label}>
             {Array.from({ length: row.value }, (_, n) => (

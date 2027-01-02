@@ -91,4 +91,10 @@ describe("NumberLine", () => {
     expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[{ from: 8, to: 11 }]} />)).toThrow(/a jump/);
     expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[{ from: 3, to: 3 }]} />)).toThrow(/a jump/);
   });
+
+  it("refuses two jumps over the same numbers, which would be drawn as one", () => {
+    const there = { from: 2, to: 5 };
+    const back = { from: 5, to: 2 };
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[there, back]} />)).toThrow(/each other/);
+  });
 });

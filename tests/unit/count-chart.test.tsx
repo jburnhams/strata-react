@@ -29,6 +29,10 @@ describe("BlockDiagram", () => {
   it("keeps a long name inside its own column", () => {
     render(<BlockDiagram rows={[{ label: "Guinea pigs", value: 0 }]} />);
     expect(screen.getByText("Guinea pigs")).toHaveAttribute("textLength");
+    render(<BlockDiagram rows={[{ label: "WWWWWWW", value: 0 }]} />);
+    expect(screen.getByText("WWWWWWW")).toHaveAttribute("textLength");
+    render(<BlockDiagram rows={[{ label: "Dogs", value: 0 }]} />);
+    expect(screen.getByText("Dogs")).not.toHaveAttribute("textLength");
   });
 
   it("refuses a chart it cannot draw", () => {
