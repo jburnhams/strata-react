@@ -7,6 +7,8 @@ Flashtap's faster and slower round; the sound mixer's sliders do not suit a tap 
 
 - `src/components/music.tsx`: a `PitchLadder` tone takes `beats` and `gap` (ms from one beat to the next). Hearing
   another sound stops the one playing.
+- Another Hear, or muting, silences the note sounding as well as the beats to come. With the drawing on, a run of beats
+  is also drawn (a dot a beat) and named fast or slow, so the question can be answered without sound.
 - `tests/unit/music-beats.test.tsx` **new**: the same.
 
 ## 2027-01-02 (pictures a maths question is read from)
