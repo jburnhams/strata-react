@@ -12,6 +12,18 @@ describe("EqualGroups", () => {
     expect(container.querySelectorAll("circle")).toHaveLength(12);
   });
 
+  it("splits more than five groups into two even rows", () => {
+    const rowsOf = (groups: number) => {
+      const { container } = renderWithStrata(<EqualGroups groups={groups} perGroup={2} />);
+      const tops = [...container.querySelectorAll("rect")].map((box) => box.getAttribute("y"));
+      return [...new Set(tops)].map((top) => tops.filter((t) => t === top).length);
+    };
+    expect(rowsOf(4)).toEqual([4]);
+    expect(rowsOf(5)).toEqual([5]);
+    expect(rowsOf(6)).toEqual([3, 3]);
+    expect(rowsOf(9)).toEqual([5, 4]);
+  });
+
   it("names the groups and the total in words", () => {
     expect(equalGroupsWords(3, 4)).toBe("Three groups of four, twelve in all");
     expect(equalGroupsWords(1, 5)).toBe("One group of five, five in all");

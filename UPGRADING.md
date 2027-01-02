@@ -11,6 +11,10 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2027-01-02
+
+- `EqualGroups`: six to ten groups are two even rows (six is three and three; it was five and one). Update baselines.
+
 ## 2027-01-01
 
 - `PlaceBoard`: with `limit` 1 and several places, a placed piece is 120px wide and centred (it was 72px in the corner). On every board whose pieces are all words, whatever its `limit`, they are drawn at the longest one's size. Update visual baselines.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2027-01-02 (charts for someone who cannot read yet)
+
+**A block diagram and a table draw each thing's picture and can say its name, and equal groups split evenly (branch
+`claude/project-thread-mptpau`).** A reviewer of Flashtap's rounds found bars named only in print, and a sixth group alone
+under five.
+
+- `src/components/count-chart.tsx`: a row's `picture` (`art` for the app's own), and `onHear` with a name as a mouse comes over its column or row.
+- `src/components/equal-groups.tsx`: more than five groups are two even rows.
+- Stories and their baselines, unit tests, README, `UPGRADING.md`.
+
 ## 2027-01-02 (a sound that goes fast or slow)
 
 **A sound to compare can be a run of beats, so a round can ask which is faster (branch `claude/ladder-beats`).** For

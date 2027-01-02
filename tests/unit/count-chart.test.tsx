@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vite-plus/test";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { BlockDiagram, CountTable, countChartWords } from "../../src";
 
 const PETS = [
@@ -33,6 +33,48 @@ describe("BlockDiagram", () => {
     expect(screen.getByText("WWWWWWW")).toHaveAttribute("textLength");
     render(<BlockDiagram rows={[{ label: "Dogs", value: 0 }]} />);
     expect(screen.getByText("Dogs")).not.toHaveAttribute("textLength");
+  });
+
+  it("draws each thing's picture under its column, and says its name under a mouse or a finger", () => {
+    const onHear = vi.fn();
+    const rows = [
+      { label: "Cats", value: 3, picture: "noto:cat" },
+      { label: "Dogs", value: 0, picture: "noto:dog" },
+    ];
+    const { container, rerender } = render(<BlockDiagram rows={rows} onHear={onHear} />);
+    const dogs = container.querySelector('[data-column="Dogs"]')!;
+    expect(dogs.querySelector("foreignObject")).not.toBeNull();
+    fireEvent.pointerEnter(dogs, { pointerType: "mouse" });
+    expect(onHear.mock.calls).toEqual([["Dogs"]]);
+    fireEvent.pointerUp(dogs, { pointerType: "mouse" });
+    fireEvent.pointerEnter(dogs, { pointerType: "touch" });
+    fireEvent.pointerDown(dogs, { pointerType: "touch" });
+    fireEvent.pointerCancel(dogs, { pointerType: "touch" }); // it was a scroll
+    expect(onHear).toHaveBeenCalledTimes(1);
+    const at = { pointerType: "touch", pointerId: 7, clientX: 20, clientY: 20 };
+    fireEvent.pointerDown(dogs, at);
+    fireEvent.pointerUp(dogs, { ...at, clientX: 60 }); // dragged away
+    fireEvent.pointerUp(dogs, { ...at, pointerId: 8 }); // another finger, which came down elsewhere
+    expect(onHear).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(dogs, at);
+    fireEvent.pointerUp(dogs, { ...at, clientX: 24 });
+    expect(onHear).toHaveBeenCalledTimes(2);
+    rerender(<CountTable headings={["Pet", "How many"]} rows={rows} onHear={onHear} />);
+    fireEvent.pointerEnter(screen.getByRole("row", { name: "Cats 3" }), { pointerType: "mouse" });
+    expect(onHear).toHaveBeenLastCalledWith("Cats");
+    expect(container.querySelectorAll("th[scope=row] > :first-child")).toHaveLength(2);
+  });
+
+  it("draws the app's own picture where it has one", () => {
+    const rows = [
+      { label: "Cats", value: 1, picture: "art:cat" },
+      { label: "Dogs", value: 1, picture: "noto:dog" },
+    ];
+    const art = (id: string) => (id === "art:cat" ? "/mine/cat.svg" : undefined);
+    const { container } = render(<BlockDiagram rows={rows} art={art} />);
+    const sources = [...container.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    expect(sources[0]).toBe("/mine/cat.svg");
+    expect(sources[1]).toContain("noto/dog.svg");
   });
 
   it("refuses a chart it cannot draw", () => {
