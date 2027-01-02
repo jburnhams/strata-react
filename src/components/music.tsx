@@ -232,8 +232,8 @@ export function BeatTap({
   );
 }
 
-/** One sound to compare. */
-export type LadderTone = { key: string; frequency: number; volume: number; ms: number };
+/** One sound to compare: one note, or `beats` of it starting `gap` ms apart (how fast it goes). */
+export type LadderTone = { key: string; frequency: number; volume: number; ms: number; beats?: number; gap?: number };
 
 /** Props of `PitchLadder`. */
 export type PitchLadderProps = {
@@ -277,6 +277,16 @@ export function PitchLadder({
   const lo = Math.min(...tones.map((t) => t.frequency));
   const hi = Math.max(...tones.map((t) => t.frequency));
   const longest = Math.max(...tones.map((t) => t.ms));
+  // The beats still to come of the sound last asked for: another Hear takes its place.
+  const due = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+  const stop = () => due.current.splice(0).forEach(clearTimeout);
+  React.useEffect(() => stop, []);
+  const hear = ({ frequency, ms, volume, beats = 1, gap = ms }: LadderTone) => {
+    stop();
+    if (muted) return;
+    playTone(frequency, ms, volume);
+    for (let n = 1; n < beats; n++) due.current.push(setTimeout(() => playTone(frequency, ms, volume), n * gap));
+  };
   return (
     <div role="group" aria-label={label} className={cn("flex flex-wrap items-end gap-4", className)}>
       {tones.map((t, i) => {
@@ -299,11 +309,7 @@ export function PitchLadder({
                 />
               </div>
             )}
-            <Button
-              variant="outline"
-              onClick={() => !muted && playTone(t.frequency, t.ms, t.volume)}
-              aria-label={`${hearLabel} ${name.toLowerCase()}`}
-            >
+            <Button variant="outline" onClick={() => hear(t)} aria-label={`${hearLabel} ${name.toLowerCase()}`}>
               <Volume2 aria-hidden className="size-4" /> {name}
             </Button>
             <AriaButton
