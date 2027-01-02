@@ -52,6 +52,14 @@ export const SortingFirst: Story = {
     />
   ),
 };
+export const SortingOne: Story = {
+  render: () => (
+    <ClassificationBoard
+      stimulus={{ kind: "classification", values: [3], matching_label: "odd", complement_label: "even" }}
+      onSubmit={go}
+    />
+  ),
+};
 export const SortingPhone: Story = {
   tags: ["visual-phone"],
   render: () => (

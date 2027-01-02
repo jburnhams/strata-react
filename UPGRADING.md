@@ -13,6 +13,7 @@ Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Chang
 
 ## 2027-01-02
 
+- `ClassificationBoard`: the number to sort is drawn on its own under the others, with an arrow to each box, and has no green ring. Its buttons and response are unchanged. Update baselines.
 - `EqualGroups`: six to ten groups are two even rows (six is three and three; it was five and one). Update baselines.
 
 ## 2027-01-01

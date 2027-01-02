@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowRight, Check, RotateCcw, RotateCw } from "lucide-react";
+import { ArrowDownLeft, ArrowDownRight, ArrowRight, Check, RotateCcw, RotateCw } from "lucide-react";
 import { Button as AriaButton } from "react-aria-components";
 import { cn } from "../lib/utils";
 import { isUnjudged } from "../lib/verdict";
@@ -17,6 +17,9 @@ import { usePickPlace } from "./use-pick-place";
 // - A number is sorted by pressing the box it goes in, or by dragging it there. It used to be a pair of buttons beside
 //   each number, which drew twenty buttons for ten numbers and no boxes (Flashtap's owner, 2027-01-01: "Buttons should be
 //   a last resort if images or other round parts can be clicked or interacted with directly").
+// - The number being sorted stands alone, big and raised, with an arrow to each box. It used to stay in the row with a
+//   green ring, which a reviewer took for a number already sorted, and nothing said that it goes in a box (Flashtap's
+//   odd and even, 2027-01-02). No colour here means right or wrong until there is a verdict.
 // - A fold line is set by pressing the shape where the line should go, or turned with two buttons for a keyboard. It
 //   snaps to one list of directions for every shape, so the snapping does not give the answer away.
 // - A wrong verdict does not lock the board: there may be another try.
@@ -241,8 +244,16 @@ export function ClassificationBoard(props: ListBoardProps<ClassificationStimulus
       <div
         role="group"
         aria-label="Numbers to sort"
-        className="flex min-h-20 flex-wrap items-center justify-center gap-2"
+        className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-4"
       >
+        {/* Drawn last by `order`, not moved in the list, so a number picked with the keyboard keeps its focus. */}
+        {ready !== undefined && !locked && (
+          <>
+            {waiting.length > 1 && <span aria-hidden className="order-1 basis-full" />}
+            <ArrowDownLeft aria-hidden className="order-2 size-12 text-muted-foreground" />
+            <ArrowDownRight aria-hidden className="order-4 size-12 text-muted-foreground" />
+          </>
+        )}
         {waiting.map((v) => {
           const source = pp.source(String(v));
           return (
@@ -253,8 +264,9 @@ export function ClassificationBoard(props: ListBoardProps<ClassificationStimulus
               isDisabled={locked}
               className={cn(
                 SORTED,
-                "min-h-20 min-w-20 type-figure",
-                v === ready && "border-primary ring-4 ring-primary",
+                v === ready && !locked
+                  ? "order-3 min-h-24 min-w-24 border-foreground type-figure shadow-overlay"
+                  : "min-h-(--control-h-touch) min-w-16 type-title text-muted-foreground",
               )}
             >
               {v}
@@ -285,7 +297,7 @@ export function ClassificationBoard(props: ListBoardProps<ClassificationStimulus
                 }}
                 className="absolute inset-0 cursor-pointer rounded-surface border-2 border-dashed border-foreground bg-surface-sunken transition-state hover:border-primary disabled:cursor-default data-[over]:ring-4 data-[over]:ring-primary"
               />
-              <span className="pointer-events-none relative type-title">{names[g]}</span>
+              <span className="pointer-events-none relative text-center type-title">{names[g]}</span>
               <div className="pointer-events-none relative flex flex-wrap justify-center gap-2">
                 {response[g].map((v) => (
                   <AriaButton
