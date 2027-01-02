@@ -83,6 +83,15 @@ export function NumberLine({ min, max, marks = [], jumps = [], labelEvery, label
   const step = labelEvery ?? (max - min <= 10 ? 1 : 10);
   if (!Number.isInteger(step) || step < 1) throw new RangeError("labelEvery must be a positive whole number");
   const x = (value: number) => MARGIN + ((value - min) / (max - min)) * (VIEW - MARGIN * 2);
+  const rise = ({ from, to }: NumberLineJump) => Math.min(JUMP_HIGH, Math.max(JUMP_LOW, Math.abs(x(to) - x(from)) / 2));
+  // A label sits on the top of its arc, so two arcs with the same middle and height (1 to 9, 2 to 8) write one over the other.
+  const named = jumps.filter((jump) => jump.label !== undefined);
+  named.forEach((a, i) => {
+    const b = named
+      .slice(0, i)
+      .find((c) => Math.abs(x(a.from) + x(a.to) - x(c.from) - x(c.to)) / 2 < 12 && Math.abs(rise(a) - rise(c)) < 16);
+    if (b) throw new RangeError(`the labels of ${b.from} to ${b.to} and ${a.from} to ${a.to} would be over each other`);
+  });
   const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i);
   const over = jumps.some((jump) => jump.label !== undefined) ? JUMP_TEXT : 0;
   return (
@@ -125,10 +134,11 @@ export function NumberLine({ min, max, marks = [], jumps = [], labelEvery, label
             {value}
           </text>
         ))}
-      {jumps.map(({ from, to, label: words }, i) => {
+      {jumps.map((jump, i) => {
+        const { from, to, label: words } = jump;
         const [a, b] = [x(from), x(to)];
         const foot = LINE_Y - JUMP_FOOT;
-        const high = Math.min(JUMP_HIGH, Math.max(JUMP_LOW, Math.abs(b - a) / 2));
+        const high = rise(jump);
         return (
           <g key={`jump-${i}`} data-jump={`${from}-${to}`}>
             {/* A cubic's top is three quarters of the way to its handles. */}

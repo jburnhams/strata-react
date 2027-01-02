@@ -1,3 +1,4 @@
+import { format } from "../lib/format";
 import { cn } from "../lib/utils";
 import { numberWord } from "../lib/number-words";
 
@@ -56,7 +57,7 @@ const widest = (name: string) => [...name].reduce((sum, letter) => sum + (/[MWmw
 
 /** The counts in words: "Cats, three; dogs, five". */
 export function countChartWords(rows: readonly CountChartRow[]): string {
-  return rows.map((r) => `${r.label}, ${numberWord(r.value) ?? r.value}`).join("; ");
+  return rows.map((r) => `${r.label}, ${numberWord(r.value) ?? format.integer(r.value)}`).join("; ");
 }
 
 /** A block diagram: a column of blocks for each thing counted, one block for each, with numbers up the side. */
@@ -155,7 +156,7 @@ export function CountTable({ rows, headings, label, className }: CountTableProps
             <th scope="row" className={cn(cell, "text-left font-normal")}>
               {row.label}
             </th>
-            <td className={cn(cell, "text-right tabular-nums")}>{row.value}</td>
+            <td className={cn(cell, "text-right tabular-nums")}>{format.integer(row.value)}</td>
           </tr>
         ))}
       </tbody>

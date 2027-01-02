@@ -53,5 +53,8 @@ describe("CountTable", () => {
 
   it("says a count over twenty in figures", () => {
     expect(countChartWords([{ label: "Cars", value: 34 }])).toBe("Cars, 34");
+    expect(countChartWords([{ label: "Cars", value: 1000 }])).toBe("Cars, 1,000");
+    render(<CountTable headings={["Thing", "How many"]} rows={[{ label: "Cars", value: 1000 }]} />);
+    expect(screen.getByRole("row", { name: "Cars 1,000" })).toBeInTheDocument();
   });
 });

@@ -96,5 +96,12 @@ describe("NumberLine", () => {
     const there = { from: 2, to: 5 };
     const back = { from: 5, to: 2 };
     expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[there, back]} />)).toThrow(/each other/);
+    const [wide, inside] = [
+      { from: 1, to: 9, label: "+8" },
+      { from: 2, to: 8, label: "+6" },
+    ];
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[wide, inside]} />)).toThrow(/labels/);
+    const bare = { from: 2, to: 8 };
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[wide, bare]} />)).not.toThrow();
   });
 });
