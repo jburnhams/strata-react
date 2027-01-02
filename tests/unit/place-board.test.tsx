@@ -569,7 +569,7 @@ describe("PlaceBoard word tiles and onPick", () => {
     places = [0, 1],
   }: {
     onPick: (id: string) => void;
-    tile?: "word";
+    tile?: "word" | "phrase";
     places?: number[];
   }) {
     const [placement, setPlacement] = React.useState<Record<string, string | undefined>>({});
@@ -601,6 +601,16 @@ describe("PlaceBoard word tiles and onPick", () => {
     expect(container.querySelector("[data-word]")).toHaveTextContent("the");
     expect((container.querySelector("[data-place]") as HTMLElement).style.minWidth).toBe("8ch");
     expect(container.querySelector("[data-piece] .type-picture")).toBeNull();
+  });
+
+  it("lets a phrase wrap at one size, in the pile and in its place", async () => {
+    const { container } = renderWithStrata(<WordBoard onPick={() => {}} tile="phrase" />);
+    expect(container.querySelector("[data-word]")).not.toHaveClass("whitespace-nowrap");
+    expect((container.querySelector("[data-place]") as HTMLElement).style.minWidth).toBe("");
+    await userEvent.click(screen.getByRole("button", { name: "duck" }));
+    await userEvent.click(screen.getByRole("button", { name: "Put duck in word 2" }));
+    const placed = within(screen.getByRole("group", { name: "In word 2" }));
+    expect(placed.getByRole("button").querySelector("[data-word]")).toHaveClass("type-body");
   });
 
   it("keeps square pieces when tile is left out", () => {
