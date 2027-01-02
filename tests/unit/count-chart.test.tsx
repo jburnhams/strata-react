@@ -51,7 +51,13 @@ describe("BlockDiagram", () => {
     fireEvent.pointerDown(dogs, { pointerType: "touch" });
     fireEvent.pointerCancel(dogs, { pointerType: "touch" }); // it was a scroll
     expect(onHear).toHaveBeenCalledTimes(1);
-    fireEvent.pointerUp(dogs, { pointerType: "touch" });
+    const at = { pointerType: "touch", pointerId: 7, clientX: 20, clientY: 20 };
+    fireEvent.pointerDown(dogs, at);
+    fireEvent.pointerUp(dogs, { ...at, clientX: 60 }); // dragged away
+    fireEvent.pointerUp(dogs, { ...at, pointerId: 8 }); // another finger, which came down elsewhere
+    expect(onHear).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(dogs, at);
+    fireEvent.pointerUp(dogs, { ...at, clientX: 24 });
     expect(onHear).toHaveBeenCalledTimes(2);
     rerender(<CountTable headings={["Pet", "How many"]} rows={rows} onHear={onHear} />);
     fireEvent.pointerEnter(screen.getByRole("row", { name: "Cats 3" }), { pointerType: "mouse" });

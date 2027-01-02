@@ -75,12 +75,24 @@ function Thing({ name, art, className }: { name: string; art?: Art; className: s
   );
 }
 
-/** What says `label`: a mouse over it, or a tap of a finger, which has no "over". As the finger lifts: one that went on to scroll
- * the page is cancelled and says nothing. */
+/** How far a finger may slip and still be a tap, in CSS pixels. */
+const SLIP = 10;
+/** Where the last finger came down. One for the page: a chart follows one tap at a time. */
+let down: { id: number; x: number; y: number } | undefined;
+
+/** What says `label`: a mouse over it, or a tap of a finger, which has no "over". As the finger lifts: one that went on
+ * to scroll the page is cancelled, and one that was dragged away has moved (a touch stays with the row it began on, even
+ * when it lifts off the chart), so neither says anything. */
 const heard = (label: string, onHear?: (label: string) => void) =>
   onHear && {
     onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && onHear(label),
-    onPointerUp: (e: React.PointerEvent) => e.pointerType !== "mouse" && onHear(label),
+    onPointerDown: (e: React.PointerEvent) => {
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse" || down?.id !== e.pointerId) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) <= SLIP) onHear(label);
+    },
   };
 
 /** The most room a name can need at 16 units high. */
