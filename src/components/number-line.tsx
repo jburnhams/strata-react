@@ -25,6 +25,8 @@ const MARK = 8;
 const JUMP_LOW = 16; // an arc's height over the line: a jump between close ticks is still seen to leave it
 const JUMP_HIGH = 42;
 const JUMP_FOOT = 7; // the gap between the line and an arc's feet, so the arrowhead is not on the tick
+/** About the width of a letter or digit at 16 units high. */
+const LETTER = 8;
 const JUMP_TEXT = 20; // room over the picture for what a jump says
 
 /** A mark on the line: a dot at `value`, with an optional word or numeral above it. */
@@ -84,16 +86,21 @@ export function NumberLine({ min, max, marks = [], jumps = [], labelEvery, label
   if (!Number.isInteger(step) || step < 1) throw new RangeError("labelEvery must be a positive whole number");
   const x = (value: number) => MARGIN + ((value - min) / (max - min)) * (VIEW - MARGIN * 2);
   const rise = ({ from, to }: NumberLineJump) => Math.min(JUMP_HIGH, Math.max(JUMP_LOW, Math.abs(x(to) - x(from)) / 2));
-  // A label sits on the top of its arc, so two arcs with the same middle and height (1 to 9, 2 to 8) write one over the other.
-  const named = jumps.filter((jump) => jump.label !== undefined);
+  // A label sits on the top of its arc, so two arcs of one height whose middles are close (1 to 9, 2 to 8) write one over the other.
+  const named = jumps.filter((jump) => jump.label);
+  const half = (jump: NumberLineJump) => (String(jump.label).length * LETTER) / 2;
   named.forEach((a, i) => {
     const b = named
       .slice(0, i)
-      .find((c) => Math.abs(x(a.from) + x(a.to) - x(c.from) - x(c.to)) / 2 < 12 && Math.abs(rise(a) - rise(c)) < 16);
+      .find(
+        (c) =>
+          Math.abs(x(a.from) + x(a.to) - x(c.from) - x(c.to)) / 2 < half(a) + half(c) &&
+          Math.abs(rise(a) - rise(c)) < 16,
+      );
     if (b) throw new RangeError(`the labels of ${b.from} to ${b.to} and ${a.from} to ${a.to} would be over each other`);
   });
   const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i);
-  const over = jumps.some((jump) => jump.label !== undefined) ? JUMP_TEXT : 0;
+  const over = jumps.some((jump) => jump.label) ? JUMP_TEXT : 0;
   return (
     <svg
       viewBox={`0 ${-over} ${VIEW} ${LINE_Y + 50 + over}`}
@@ -150,7 +157,7 @@ export function NumberLine({ min, max, marks = [], jumps = [], labelEvery, label
               className="stroke-primary"
             />
             <path d={`M${b - 6} ${foot - 7} L${b + 6} ${foot - 7} L${b} ${foot + 3} Z`} className="fill-primary" />
-            {words !== undefined && (
+            {words && (
               <text x={(a + b) / 2} y={foot - high - 6} textAnchor="middle" fontSize={16} className="fill-foreground">
                 {words}
               </text>

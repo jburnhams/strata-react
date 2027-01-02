@@ -156,7 +156,7 @@ export function CountTable({ rows, headings, label, className }: CountTableProps
             <th scope="row" className={cn(cell, "text-left font-normal")}>
               {row.label}
             </th>
-            <td className={cn(cell, "text-right tabular-nums")}>{format.integer(row.value)}</td>
+            <td className={cn(cell, "text-right tabular-nums")}>{format.integer(row.value || 0)}</td>
           </tr>
         ))}
       </tbody>

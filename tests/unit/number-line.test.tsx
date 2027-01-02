@@ -103,5 +103,10 @@ describe("NumberLine", () => {
     expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[wide, inside]} />)).toThrow(/labels/);
     const bare = { from: 2, to: 8 };
     expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[wide, bare]} />)).not.toThrow();
+    const empty = { ...bare, label: "" };
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[wide, empty]} />)).not.toThrow();
+    const steps = (label: string) => [0, 1, 2].map((n) => ({ from: n, to: n + 1, label }));
+    expect(() => renderWithStrata(<NumberLine min={0} max={20} jumps={steps("Jump one")} />)).toThrow(/labels/);
+    expect(() => renderWithStrata(<NumberLine min={0} max={20} jumps={steps("+1")} />)).not.toThrow();
   });
 });
