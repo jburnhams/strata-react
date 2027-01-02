@@ -103,6 +103,22 @@ describe("FilterBar search", () => {
     await waitFor(() => expect(url()).toBe("?channel=c1"));
   });
 
+  it("does not take its own text in the URL for a change from outside: what was typed since stays", async () => {
+    const user = userEvent.setup();
+    renderWithStrata(
+      <>
+        <FilterBar label="Narrow" fields={fields} search={search} />
+        <Where />
+      </>,
+    );
+    const box = screen.getByRole("searchbox", { name: "Search" });
+    await user.type(box, "moon ");
+    await waitFor(() => expect(url()).toBe("?q=moon"));
+    expect(box).toHaveValue("moon "); // the space before the next word
+    await user.type(box, "owl");
+    await waitFor(() => expect(url()).toBe("?q=moon+owl"));
+  });
+
   it("commits at once on Enter, and does not write a text of only spaces", async () => {
     const user = userEvent.setup();
     renderWithStrata(

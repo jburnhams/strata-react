@@ -97,9 +97,19 @@ function SearchBox({
   onCommit: (text: string) => void;
 }) {
   const [typed, setTyped] = React.useState(value);
-  const commit = React.useRef(onCommit); // the latest one, so a parent that re-renders does not restart the wait
-  commit.current = onCommit;
-  React.useEffect(() => setTyped(value), [value]);
+  // What this box last put in the URL, until the URL shows it. It may arrive after more was typed, and it is trimmed:
+  // taken as a change from outside, it would undo the newer letters, or the space between two words.
+  const sent = React.useRef<string | null>(null);
+  const commit = React.useRef<(text: string) => void>(onCommit); // the latest one, so a parent that re-renders does not restart the wait
+  commit.current = (text) => {
+    if (text !== value) sent.current = text;
+    onCommit(text);
+  };
+  React.useEffect(() => {
+    const own = sent.current === value;
+    sent.current = null;
+    if (!own) setTyped(value);
+  }, [value]);
   React.useEffect(() => {
     if (typed.trim() === value) return;
     const t = setTimeout(() => commit.current(typed.trim()), search.delay ?? 300);
@@ -117,7 +127,7 @@ function SearchBox({
           if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             // an IME's Enter picks a candidate: it is not this box's
             e.preventDefault();
-            onCommit(typed.trim());
+            commit.current(typed.trim());
           }
         }}
       />
