@@ -1125,7 +1125,15 @@ export { DotArrangement, type DotArrangementProps, type DotPoint } from "./compo
 /** A ten frame, or two, with dots filled top row first: a number to ten (or twenty) as five and some more. */
 export { TenFrame, tenFrameWords, type TenFrameProps } from "./components/ten-frame";
 export { Rekenrek, rekenrekWords, type RekenrekProps } from "./components/rekenrek";
-export { NumberLine, type NumberLineMark, type NumberLineProps } from "./components/number-line";
+export {
+  BlockDiagram,
+  CountTable,
+  countChartWords,
+  type BlockDiagramProps,
+  type CountChartRow,
+  type CountTableProps,
+} from "./components/count-chart";
+export { NumberLine, type NumberLineJump, type NumberLineMark, type NumberLineProps } from "./components/number-line";
 export { NumberBond, numberBondWords, type NumberBondProps } from "./components/number-bond";
 /** An array of dots, rows by columns, with a control that turns it on its side: multiplication as a rectangle. */
 export { ArrayGrid, arrayWords, type ArrayGridProps } from "./components/array-grid";
@@ -1438,7 +1446,14 @@ export {
   type FlatShapeProps,
 } from "./components/flat-shape";
 /** A ruler marked in centimetres or inches; `rulerWords` says one. */
-export { Ruler, RULER_DIVISIONS, rulerWords, type RulerProps, type RulerUnit } from "./components/ruler";
+export {
+  Ruler,
+  RULER_DIVISIONS,
+  rulerWords,
+  type RulerProps,
+  type RulerThing,
+  type RulerUnit,
+} from "./components/ruler";
 
 /** Input for an uncertain or partial ISO date (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) with an optional approximate toggle. */
 export {

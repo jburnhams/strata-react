@@ -59,4 +59,54 @@ describe("NumberLine", () => {
     expect(() => renderWithStrata(<NumberLine min={0} max={10} marks={[{ value: 11 }]} />)).toThrow(RangeError);
     expect(() => renderWithStrata(<NumberLine min={0.5} max={10} />)).toThrow(RangeError);
   });
+
+  it("draws a jump from one number to another, pointing where it lands", () => {
+    const { container } = renderWithStrata(
+      <NumberLine
+        min={0}
+        max={10}
+        jumps={[
+          { from: 2, to: 5, label: "+3" },
+          { from: 9, to: 8 },
+        ]}
+      />,
+    );
+    const [on, back] = [...container.querySelectorAll("[data-jump]")];
+    const xs = ticks(container);
+    const ends = (jump: Element) => {
+      const d =
+        jump
+          .querySelector("path")
+          ?.getAttribute("d")
+          ?.match(/[\d.-]+/g)
+          ?.map(Number) ?? [];
+      return [d[0], d[6]];
+    };
+    expect(ends(on)).toEqual([xs[2], xs[5]]);
+    expect(ends(back)).toEqual([xs[9], xs[8]]);
+    expect(screen.getByText("+3")).toBeInTheDocument();
+  });
+
+  it("refuses a jump off the line, or to where it started", () => {
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[{ from: 8, to: 11 }]} />)).toThrow(/a jump/);
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[{ from: 3, to: 3 }]} />)).toThrow(/a jump/);
+  });
+
+  it("refuses two jumps over the same numbers, which would be drawn as one", () => {
+    const there = { from: 2, to: 5 };
+    const back = { from: 5, to: 2 };
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[there, back]} />)).toThrow(/each other/);
+    const [wide, inside] = [
+      { from: 1, to: 9, label: "+8" },
+      { from: 2, to: 8, label: "+6" },
+    ];
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[wide, inside]} />)).toThrow(/labels/);
+    const bare = { from: 2, to: 8 };
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[wide, bare]} />)).not.toThrow();
+    const empty = { ...bare, label: "" };
+    expect(() => renderWithStrata(<NumberLine min={0} max={10} jumps={[wide, empty]} />)).not.toThrow();
+    const steps = (label: string) => [0, 1, 2].map((n) => ({ from: n, to: n + 1, label }));
+    expect(() => renderWithStrata(<NumberLine min={0} max={20} jumps={steps("Jump one")} />)).toThrow(/labels/);
+    expect(() => renderWithStrata(<NumberLine min={0} max={20} jumps={steps("+1")} />)).not.toThrow();
+  });
 });
