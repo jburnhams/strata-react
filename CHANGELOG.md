@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027-01-02 (tap anywhere in a place)
+
+**`PlaceBoard` takes the held piece from a tap anywhere in a place (branch `claude/project-thread-f1g8ct`).** Only the
+place's name was the target, so a tap in the empty square under it did nothing.
+
+- `src/components/place-board.tsx`, `tests/unit/place-board.test.tsx`, `UPGRADING.md`.
+
 ## 2027-01-02 (phrases that stay readable once placed)
 
 **`PlaceBoard tile="phrase"` (branch `claude/project-thread-f1g8ct`).** Flashtap's story rounds placed sentences in 72px

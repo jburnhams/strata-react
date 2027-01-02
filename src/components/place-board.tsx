@@ -537,6 +537,12 @@ export function PlaceBoard<P, S>({
               key={key}
               ref={pp.target(key).ref}
               data-place={state}
+              // The whole square takes the held piece, not only its name: the empty room under the name is where a
+              // person taps (Jonathan, 2027-01-02). The name stays the button, for keyboards and screen readers; a press
+              // on it, or on a piece already in the place, is that button's own.
+              onClick={(e) => {
+                if (takes && only === undefined && !(e.target as Element).closest("button")) pp.target(key).onClick();
+              }}
               onPointerEnter={onHoverPlace && hover(() => onHoverPlace(s))}
               // A word slot is as wide as the longest word (+ its padding), so a filled slot never pushes its neighbour.
               // A basket is as wide as everything it may hold in a row, so it looks like one and not like a shelf.
@@ -553,6 +559,7 @@ export function PlaceBoard<P, S>({
                 "grid min-w-0 content-start items-start rounded-overlay transition-state",
                 woven ? "justify-self-center p-1" : "gap-2 border-2 border-dashed border-input p-2",
                 takes && "border-solid border-info ring-4 ring-info",
+                takes && only === undefined && "cursor-pointer",
                 takes && target(pp.drag?.over === key),
                 state === "right" && "border-solid border-success bg-success-subtle ring-2 ring-success",
                 state === "wrong" && (woven ? "ring-2 ring-muted-foreground" : "border-solid border-muted-foreground"),

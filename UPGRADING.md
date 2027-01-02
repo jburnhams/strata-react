@@ -11,6 +11,11 @@ time. While the version is 0.x, any release may break.
 
 Every PR that changes what an app sees adds a line here (see `CLAUDE.md`, "Changelog").
 
+## 2027-01-02: a tap anywhere in a place
+
+- `PlaceBoard`: a tap anywhere in a place's box puts the held piece there, not only a tap on its name. No change
+  needed unless a test taps a place's empty room and expects nothing.
+
 ## 2027-01-02
 
 - `EqualGroups`: six to ten groups are two even rows (six is three and three; it was five and one). Update baselines.
