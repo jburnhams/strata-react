@@ -170,7 +170,9 @@ describe("PlaceBoard", () => {
     await user.click(piece("2"));
     await user.click(room);
     expect(onMove.mock.calls).toEqual([["n2", "first"]]);
-    // A tap on the piece already there is the piece's own: it is picked up, not moved again.
+    // With another piece in hand the place is open, and a tap on the piece already there is still that piece's own:
+    // it is picked up, and nothing moves.
+    await user.click(piece("5"));
     await user.click(piece("2"));
     expect(piece("2, picked up")).toHaveAttribute("aria-pressed", "true");
     expect(onMove).toHaveBeenCalledTimes(1);
