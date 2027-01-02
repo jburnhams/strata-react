@@ -18,5 +18,5 @@ export const ThreeOfFour: Story = {};
 /** Four groups of three: the same twelve dots grouped the other way. */
 export const FourOfThree: Story = { args: { groups: 4, perGroup: 3 } };
 
-/** Six groups of five, wrapping after five groups. */
+/** Six groups of five: two rows of three. */
 export const SixOfFive: Story = { args: { groups: 6, perGroup: 5 }, tags: ["visual-wide"] };

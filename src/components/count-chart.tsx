@@ -1,6 +1,8 @@
+import type * as React from "react";
 import { format } from "../lib/format";
 import { cn } from "../lib/utils";
 import { numberWord } from "../lib/number-words";
+import { Picture } from "./picture";
 
 // The two charts beside a pictogram that a learner of six or seven reads: a block diagram and a simple table (national
 // curriculum, mathematics, Year 2, statistics: "interpret and construct simple pictograms, tally charts, block diagrams
@@ -10,6 +12,8 @@ import { numberWord } from "../lib/number-words";
 //   are for reading across once counting is easy, and `axis={false}` leaves them off.
 // - Columns stand on one line: the taller is more.
 // - The table is a real one, two columns, its names as row headers.
+// - A reader who cannot read the names yet has each thing's picture, and `onHear` is given a name as a mouse comes over
+//   its column or row, or a finger taps it, for the app to say. The count is not said: that is what the chart is read for.
 // - The name is the chart in words, or `label` where that is the answer.
 
 /** One column of a block diagram, or one row of a table. */
@@ -18,6 +22,8 @@ export type CountChartRow = {
   label: string;
   /** How many: a whole number. */
   value: number;
+  /** Its picture (a `Picture` name), drawn with its name. */
+  picture?: string;
 };
 
 /** Props of `BlockDiagram`. */
@@ -26,6 +32,10 @@ export type BlockDiagramProps = {
   rows: readonly CountChartRow[];
   /** Numbers up the side; on by default. */
   axis?: boolean;
+  /** Given the name of a column a mouse comes over, or a finger taps. */
+  onHear?: (label: string) => void;
+  /** The address of a row's `picture`, for an app with pictures of its own. */
+  art?: Art;
   /** What a screen reader hears; by default the columns in words. */
   label?: string;
   /** Layout at the call site (its width; the picture keeps its proportions). */
@@ -39,6 +49,7 @@ const COLUMN = 76;
 const SIDE = 34;
 const FOOT = 34;
 const HEAD = 12;
+const THING = 40;
 
 function check(rows: readonly CountChartRow[], most: number): void {
   if (rows.length < 1 || rows.length > most)
@@ -52,6 +63,25 @@ function check(rows: readonly CountChartRow[], most: number): void {
       throw new RangeError(`${r.label} must be a whole number, not ${r.value}`);
 }
 
+type Art = (id: string) => string | undefined;
+
+/** A row's picture: the app's own where `art` has an address for it, else the named icon. Its name is beside it. */
+function Thing({ name, art, className }: { name: string; art?: Art; className: string }) {
+  const src = art?.(name);
+  return src ? (
+    <img src={src} alt="" draggable={false} className={cn("object-contain", className)} />
+  ) : (
+    <Picture name={name} label="" className={className} />
+  );
+}
+
+/** What says `label`: a mouse over it, or a tap of a finger, which has no "over". */
+const heard = (label: string, onHear?: (label: string) => void) =>
+  onHear && {
+    onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && onHear(label),
+    onPointerDown: (e: React.PointerEvent) => e.pointerType !== "mouse" && onHear(label),
+  };
+
 /** The most room a name can need at 16 units high. */
 const widest = (name: string) => [...name].reduce((sum, letter) => sum + (/[MWmw@]/.test(letter) ? 16 : 9.5), 0);
 
@@ -61,16 +91,17 @@ export function countChartWords(rows: readonly CountChartRow[]): string {
 }
 
 /** A block diagram: a column of blocks for each thing counted, one block for each, with numbers up the side. */
-export function BlockDiagram({ rows, axis = true, label, className }: BlockDiagramProps) {
+export function BlockDiagram({ rows, axis = true, onHear, art, label, className }: BlockDiagramProps) {
   check(rows, MAX_COLUMNS);
   const most = Math.max(1, ...rows.map((r) => r.value));
   if (most > MAX_BLOCKS) throw new RangeError(`a column holds at most ${MAX_BLOCKS} blocks, not ${most}`);
   const left = axis ? SIDE : HEAD;
   const width = left + rows.length * COLUMN + HEAD;
   const base = HEAD + most * BLOCK;
+  const under = rows.some((r) => r.picture) ? THING + 4 : 0;
   return (
     <svg
-      viewBox={`0 0 ${width} ${base + FOOT}`}
+      viewBox={`0 0 ${width} ${base + under + FOOT}`}
       role="img"
       aria-label={label ?? countChartWords(rows)}
       className={cn("block w-full", className)}
@@ -96,7 +127,12 @@ export function BlockDiagram({ rows, axis = true, label, className }: BlockDiagr
         const long =
           widest(row.label) > COLUMN - 6 ? { textLength: COLUMN - 6, lengthAdjust: "spacingAndGlyphs" as const } : {};
         return (
-          <g key={row.label} data-column={row.label}>
+          <g key={row.label} data-column={row.label} {...heard(row.label, onHear)}>
+            {/* The whole column is the target, not only its blocks: a thing nobody chose has none. */}
+            <path
+              d={`M${middle - COLUMN / 2} ${HEAD}h${COLUMN}V${base + under + FOOT}h${-COLUMN}Z`}
+              className="fill-transparent"
+            />
             {Array.from({ length: row.value }, (_, n) => (
               <rect
                 key={n}
@@ -108,7 +144,19 @@ export function BlockDiagram({ rows, axis = true, label, className }: BlockDiagr
                 className="fill-primary"
               />
             ))}
-            <text x={middle} y={base + 22} textAnchor="middle" fontSize={16} className="fill-foreground" {...long}>
+            {row.picture && (
+              <foreignObject x={middle - THING / 2} y={base + 5} width={THING} height={THING}>
+                <Thing name={row.picture} art={art} className="size-full" />
+              </foreignObject>
+            )}
+            <text
+              x={middle}
+              y={base + under + 22}
+              textAnchor="middle"
+              fontSize={16}
+              className="fill-foreground"
+              {...long}
+            >
               {row.label}
             </text>
           </g>
@@ -125,6 +173,10 @@ export type CountTableProps = {
   rows: readonly CountChartRow[];
   /** The two column headings, such as `["Pet", "How many"]`. */
   headings: readonly [string, string];
+  /** Given the name of a row a mouse comes over, or a finger taps. */
+  onHear?: (label: string) => void;
+  /** The address of a row's `picture`, for an app with pictures of its own. */
+  art?: Art;
   /** The table's name for a screen reader; by default its first heading and its second. */
   label?: string;
   /** Layout at the call site. */
@@ -132,7 +184,7 @@ export type CountTableProps = {
 };
 
 /** A simple table: what was counted beside how many. */
-export function CountTable({ rows, headings, label, className }: CountTableProps) {
+export function CountTable({ rows, headings, onHear, art, label, className }: CountTableProps) {
   check(rows, 8);
   const cell = "border border-border px-4 py-2";
   return (
@@ -152,8 +204,9 @@ export function CountTable({ rows, headings, label, className }: CountTableProps
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.label}>
+          <tr key={row.label} {...heard(row.label, onHear)}>
             <th scope="row" className={cn(cell, "text-left font-normal")}>
+              {row.picture && <Thing name={row.picture} art={art} className="mr-2 inline-block size-8 align-middle" />}
               {row.label}
             </th>
             <td className={cn(cell, "text-right tabular-nums")}>{format.integer(row.value || 0)}</td>

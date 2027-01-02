@@ -17,6 +17,7 @@ const DOT_PITCH = 22;
 const DOT_R = 8;
 const PAD = 10;
 const GROUP_GAP = 14;
+// Up to five in a row, and more in two even rows: a sixth group alone under five looked like something else.
 const GROUPS_PER_ROW = 5;
 const ROW_H = 56;
 const MARGIN = 8;
@@ -53,15 +54,15 @@ export function EqualGroups({ groups, perGroup, label, className }: EqualGroupsP
       throw new RangeError(`${name} must be a whole number from 0 to ${MAX}, not ${n}`);
   const boxW = PAD * 2 + Math.max(perGroup, 1) * DOT_PITCH - (DOT_PITCH - DOT_R * 2);
   const boxH = PAD * 2 + DOT_R * 2;
-  const perRow = Math.min(groups, GROUPS_PER_ROW);
-  const rows = Math.max(1, Math.ceil(groups / GROUPS_PER_ROW));
+  const perRow = groups <= GROUPS_PER_ROW ? groups : Math.ceil(groups / 2);
+  const rows = groups <= GROUPS_PER_ROW ? 1 : 2;
   const height = MARGIN * 2 + rows * boxH + Math.max(rows - 1, 0) * (ROW_H - boxH);
   // Zero groups would leave a sliver of a picture; keep it at least as wide as it is tall so `w-full` cannot make it a tall gap.
   const width = Math.max(height, MARGIN * 2 + perRow * boxW + Math.max(perRow - 1, 0) * GROUP_GAP);
   const boxes: React.ReactElement[] = [];
   for (let g = 0; g < groups; g++) {
-    const x0 = MARGIN + (g % GROUPS_PER_ROW) * (boxW + GROUP_GAP);
-    const y0 = MARGIN + Math.floor(g / GROUPS_PER_ROW) * ROW_H;
+    const x0 = MARGIN + (g % perRow) * (boxW + GROUP_GAP);
+    const y0 = MARGIN + Math.floor(g / perRow) * ROW_H;
     boxes.push(
       <rect
         key={`box-${g}`}
