@@ -1,5 +1,15 @@
 # Changelog
 
+## 2027-01-02 (the number to sort stands alone)
+
+**`ClassificationBoard` shows which number is being sorted and where it goes (branch `claude/project-thread-mptpau`).** A
+reviewer of Flashtap's odd and even took the green ring round the next number for one already sorted, and could not tell
+how to move it.
+
+- `src/components/sorting-boards.tsx`: the number to sort is big, raised and under the rest, with an arrow to each box;
+  the numbers still waiting are smaller and grey. No green until there is a verdict. Pressing and dragging are unchanged.
+- `stories/sorting-boards.stories.tsx` (`SortingOne`) and the sorting baselines, `tests/unit/sorting-boards.test.tsx`.
+
 ## 2027-01-02 (tap anywhere in a place)
 
 **`PlaceBoard` takes the held piece from a tap anywhere in a place (branch `claude/project-thread-f1g8ct`).** Only the

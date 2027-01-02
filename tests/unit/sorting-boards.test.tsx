@@ -117,6 +117,17 @@ describe("sorting boards", () => {
     expect(await send()).toEqual({ matching: [3], complement: [8] });
   });
 
+  it("points from the number to sort to the boxes until every number is in one", async () => {
+    const stimulus = { kind: "classification", values: [3, 8], matching_label: "odd", complement_label: "even" };
+    show(stimulus);
+    const pile = screen.getByRole("group", { name: "Numbers to sort" });
+    expect(pile.querySelectorAll("svg")).toHaveLength(2);
+    await press("odd");
+    expect(pile.querySelectorAll("svg")).toHaveLength(2);
+    await press("even");
+    expect(pile.querySelectorAll("svg")).toHaveLength(0);
+  });
+
   it("sorts a number by dragging it into a box", () => {
     const onChange = vi.fn();
     const stimulus = {
