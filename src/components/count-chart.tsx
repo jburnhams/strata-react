@@ -75,11 +75,12 @@ function Thing({ name, art, className }: { name: string; art?: Art; className: s
   );
 }
 
-/** What says `label`: a mouse over it, or a tap of a finger, which has no "over". */
+/** What says `label`: a mouse over it, or a tap of a finger, which has no "over". As the finger lifts: one that went on to scroll
+ * the page is cancelled and says nothing. */
 const heard = (label: string, onHear?: (label: string) => void) =>
   onHear && {
     onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && onHear(label),
-    onPointerDown: (e: React.PointerEvent) => e.pointerType !== "mouse" && onHear(label),
+    onPointerUp: (e: React.PointerEvent) => e.pointerType !== "mouse" && onHear(label),
   };
 
 /** The most room a name can need at 16 units high. */

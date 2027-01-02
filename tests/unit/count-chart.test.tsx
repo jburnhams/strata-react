@@ -46,10 +46,12 @@ describe("BlockDiagram", () => {
     expect(dogs.querySelector("foreignObject")).not.toBeNull();
     fireEvent.pointerEnter(dogs, { pointerType: "mouse" });
     expect(onHear.mock.calls).toEqual([["Dogs"]]);
-    fireEvent.pointerDown(dogs, { pointerType: "mouse" });
+    fireEvent.pointerUp(dogs, { pointerType: "mouse" });
     fireEvent.pointerEnter(dogs, { pointerType: "touch" });
-    expect(onHear).toHaveBeenCalledTimes(1);
     fireEvent.pointerDown(dogs, { pointerType: "touch" });
+    fireEvent.pointerCancel(dogs, { pointerType: "touch" }); // it was a scroll
+    expect(onHear).toHaveBeenCalledTimes(1);
+    fireEvent.pointerUp(dogs, { pointerType: "touch" });
     expect(onHear).toHaveBeenCalledTimes(2);
     rerender(<CountTable headings={["Pet", "How many"]} rows={rows} onHear={onHear} />);
     fireEvent.pointerEnter(screen.getByRole("row", { name: "Cats 3" }), { pointerType: "mouse" });
