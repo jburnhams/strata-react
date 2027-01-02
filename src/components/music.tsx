@@ -19,9 +19,14 @@ let shared: AudioContext | null = null;
 
 /** Play one tone (Web Audio sine); false when this browser has no audio or the context refuses. Volume 0 to 1, length in ms. */
 export function playTone(frequency: number, ms = 400, volume = 0.3): boolean {
+  return startTone(frequency, ms, volume) !== null;
+}
+
+/** `playTone`, handing back what silences the note before it ends. */
+function startTone(frequency: number, ms: number, volume: number): (() => void) | null {
   try {
     const Ctx = typeof AudioContext === "undefined" ? undefined : AudioContext;
-    if (!Ctx) return false;
+    if (!Ctx) return null;
     shared ??= new Ctx();
     const osc = shared.createOscillator();
     const gain = shared.createGain();
@@ -32,9 +37,9 @@ export function playTone(frequency: number, ms = 400, volume = 0.3): boolean {
     osc.connect(gain).connect(shared.destination);
     osc.start(now);
     osc.stop(now + ms / 1000 + 0.05);
-    return true;
+    return () => osc.stop();
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -232,8 +237,8 @@ export function BeatTap({
   );
 }
 
-/** One sound to compare. */
-export type LadderTone = { key: string; frequency: number; volume: number; ms: number };
+/** One sound to compare: one note, or `beats` of it starting `gap` ms apart (how fast it goes). */
+export type LadderTone = { key: string; frequency: number; volume: number; ms: number; beats?: number; gap?: number };
 
 /** Props of `PitchLadder`. */
 export type PitchLadderProps = {
@@ -260,7 +265,7 @@ const durationWords = (ms: number, longest: number) =>
   ms >= longest * 0.75 ? "long" : ms >= longest * 0.4 ? "medium length" : "short";
 const loudWords = (v: number) => (v >= 0.5 ? "loud" : v >= 0.2 ? "medium" : "quiet");
 
-/** Sounds side by side: each is heard (a button) and drawn (height for pitch, width for loudness, length for how long), then one is picked. */
+/** Sounds side by side: each is heard (a button) and drawn (height for pitch, width for loudness and length, a dot a beat for speed), then one is picked. */
 export function PitchLadder({
   label,
   tones,
@@ -277,6 +282,33 @@ export function PitchLadder({
   const lo = Math.min(...tones.map((t) => t.frequency));
   const hi = Math.max(...tones.map((t) => t.frequency));
   const longest = Math.max(...tones.map((t) => t.ms));
+  // The note sounding and the beats still to come of the sound last asked for: another Hear, or muting, ends them.
+  const due = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+  const sounding = React.useRef<(() => void) | null>(null);
+  const stop = () => {
+    due.current.splice(0).forEach(clearTimeout);
+    sounding.current?.();
+    sounding.current = null;
+  };
+  React.useEffect(() => stop, []);
+  React.useEffect(() => {
+    if (muted) stop();
+  }, [muted]);
+  const hear = ({ frequency, ms, volume, beats = 1, gap = ms }: LadderTone) => {
+    stop();
+    if (muted) return;
+    const beat = () => (sounding.current = startTone(frequency, ms, volume));
+    beat();
+    for (let n = 1; n < beats; n++) due.current.push(setTimeout(beat, n * gap));
+  };
+  // Speed is told only where the sounds differ in it.
+  const gaps = tones.map((t) => t.gap ?? t.ms);
+  const speedWords = (gap: number) => {
+    const [fast, slow] = [Math.min(...gaps), Math.max(...gaps)];
+    return fast === slow || !tones.some((t) => (t.beats ?? 1) > 1)
+      ? ""
+      : `, ${gap === fast ? "fast" : gap === slow ? "slow" : "medium speed"}`;
+  };
   return (
     <div role="group" aria-label={label} className={cn("flex flex-wrap items-end gap-4", className)}>
       {tones.map((t, i) => {
@@ -299,17 +331,21 @@ export function PitchLadder({
                 />
               </div>
             )}
-            <Button
-              variant="outline"
-              onClick={() => !muted && playTone(t.frequency, t.ms, t.volume)}
-              aria-label={`${hearLabel} ${name.toLowerCase()}`}
-            >
+            {byEar || (t.beats ?? 1) < 2 ? null : (
+              // A dot for each beat, as far apart as the beats come.
+              <div aria-hidden data-beats className="flex" style={{ gap: `${Math.round((t.gap ?? t.ms) / 40)}px` }}>
+                {Array.from({ length: t.beats as number }, (_, n) => (
+                  <span key={n} className="size-2 rounded-full bg-primary" />
+                ))}
+              </div>
+            )}
+            <Button variant="outline" onClick={() => hear(t)} aria-label={`${hearLabel} ${name.toLowerCase()}`}>
               <Volume2 aria-hidden className="size-4" /> {name}
             </Button>
             <AriaButton
               isDisabled={locked}
               onPress={() => onPick(t.key)}
-              aria-label={`Pick ${name.toLowerCase()}${byEar ? "" : `, ${pitchWords(t.frequency)}, ${loudWords(t.volume)} and ${durationWords(t.ms, longest)}`}${st === "open" ? "" : `: ${marks[st]}`}`}
+              aria-label={`Pick ${name.toLowerCase()}${byEar ? "" : `, ${pitchWords(t.frequency)}, ${loudWords(t.volume)} and ${durationWords(t.ms, longest)}${speedWords(t.gap ?? t.ms)}`}${st === "open" ? "" : `: ${marks[st]}`}`}
               className={cn(
                 "transition-state press rounded-control border px-4 py-2",
                 st === "picked" && "border-info bg-info-subtle",
